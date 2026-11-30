@@ -3,7 +3,7 @@ import type { Prospecto } from '../../types/db'
 import { normalizarUrl } from '../../lib/format'
 import { dominio, usuarioInstagram } from './useClientes'
 
-const CLASE = 'inline-flex min-w-0 items-center gap-1.5 text-sm text-acento-texto hover:underline'
+const CLASE = 'inline-flex min-w-0 max-w-full items-center gap-1.5 text-sm text-acento-texto hover:underline'
 
 /** Mail, WhatsApp, Instagram y web del cliente, como links directos. */
 export function LinksCliente({ p, compacto = false }: { p: Prospecto; compacto?: boolean }) {
@@ -16,7 +16,7 @@ export function LinksCliente({ p, compacto = false }: { p: Prospecto; compacto?:
   ].filter(Boolean) as { href: string; icono: typeof Mail; texto: string; label: string }[]
   if (!links.length) return null
   return (
-    <div className={compacto ? 'flex flex-wrap gap-1' : 'flex flex-wrap gap-x-4 gap-y-1.5'}>
+    <div className={compacto ? 'flex flex-wrap gap-1' : 'flex min-w-0 max-w-full flex-wrap gap-x-4 gap-y-1.5'}>
       {links.map(({ href, icono: Icono, texto, label }) =>
         compacto ? (
           <a

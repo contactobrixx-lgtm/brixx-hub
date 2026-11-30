@@ -221,7 +221,7 @@ export function ClientePage() {
         </div>
       </section>
 
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_340px]">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_340px]">
         <div className="flex flex-col gap-4">
           {procesando && (
             <div className="flex items-center gap-3 rounded-2xl border border-borde bg-superficie p-4">
