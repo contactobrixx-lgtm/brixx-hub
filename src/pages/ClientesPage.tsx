@@ -38,7 +38,7 @@ function TarjetaCliente({ p, historia }: { p: Prospecto; historia: ItemHistoria[
   const objetivo = p.sintesis?.objetivos?.[0] ?? (ultima ? lineaDeAnalisis(ultima.analisis) : null)
   const datos = [p.rubro, p.industria].filter(Boolean).join(' · ')
   return (
-    <article className="relative flex flex-col rounded-2xl border border-borde bg-superficie p-4 transition-colors hover:border-borde-fuerte">
+    <article className="relative flex min-w-0 flex-col rounded-2xl border border-borde bg-superficie p-4 transition-colors hover:border-borde-fuerte">
       <div className="flex items-start gap-3">
         <FolderOpen className="mt-0.5 size-5 shrink-0 text-tenue" />
         <div className="min-w-0 flex-1">
@@ -141,7 +141,7 @@ export function ClientesPage() {
       ) : visibles.length === 0 ? (
         <p className="rounded-2xl border border-dashed border-borde-fuerte px-6 py-10 text-center text-tenue">No hay clientes con ese filtro.</p>
       ) : (
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {visibles.map((p) => (
             <TarjetaCliente key={p.id} p={p} historia={porCliente.get(p.id) ?? []} />
           ))}
