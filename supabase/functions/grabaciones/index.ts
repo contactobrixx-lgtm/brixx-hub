@@ -188,7 +188,7 @@ async function analizarComoIntervencion(g: any) {
   try {
     const [{ data: prospecto }, { data: servicios }] = await Promise.all([
       g.prospecto_id
-        ? admin.from('prospectos').select('nombre, empresa, rubro, etapa, notas').eq('id', g.prospecto_id).maybeSingle()
+        ? admin.from('prospectos').select('nombre, empresa, rubro, etapa, notas, sintesis').eq('id', g.prospecto_id).maybeSingle()
         : Promise.resolve({ data: null }),
       admin.from('servicios').select('id, nombre, descripcion, precio_implementacion, precio_mensual').eq('activo', true).order('orden'),
     ])
