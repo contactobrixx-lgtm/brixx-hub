@@ -27,6 +27,43 @@ export async function crearVideo(origen: { grabacion_id?: string | null; prospec
 
 export const reintentarVideo = (id: string) => llamar({ accion: 'reintentar', id })
 
+export interface ImagenRef {
+  media_type: 'image/jpeg'
+  /** base64, sin el prefijo data: */
+  data: string
+}
+
+/**
+ * Versión nueva de un video con correcciones: qué cambiar, links y las imágenes de referencia (fotos o cuadros sacados
+ * de videos). El original queda. Devuelve el id del video nuevo.
+ */
+export async function corregirVideo(id: string, pedido: { texto: string; links: string[]; imagenes: ImagenRef[] }): Promise<string> {
+  const r = await llamar({ accion: 'corregir', id, ...pedido })
+  return String(r.id)
+}
+
+/** Las versiones corregidas que salieron de un video */
+export function useVersiones(id: string | undefined) {
+  const [versiones, setVersiones] = useState<Video[]>([])
+  useEffect(() => {
+    if (!id) return
+    supabase
+      .from('videos')
+      .select('*')
+      .eq('base_id', id)
+      .order('created_at', { ascending: false })
+      .then(({ data, error }) => !error && setVersiones((data as Video[]) ?? []))
+  }, [id])
+  return versiones
+}
+
+/** Links temporales para ver las imágenes de referencia de una corrección */
+export async function linksReferencias(paths: string[]): Promise<string[]> {
+  if (!paths.length) return []
+  const { data } = await supabase.storage.from('videos').createSignedUrls(paths, 3600)
+  return (data ?? []).map((d) => d.signedUrl).filter(Boolean) as string[]
+}
+
 const trabajando = (v: Video) => v.estado === 'guion' || v.estado === 'voz'
 /** Un video que sigue "trabajando" a los 6 minutos se cortó (la función tiene un tope de tiempo) */
 export const colgado = (v: Video) => trabajando(v) && Date.now() - new Date(v.updated_at).getTime() > 6 * 60_000
@@ -62,7 +99,7 @@ export function useVideos(filtro: { grabacion_id?: string | null; prospecto_id?:
   }, [enCurso, recargar])
 
   const borrar = async (v: Video) => {
-    const paths = [...v.audios.map((a) => a.path), v.archivo_path].filter((p): p is string => !!p && !p.startsWith('/'))
+    const paths = [...v.audios.map((a) => a.path), v.archivo_path, ...(v.correcciones?.imagenes ?? [])].filter((p): p is string => !!p && !p.startsWith('/'))
     if (paths.length) await supabase.storage.from('videos').remove(paths)
     const { error } = await supabase.from('videos').delete().eq('id', v.id)
     if (error) throw new Error(error.message)

@@ -15,7 +15,7 @@ const objeto = (properties: Record<string, unknown>) => ({
   additionalProperties: false,
 })
 
-export const TIPOS_ESCENA = ['apertura', 'chat', 'agenda', 'flujo', 'panel', 'pasos', 'beneficios', 'cierre'] as const
+export const TIPOS_ESCENA = ['apertura', 'chat', 'agenda', 'migracion', 'dashboard', 'flujo', 'panel', 'pasos', 'beneficios', 'cierre'] as const
 const ESTADOS_TURNO = ['confirmado', 'pendiente', 'libre', 'reprogramado', 'bloqueado']
 
 export const ESQUEMA_GUION = objeto({
@@ -38,6 +38,9 @@ export const ESQUEMA_GUION = objeto({
       cambios: lista(
         objeto({ columna: texto, hora: texto, estado: { type: 'string', enum: ESTADOS_TURNO }, paciente: textoONull, nota: texto }),
       ),
+      notificaciones: lista(objeto({ de: texto, texto, columna: texto })),
+      tablero: { anyOf: [objeto({ nombre: texto, columnas: lista(texto), kpis: lista(objeto({ label: texto, valor: texto })) }), { type: 'null' }] },
+      serie: lista(objeto({ label: texto, valor: { type: 'number' } })),
     }),
   ),
 })
@@ -78,16 +81,27 @@ nuevo estado y paciente, y nota = el aviso que le llega al dueño ("Martín pas�
 "Dra. Paz"; "cliente" = lo que escribe él, "bot" = el asistente). Ej.: "El jueves tengo un congreso, pasá mis turnos al \
 lunes" → el asistente reprograma y avisa a cada paciente. Mostrá que el dueño sigue decidiendo: el sistema hace el trabajo \
 repetitivo. por_dentro con lo que hace el sistema.
-     - "panel": lo que ve el dueño en su panel: titulo ("Lo que ve Nexa"); items = de 3 a 5 filas o indicadores con datos \
-concretos (titulo + detalle corto: "Dra. Paz · 14 turnos" / "12 confirmados · 1 reprogramado").
+     - "migracion" (OBLIGATORIA, justo después de las charlas del cliente final): muestra cómo los mensajes de WhatsApp \
+salen del celular y caen ordenados en el panel del dueño. titulo ("De diez WhatsApp a un solo panel"); notificaciones = de 4 a \
+6 mensajes de distintas personas (de = nombre de pila, texto = el mensaje en máx. 45 caracteres, columna = una de \
+tablero.columnas); tablero = { nombre ("Panel de Nexa"), columnas = de 2 a 4 categorías donde caen ("Recetas", "Turnos", \
+"Para vos"), kpis = 2 o 3 indicadores que suben mientras llegan (label corto + valor: "77", "40 s", "3") }.
+     - "dashboard" (en lugar del viejo "panel"): el sistema real que ve el dueño a la mañana: titulo ("Lo que ve Nexa a la \
+mañana"); subtitulo = título del gráfico ("Chats por día"); tablero = { nombre (el del negocio), columnas = 2 o 3 secciones del \
+menú ("Chats", "Recetas", "Médicos"), kpis = 3 o 4 indicadores (label + valor) }; serie = de 5 a 7 barras (label corto: "Lun" o \
+un nombre; valor numérico creíble); items = de 3 a 5 filas "para hoy" (titulo + detalle); la PRIMERA es la alerta más \
+importante (el cursor la toca).
   4. "flujo" (cómo funciona): titulo corto; items = de 3 a 5 cosas con las que se conecta o que usa (titulo = nombre \
 — "WhatsApp", "Agenda", "Obra social", "Panel" —, detalle de 2 a 6 palabras).
   5. "beneficios": titulo ("¿Qué gana Nexa?"); items = de 4 a 6 beneficios (titulo de 2 a 4 palabras + detalle de \
 4 a 9 palabras) para el dueño Y para su equipo, sacados de los objetivos y dolores del cliente.
   6. "cierre": titulo = una frase corta de cierre con el nombre del cliente; subtitulo = "Lo armamos en brixx." o similar.
 - Si la solución no tiene turnos ni charlas (por ejemplo, un sistema de gestión), reemplazá las escenas chat y agenda por \
-escenas "panel" y "chat" con vista "equipo" que muestren el día a día del dueño con el sistema.
-- En cada escena, los campos que no usa van null o con lista vacía (vista: "cliente_final" si no es un chat; seccion: null).
+escenas "dashboard" y "chat" con vista "equipo" que muestren el día a día del dueño con el sistema.
+- El video tiene que ser DIDÁCTICO: que se entienda el recorrido de punta a punta (el cliente escribe por WhatsApp → el \
+mensaje cae en el panel → el dueño lo ve y decide). No uses la escena "panel" (es para los videos internos).
+- En cada escena, los campos que no usa van null o con lista vacía (vista: "cliente_final" si no es un chat; seccion: null; \
+tablero: null; notificaciones y serie: []).
 
 Narración (campo narracion de cada escena, la lee una voz en off):
 - Total entre 1.350 y 1.850 caracteres sumando todas las escenas (≈ 95-120 segundos). Cada escena entre 60 y 220 caracteres.
@@ -106,7 +120,9 @@ const MODELOS_DE_VIDEO = `Estos son dos videos que ya hicimos y le encantaron al
 la misma estructura y orden de escenas, el mismo nivel de detalle en las charlas, la agenda, el panel y los beneficios, el mismo \
 tono y un largo parecido. Son el modelo de cómo trabajar, NO copies sus datos: todo lo concreto (rubro, casos, nombres, \
 soluciones) sale del material del cliente.
-${EJEMPLOS_GUION.map((e) => `<ejemplo nombre="${e.nombre}">\n${JSON.stringify(e.guion)}\n</ejemplo>`).join('\n')}`
+${EJEMPLOS_GUION.map((e) => `<ejemplo nombre="${e.nombre}">\n${JSON.stringify(e.guion)}\n</ejemplo>`).join('\n')}
+Los ejemplos son de antes de las escenas "migracion" y "dashboard": sumalas igual como se pide arriba (la "migracion" después \
+de las charlas del cliente final y el "dashboard" en lugar de su escena "panel").`
 
 const SISTEMA_INTERNO = `Sos el socio técnico de brixx, una agencia de IA y soluciones digitales de dos socios en Tucumán, Argentina. \
 Armás un video INTERNO, para los dos socios de brixx (no para el cliente), de 60 a 90 segundos, con voz en off y escenas \
@@ -134,7 +150,8 @@ decisiones: "Número de WhatsApp del consultorio", "Lista de obras sociales y qu
   6. "panel" con seccion "Ojo con esto": items = de 2 a 4 riesgos o cuidados (qué puede salir mal y cómo lo evitamos).
   7. "cierre": titulo = el próximo paso concreto ("Próximo paso: llamarla para relevar la agenda"); subtitulo = una línea \
 de ánimo corta ("Arrancamos esta semana.").
-- No uses escenas chat, agenda ni beneficios. En cada escena, los campos que no usa van null o con lista vacía (vista: "cliente_final").
+- No uses escenas chat, agenda, migracion, dashboard ni beneficios. En cada escena, los campos que no usa van null o con lista \
+vacía (vista: "cliente_final"; tablero: null; notificaciones y serie: []).
 
 Narración: total entre 900 y 1.300 caracteres (≈ 60-90 segundos), cada escena de 60 a 200 caracteres. Nos hablás a \
 nosotros, en primera persona del plural ("vamos a…", "le pedimos…"), español rioplatense, directo y concreto, oraciones \
@@ -163,6 +180,9 @@ export interface Escena {
   items: { titulo: string; detalle: string }[]
   columnas: { nombre: string; turnos: { hora: string; paciente: string | null; estado: string }[] }[]
   cambios: { columna: string; hora: string; estado: string; paciente: string | null; nota: string }[]
+  notificaciones: { de: string; texto: string; columna: string }[]
+  tablero: { nombre: string; columnas: string[]; kpis: { label: string; valor: string }[] } | null
+  serie: { label: string; valor: number }[]
 }
 export interface Guion {
   titulo: string
@@ -171,7 +191,47 @@ export interface Guion {
   escenas: Escena[]
 }
 
-export async function armarGuion(material: string, enfoque: Enfoque): Promise<{ guion: Guion; modelo: string }> {
+export interface ImagenReferencia {
+  media_type: 'image/jpeg' | 'image/png' | 'image/webp'
+  data: string
+}
+
+export interface PedidoCorreccion {
+  texto: string
+  links: string[]
+}
+
+/**
+ * Rehace el guion de un video con las correcciones del socio: el guion actual, lo que pide cambiar, links e imágenes de
+ * referencia (fotos o cuadros sacados de videos, que Claude mira). Mantiene lo que no se pide cambiar.
+ */
+export function corregirGuion(material: string, enfoque: Enfoque, base: Guion, pedido: PedidoCorreccion, imagenes: ImagenReferencia[]) {
+  const contenido: Anthropic.Beta.BetaContentBlockParam[] = [
+    ...imagenes.map((im) => ({ type: 'image' as const, source: { type: 'base64' as const, media_type: im.media_type, data: im.data } })),
+    {
+      type: 'text',
+      text: `${material}
+
+<guion_actual>
+${JSON.stringify(base)}
+</guion_actual>
+
+<correcciones_del_socio>
+${pedido.texto || '(sin texto: guiate por las referencias)'}
+</correcciones_del_socio>
+${pedido.links.length ? `<links_de_referencia>\n${pedido.links.join('\n')}\n</links_de_referencia>\n` : ''}
+Rehacé el guion aplicando TODAS las correcciones del socio. Lo que no pide cambiar, mantenelo igual (escenas, datos, nombres, \
+tono). ${imagenes.length ? `Las ${imagenes.length} imágenes de arriba son referencias visuales (capturas o cuadros de videos que le gustan): \
+mirá qué muestran y cómo cuentan la historia, y llevalo a este video con los tipos de escena que hay (por ejemplo, mensajes que \
+pasan de WhatsApp a un panel = "migracion"; un sistema con indicadores, gráfico y lista = "dashboard"). ` : ''}Si pide algo que el \
+video no puede mostrar tal cual (un estilo de dibujo, una animación 3D), hacé lo más parecido con las escenas disponibles. Respetá \
+las reglas de largo de la narración.`,
+    },
+  ]
+  return armarGuion(contenido, enfoque)
+}
+
+export async function armarGuion(material: string | Anthropic.Beta.BetaContentBlockParam[], enfoque: Enfoque): Promise<{ guion: Guion; modelo: string }> {
   const client = new Anthropic() // lee ANTHROPIC_API_KEY
   const response = await client.beta.messages.create({
     model: MODELO,

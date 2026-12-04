@@ -6,6 +6,7 @@ import { Button } from '../components/ui/Button'
 import { ErrorBox } from '../components/ui/ErrorBox'
 import { PantallaCarga } from '../components/ui/Spinner'
 import { ReproductorVideo } from '../features/videos/ReproductorVideo'
+import { CorreccionesVideo } from '../features/videos/CorreccionesVideo'
 import { ENFOQUE_VIDEO, ESTADO_VIDEO } from '../features/videos/VideosCliente'
 import { colgado, linkArchivoVideo, reintentarVideo, useVideo, useVideos } from '../features/videos/useVideos'
 
@@ -129,6 +130,8 @@ export function VideoPage() {
       )}
 
       {v.estado === 'listo' && v.guion && <ReproductorVideo key={v.updated_at} video={v} onGuardado={setArchivoNuevo} />}
+
+      {(v.estado === 'listo' || v.estado === 'error' || cortado || v.base_id) && <CorreccionesVideo key={v.id} video={v} />}
 
       {v.guion && (
         <details className="mt-6 rounded-2xl border border-borde bg-superficie p-4">

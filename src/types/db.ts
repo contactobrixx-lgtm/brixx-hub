@@ -515,7 +515,7 @@ export interface AvisoMapa {
 // Videos explicativos (0023, función "videos"). Mantener en sincronía con ESQUEMA_GUION en
 // supabase/functions/videos/guion.ts y con el dibujo de cada escena en features/videos/lienzo.ts.
 // ---------------------------------------------------------------------------
-export type TipoEscenaVideo = 'apertura' | 'chat' | 'agenda' | 'flujo' | 'panel' | 'pasos' | 'beneficios' | 'cierre'
+export type TipoEscenaVideo = 'apertura' | 'chat' | 'agenda' | 'migracion' | 'dashboard' | 'flujo' | 'panel' | 'pasos' | 'beneficios' | 'cierre'
 
 export type EstadoTurnoVideo = 'confirmado' | 'pendiente' | 'libre' | 'reprogramado' | 'bloqueado'
 
@@ -538,8 +538,14 @@ export interface EscenaVideo {
   mensajes: { de: 'cliente' | 'bot' | 'persona' | 'aviso'; texto: string }[]
   /** Escenas chat: lo que hace el sistema mientras tanto */
   por_dentro: { titulo: string; detalle: string }[]
-  /** flujo, panel y beneficios */
+  /** flujo, panel, dashboard (filas de la lista) y beneficios */
   items: { titulo: string; detalle: string }[]
+  /** migracion: los mensajes de WhatsApp que salen del celular y caen en una columna del panel */
+  notificaciones?: { de: string; texto: string; columna: string }[]
+  /** migracion y dashboard: el panel del dueño (nombre, columnas del tablero e indicadores) */
+  tablero?: { nombre: string; columnas: string[]; kpis: { label: string; valor: string }[] } | null
+  /** dashboard: el gráfico de barras (por día o por médico) */
+  serie?: { label: string; valor: number }[]
 }
 
 export interface GuionVideo {
@@ -555,6 +561,16 @@ export interface AudioEscenaVideo {
   duracion: number
   /** Cada palabra con su inicio y fin en segundos, relativos al audio de la escena */
   palabras: { w: string; s: number; e: number }[]
+}
+
+/** Lo que se pidió corregir de un video: arma una versión nueva (videos.base_id = el original). 0036 */
+export interface CorreccionVideo {
+  texto: string
+  links: string[]
+  /** Rutas en el bucket videos de las imágenes de referencia (fotos o cuadros sacados de videos) */
+  imagenes: string[]
+  fecha: string
+  por: string
 }
 
 export type EstadoVideo = 'guion' | 'voz' | 'listo' | 'error'
@@ -574,6 +590,9 @@ export interface Video {
   audios: AudioEscenaVideo[]
   con_voz: boolean
   pedido_por: string | null
+  /** Si es una versión corregida: el video del que sale y lo que se pidió cambiar (0036) */
+  base_id?: string | null
+  correcciones?: CorreccionVideo | null
   /** El video ya grabado (MP4 o WebM) en Storage: queda en la carpeta del cliente (0031) */
   archivo_path?: string | null
   created_at: string

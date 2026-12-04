@@ -81,7 +81,7 @@ const suave = (x: number) => {
 /** Aparece en `dur` segundos desde `desde` (0 → 1) */
 const entrada = (t: number, desde: number, dur = 0.45) => suave((t - desde) / dur)
 
-function caja(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number, relleno?: string, borde?: string, grosor = 2) {
+function caja(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number, relleno?: string | CanvasGradient, borde?: string, grosor = 2) {
   ctx.beginPath()
   ctx.roundRect(x, y, w, h, r)
   if (relleno) {
@@ -843,6 +843,419 @@ function cierre(ctx: CanvasRenderingContext2D, e: EscenaVideo, guion: GuionVideo
 }
 
 // ---------------------------------------------------------------------------
+// Escenas "migracion" y "dashboard": el paso de WhatsApp a un panel real, con movimiento continuo
+// (inspirado en los videos de referencia: notificaciones que salen del celular, líneas que las llevan
+// a un tablero inclinado que se va llenando, y un sistema de verdad con indicadores, gráfico y lista).
+// ---------------------------------------------------------------------------
+
+/** "42", "12 min", "98%", "USD 1.200" → anima el primer número de 0 a su valor (el resto del texto queda igual) */
+function contar(valor: string, f: number): string {
+  const m = /(\d{1,3}(?:\.\d{3})+|\d+)(,\d+)?/.exec(valor)
+  if (!m || m[2]) return valor
+  const n = Number(m[1].replace(/\./g, ''))
+  const actual = Math.round(n * suave(f))
+  return valor.replace(m[0], actual.toLocaleString('es-AR'))
+}
+
+function avatar(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, nombre: string, color: string) {
+  const c = colores()
+  ctx.fillStyle = color
+  ctx.beginPath()
+  ctx.arc(x, y, r, 0, Math.PI * 2)
+  ctx.fill()
+  ctx.fillStyle = c.fondo
+  ctx.font = fuente(700, r)
+  ctx.textAlign = 'center'
+  ctx.textBaseline = 'middle'
+  ctx.fillText((nombre.trim()[0] ?? '·').toUpperCase(), x, y + 1)
+  ctx.textAlign = 'left'
+  ctx.textBaseline = 'alphabetic'
+}
+
+/** Punto sobre una curva de Bézier cúbica */
+function bezier(p0: number[], p1: number[], p2: number[], p3: number[], f: number): [number, number] {
+  const m = 1 - f
+  return [
+    m * m * m * p0[0] + 3 * m * m * f * p1[0] + 3 * m * f * f * p2[0] + f * f * f * p3[0],
+    m * m * m * p0[1] + 3 * m * m * f * p1[1] + 3 * m * f * f * p2[1] + f * f * f * p3[1],
+  ]
+}
+
+// El tablero de la escena migracion: inclinado hacia la izquierda (como en una perspectiva)
+const TAB = { x: 860, y: 360, w: 960, h: 540, b: -0.07 }
+/** De coordenadas del tablero a la pantalla (misma transformación que se usa para dibujarlo) */
+const enPantalla = (x: number, y: number): [number, number] => [TAB.x + x * 0.97, TAB.y + TAB.b * x + y]
+
+function migracion(ctx: CanvasRenderingContext2D, e: EscenaVideo, guion: GuionVideo, u: number, dur: number) {
+  const c = colores()
+  encabezado(ctx, e.seccion ?? 'De WhatsApp a tu panel', e.titulo, u)
+  const notis = (e.notificaciones ?? []).slice(0, 6)
+  const columnas = (e.tablero?.columnas?.length ? e.tablero.columnas : [...new Set(notis.map((n) => n.columna))]).slice(0, 4)
+  const colDe = (n: { columna: string }) => Math.max(0, columnas.findIndex((x) => x.toLowerCase() === n.columna.toLowerCase()))
+  const kpis = (e.tablero?.kpis ?? []).slice(0, 3)
+  const colores4 = [c.acento, c.turquesa, c.violeta, c.naranja]
+  const n = Math.max(1, notis.length)
+  // Se apilan 2 o 3 sobre el celular antes de salir volando (cada una espera ~2,4 turnos en la pila)
+  const gap = Math.max(0.9, (dur * 0.85 - 1.8) / (n + 1.4))
+  const aparece = (k: number) => 0.8 + k * gap
+  const sale = (k: number) => aparece(k) + Math.min(3.4, gap * 2.4)
+  const llega = (k: number) => sale(k) + 0.95
+  const flota = Math.sin(u * 1.6) * 6
+
+  // --- El celular (acostado, en perspectiva) ---
+  const PX = 330
+  const PY = 830
+  const aTel = entrada(u, 0.1, 0.6)
+  ctx.save()
+  ctx.globalAlpha = aTel
+  const sombra = ctx.createRadialGradient(PX, PY + 40, 10, PX, PY + 40, 260)
+  sombra.addColorStop(0, '#00000099')
+  sombra.addColorStop(1, '#00000000')
+  ctx.fillStyle = sombra
+  ctx.fillRect(PX - 280, PY - 60, 560, 200)
+  ctx.translate(PX, PY)
+  ctx.transform(1, 0, -0.55, 0.42, 0, 0)
+  caja(ctx, -170, -120, 340, 240, 34, '#0b0c0f', '#3a3e47', 4)
+  const pantalla = ctx.createLinearGradient(-150, -100, 150, 100)
+  pantalla.addColorStop(0, '#0e3a2e')
+  pantalla.addColorStop(1, '#0a1f1a')
+  caja(ctx, -152, -102, 304, 204, 24, pantalla)
+  ctx.fillStyle = '#25d36655'
+  for (let k = 0; k < 4; k++) caja(ctx, -130 + (k % 2) * 60, -80 + k * 42, 170, 26, 13, k % 2 ? '#ffffff22' : '#25d36644')
+  ctx.restore()
+  // brillo que "emite" las notificaciones
+  ctx.save()
+  ctx.globalAlpha = aTel * (0.35 + 0.15 * Math.sin(u * 3))
+  const halo = ctx.createRadialGradient(PX - 40, PY - 60, 0, PX - 40, PY - 60, 200)
+  halo.addColorStop(0, `${c.turquesa}66`)
+  halo.addColorStop(1, `${c.turquesa}00`)
+  ctx.fillStyle = halo
+  ctx.fillRect(PX - 260, PY - 280, 440, 320)
+  ctx.restore()
+
+  // --- El tablero (dibujado con la misma inclinación que enPantalla) ---
+  const aTab = entrada(u, 0.35, 0.7)
+  ctx.save()
+  ctx.globalAlpha = aTab
+  ctx.translate(0, (1 - aTab) * 30)
+  ctx.save()
+  ctx.transform(0.97, TAB.b, 0, 1, TAB.x, TAB.y)
+  ctx.shadowColor = '#000000aa'
+  ctx.shadowBlur = 60
+  ctx.shadowOffsetY = 30
+  caja(ctx, 0, 0, TAB.w, TAB.h, 26, c.superficie)
+  ctx.shadowColor = 'transparent'
+  caja(ctx, 0, 0, TAB.w, TAB.h, 26, undefined, c.borde)
+  // barra superior
+  ;[c.naranja, c.aviso, c.ok].forEach((col, k) => {
+    ctx.fillStyle = col
+    ctx.beginPath()
+    ctx.arc(30 + k * 24, 32, 7, 0, Math.PI * 2)
+    ctx.fill()
+  })
+  ctx.fillStyle = c.suave
+  ctx.font = fuente(700, 24)
+  ctx.fillText(e.tablero?.nombre || `Panel de ${guion.cliente}`, 120, 40)
+  // indicadores
+  const kw = (TAB.w - 40 - (Math.max(1, kpis.length) - 1) * 16) / Math.max(1, kpis.length)
+  const avanceKpi = lim((u - 0.8) / Math.max(1, llega(notis.length - 1) - 0.8))
+  kpis.forEach((k, j) => {
+    const x = 20 + j * (kw + 16)
+    caja(ctx, x, 66, kw, 92, 16, c.elevada)
+    ctx.fillStyle = c.tenue
+    ctx.font = fuente(600, 19)
+    ctx.fillText(k.label, x + 18, 98, kw - 36)
+    ctx.fillStyle = c.texto
+    ctx.font = fuente(700, 36, TITULOS)
+    ctx.fillText(contar(k.valor, avanceKpi), x + 18, 142, kw - 36)
+  })
+  // columnas
+  const cy0 = kpis.length ? 176 : 80
+  const cg = 14
+  const cw = (TAB.w - 40 - (columnas.length - 1) * cg) / Math.max(1, columnas.length)
+  columnas.forEach((nom, j) => {
+    const x = 20 + j * (cw + cg)
+    caja(ctx, x, cy0, cw, TAB.h - cy0 - 20, 16, c.fondo)
+    caja(ctx, x, cy0, cw, 6, 3, colores4[j % 4])
+    ctx.fillStyle = c.texto
+    ctx.font = fuente(700, 21)
+    ctx.fillText(nom, x + 16, cy0 + 38, cw - 70)
+    const cuantas = notis.filter((nn, k) => colDe(nn) === j && u >= llega(k)).length
+    caja(ctx, x + cw - 50, cy0 + 18, 36, 28, 14, `${colores4[j % 4]}33`)
+    ctx.fillStyle = colores4[j % 4]
+    ctx.font = fuente(700, 18)
+    ctx.textAlign = 'center'
+    ctx.fillText(String(cuantas), x + cw - 32, cy0 + 38)
+    ctx.textAlign = 'left'
+  })
+  // tarjetas que ya llegaron
+  const enCol: number[] = columnas.map(() => 0)
+  notis.forEach((nn, k) => {
+    if (u < llega(k)) return
+    const j = colDe(nn)
+    const slot = enCol[j]++
+    const x = 20 + j * (cw + cg) + 10
+    const y = cy0 + 58 + slot * 84
+    if (y + 74 > TAB.h - 24) return
+    const on = entrada(u, llega(k), 0.35)
+    ctx.save()
+    ctx.globalAlpha = on
+    caja(ctx, x, y, cw - 20, 74, 12, c.elevada, u - llega(k) < 1.2 ? colores4[j % 4] : c.borde, 2)
+    avatar(ctx, x + 26, y + 37, 15, nn.de, colores4[j % 4])
+    ctx.fillStyle = c.texto
+    ctx.font = fuente(700, 18)
+    ctx.fillText(nn.de, x + 50, y + 30, cw - 90)
+    ctx.fillStyle = c.tenue
+    ctx.font = fuente(400, 16)
+    ctx.fillText(nn.texto, x + 50, y + 54, cw - 90)
+    ctx.restore()
+  })
+  ctx.restore()
+  ctx.restore()
+
+  // --- Notificaciones: salen del celular, se apilan y viajan al tablero ---
+  const NX = 90
+  const NW = 500
+  const NH = 92
+  const enPila = notis.map((_, k) => k).filter((k) => u >= aparece(k) && u < sale(k))
+  enPila.forEach((k, pos) => {
+    const nn = notis[k]
+    const desde = enPila.length - 1 - pos // la más nueva abajo, las anteriores suben
+    const on = entrada(u, aparece(k), 0.5)
+    const y = 700 - desde * (NH + 14) - on * 30 + flota * (desde % 2 ? -1 : 1) * 0.5
+    ctx.save()
+    ctx.globalAlpha = on * (desde > 3 ? 0.4 : 1)
+    caja(ctx, NX, y, NW, NH, 22, '#ffffff14', '#ffffff2e', 1.5)
+    avatar(ctx, NX + 46, y + NH / 2, 24, nn.de, '#25d366')
+    ctx.fillStyle = c.texto
+    ctx.font = fuente(700, 22)
+    ctx.fillText(nn.de, NX + 84, y + 38, NW - 170)
+    ctx.fillStyle = c.suave
+    ctx.font = fuente(400, 20)
+    ctx.fillText(nn.texto, NX + 84, y + 68, NW - 110)
+    ctx.fillStyle = c.tenue
+    ctx.font = fuente(600, 16)
+    ctx.textAlign = 'right'
+    ctx.fillText('ahora', NX + NW - 18, y + 36)
+    ctx.textAlign = 'left'
+    ctx.restore()
+  })
+  // en vuelo: una línea que brilla y la tarjeta que se achica camino al tablero
+  notis.forEach((nn, k) => {
+    if (u < sale(k) || u > llega(k) + 0.6) return
+    const f = lim((u - sale(k)) / (llega(k) - sale(k)))
+    const j = colDe(nn)
+    const cw = (TAB.w - 40 - (columnas.length - 1) * 14) / Math.max(1, columnas.length)
+    const slot = notis.slice(0, k).filter((x) => colDe(x) === j).length
+    const cy0 = kpis.length ? 176 : 80
+    const fin = enPantalla(20 + j * (cw + 14) + cw / 2, cy0 + 58 + slot * 84 + 37)
+    const ini: [number, number] = [NX + NW, 700 + NH / 2]
+    const p1 = [ini[0] + 180, ini[1] - 40]
+    const p2 = [fin[0] - 220, fin[1] + 160]
+    const col = colores4[j % 4]
+    // la estela
+    ctx.save()
+    ctx.globalAlpha = f < 1 ? 0.9 : 1 - lim((u - llega(k)) / 0.6)
+    ctx.strokeStyle = `${col}99`
+    ctx.lineWidth = 4
+    ctx.shadowColor = col
+    ctx.shadowBlur = 18
+    ctx.beginPath()
+    const pasos = 40
+    for (let s = 0; s <= pasos * Math.min(1, f + 0.02); s++) {
+      const [x, y] = bezier(ini, p1, p2, fin, s / pasos)
+      if (s === 0) ctx.moveTo(x, y)
+      else ctx.lineTo(x, y)
+    }
+    ctx.stroke()
+    ctx.restore()
+    if (f < 1) {
+      const [x, y] = bezier(ini, p1, p2, fin, suave(f))
+      const esc = 1 - 0.55 * suave(f)
+      ctx.save()
+      ctx.globalAlpha = 1
+      ctx.translate(x, y)
+      ctx.scale(esc, esc)
+      caja(ctx, -170, -36, 340, 72, 18, c.elevada, col, 2)
+      avatar(ctx, -130, 0, 20, nn.de, '#25d366')
+      ctx.fillStyle = c.texto
+      ctx.font = fuente(700, 20)
+      ctx.fillText(nn.de, -100, -4, 250)
+      ctx.fillStyle = c.tenue
+      ctx.font = fuente(400, 17)
+      ctx.fillText(nn.texto, -100, 20, 250)
+      ctx.restore()
+      // la chispa que guía
+      ctx.save()
+      ctx.fillStyle = col
+      ctx.shadowColor = col
+      ctx.shadowBlur = 24
+      const [sx, sy] = bezier(ini, p1, p2, fin, Math.min(1, suave(f) + 0.06))
+      ctx.beginPath()
+      ctx.arc(sx, sy, 8, 0, Math.PI * 2)
+      ctx.fill()
+      ctx.restore()
+    }
+  })
+}
+
+function dashboard(ctx: CanvasRenderingContext2D, e: EscenaVideo, guion: GuionVideo, u: number, dur: number) {
+  const c = colores()
+  encabezado(ctx, e.seccion ?? `Lo que ve ${guion.cliente}`, e.titulo, u)
+  const kpis = (e.tablero?.kpis ?? []).slice(0, 4)
+  const serie = (e.serie ?? []).slice(0, 8)
+  const filas = e.items.slice(0, 5)
+  const nav = ['Inicio', ...(e.tablero?.columnas ?? []).slice(0, 3), 'Reportes']
+  const colores4 = [c.acento, c.turquesa, c.violeta, c.naranja]
+  // la ventana entra con un leve zoom y queda respirando
+  const a = entrada(u, 0.25, 0.7)
+  const X = 130
+  const Y = 312
+  const W = ANCHO - 260
+  const H = 600
+  ctx.save()
+  ctx.globalAlpha = a
+  const z = 0.94 + 0.06 * a + 0.004 * Math.sin(u * 0.8)
+  ctx.translate(ANCHO / 2, Y + H / 2)
+  ctx.scale(z, z)
+  ctx.translate(-ANCHO / 2, -(Y + H / 2))
+  ctx.shadowColor = '#000000aa'
+  ctx.shadowBlur = 70
+  ctx.shadowOffsetY = 30
+  caja(ctx, X, Y, W, H, 26, c.superficie)
+  ctx.shadowColor = 'transparent'
+  caja(ctx, X, Y, W, H, 26, undefined, c.borde)
+  // menú lateral
+  const SW = 250
+  caja(ctx, X, Y, SW, H, 26, c.fondo)
+  logo(ctx, X + 28, Y + 30, 40)
+  ctx.fillStyle = c.texto
+  ctx.font = fuente(700, 22)
+  ctx.fillText(e.tablero?.nombre || guion.cliente, X + 82, Y + 58, SW - 100)
+  nav.forEach((it, k) => {
+    const y = Y + 120 + k * 62
+    if (k === 0) caja(ctx, X + 16, y - 30, SW - 32, 50, 12, c.acentoTenue)
+    ctx.fillStyle = k === 0 ? c.acentoClaro : c.tenue
+    ctx.font = fuente(k === 0 ? 700 : 600, 21)
+    ctx.fillText(it, X + 40, y + 2, SW - 70)
+  })
+  const MX = X + SW + 28
+  const MW = W - SW - 56
+  // indicadores
+  const kw = (MW - (Math.max(1, kpis.length) - 1) * 18) / Math.max(1, kpis.length)
+  kpis.forEach((k, j) => {
+    const on = entrada(u, 0.6 + j * 0.25, 0.4)
+    const x = MX + j * (kw + 18)
+    const y = Y + 28 + (1 - on) * 14
+    ctx.save()
+    ctx.globalAlpha = a * on
+    caja(ctx, x, y, kw, 128, 18, c.elevada)
+    caja(ctx, x, y + 20, 6, 40, 3, colores4[j % 4])
+    ctx.fillStyle = c.tenue
+    ctx.font = fuente(600, 20)
+    ctx.fillText(k.label, x + 24, y + 46, kw - 40)
+    ctx.fillStyle = c.texto
+    ctx.font = fuente(700, 44, TITULOS)
+    ctx.fillText(contar(k.valor, lim((u - 0.6 - j * 0.25) / 1.6)), x + 24, y + 104, kw - 40)
+    ctx.restore()
+  })
+  // gráfico de barras
+  const GY = Y + 186
+  const GH = H - 214
+  const GW = serie.length ? MW * 0.46 : 0
+  if (serie.length) {
+    caja(ctx, MX, GY, GW, GH, 18, c.elevada)
+    ctx.fillStyle = c.texto
+    ctx.font = fuente(700, 22)
+    ctx.fillText(e.subtitulo || 'Últimos días', MX + 24, GY + 42, GW - 48)
+    const max = Math.max(...serie.map((s) => s.valor), 1)
+    const bw = (GW - 48) / serie.length
+    const base = GY + GH - 46
+    const alto = GH - 120
+    serie.forEach((s, k) => {
+      const crece = suave(lim((u - 0.9 - k * 0.12) / 0.8))
+      const h = (s.valor / max) * alto * crece
+      const x = MX + 24 + k * bw + bw * 0.18
+      caja(ctx, x, base - h, bw * 0.64, Math.max(2, h), 8, k === serie.length - 1 ? c.acento : `${c.acento}66`)
+      ctx.fillStyle = c.tenue
+      ctx.font = fuente(600, 16)
+      ctx.textAlign = 'center'
+      ctx.fillText(s.label, x + bw * 0.32, base + 26, bw)
+      if (crece > 0.95) {
+        ctx.fillStyle = c.suave
+        ctx.fillText(String(s.valor), x + bw * 0.32, base - h - 10)
+      }
+      ctx.textAlign = 'left'
+    })
+  }
+  // lista de casos (la primera con alerta que late)
+  const LX = MX + (GW ? GW + 18 : 0)
+  const LW = MW - (GW ? GW + 18 : 0)
+  caja(ctx, LX, GY, LW, GH, 18, c.elevada)
+  ctx.fillStyle = c.texto
+  ctx.font = fuente(700, 22)
+  ctx.fillText('Para hoy', LX + 24, GY + 42)
+  const paso = Math.min(74, (GH - 70) / Math.max(1, filas.length))
+  let alerta: [number, number] | null = null
+  filas.forEach((it, k) => {
+    const on = entrada(u, 1.1 + (k * Math.max(0.5, dur * 0.5 - 1.1)) / Math.max(1, filas.length), 0.4)
+    if (on <= 0) return
+    const y = GY + 62 + k * paso + (1 - on) * 14
+    ctx.save()
+    ctx.globalAlpha = a * on
+    caja(ctx, LX + 16, y, LW - 32, paso - 10, 12, c.superficie)
+    const col = k === 0 ? c.aviso : colores4[(k + 1) % 4]
+    ctx.fillStyle = col
+    ctx.beginPath()
+    ctx.arc(LX + 40, y + (paso - 10) / 2, k === 0 ? 8 + 3 * Math.sin(u * 5) : 7, 0, Math.PI * 2)
+    ctx.fill()
+    ctx.fillStyle = c.texto
+    ctx.font = fuente(700, 20)
+    ctx.fillText(it.titulo, LX + 62, y + (paso - 10) / 2 - 4, LW - 100)
+    ctx.fillStyle = c.tenue
+    ctx.font = fuente(400, 17)
+    ctx.fillText(it.detalle, LX + 62, y + (paso - 10) / 2 + 20, LW - 100)
+    ctx.restore()
+    if (k === 0) alerta = [LX + LW - 90, y + (paso - 10) / 2]
+  })
+  // el cursor va hasta la alerta y hace clic
+  const target = alerta as [number, number] | null
+  if (target) {
+    const tc = Math.max(2.2, dur * 0.55)
+    const f = suave(lim((u - tc) / 0.9))
+    const x = ANCHO / 2 + (target[0] - ANCHO / 2) * f
+    const y = Y + H - 60 + (target[1] - (Y + H - 60)) * f
+    if (u > tc - 0.3) {
+      const clic = u - tc - 0.95
+      if (clic > 0 && clic < 0.6) {
+        ctx.strokeStyle = c.acentoClaro
+        ctx.lineWidth = 3
+        ctx.globalAlpha = a * (1 - clic / 0.6)
+        ctx.beginPath()
+        ctx.arc(target[0], target[1], 10 + clic * 50, 0, Math.PI * 2)
+        ctx.stroke()
+        ctx.globalAlpha = a
+      }
+      ctx.fillStyle = '#ffffff'
+      ctx.strokeStyle = '#000000'
+      ctx.lineWidth = 2
+      ctx.beginPath()
+      ctx.moveTo(x, y)
+      ctx.lineTo(x, y + 34)
+      ctx.lineTo(x + 9, y + 25)
+      ctx.lineTo(x + 16, y + 40)
+      ctx.lineTo(x + 22, y + 37)
+      ctx.lineTo(x + 15, y + 23)
+      ctx.lineTo(x + 27, y + 23)
+      ctx.closePath()
+      ctx.fill()
+      ctx.stroke()
+    }
+  }
+  ctx.restore()
+}
+
+// ---------------------------------------------------------------------------
 
 /** Dibuja el cuadro del segundo `t` */
 export function dibujarCuadro(ctx: CanvasRenderingContext2D, guion: GuionVideo, linea: Linea, t: number) {
@@ -865,6 +1278,8 @@ export function dibujarCuadro(ctx: CanvasRenderingContext2D, guion: GuionVideo, 
     if (e.tipo === 'apertura') apertura(ctx, e, guion, u)
     else if (e.tipo === 'chat') chat(ctx, e, guion, i, u, dur)
     else if (e.tipo === 'agenda') agenda(ctx, e, guion, u, dur)
+    else if (e.tipo === 'migracion') migracion(ctx, e, guion, u, dur)
+    else if (e.tipo === 'dashboard') dashboard(ctx, e, guion, u, dur)
     else if (e.tipo === 'pasos') pasos(ctx, e, u, dur)
     else if (e.tipo === 'flujo') flujo(ctx, e, u, dur)
     else if (e.tipo === 'panel') panel(ctx, e, guion, u, dur)
