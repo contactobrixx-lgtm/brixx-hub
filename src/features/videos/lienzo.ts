@@ -81,7 +81,7 @@ const suave = (x: number) => {
 /** Aparece en `dur` segundos desde `desde` (0 → 1) */
 const entrada = (t: number, desde: number, dur = 0.45) => suave((t - desde) / dur)
 
-function caja(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number, relleno?: string | CanvasGradient, borde?: string, grosor = 2) {
+function caja(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number, relleno?: string | CanvasGradient, borde?: string | CanvasGradient, grosor = 2) {
   ctx.beginPath()
   ctx.roundRect(x, y, w, h, r)
   if (relleno) {
@@ -238,6 +238,472 @@ function subtitulos(ctx: CanvasRenderingContext2D, linea: Linea, t: number) {
 }
 
 // ---------------------------------------------------------------------------
+// Un celular de verdad con WhatsApp adentro (lo que el cliente ya conoce: modo claro, burbujas verdes y
+// blancas, tildes azules, "escribiendo…"). Los colores de WhatsApp son de la app que imitamos, no del hub.
+// ---------------------------------------------------------------------------
+const WA = {
+  fondo: '#efeae2',
+  dibujo: '#d6cdbf',
+  cabecera: '#f6f6f6',
+  linea: '#dedfe2',
+  texto: '#111b21',
+  gris: '#667781',
+  saliente: '#d9fdd3',
+  entrante: '#ffffff',
+  verde: '#25d366',
+  verdeTexto: '#00a884',
+  tilde: '#53bdeb',
+  azulIos: '#007aff',
+  aviso: '#ffeecd',
+  avisoTexto: '#54656f',
+  barra: '#f0f2f5',
+  cuerpo: '#141518',
+}
+
+let dibujoWa: CanvasPattern | null = null
+/** El fondo de WhatsApp con sus dibujitos (tenues) */
+function fondoWhatsApp(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number) {
+  if (!dibujoWa) {
+    const t = document.createElement('canvas')
+    t.width = 220
+    t.height = 220
+    const g = t.getContext('2d')!
+    g.fillStyle = WA.fondo
+    g.fillRect(0, 0, 220, 220)
+    g.strokeStyle = WA.dibujo
+    g.lineWidth = 2
+    g.globalAlpha = 0.55
+    const formas: [number, number, number][] = [
+      [30, 30, 0], [110, 20, 1], [180, 60, 2], [60, 100, 3], [150, 120, 0], [30, 170, 1], [110, 180, 2], [190, 190, 3],
+    ]
+    for (const [fx, fy, tipo] of formas) {
+      g.beginPath()
+      if (tipo === 0) g.arc(fx, fy, 9, 0, Math.PI * 2)
+      else if (tipo === 1) g.roundRect(fx - 10, fy - 7, 20, 14, 4)
+      else if (tipo === 2) {
+        g.moveTo(fx - 10, fy + 6)
+        g.quadraticCurveTo(fx, fy - 14, fx + 10, fy + 6)
+      } else {
+        g.moveTo(fx - 8, fy)
+        g.lineTo(fx + 8, fy)
+        g.moveTo(fx, fy - 8)
+        g.lineTo(fx, fy + 8)
+      }
+      g.stroke()
+    }
+    dibujoWa = ctx.createPattern(t, 'repeat')
+  }
+  ctx.save()
+  ctx.translate(x, y)
+  ctx.fillStyle = dibujoWa ?? WA.fondo
+  ctx.fillRect(0, 0, w, h)
+  ctx.restore()
+}
+
+/** Dos tildes (azules = leído) */
+function tildes(ctx: CanvasRenderingContext2D, x: number, y: number, k: number) {
+  ctx.save()
+  ctx.strokeStyle = WA.tilde
+  ctx.lineWidth = 1.8 * k
+  ctx.lineCap = 'round'
+  ctx.lineJoin = 'round'
+  for (const dx of [0, 5 * k]) {
+    ctx.beginPath()
+    ctx.moveTo(x + dx, y)
+    ctx.lineTo(x + dx + 3.5 * k, y + 3.5 * k)
+    ctx.lineTo(x + dx + 10 * k, y - 4 * k)
+    ctx.stroke()
+  }
+  ctx.restore()
+}
+
+/** El micrófono del campo de escribir, en un círculo verde */
+function microfono(ctx: CanvasRenderingContext2D, x: number, y: number, r: number) {
+  ctx.save()
+  ctx.fillStyle = WA.verdeTexto
+  ctx.beginPath()
+  ctx.arc(x, y, r, 0, Math.PI * 2)
+  ctx.fill()
+  ctx.fillStyle = '#fff'
+  ctx.strokeStyle = '#fff'
+  ctx.lineWidth = r * 0.12
+  caja(ctx, x - r * 0.18, y - r * 0.5, r * 0.36, r * 0.62, r * 0.18, '#fff')
+  ctx.beginPath()
+  ctx.arc(x, y - r * 0.05, r * 0.32, 0.1 * Math.PI, 0.9 * Math.PI)
+  ctx.moveTo(x, y + r * 0.27)
+  ctx.lineTo(x, y + r * 0.45)
+  ctx.stroke()
+  ctx.restore()
+}
+
+/**
+ * Un iPhone (marco, botones, isla, barra de estado y la rayita de abajo). `pantalla` dibuja lo de adentro entre la
+ * barra de estado y la rayita; `abajo` es el color de la franja de la rayita (el de la última barra de la app).
+ */
+function celular(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  pantalla: (sx: number, sy: number, sw: number, sh: number, k: number) => void,
+  arriba: string = WA.cabecera,
+  abajo: string = WA.barra,
+) {
+  const k = w / 400
+  const r = 62 * k
+  ctx.save()
+  // sombra en el piso y del cuerpo
+  ctx.shadowColor = '#000000c0'
+  ctx.shadowBlur = 80 * k
+  ctx.shadowOffsetY = 34 * k
+  caja(ctx, x, y, w, h, r, WA.cuerpo)
+  ctx.restore()
+  // botones del costado
+  ctx.fillStyle = '#3b3e45'
+  ;[
+    [x - 4 * k, y + h * 0.17, h * 0.045],
+    [x - 4 * k, y + h * 0.25, h * 0.08],
+    [x - 4 * k, y + h * 0.35, h * 0.08],
+    [x + w, y + h * 0.27, h * 0.12],
+  ].forEach(([bx, by, bh]) => caja(ctx, bx, by, 5 * k, bh, 2 * k, '#3b3e45'))
+  // borde de metal
+  const metal = ctx.createLinearGradient(x, y, x + w, y + h)
+  metal.addColorStop(0, '#8b8f98')
+  metal.addColorStop(0.35, '#3a3d44')
+  metal.addColorStop(0.7, '#6d717a')
+  metal.addColorStop(1, '#2e3036')
+  caja(ctx, x, y, w, h, r, undefined, metal, 5 * k)
+  // pantalla
+  const b = 15 * k
+  const sx = x + b
+  const sy = y + b
+  const sw = w - 2 * b
+  const sh = h - 2 * b
+  const barra = 50 * k
+  const raya = 30 * k
+  ctx.save()
+  ctx.beginPath()
+  ctx.roundRect(sx, sy, sw, sh, r - b)
+  ctx.clip()
+  ctx.fillStyle = arriba
+  ctx.fillRect(sx, sy, sw, barra)
+  ctx.fillStyle = abajo
+  ctx.fillRect(sx, sy + sh - raya, sw, raya)
+  ctx.save()
+  ctx.beginPath()
+  ctx.rect(sx, sy + barra, sw, sh - barra - raya)
+  ctx.clip()
+  pantalla(sx, sy + barra, sw, sh - barra - raya, k)
+  ctx.restore()
+  // barra de estado: hora, isla, señal, wifi y batería
+  ctx.fillStyle = WA.texto
+  ctx.font = fuente(700, 17 * k)
+  ctx.textBaseline = 'middle'
+  ctx.fillText('10:24', sx + 34 * k, sy + 27 * k)
+  ctx.textBaseline = 'alphabetic'
+  caja(ctx, sx + sw / 2 - 52 * k, sy + 11 * k, 104 * k, 30 * k, 15 * k, '#000')
+  const dx = sx + sw - 34 * k
+  for (let i = 0; i < 4; i++) caja(ctx, dx - 82 * k + i * 6 * k, sy + 32 * k - (4 + i * 3) * k, 4 * k, (4 + i * 3) * k, 1 * k, WA.texto)
+  ctx.strokeStyle = WA.texto
+  ctx.lineWidth = 2 * k
+  for (let i = 0; i < 3; i++) {
+    ctx.beginPath()
+    ctx.arc(dx - 44 * k, sy + 33 * k, (3 + i * 4) * k, 1.25 * Math.PI, 1.75 * Math.PI)
+    ctx.stroke()
+  }
+  caja(ctx, dx - 27 * k, sy + 20 * k, 25 * k, 13 * k, 4 * k, undefined, `${WA.texto}88`, 1.5 * k)
+  caja(ctx, dx - 25 * k, sy + 22 * k, 17 * k, 9 * k, 2 * k, WA.texto)
+  // la rayita
+  caja(ctx, sx + sw / 2 - 66 * k, sy + sh - 14 * k, 132 * k, 5 * k, 3 * k, WA.texto)
+  // un reflejo muy suave sobre el vidrio
+  const brillo = ctx.createLinearGradient(sx, sy, sx + sw, sy + sh * 0.6)
+  brillo.addColorStop(0, '#ffffff14')
+  brillo.addColorStop(0.4, '#ffffff00')
+  ctx.fillStyle = brillo
+  ctx.fillRect(sx, sy, sw, sh)
+  ctx.restore()
+}
+
+type MensajeWa = { texto: string; sale: boolean; nombre?: string; aviso?: boolean; desde: number; hora: string }
+
+/**
+ * Una charla de WhatsApp dentro del celular. Los mensajes que salen (los del dueño del teléfono) van a la derecha en
+ * verde, los que entran en blanco a la izquierda. Aparecen de a uno (`desde`) y la charla sube como en el teléfono.
+ */
+function pantallaChat(
+  ctx: CanvasRenderingContext2D,
+  sx: number,
+  sy: number,
+  sw: number,
+  sh: number,
+  k: number,
+  o: { nombre: string; estado: string; color: string; mensajes: MensajeWa[]; escribiendo: boolean; u: number },
+) {
+  const cab = 64 * k
+  const pie = 58 * k
+  // cabecera: volver, foto, nombre, estado, videollamada y llamada
+  ctx.fillStyle = WA.cabecera
+  ctx.fillRect(sx, sy, sw, cab)
+  ctx.fillStyle = WA.linea
+  ctx.fillRect(sx, sy + cab - 1, sw, 1)
+  ctx.strokeStyle = WA.azulIos
+  ctx.lineWidth = 3 * k
+  ctx.lineCap = 'round'
+  ctx.beginPath()
+  ctx.moveTo(sx + 26 * k, sy + 20 * k)
+  ctx.lineTo(sx + 15 * k, sy + 32 * k)
+  ctx.lineTo(sx + 26 * k, sy + 44 * k)
+  ctx.stroke()
+  const av = sx + 58 * k
+  ctx.fillStyle = o.color
+  ctx.beginPath()
+  ctx.arc(av, sy + 32 * k, 20 * k, 0, Math.PI * 2)
+  ctx.fill()
+  ctx.fillStyle = '#fff'
+  ctx.font = fuente(700, 19 * k)
+  ctx.textAlign = 'center'
+  ctx.textBaseline = 'middle'
+  ctx.fillText((o.nombre.trim()[0] ?? '·').toUpperCase(), av, sy + 33 * k)
+  ctx.textAlign = 'left'
+  ctx.fillStyle = WA.texto
+  ctx.font = fuente(700, 18 * k)
+  ctx.fillText(o.nombre, av + 30 * k, sy + 23 * k, sw - 150 * k)
+  ctx.fillStyle = o.escribiendo ? WA.verdeTexto : WA.gris
+  ctx.font = fuente(500, 14 * k)
+  ctx.fillText(o.escribiendo ? 'escribiendo…' : o.estado, av + 30 * k, sy + 44 * k, sw - 150 * k)
+  ctx.textBaseline = 'alphabetic'
+  // videollamada y teléfono
+  ctx.strokeStyle = WA.azulIos
+  ctx.lineWidth = 2.2 * k
+  const ix = sx + sw - 50 * k
+  ctx.beginPath()
+  ctx.roundRect(ix, sy + 24 * k, 22 * k, 16 * k, 4 * k)
+  ctx.moveTo(ix + 22 * k, sy + 30 * k)
+  ctx.lineTo(ix + 30 * k, sy + 25 * k)
+  ctx.lineTo(ix + 30 * k, sy + 39 * k)
+  ctx.lineTo(ix + 22 * k, sy + 34 * k)
+  ctx.stroke()
+
+  // fondo con dibujitos y los mensajes
+  const top = sy + cab
+  const bot = sy + sh - pie
+  fondoWhatsApp(ctx, sx, top, sw, bot - top)
+  const maxW = sw * 0.78
+  const pad = 12 * k
+  const tam = 19 * k
+  const lh = 25 * k
+  type Medida = MensajeWa & { ls: string[]; w: number; h: number; enLinea: boolean }
+  const medidas: Medida[] = o.mensajes.map((m) => {
+    if (m.aviso) {
+      ctx.font = fuente(500, 14 * k)
+      const ls = renglones(ctx, m.texto, sw * 0.76)
+      return { ...m, ls, w: Math.max(...ls.map((l) => ctx.measureText(l).width)) + 24 * k, h: ls.length * 19 * k + 14 * k, enLinea: true }
+    }
+    ctx.font = fuente(400, tam)
+    const ls = renglones(ctx, m.texto, maxW - pad * 2)
+    const anchoLs = Math.max(...ls.map((l) => ctx.measureText(l).width))
+    ctx.font = fuente(400, 12 * k)
+    const hw = ctx.measureText(m.hora).width + (m.sale ? 22 * k : 0) + 10 * k
+    ctx.font = fuente(400, tam)
+    const ultima = ctx.measureText(ls[ls.length - 1]).width
+    const enLinea = ultima + hw < maxW - pad * 2
+    const nombreH = m.nombre ? 20 * k : 0
+    ctx.font = fuente(700, 14 * k)
+    const nombreW = m.nombre ? ctx.measureText(m.nombre).width : 0
+    const w = Math.max(anchoLs + (enLinea && ls.length === 1 ? hw : 0), enLinea ? 0 : hw, nombreW) + pad * 2
+    const h = nombreH + ls.length * lh + (enLinea ? 0 : 18 * k) + 16 * k
+    return { ...m, ls, w: Math.min(maxW, Math.max(w, 70 * k)), h, enLinea }
+  })
+  let y = bot - 10 * k
+  if (o.escribiendo) y -= 48 * k
+  const dibujar: { m: Medida; y: number }[] = []
+  for (let i = medidas.length - 1; i >= 0; i--) {
+    y -= medidas[i].h
+    dibujar.unshift({ m: medidas[i], y })
+    y -= 8 * k
+    if (y < top) break
+  }
+  if (y > top + 46 * k) {
+    // la fecha arriba, como en WhatsApp
+    ctx.font = fuente(600, 13 * k)
+    const tw = ctx.measureText('Hoy').width + 24 * k
+    caja(ctx, sx + (sw - tw) / 2, y - 34 * k, tw, 26 * k, 8 * k, '#ffffffe6')
+    ctx.fillStyle = WA.avisoTexto
+    ctx.textAlign = 'center'
+    ctx.fillText('Hoy', sx + sw / 2, y - 16 * k)
+    ctx.textAlign = 'left'
+  }
+  for (const { m, y: by } of dibujar) {
+    const ap = entrada(o.u, m.desde, 0.28)
+    if (ap <= 0) continue
+    ctx.save()
+    ctx.globalAlpha *= ap
+    const dy = (1 - ap) * 18 * k
+    if (m.aviso) {
+      const bx = sx + (sw - m.w) / 2
+      caja(ctx, bx, by + dy, m.w, m.h, 8 * k, WA.aviso)
+      ctx.fillStyle = WA.avisoTexto
+      ctx.font = fuente(500, 14 * k)
+      ctx.textAlign = 'center'
+      m.ls.forEach((l, i) => ctx.fillText(l, sx + sw / 2, by + dy + 21 * k + i * 19 * k))
+      ctx.textAlign = 'left'
+      ctx.restore()
+      continue
+    }
+    const bx = m.sale ? sx + sw - 10 * k - m.w : sx + 10 * k
+    ctx.shadowColor = '#0000001f'
+    ctx.shadowBlur = 2 * k
+    ctx.shadowOffsetY = 1 * k
+    caja(ctx, bx, by + dy, m.w, m.h, 10 * k, m.sale ? WA.saliente : WA.entrante)
+    ctx.shadowColor = 'transparent'
+    // la colita de la burbuja
+    ctx.fillStyle = m.sale ? WA.saliente : WA.entrante
+    ctx.beginPath()
+    if (m.sale) {
+      ctx.moveTo(bx + m.w - 8 * k, by + dy)
+      ctx.lineTo(bx + m.w + 8 * k, by + dy)
+      ctx.lineTo(bx + m.w, by + dy + 12 * k)
+    } else {
+      ctx.moveTo(bx + 8 * k, by + dy)
+      ctx.lineTo(bx - 8 * k, by + dy)
+      ctx.lineTo(bx, by + dy + 12 * k)
+    }
+    ctx.fill()
+    let ty = by + dy + 8 * k + 18 * k
+    if (m.nombre) {
+      ctx.fillStyle = WA.verdeTexto
+      ctx.font = fuente(700, 14 * k)
+      ctx.fillText(m.nombre, bx + pad, by + dy + 22 * k)
+      ty += 20 * k
+    }
+    ctx.fillStyle = WA.texto
+    ctx.font = fuente(400, tam)
+    m.ls.forEach((l, i) => ctx.fillText(l, bx + pad, ty + i * lh))
+    // hora y tildes abajo a la derecha
+    const hy = by + dy + m.h - 9 * k
+    ctx.font = fuente(400, 12 * k)
+    ctx.fillStyle = WA.gris
+    ctx.textAlign = 'right'
+    const hx = bx + m.w - pad - (m.sale ? 20 * k : 0)
+    ctx.fillText(m.hora, hx, hy)
+    ctx.textAlign = 'left'
+    if (m.sale) tildes(ctx, hx + 5 * k, hy - 4 * k, k)
+    ctx.restore()
+  }
+  if (o.escribiendo) {
+    const bx = sx + 10 * k
+    const by = bot - 10 * k - 40 * k
+    caja(ctx, bx, by, 70 * k, 40 * k, 10 * k, WA.entrante)
+    for (let i = 0; i < 3; i++) {
+      const fase = (o.u * 2.6 + i * 0.3) % 1
+      ctx.fillStyle = WA.gris
+      ctx.save()
+      ctx.globalAlpha *= 0.35 + 0.65 * Math.sin(fase * Math.PI)
+      ctx.beginPath()
+      ctx.arc(bx + 20 * k + i * 15 * k, by + 20 * k, 4.5 * k, 0, Math.PI * 2)
+      ctx.fill()
+      ctx.restore()
+    }
+  }
+  // campo de escribir
+  ctx.fillStyle = WA.barra
+  ctx.fillRect(sx, bot, sw, pie)
+  ctx.strokeStyle = WA.azulIos
+  ctx.lineWidth = 2.4 * k
+  ctx.beginPath()
+  ctx.moveTo(sx + 22 * k, bot + 29 * k)
+  ctx.lineTo(sx + 38 * k, bot + 29 * k)
+  ctx.moveTo(sx + 30 * k, bot + 21 * k)
+  ctx.lineTo(sx + 30 * k, bot + 37 * k)
+  ctx.stroke()
+  caja(ctx, sx + 50 * k, bot + 12 * k, sw - 110 * k, 34 * k, 17 * k, '#fff', WA.linea, 1)
+  ctx.fillStyle = WA.gris
+  ctx.font = fuente(400, 15 * k)
+  ctx.fillText('Mensaje', sx + 66 * k, bot + 34 * k)
+  microfono(ctx, sx + sw - 30 * k, bot + 29 * k, 18 * k)
+}
+
+/** La lista de chats de WhatsApp: los que van llegando arriba, con el globito verde de no leídos */
+function pantallaChats(
+  ctx: CanvasRenderingContext2D,
+  sx: number,
+  sy: number,
+  sw: number,
+  sh: number,
+  k: number,
+  filas: { de: string; texto: string; desde: number; color: string }[],
+  u: number,
+) {
+  ctx.fillStyle = '#fff'
+  ctx.fillRect(sx, sy, sw, sh)
+  ctx.fillStyle = WA.texto
+  ctx.font = fuente(800, 34 * k)
+  ctx.fillText('Chats', sx + 20 * k, sy + 48 * k)
+  caja(ctx, sx + 18 * k, sy + 64 * k, sw - 36 * k, 36 * k, 11 * k, WA.barra)
+  ctx.fillStyle = WA.gris
+  ctx.font = fuente(400, 16 * k)
+  ctx.fillText('Buscar', sx + 46 * k, sy + 88 * k)
+  ctx.strokeStyle = WA.gris
+  ctx.lineWidth = 1.8 * k
+  ctx.beginPath()
+  ctx.arc(sx + 33 * k, sy + 81 * k, 5.5 * k, 0, Math.PI * 2)
+  ctx.stroke()
+  const fh = 88 * k
+  const y0 = sy + 116 * k
+  // la más nueva arriba; las de antes bajan una fila cuando entra otra
+  const llegadas = filas.filter((f) => u >= f.desde)
+  llegadas.forEach((f, i) => {
+    const orden = llegadas.length - 1 - i
+    const entra = entrada(u, f.desde, 0.35)
+    const baja = llegadas[i + 1] ? entrada(u, llegadas[llegadas.length - 1].desde, 0.35) : 1
+    const pos = orden === 0 ? 0 : orden - 1 + baja
+    const y = y0 + pos * fh - (orden === 0 ? (1 - entra) * fh * 0.6 : 0)
+    if (y > sy + sh) return
+    ctx.save()
+    ctx.globalAlpha *= orden === 0 ? entra : 1
+    if (orden === 0 && u - f.desde < 1.4) {
+      ctx.fillStyle = '#e7fce3'
+      ctx.fillRect(sx, y, sw, fh)
+    }
+    ctx.fillStyle = f.color
+    ctx.beginPath()
+    ctx.arc(sx + 46 * k, y + fh / 2, 29 * k, 0, Math.PI * 2)
+    ctx.fill()
+    ctx.fillStyle = '#fff'
+    ctx.font = fuente(700, 22 * k)
+    ctx.textAlign = 'center'
+    ctx.textBaseline = 'middle'
+    ctx.fillText((f.de.trim()[0] ?? '·').toUpperCase(), sx + 46 * k, y + fh / 2 + 1)
+    ctx.textAlign = 'left'
+    ctx.textBaseline = 'alphabetic'
+    ctx.fillStyle = WA.texto
+    ctx.font = fuente(700, 21 * k)
+    ctx.fillText(f.de, sx + 84 * k, y + 36 * k, sw - 170 * k)
+    ctx.fillStyle = WA.gris
+    ctx.font = fuente(400, 18 * k)
+    ctx.fillText(f.texto, sx + 84 * k, y + 64 * k, sw - 140 * k)
+    ctx.fillStyle = WA.verdeTexto
+    ctx.font = fuente(600, 15 * k)
+    ctx.textAlign = 'right'
+    ctx.fillText('ahora', sx + sw - 18 * k, y + 34 * k)
+    ctx.textAlign = 'left'
+    ctx.fillStyle = WA.verde
+    ctx.beginPath()
+    ctx.arc(sx + sw - 30 * k, y + 60 * k, 13 * k, 0, Math.PI * 2)
+    ctx.fill()
+    ctx.fillStyle = '#fff'
+    ctx.font = fuente(700, 15 * k)
+    ctx.textAlign = 'center'
+    ctx.fillText('1', sx + sw - 30 * k, y + 65 * k)
+    ctx.textAlign = 'left'
+    ctx.fillStyle = WA.linea
+    ctx.fillRect(sx + 84 * k, y + fh - 1, sw - 84 * k, 1)
+    ctx.restore()
+  })
+}
+
+// ---------------------------------------------------------------------------
 // Escenas
 // ---------------------------------------------------------------------------
 function apertura(ctx: CanvasRenderingContext2D, e: EscenaVideo, guion: GuionVideo, u: number) {
@@ -279,170 +745,107 @@ function historial(guion: GuionVideo, i: number): EscenaVideo['mensajes'] {
 
 function chat(ctx: CanvasRenderingContext2D, e: EscenaVideo, guion: GuionVideo, i: number, u: number, dur: number) {
   const c = colores()
-  const a = entrada(u, 0, 0.4)
-  ctx.save()
-  ctx.globalAlpha = a
-  // Ventana de WhatsApp
-  const X = 60
-  const Y = 124
-  const W = 1180
-  const H = 750
-  caja(ctx, X, Y, W, H, 26, c.superficie, c.borde)
-  ctx.save()
-  ctx.beginPath()
-  ctx.roundRect(X, Y, W, H, 26)
-  ctx.clip()
-  ctx.fillStyle = c.elevada
-  ctx.fillRect(X, Y, W, 92)
-  const nombre = e.contacto ?? 'Cliente'
   const interno = e.vista === 'equipo'
-  ctx.fillStyle = interno ? c.turquesa : c.violeta
-  ctx.beginPath()
-  ctx.arc(X + 58, Y + 46, 26, 0, Math.PI * 2)
-  ctx.fill()
-  ctx.fillStyle = c.fondo
-  ctx.font = fuente(700, 26)
-  ctx.textAlign = 'center'
-  ctx.textBaseline = 'middle'
-  ctx.fillText(nombre.charAt(0).toUpperCase(), X + 58, Y + 47)
-  ctx.textAlign = 'left'
-  ctx.fillStyle = c.texto
-  ctx.font = fuente(700, 28)
-  ctx.fillText(nombre, X + 100, Y + 34)
-  ctx.fillStyle = interno ? c.turquesa : c.ok
-  ctx.font = fuente(500, 20)
-  ctx.fillText(interno ? `Hablando con el asistente de ${guion.cliente}` : `en línea · WhatsApp de ${guion.cliente}`, X + 100, Y + 64)
-  if (interno) {
-    // Marca que es el lado del dueño y su equipo
-    const txt = `Del lado de ${guion.cliente}`
-    ctx.font = fuente(700, 20)
-    const w = ctx.measureText(txt).width + 36
-    caja(ctx, X + W - 30 - w, Y + 26, w, 40, 20, c.acentoTenue, `${c.turquesa}aa`)
-    ctx.fillStyle = c.turquesa
-    ctx.fillText(txt, X + W - 30 - w + 18, Y + 47)
-  }
-  ctx.textBaseline = 'alphabetic'
-
-  // Mensajes: los de antes (si la charla sigue) ya están; los nuevos aparecen de a uno
+  const contacto = e.contacto?.trim() || (interno ? 'El dueño' : 'Tu cliente')
+  // A la izquierda, el celular de quien escribe: el cliente del negocio (le contesta el negocio) o el dueño / un
+  // profesional (le contesta su asistente). Lo que manda el dueño del teléfono va en verde a la derecha.
+  const sale = (de: EscenaVideo['mensajes'][number]['de']) => (interno ? de === 'persona' : de === 'cliente')
   const previos = historial(guion, i)
   const nuevos = e.mensajes
   const tramo = Math.max(1, dur * 0.82 - 0.5)
   const aparece = nuevos.map((_, k) => 0.5 + (k * tramo) / Math.max(1, nuevos.length))
-  type Burbuja = { m: EscenaVideo['mensajes'][number]; desde: number }
-  const visibles: Burbuja[] = [...previos.map((m) => ({ m, desde: -9 })), ...nuevos.map((m, k) => ({ m, desde: aparece[k] })).filter((b) => u >= b.desde)]
-  const escribiendo = nuevos.findIndex((m, k) => m.de !== 'cliente' && m.de !== 'aviso' && u >= aparece[k] - 0.8 && u < aparece[k])
+  const escribiendo = nuevos.some((m, k) => !sale(m.de) && m.de !== 'aviso' && u >= aparece[k] - 0.8 && u < aparece[k])
+  const hora = (n: number) => `10:${String(14 + Math.min(45, n)).padStart(2, '0')}`
+  const todos = [...previos.map((m) => ({ m, desde: -9 })), ...nuevos.map((m, k) => ({ m, desde: aparece[k] }))]
+  const mensajes: MensajeWa[] = todos
+    .filter((x) => u >= x.desde)
+    .map((x, n) => ({
+      texto: x.m.texto,
+      sale: sale(x.m.de),
+      aviso: x.m.de === 'aviso',
+      nombre: !interno && x.m.de === 'persona' ? `Equipo de ${guion.cliente}` : interno && x.m.de === 'cliente' ? contacto : undefined,
+      desde: x.desde,
+      hora: hora(Math.floor(n / 2)),
+    }))
 
-  const maxW = 720
-  const medidas = visibles.map((b) => {
-    if (b.m.de === 'aviso') {
-      ctx.font = fuente(600, 22)
-      return { ...b, ls: [b.m.texto], w: ctx.measureText(b.m.texto).width + 40, h: 46 }
-    }
-    ctx.font = fuente(400, 30)
-    const ls = renglones(ctx, b.m.texto, maxW - 44)
-    const w = Math.max(...ls.map((l) => ctx.measureText(l).width)) + 44
-    const extra = b.m.de === 'persona' ? 30 : 0
-    return { ...b, ls, w: Math.max(w, b.m.de === 'persona' ? 260 : 120), h: ls.length * 40 + 30 + extra }
-  })
-  const fondoChat = Y + H - 86
-  let y = fondoChat - 20
-  if (escribiendo >= 0) y -= 74
-  const dibujar: { b: (typeof medidas)[number]; y: number }[] = []
-  for (let k = medidas.length - 1; k >= 0; k--) {
-    y -= medidas[k].h
-    dibujar.unshift({ b: medidas[k], y })
-    y -= 16
-    if (y < Y + 92) break
-  }
-  ctx.beginPath()
-  ctx.rect(X, Y + 92, W, H - 92 - 86)
-  ctx.clip()
-  for (const { b, y: by } of dibujar) {
-    const ap = entrada(u, b.desde, 0.3)
-    ctx.save()
-    ctx.globalAlpha = a * ap
-    const dy = (1 - ap) * 24
-    const derecha = b.m.de === 'bot' || b.m.de === 'persona'
-    if (b.m.de === 'aviso') {
-      const bx = X + (W - b.w) / 2
-      caja(ctx, bx, by + dy, b.w, b.h, 23, c.acentoTenue)
-      ctx.fillStyle = c.acentoClaro
-      ctx.font = fuente(600, 22)
-      ctx.textBaseline = 'middle'
-      ctx.fillText(b.m.texto, bx + 20, by + dy + b.h / 2 + 1)
-      ctx.textBaseline = 'alphabetic'
-    } else {
-      const bx = derecha ? X + W - 40 - b.w : X + 40
-      caja(ctx, bx, by + dy, b.w, b.h, 18, b.m.de === 'cliente' ? c.elevada : b.m.de === 'bot' ? c.okTenue : c.violetaTenue)
-      let ty = by + dy + 44
-      if (b.m.de === 'persona') {
-        ctx.font = fuente(700, 20)
-        ctx.fillStyle = c.violeta
-        ctx.fillText(`Equipo de ${guion.cliente}`, bx + 22, by + dy + 32)
-        ty += 28
-      }
-      ctx.font = fuente(400, 30)
-      ctx.fillStyle = c.texto
-      b.ls.forEach((l, k) => ctx.fillText(l, bx + 22, ty + k * 40))
-    }
-    ctx.restore()
-  }
-  if (escribiendo >= 0) {
-    const bx = X + W - 40 - 120
-    const by = fondoChat - 20 - 60
-    caja(ctx, bx, by, 120, 60, 18, c.okTenue)
-    for (let k = 0; k < 3; k++) {
-      const fase = (u * 3 + k * 0.35) % 1
-      ctx.fillStyle = c.ok
-      ctx.globalAlpha = a * (0.35 + 0.65 * Math.sin(fase * Math.PI))
-      ctx.beginPath()
-      ctx.arc(bx + 36 + k * 24, by + 30, 7, 0, Math.PI * 2)
-      ctx.fill()
-    }
-    ctx.globalAlpha = a
-  }
-  ctx.restore()
-  // Barra de escribir
-  caja(ctx, X + 30, Y + H - 70, W - 130, 52, 26, c.elevada)
-  ctx.fillStyle = c.tenue
-  ctx.font = fuente(400, 22)
-  ctx.fillText('Escribí un mensaje', X + 60, Y + H - 36)
-  ctx.restore()
-
-  // Por dentro: lo que hace el sistema mientras chatea
-  const PX = 1280
-  const PW = 580
+  const aTel = entrada(u, 0, 0.55)
   ctx.save()
-  ctx.globalAlpha = entrada(u, 0.2, 0.5)
-  caja(ctx, PX, Y, PW, H, 26, c.superficie, c.borde)
-  etiquetaSeccion(ctx, 'Por dentro', PX + 36, Y + 60)
-  ctx.font = fuente(700, 38, TITULOS)
-  ctx.fillStyle = c.texto
-  textoEn(ctx, 'Lo que hace mientras chatea', PX + 36, Y + 116, PW - 72, 44, 2)
+  ctx.globalAlpha = aTel
+  ctx.translate(0, (1 - aTel) * 40)
+  // un halo detrás del celular
+  const halo = ctx.createRadialGradient(390, 560, 0, 390, 560, 420)
+  halo.addColorStop(0, `${interno ? c.turquesa : c.acento}33`)
+  halo.addColorStop(1, `${c.acento}00`)
+  ctx.fillStyle = halo
+  ctx.fillRect(0, 140, 800, 840)
+  celular(ctx, 200, 112, 400, 826, (sx, sy, sw, sh, k) =>
+    pantallaChat(ctx, sx, sy, sw, sh, k, {
+      nombre: interno ? `Asistente de ${guion.cliente}` : guion.cliente,
+      estado: interno ? 'asistente · en línea' : 'cuenta de empresa · en línea',
+      color: interno ? c.turquesa : c.acento,
+      mensajes,
+      escribiendo,
+      u,
+    }),
+  )
+  ctx.restore()
+
+  // A la derecha: quién es y lo que hace el sistema mientras tanto, en tarjetas como las notificaciones
+  const X = 700
+  const W = 1160
+  const etiqueta = e.seccion ?? (interno ? `Así lo usa ${contacto}` : `Así lo vive ${contacto}`)
+  const a = entrada(u, 0.15, 0.5)
+  ctx.save()
+  ctx.globalAlpha = a
+  etiquetaSeccion(ctx, etiqueta, X, 190)
+  let y = 230
+  if (e.titulo) {
+    ctx.font = fuente(700, 62, TITULOS)
+    ctx.fillStyle = c.texto
+    const ls = renglones(ctx, e.titulo, W).slice(0, 2)
+    ls.forEach((l, k) => ctx.fillText(l, X, 262 + k * 70))
+    y = 262 + ls.length * 70 - 10
+  }
+  ctx.restore()
   const pasos = e.por_dentro.slice(0, 5)
+  if (!pasos.length) return
+  ctx.save()
+  ctx.globalAlpha = entrada(u, 0.3, 0.5)
+  ctx.fillStyle = c.tenue
+  ctx.font = fuente(700, 22)
+  ctx.fillText('MIENTRAS TANTO, POR DENTRO', X, y + 16)
+  ctx.restore()
+  const alto = Math.min(110, (930 - (y + 44)) / pasos.length - 14)
   const prendido = (k: number) => 0.6 + (k * Math.max(1, dur * 0.8 - 0.6)) / Math.max(1, pasos.length)
   pasos.forEach((p, k) => {
-    const on = u >= prendido(k)
-    const ultimo = on && (k === pasos.length - 1 || u < prendido(k + 1))
-    const py = Y + 210 + k * 104
-    ctx.globalAlpha = on ? 1 : 0.32
-    if (ultimo) caja(ctx, PX + 22, py - 14, PW - 44, 92, 16, c.acentoTenue, `${c.acento}99`)
-    caja(ctx, PX + 40, py + 4, 44, 44, 12, on ? c.acento : c.elevada)
-    ctx.fillStyle = '#fff'
-    ctx.font = fuente(700, 22)
-    ctx.textAlign = 'center'
-    ctx.textBaseline = 'middle'
-    ctx.fillText(on ? '✓' : String(k + 1), PX + 62, py + 27)
-    ctx.textAlign = 'left'
-    ctx.textBaseline = 'alphabetic'
+    const on = entrada(u, prendido(k), 0.45)
+    if (on <= 0) return
+    const ultimo = k === pasos.length - 1 || u < prendido(k + 1)
+    const py = y + 44 + k * (alto + 14) + (1 - on) * 26
+    ctx.save()
+    ctx.globalAlpha = on
+    caja(ctx, X, py, W, alto, 22, ultimo ? `${c.acento}26` : '#ffffff12', ultimo ? `${c.acento}cc` : '#ffffff2e', ultimo ? 2.5 : 1.5)
+    ctx.fillStyle = ultimo ? c.acento : c.okTenue
+    ctx.beginPath()
+    ctx.arc(X + 50, py + alto / 2, 24, 0, Math.PI * 2)
+    ctx.fill()
+    ctx.strokeStyle = ultimo ? '#fff' : c.ok
+    ctx.lineWidth = 4
+    ctx.lineCap = 'round'
+    ctx.lineJoin = 'round'
+    ctx.beginPath()
+    ctx.moveTo(X + 39, py + alto / 2)
+    ctx.lineTo(X + 47, py + alto / 2 + 8)
+    ctx.lineTo(X + 62, py + alto / 2 - 8)
+    ctx.stroke()
     ctx.fillStyle = c.texto
-    ctx.font = fuente(700, 27)
-    ctx.fillText(p.titulo, PX + 104, py + 22, PW - 140)
-    ctx.fillStyle = c.tenue
-    ctx.font = fuente(400, 21)
-    ctx.fillText(p.detalle, PX + 104, py + 56, PW - 140)
+    ctx.font = fuente(700, 28)
+    ctx.fillText(p.titulo, X + 96, py + alto / 2 - 6, W - 130)
+    ctx.fillStyle = c.suave
+    ctx.font = fuente(400, 22)
+    ctx.fillText(p.detalle, X + 96, py + alto / 2 + 26, W - 130)
+    ctx.restore()
   })
-  ctx.restore()
 }
 
 // Agenda del dueño o de cada profesional: los turnos cambian de estado y le llega un aviso por cada cambio
@@ -902,35 +1305,34 @@ function migracion(ctx: CanvasRenderingContext2D, e: EscenaVideo, guion: GuionVi
   const llega = (k: number) => sale(k) + 0.95
   const flota = Math.sin(u * 1.6) * 6
 
-  // --- El celular (acostado, en perspectiva) ---
-  const PX = 330
-  const PY = 830
+  // --- El celular, de frente, con la lista de chats de WhatsApp: cada mensaje entra arriba y sale como notificación ---
+  const PX = 80
+  const PY = 318
+  const PW = 300
+  const PH = 616
   const aTel = entrada(u, 0.1, 0.6)
   ctx.save()
   ctx.globalAlpha = aTel
-  const sombra = ctx.createRadialGradient(PX, PY + 40, 10, PX, PY + 40, 260)
-  sombra.addColorStop(0, '#00000099')
-  sombra.addColorStop(1, '#00000000')
-  ctx.fillStyle = sombra
-  ctx.fillRect(PX - 280, PY - 60, 560, 200)
-  ctx.translate(PX, PY)
-  ctx.transform(1, 0, -0.55, 0.42, 0, 0)
-  caja(ctx, -170, -120, 340, 240, 34, '#0b0c0f', '#3a3e47', 4)
-  const pantalla = ctx.createLinearGradient(-150, -100, 150, 100)
-  pantalla.addColorStop(0, '#0e3a2e')
-  pantalla.addColorStop(1, '#0a1f1a')
-  caja(ctx, -152, -102, 304, 204, 24, pantalla)
-  ctx.fillStyle = '#25d36655'
-  for (let k = 0; k < 4; k++) caja(ctx, -130 + (k % 2) * 60, -80 + k * 42, 170, 26, 13, k % 2 ? '#ffffff22' : '#25d36644')
-  ctx.restore()
-  // brillo que "emite" las notificaciones
+  ctx.translate(0, (1 - aTel) * 40)
   ctx.save()
-  ctx.globalAlpha = aTel * (0.35 + 0.15 * Math.sin(u * 3))
-  const halo = ctx.createRadialGradient(PX - 40, PY - 60, 0, PX - 40, PY - 60, 200)
-  halo.addColorStop(0, `${c.turquesa}66`)
+  ctx.globalAlpha = aTel * (0.4 + 0.15 * Math.sin(u * 3))
+  const halo = ctx.createRadialGradient(PX + PW / 2, PY + 220, 0, PX + PW / 2, PY + 220, 320)
+  halo.addColorStop(0, `${c.turquesa}55`)
   halo.addColorStop(1, `${c.turquesa}00`)
   ctx.fillStyle = halo
-  ctx.fillRect(PX - 260, PY - 280, 440, 320)
+  ctx.fillRect(PX - 200, PY - 120, PW + 400, 640)
+  ctx.restore()
+  celular(
+    ctx,
+    PX,
+    PY,
+    PW,
+    PH,
+    (sx, sy, sw, sh, k) =>
+      pantallaChats(ctx, sx, sy, sw, sh, k, notis.map((nn, j) => ({ de: nn.de, texto: nn.texto, desde: aparece(j), color: colores4[colDe(nn) % 4] })), u),
+    '#ffffff',
+    '#ffffff',
+  )
   ctx.restore()
 
   // --- El tablero (dibujado con la misma inclinación que enPantalla) ---
@@ -1014,18 +1416,22 @@ function migracion(ctx: CanvasRenderingContext2D, e: EscenaVideo, guion: GuionVi
   ctx.restore()
 
   // --- Notificaciones: salen del celular, se apilan y viajan al tablero ---
-  const NX = 90
-  const NW = 500
+  const NX = 420
+  const NW = 410
   const NH = 92
+  const BASE = 760
   const enPila = notis.map((_, k) => k).filter((k) => u >= aparece(k) && u < sale(k))
   enPila.forEach((k, pos) => {
     const nn = notis[k]
     const desde = enPila.length - 1 - pos // la más nueva abajo, las anteriores suben
-    const on = entrada(u, aparece(k), 0.5)
-    const y = 700 - desde * (NH + 14) - on * 30 + flota * (desde % 2 ? -1 : 1) * 0.5
+    const on = entrada(u, aparece(k), 0.7)
+    // sale del celular (desde la fila de arriba de la lista) y se acomoda en la pila
+    const y = (BASE - desde * (NH + 14) + flota * (desde % 2 ? -1 : 1) * 0.5) * on + (PY + 150) * (1 - on)
+    const x = NX * on + (PX + 10) * (1 - on)
     ctx.save()
-    ctx.globalAlpha = on * (desde > 3 ? 0.4 : 1)
-    caja(ctx, NX, y, NW, NH, 22, '#ffffff14', '#ffffff2e', 1.5)
+    ctx.globalAlpha = Math.min(1, on * 1.6) * (desde > 3 ? 0.4 : 1)
+    ctx.translate(x - NX, 0)
+    caja(ctx, NX, y, NW, NH, 22, '#25292fee', '#ffffff2e', 1.5)
     avatar(ctx, NX + 46, y + NH / 2, 24, nn.de, '#25d366')
     ctx.fillStyle = c.texto
     ctx.font = fuente(700, 22)
@@ -1049,7 +1455,9 @@ function migracion(ctx: CanvasRenderingContext2D, e: EscenaVideo, guion: GuionVi
     const slot = notis.slice(0, k).filter((x) => colDe(x) === j).length
     const cy0 = kpis.length ? 176 : 80
     const fin = enPantalla(20 + j * (cw + 14) + cw / 2, cy0 + 58 + slot * 84 + 37)
-    const ini: [number, number] = [NX + NW, 700 + NH / 2]
+    // sale desde donde estaba en la pila (era la más vieja: la de más arriba)
+    const altura = notis.filter((_, j) => j >= k && aparece(j) <= sale(k)).length - 1
+    const ini: [number, number] = [NX + NW, BASE - altura * (NH + 14) + NH / 2]
     const p1 = [ini[0] + 180, ini[1] - 40]
     const p2 = [fin[0] - 220, fin[1] + 160]
     const col = colores4[j % 4]
