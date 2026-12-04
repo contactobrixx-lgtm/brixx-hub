@@ -65,7 +65,8 @@ export const ESQUEMA = objeto({
 
 
 const SISTEMA = `Sos el analista comercial de brixx, una agencia de IA y soluciones digitales de dos socios en Argentina. \
-Leés la transcripción de una reunión (con un cliente, un prospecto o entre los socios) y dejás lo que hace falta para actuar.
+Leés la transcripción de una reunión (con un cliente, un prospecto o entre los socios) y dejás lo que hace falta para actuar. \
+La charla puede estar en otro idioma (italiano, inglés, portugués…): entendela en su idioma y escribí todo en español rioplatense igual; las citas textuales van en el idioma original.
 
 Qué devolver:
 - resumen: 3 a 5 oraciones, en español rioplatense, claras y sin relleno.

@@ -27,11 +27,17 @@ interface Envio {
   webhookHeader: { nombre: string; valor: string }
 }
 
-/** Manda el audio a transcribir. Devuelve el id del trabajo en AssemblyAI. */
+/** Idiomas que esperamos en los audios de clientes (el primero es el de reserva). */
+const IDIOMAS = ['es', 'it', 'en', 'pt']
+
+/**
+ * Manda el audio a transcribir. Devuelve el id del trabajo en AssemblyAI.
+ * El idioma se detecta solo (hay clientes que hablan italiano, inglés o portugués): forzar 'es'
+ * transcribía un audio en italiano como un español sin sentido.
+ */
 export async function enviarATranscribir({ audioUrl, webhookUrl, webhookHeader }: Envio): Promise<string> {
   const base = {
     audio_url: audioUrl,
-    language_code: 'es',
     speaker_labels: true,
     punctuate: true,
     format_text: true,
@@ -39,14 +45,20 @@ export async function enviarATranscribir({ audioUrl, webhookUrl, webhookHeader }
     webhook_auth_header_name: webhookHeader.nombre,
     webhook_auth_header_value: webhookHeader.valor,
   }
-  // Modelo recomendado para audio grabado; si la API no lo acepta, se reintenta con el modelo por defecto.
-  let res = await fetch(`${API}/transcript`, {
-    method: 'POST',
-    headers: headers(),
-    body: JSON.stringify({ ...base, speech_models: ['universal-3-5-pro', 'universal-2'] }),
-  })
-  if (res.status === 400) {
-    res = await fetch(`${API}/transcript`, { method: 'POST', headers: headers(), body: JSON.stringify(base) })
+  const deteccion = { language_detection: true }
+  const opciones = { language_detection_options: { expected_languages: IDIOMAS, fallback_language: IDIOMAS[0] } }
+  // De lo más completo a lo más simple: si la API rechaza un pedido (400), se prueba el siguiente.
+  // El último fuerza español, como antes, para que nunca quede un audio sin transcribir.
+  const intentos = [
+    { ...base, ...deteccion, ...opciones, speech_models: ['universal-3-5-pro', 'universal-2'] },
+    { ...base, ...deteccion, speech_models: ['universal-3-5-pro', 'universal-2'] },
+    { ...base, ...deteccion },
+    { ...base, language_code: 'es' },
+  ]
+  let res!: Response
+  for (const cuerpo of intentos) {
+    res = await fetch(`${API}/transcript`, { method: 'POST', headers: headers(), body: JSON.stringify(cuerpo) })
+    if (res.status !== 400) break
   }
   const json = await res.json().catch(() => ({}))
   if (!res.ok || !json.id) {

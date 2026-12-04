@@ -86,6 +86,16 @@ export function GrabacionPage() {
       if (r?.falta === 'anthropic') throw new Error('Todavía no está cargada la clave de Anthropic (Claude).')
     })
 
+  // Rehace la transcripción desde el audio (por ejemplo, si salió mal por el idioma) y vuelve a analizar.
+  const retranscribir = () => {
+    if (!window.confirm('Se vuelve a transcribir el audio y se rehace el análisis. La transcripción y el análisis de ahora se reemplazan. ¿Seguimos?')) return
+    ejecutar(async () => {
+      const r = await accion('procesar')
+      if (r?.falta === 'assemblyai') throw new Error('Todavía no está cargada la clave de AssemblyAI.')
+      return 'Volví a mandar el audio a transcribir. En unos minutos se actualiza la transcripción y el análisis.'
+    })
+  }
+
   const irA = (segundo: number) => {
     const segs = g.segmentos ?? []
     const ms = segundo * 1000
@@ -260,6 +270,19 @@ export function GrabacionPage() {
       {audioUrl && (
         <div className="sticky top-0 z-10 -mx-4 mb-5 bg-fondo/95 px-4 py-2 backdrop-blur md:-mx-10 md:px-10">
           <audio ref={audio} src={audioUrl} controls preload="metadata" className="w-full" />
+        </div>
+      )}
+      {g.audio_path && g.origen !== 'texto' && tieneTexto && (g.estado === 'lista' || g.estado === 'error') && (
+        <div className="mb-5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] text-tenue">
+          <span>¿La transcripción salió mal (otro idioma, ruido)?</span>
+          <button
+            type="button"
+            onClick={retranscribir}
+            disabled={ocupado}
+            className="inline-flex cursor-pointer items-center gap-1.5 font-semibold text-acento-texto hover:underline disabled:opacity-50"
+          >
+            <RotateCw className="size-3.5" /> Volver a transcribir
+          </button>
         </div>
       )}
       {!g.audio_path && g.segmentos && g.origen !== 'texto' && (
