@@ -194,6 +194,7 @@ export function VideosCliente({
                       {v.pedido_por === "automático" && " · automático"}
                       {v.estado === "listo" && !v.con_voz && " · sin voz"}
                       {v.archivo_path && " · guardado"}
+                      {v.base_id && " · versión corregida"}
                     </span>
                   </span>
                   <Badge tono={e.tono}>{e.label}</Badge>

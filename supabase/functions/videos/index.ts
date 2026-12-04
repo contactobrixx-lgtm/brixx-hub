@@ -6,6 +6,8 @@
 //   { accion: "config" }                                        → { anthropic, elevenlabs }
 //   { accion: "crear", grabacion_id?, prospecto_id?, enfoque? }  → crea el video y lo arma en segundo plano → { id }
 //   { accion: "reintentar", id }                                 → si falló: rehace lo que faltó (guion y/o voz)
+//   { accion: "corregir", id, texto, links?, imagenes? }        → versión nueva del video con las correcciones (y las
+//                                           imágenes de referencia, que Claude mira) → { id } del video nuevo
 //   { accion: "video_propuesta", token }  (SIN sesión: la propuesta pública /p/<token>)
 //                                           → { url } link temporal al MP4 guardado que va en esa propuesta, o { url: null }
 //   { accion: "automatico", grabacion_id }  (solo con firma interna, la llama "grabaciones" al terminar un análisis)
@@ -17,7 +19,7 @@
 // VIDEO_VOZ_ID (opcional: otra voz de ElevenLabs; por defecto "Fran").
 import { createClient } from 'npm:@supabase/supabase-js@2'
 import { armarMaterial } from '../grabaciones/sintesis.ts'
-import { armarGuion, type Enfoque, type Guion } from './guion.ts'
+import { armarGuion, corregirGuion, type Enfoque, type Guion, type ImagenReferencia } from './guion.ts'
 import { estimar, vozConfigurada, vozDeEscenas } from './voz.ts'
 import { cabecerasInternas, firmaInterna } from './auto.ts'
 
@@ -105,7 +107,9 @@ async function armar(id: string, cabeceras: Record<string, string> | null = null
     let guion = v.guion as Guion | null
     if (!guion) {
       await guardar(id, { estado: 'guion', error: null })
-      const r = await armarGuion(await material(v.prospecto_id, v.grabacion_id), enfoque)
+      const r = v.base_id && v.correcciones
+        ? await corregir(v.base_id, v.correcciones, await material(v.prospecto_id, v.grabacion_id), enfoque)
+        : await armarGuion(await material(v.prospecto_id, v.grabacion_id), enfoque)
       guion = r.guion
       await guardar(id, { guion, titulo: Array.from(guion.titulo).slice(0, 140).join(''), estado: 'voz' })
       if (cabeceras && vozConfigurada()) {
@@ -140,6 +144,22 @@ async function armar(id: string, cabeceras: Record<string, string> | null = null
   }
 }
 
+/** Una versión corregida: el guion del video original + lo que pidió el socio + sus imágenes de referencia (en Storage) */
+async function corregir(baseId: string, c: { texto?: string; links?: string[]; imagenes?: string[] }, mat: string, enfoque: Enfoque) {
+  const { data: base } = await admin.from('videos').select('guion').eq('id', baseId).maybeSingle()
+  if (!base?.guion) throw new Error('El video original ya no tiene guion.')
+  const imagenes: ImagenReferencia[] = []
+  for (const path of c.imagenes ?? []) {
+    const { data } = await admin.storage.from('videos').download(path)
+    if (!data) continue
+    const bytes = new Uint8Array(await data.arrayBuffer())
+    let bin = ''
+    for (let k = 0; k < bytes.length; k += 0x8000) bin += String.fromCharCode(...bytes.subarray(k, k + 0x8000))
+    imagenes.push({ media_type: path.endsWith('.png') ? 'image/png' : 'image/jpeg', data: btoa(bin) })
+  }
+  return corregirGuion(mat, enfoque, base.guion as Guion, { texto: c.texto ?? '', links: c.links ?? [] }, imagenes)
+}
+
 /** Para quién es (y qué cliente) a partir de la grabación */
 async function deLaGrabacion(grabacionId: string): Promise<{ prospectoId: string | null; analizada: boolean } | null> {
   const { data: g } = await admin.from('grabaciones').select('prospecto_id, reunion_id, analisis').eq('id', grabacionId).maybeSingle()
@@ -165,7 +185,17 @@ async function nuevo(prospectoId: string | null, grabacionId: string | null, enf
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS })
   if (req.method !== 'POST') return json({ error: 'Método no permitido' }, 405)
-  let body: { accion?: string; id?: string; grabacion_id?: string; prospecto_id?: string; enfoque?: string; token?: string }
+  let body: {
+    accion?: string
+    id?: string
+    grabacion_id?: string
+    prospecto_id?: string
+    enfoque?: string
+    token?: string
+    texto?: string
+    links?: string[]
+    imagenes?: { media_type?: string; data?: string }[]
+  }
   try {
     body = await req.json()
   } catch {
@@ -205,6 +235,46 @@ Deno.serve(async (req) => {
         const id = await nuevo(prospectoId, grabacionId, enfoque, email)
         enSegundoPlano(armar(id, cabeceras))
         return json({ id })
+      }
+      case 'corregir': {
+        if (!claudeConfigurado()) return json({ error: 'Falta cargar la clave de Anthropic (Claude).', falta: 'anthropic' }, 503)
+        if (!body.id) return json({ error: 'Falta el video.' }, 400)
+        const texto = Array.from(String(body.texto ?? '').trim()).slice(0, 4000).join('')
+        const links = (Array.isArray(body.links) ? body.links : []).map((l) => String(l).trim()).filter((l) => /^https?:\/\//.test(l)).slice(0, 10)
+        const imgs = (Array.isArray(body.imagenes) ? body.imagenes : [])
+          .filter((im) => typeof im?.data === 'string' && im.data.length < 3_000_000 && /^image\/(jpeg|png|webp)$/.test(String(im.media_type)))
+          .slice(0, 8)
+        if (!texto && !imgs.length && !links.length) return json({ error: 'Escribí qué cambiar o sumá una referencia.' }, 400)
+        const { data: base } = await admin.from('videos').select('id, prospecto_id, grabacion_id, enfoque, titulo, guion').eq('id', body.id).maybeSingle()
+        if (!base) return json({ error: 'No encontré ese video.' }, 404)
+        if (!base.guion) return json({ error: 'Ese video todavía no tiene guion: esperá a que termine o reintentalo.' }, 400)
+        const { data: fila, error } = await admin
+          .from('videos')
+          .insert({
+            prospecto_id: base.prospecto_id,
+            grabacion_id: base.grabacion_id,
+            enfoque: base.enfoque,
+            titulo: base.titulo,
+            estado: 'guion',
+            pedido_por: email,
+            base_id: base.id,
+            correcciones: { texto, links, imagenes: [], fecha: new Date().toISOString(), por: email },
+          })
+          .select('id')
+          .single()
+        if (error) throw new Error(error.message)
+        // Las referencias quedan guardadas (para rehacerlo si falla y para verlas después)
+        const paths: string[] = []
+        for (const [k, im] of imgs.entries()) {
+          const ext = im.media_type === 'image/png' ? 'png' : im.media_type === 'image/webp' ? 'webp' : 'jpg'
+          const path = `${fila.id}/ref-${k + 1}.${ext}`
+          const bytes = Uint8Array.from(atob(String(im.data)), (ch) => ch.charCodeAt(0))
+          const { error: e } = await admin.storage.from('videos').upload(path, new Blob([bytes], { type: String(im.media_type) }), { contentType: String(im.media_type), upsert: true })
+          if (!e) paths.push(path)
+        }
+        if (paths.length) await guardar(fila.id, { correcciones: { texto, links, imagenes: paths, fecha: new Date().toISOString(), por: email } })
+        enSegundoPlano(armar(fila.id, cabeceras))
+        return json({ id: fila.id })
       }
       case 'reintentar': {
         if (!body.id) return json({ error: 'Falta el video.' }, 400)
