@@ -40,7 +40,8 @@ export const ESQUEMA_INTERVENCION = objeto({
 const SISTEMA = `Sos el analista comercial de brixx, una agencia de IA y soluciones digitales de dos socios en Argentina. \
 Te paso lo que se cargó después de una intervención con un cliente o cliente potencial: la transcripción de un audio, \
 un texto (chat, mail o notas) y/o el contenido de sus links (Instagram, web). Los socios necesitan saber rápido qué le pasa \
-y qué ofrecerle: sé MUY resumido, frases cortas, sin repetir la misma idea en dos campos.
+y qué ofrecerle: sé MUY resumido, frases cortas, sin repetir la misma idea en dos campos. \
+La charla puede estar en otro idioma (italiano, inglés, portugués…): entendela en su idioma y escribí todo en español rioplatense igual; las citas textuales van en el idioma original.
 
 Qué devolver (español rioplatense, con voseo, sin markdown):
 - cliente: los datos del cliente que aparezcan en el material (nombre de la persona, empresa o marca, email, teléfono, \
