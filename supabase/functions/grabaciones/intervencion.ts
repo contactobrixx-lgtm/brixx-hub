@@ -7,6 +7,7 @@ import Anthropic from 'npm:@anthropic-ai/sdk@1.8.0'
 import type { SupabaseClient } from 'npm:@supabase/supabase-js@2'
 import { MODELO, type ServicioCatalogo } from './analisis.ts'
 import type { Segmento } from './transcripcion.ts'
+import { sintesisComoTexto } from './sintesis.ts'
 
 const texto = { type: 'string' }
 const textoONull = { anyOf: [{ type: 'string' }, { type: 'null' }] }
@@ -41,7 +42,10 @@ const SISTEMA = `Sos el analista comercial de brixx, una agencia de IA y solucio
 Te paso lo que se cargó después de una intervención con un cliente o cliente potencial: la transcripción de un audio, \
 un texto (chat, mail o notas) y/o el contenido de sus links (Instagram, web). Los socios necesitan saber rápido qué le pasa \
 y qué ofrecerle: sé MUY resumido, frases cortas, sin repetir la misma idea en dos campos. \
-La charla puede estar en otro idioma (italiano, inglés, portugués…): entendela en su idioma y escribí todo en español rioplatense igual; las citas textuales van en el idioma original.
+La charla puede estar en otro idioma (italiano, inglés, portugués…): entendela en su idioma y escribí todo en español rioplatense igual; las citas textuales van en el idioma original. \
+Si te paso <lo_que_ya_sabiamos_del_cliente>, es la carpeta armada con las intervenciones anteriores: usala de contexto. \
+Analizá lo que trae ESTA intervención, pero sin contradecir lo anterior sin motivo: si suma, precisa o cambia algo, decilo así; \
+en soluciones mantené las que ya le proponíamos y siguen vigentes, y sumá las nuevas.
 
 Qué devolver (español rioplatense, con voseo, sin markdown):
 - cliente: los datos del cliente que aparezcan en el material (nombre de la persona, empresa o marca, email, teléfono, \
@@ -279,7 +283,7 @@ export interface ContextoIntervencion {
   texto: string | null
   urls: string[]
   servicios: ServicioCatalogo[]
-  prospecto: { nombre: string; empresa: string | null; rubro: string | null; etapa: string; notas: string | null } | null
+  prospecto: { nombre: string; empresa: string | null; rubro: string | null; etapa: string; notas: string | null; sintesis?: unknown } | null
 }
 
 /** Arma el material para Claude (exportada para tests). */
@@ -292,7 +296,8 @@ export async function armarMaterial(ctx: ContextoIntervencion, fetcher: typeof f
   const catalogo = ctx.servicios
     .map((s) => `- id: ${s.id} | ${s.nombre}${s.descripcion ? ` — ${s.descripcion}` : ''}`)
     .join('\n')
-  return `<intervencion>
+  const previo = sintesisComoTexto(p?.sintesis)
+  return `${previo ? `<lo_que_ya_sabiamos_del_cliente>\n${previo}\n</lo_que_ya_sabiamos_del_cliente>\n\n` : ''}<intervencion>
 Fecha: ${ctx.fecha}
 Título: ${ctx.titulo}
 Cliente ya identificado: ${p ? `${p.empresa ? `${p.empresa} (contacto: ${p.nombre})` : p.nombre}. Rubro: ${p.rubro ?? 'sin dato'}. Etapa: ${p.etapa}.${p.notas ? ` Notas: ${p.notas}` : ''}` : 'no (deducilo del material)'}

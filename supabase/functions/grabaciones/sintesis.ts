@@ -39,8 +39,38 @@ enfocate en lo que sigue (mantenimiento, ampliaciones). No inventes precios.
 ("Mandarle…", "Llamarlo para…"). "fecha" AAAA-MM-DD si hay un plazo claro (resolvé "el viernes" respecto de hoy), si no null.
 - falta_saber: hasta 3 preguntas cortas que destraban la venta o el proyecto. Lista vacía si no falta nada.
 
-Reglas: basate solo en el material. Si algo se contradice, quedate con lo más reciente. Si hay muy poca información, \
-decilo en situacion y poné en hacer_ahora cómo conseguirla.`
+Cómo fusionar (la carpeta se rearma con cada intervención nueva; lo nuevo se SUMA, no tapa lo anterior):
+- <carpeta_actual> es lo que ya sabíamos del cliente. Mantené de ahí y de las intervenciones viejas todo lo que siga vigente \
+(objetivos, soluciones, dudas), aunque la intervención nueva no lo mencione.
+- La información nueva completa, precisa o reemplaza: si algo se contradice, gana lo más reciente.
+- Sacá solo lo que ya no aplica: lo que se resolvió, se hizo, se descartó o se contestó (por ejemplo, una pregunta de \
+falta_saber que la intervención nueva responde).
+- Juntá lo repetido en un solo ítem, con lo mejor de cada versión.
+
+Reglas: basate solo en el material. Si hay muy poca información, decilo en situacion y poné en hacer_ahora cómo conseguirla.`
+
+type SintesisGuardada = {
+  situacion?: string
+  objetivos?: string[]
+  soluciones?: { solucion: string; servicio?: string }[]
+  hacer_ahora?: { accion: string; fecha?: string | null }[]
+  falta_saber?: string[]
+}
+
+/** La carpeta ya armada, en texto, para que lo nuevo se fusione con lo que ya sabíamos. */
+export function sintesisComoTexto(s: unknown): string {
+  const x = (s ?? null) as SintesisGuardada | null
+  if (!x || typeof x !== 'object') return ''
+  return [
+    x.situacion ? `Situación: ${x.situacion}` : '',
+    x.objetivos?.length ? `Objetivos: ${x.objetivos.join('; ')}` : '',
+    x.soluciones?.length ? `Soluciones propuestas: ${x.soluciones.map((y) => `${y.solucion}${y.servicio ? ` (${y.servicio})` : ''}`).join('; ')}` : '',
+    x.hacer_ahora?.length ? `Hacé ahora: ${x.hacer_ahora.map((y) => y.accion + (y.fecha ? ` (${y.fecha})` : '')).join('; ')}` : '',
+    x.falta_saber?.length ? `Faltaba saber: ${x.falta_saber.join('; ')}` : '',
+  ]
+    .filter(Boolean)
+    .join('\n')
+}
 
 export interface ResultadoSintesis {
   sintesis: unknown
@@ -126,6 +156,10 @@ Instagram: ${p.instagram ?? 'sin dato'} · Web: ${p.web ?? 'sin dato'}
 Próxima acción cargada: ${p.proxima_accion ? `${p.proxima_accion}${p.fecha_proxima_accion ? ` (${p.fecha_proxima_accion})` : ''}` : 'ninguna'}
 Notas: ${p.notas ?? 'sin notas'}
 </cliente>
+
+<carpeta_actual${p.sintesis_at ? ` armada="${fechaAR(p.sintesis_at as string)}"` : ''}>
+${sintesisComoTexto(p.sintesis) || '(todavía no hay carpeta armada)'}
+</carpeta_actual>
 
 <reuniones_agendadas>
 ${(reuniones ?? []).map((r) => `- ${fechaAR(r.inicio as string)}: ${r.titulo}${r.notas ? ` — ${r.notas}` : ''}`).join('\n') || '(ninguna)'}
