@@ -1,5 +1,5 @@
 -- =====================================================================
--- Brixx Hub — 0035: correcciones de los videos
+-- Brixx Hub — 0036: correcciones de los videos
 -- Debajo de cada video, "Correcciones": el socio escribe qué cambiar, pega
 -- links y sube fotos o videos de referencia (de los videos el hub saca
 -- cuadros). La función "videos" arma una VERSIÓN NUEVA (el original queda):

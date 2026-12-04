@@ -563,7 +563,7 @@ export interface AudioEscenaVideo {
   palabras: { w: string; s: number; e: number }[]
 }
 
-/** Lo que se pidió corregir de un video: arma una versión nueva (videos.base_id = el original). 0035 */
+/** Lo que se pidió corregir de un video: arma una versión nueva (videos.base_id = el original). 0036 */
 export interface CorreccionVideo {
   texto: string
   links: string[]
@@ -590,7 +590,7 @@ export interface Video {
   audios: AudioEscenaVideo[]
   con_voz: boolean
   pedido_por: string | null
-  /** Si es una versión corregida: el video del que sale y lo que se pidió cambiar (0035) */
+  /** Si es una versión corregida: el video del que sale y lo que se pidió cambiar (0036) */
   base_id?: string | null
   correcciones?: CorreccionVideo | null
   /** El video ya grabado (MP4 o WebM) en Storage: queda en la carpeta del cliente (0031) */
