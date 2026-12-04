@@ -546,6 +546,8 @@ export interface EscenaVideo {
   tablero?: { nombre: string; columnas: string[]; kpis: { label: string; valor: string }[] } | null
   /** dashboard: el gráfico de barras (por día o por médico) */
   serie?: { label: string; valor: number }[]
+  /** dashboard: las personas del negocio (médicos, vendedores) y los casos de hoy de cada una (pacientes, clientes) */
+  equipo?: { nombre: string; rol: string; resumen: string; casos: { quien: string; que: string; estado: EstadoCasoVideo }[] }[]
 }
 
 export interface GuionVideo {
@@ -564,6 +566,9 @@ export interface AudioEscenaVideo {
 }
 
 /** Lo que se pidió corregir de un video: arma una versión nueva (videos.base_id = el original). 0036 */
+/** Estado de un caso en el panel del video: resuelto, esperando o que necesita al dueño */
+export type EstadoCasoVideo = 'listo' | 'pendiente' | 'urgente'
+
 export interface CorreccionVideo {
   texto: string
   links: string[]
