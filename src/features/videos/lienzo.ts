@@ -1510,10 +1510,10 @@ function migracion(ctx: CanvasRenderingContext2D, e: EscenaVideo, guion: GuionVi
 function dashboard(ctx: CanvasRenderingContext2D, e: EscenaVideo, guion: GuionVideo, u: number, dur: number) {
   const c = colores()
   encabezado(ctx, e.seccion ?? `Lo que ve ${guion.cliente}`, e.titulo, u)
-  const kpis = (e.tablero?.kpis ?? []).slice(0, 4)
+  const kpis = (e.tablero?.kpis ?? []).slice(0, e.equipo?.length ? 3 : 4)
   const serie = (e.serie ?? []).slice(0, 8)
   const filas = e.items.slice(0, 5)
-  const nav = ['Inicio', ...(e.tablero?.columnas ?? []).slice(0, 3), 'Reportes']
+  const nav = ['Inicio', ...(e.tablero?.columnas ?? []).slice(0, 3), ...(e.equipo?.length ? [] : ['Reportes'])]
   const colores4 = [c.acento, c.turquesa, c.violeta, c.naranja]
   // la ventana entra con un leve zoom y queda respirando
   const a = entrada(u, 0.25, 0.7)
@@ -1567,65 +1567,133 @@ function dashboard(ctx: CanvasRenderingContext2D, e: EscenaVideo, guion: GuionVi
     ctx.fillText(contar(k.valor, lim((u - 0.6 - j * 0.25) / 1.6)), x + 24, y + 104, kw - 40)
     ctx.restore()
   })
-  // gráfico de barras
-  const GY = Y + 186
-  const GH = H - 214
-  const GW = serie.length ? MW * 0.46 : 0
-  if (serie.length) {
-    caja(ctx, MX, GY, GW, GH, 18, c.elevada)
+  const equipo = (e.equipo ?? []).slice(0, 3)
+  let alerta: [number, number] | null = null
+  if (equipo.length) {
+    // Las personas del negocio y sus pacientes o clientes de hoy: lo que le importa al dueño, sin gráficos
+    const GY = Y + 186
+    const GH = H - 214
+    const pw = (MW - (equipo.length - 1) * 18) / equipo.length
+    const total = equipo.reduce((n, p) => n + Math.min(4, p.casos.length), 0)
+    const tPaso = Math.max(0.3, (dur * 0.5 - 1.3) / Math.max(1, total))
+    const ESTADO = {
+      listo: { txt: 'Listo', fg: c.ok, bg: c.okTenue },
+      pendiente: { txt: 'En curso', fg: c.aviso, bg: c.avisoTenue },
+      urgente: { txt: 'Te necesita', fg: c.naranja, bg: `${c.naranja}2e` },
+    }
+    let idx = 0
+    equipo.forEach((p, j) => {
+      const x = MX + j * (pw + 18)
+      const onP = entrada(u, 0.9 + j * 0.2, 0.45)
+      ctx.save()
+      ctx.globalAlpha = a * onP
+      const gy = GY + (1 - onP) * 14
+      caja(ctx, x, gy, pw, GH, 18, c.elevada)
+      avatar(ctx, x + 50, gy + 52, 30, p.nombre.replace(/^(dra?|lic|sr|sra)\.?\s+/i, ''), colores4[j % 4])
+      ctx.fillStyle = c.texto
+      ctx.font = fuente(700, 25)
+      ctx.fillText(p.nombre, x + 94, gy + 46, pw - 112)
+      ctx.fillStyle = c.tenue
+      ctx.font = fuente(500, 18)
+      ctx.fillText([p.rol, p.resumen].filter(Boolean).join(' · '), x + 94, gy + 74, pw - 112)
+      ctx.fillStyle = c.borde
+      ctx.fillRect(x + 18, gy + 100, pw - 36, 1)
+      p.casos.slice(0, 4).forEach((cs, k) => {
+        const on = entrada(u, 1.3 + idx++ * tPaso, 0.35)
+        if (on <= 0) return
+        const ry = gy + 114 + k * 66 + (1 - on) * 10
+        const est = ESTADO[cs.estado] ?? ESTADO.pendiente
+        const urg = cs.estado === 'urgente'
+        ctx.save()
+        ctx.globalAlpha = a * onP * on
+        caja(ctx, x + 14, ry, pw - 28, 58, 12, urg ? `${c.naranja}1c` : c.superficie, urg ? c.naranja : undefined, 2)
+        avatar(ctx, x + 44, ry + 29, 17, cs.quien, c.tenue)
+        ctx.font = fuente(700, 16)
+        const pillW = ctx.measureText(est.txt).width + 28
+        ctx.fillStyle = c.texto
+        ctx.font = fuente(700, 19)
+        ctx.fillText(cs.quien, x + 72, ry + 25, pw - 72 - pillW - 34)
+        ctx.fillStyle = c.tenue
+        ctx.font = fuente(400, 16)
+        ctx.fillText(cs.que, x + 72, ry + 47, pw - 72 - pillW - 34)
+        const px = x + pw - 26 - pillW
+        caja(ctx, px, ry + 15, pillW, 28, 14, est.bg)
+        if (urg) {
+          ctx.fillStyle = est.fg
+          ctx.globalAlpha = a * onP * on * (0.5 + 0.5 * Math.sin(u * 5))
+          caja(ctx, px - 2, ry + 13, pillW + 4, 32, 16, undefined, est.fg, 2)
+          ctx.globalAlpha = a * onP * on
+          alerta = [px + pillW - 8, ry + 40]
+        }
+        ctx.fillStyle = est.fg
+        ctx.font = fuente(700, 16)
+        ctx.textAlign = 'center'
+        ctx.fillText(est.txt, px + pillW / 2, ry + 34)
+        ctx.textAlign = 'left'
+        ctx.restore()
+      })
+      ctx.restore()
+    })
+  } else {
+    // gráfico de barras
+    const GY = Y + 186
+    const GH = H - 214
+    const GW = serie.length ? MW * 0.46 : 0
+    if (serie.length) {
+      caja(ctx, MX, GY, GW, GH, 18, c.elevada)
+      ctx.fillStyle = c.texto
+      ctx.font = fuente(700, 22)
+      ctx.fillText(e.subtitulo || 'Últimos días', MX + 24, GY + 42, GW - 48)
+      const max = Math.max(...serie.map((s) => s.valor), 1)
+      const bw = (GW - 48) / serie.length
+      const base = GY + GH - 46
+      const alto = GH - 120
+      serie.forEach((s, k) => {
+        const crece = suave(lim((u - 0.9 - k * 0.12) / 0.8))
+        const h = (s.valor / max) * alto * crece
+        const x = MX + 24 + k * bw + bw * 0.18
+        caja(ctx, x, base - h, bw * 0.64, Math.max(2, h), 8, k === serie.length - 1 ? c.acento : `${c.acento}66`)
+        ctx.fillStyle = c.tenue
+        ctx.font = fuente(600, 16)
+        ctx.textAlign = 'center'
+        ctx.fillText(s.label, x + bw * 0.32, base + 26, bw)
+        if (crece > 0.95) {
+          ctx.fillStyle = c.suave
+          ctx.fillText(String(s.valor), x + bw * 0.32, base - h - 10)
+        }
+        ctx.textAlign = 'left'
+      })
+    }
+    // lista de casos (la primera con alerta que late)
+    const LX = MX + (GW ? GW + 18 : 0)
+    const LW = MW - (GW ? GW + 18 : 0)
+    caja(ctx, LX, GY, LW, GH, 18, c.elevada)
     ctx.fillStyle = c.texto
     ctx.font = fuente(700, 22)
-    ctx.fillText(e.subtitulo || 'Últimos días', MX + 24, GY + 42, GW - 48)
-    const max = Math.max(...serie.map((s) => s.valor), 1)
-    const bw = (GW - 48) / serie.length
-    const base = GY + GH - 46
-    const alto = GH - 120
-    serie.forEach((s, k) => {
-      const crece = suave(lim((u - 0.9 - k * 0.12) / 0.8))
-      const h = (s.valor / max) * alto * crece
-      const x = MX + 24 + k * bw + bw * 0.18
-      caja(ctx, x, base - h, bw * 0.64, Math.max(2, h), 8, k === serie.length - 1 ? c.acento : `${c.acento}66`)
+    ctx.fillText('Para hoy', LX + 24, GY + 42)
+    const paso = Math.min(74, (GH - 70) / Math.max(1, filas.length))
+    filas.forEach((it, k) => {
+      const on = entrada(u, 1.1 + (k * Math.max(0.5, dur * 0.5 - 1.1)) / Math.max(1, filas.length), 0.4)
+      if (on <= 0) return
+      const y = GY + 62 + k * paso + (1 - on) * 14
+      ctx.save()
+      ctx.globalAlpha = a * on
+      caja(ctx, LX + 16, y, LW - 32, paso - 10, 12, c.superficie)
+      const col = k === 0 ? c.aviso : colores4[(k + 1) % 4]
+      ctx.fillStyle = col
+      ctx.beginPath()
+      ctx.arc(LX + 40, y + (paso - 10) / 2, k === 0 ? 8 + 3 * Math.sin(u * 5) : 7, 0, Math.PI * 2)
+      ctx.fill()
+      ctx.fillStyle = c.texto
+      ctx.font = fuente(700, 20)
+      ctx.fillText(it.titulo, LX + 62, y + (paso - 10) / 2 - 4, LW - 100)
       ctx.fillStyle = c.tenue
-      ctx.font = fuente(600, 16)
-      ctx.textAlign = 'center'
-      ctx.fillText(s.label, x + bw * 0.32, base + 26, bw)
-      if (crece > 0.95) {
-        ctx.fillStyle = c.suave
-        ctx.fillText(String(s.valor), x + bw * 0.32, base - h - 10)
-      }
-      ctx.textAlign = 'left'
+      ctx.font = fuente(400, 17)
+      ctx.fillText(it.detalle, LX + 62, y + (paso - 10) / 2 + 20, LW - 100)
+      ctx.restore()
+      if (k === 0) alerta = [LX + LW - 90, y + (paso - 10) / 2]
     })
   }
-  // lista de casos (la primera con alerta que late)
-  const LX = MX + (GW ? GW + 18 : 0)
-  const LW = MW - (GW ? GW + 18 : 0)
-  caja(ctx, LX, GY, LW, GH, 18, c.elevada)
-  ctx.fillStyle = c.texto
-  ctx.font = fuente(700, 22)
-  ctx.fillText('Para hoy', LX + 24, GY + 42)
-  const paso = Math.min(74, (GH - 70) / Math.max(1, filas.length))
-  let alerta: [number, number] | null = null
-  filas.forEach((it, k) => {
-    const on = entrada(u, 1.1 + (k * Math.max(0.5, dur * 0.5 - 1.1)) / Math.max(1, filas.length), 0.4)
-    if (on <= 0) return
-    const y = GY + 62 + k * paso + (1 - on) * 14
-    ctx.save()
-    ctx.globalAlpha = a * on
-    caja(ctx, LX + 16, y, LW - 32, paso - 10, 12, c.superficie)
-    const col = k === 0 ? c.aviso : colores4[(k + 1) % 4]
-    ctx.fillStyle = col
-    ctx.beginPath()
-    ctx.arc(LX + 40, y + (paso - 10) / 2, k === 0 ? 8 + 3 * Math.sin(u * 5) : 7, 0, Math.PI * 2)
-    ctx.fill()
-    ctx.fillStyle = c.texto
-    ctx.font = fuente(700, 20)
-    ctx.fillText(it.titulo, LX + 62, y + (paso - 10) / 2 - 4, LW - 100)
-    ctx.fillStyle = c.tenue
-    ctx.font = fuente(400, 17)
-    ctx.fillText(it.detalle, LX + 62, y + (paso - 10) / 2 + 20, LW - 100)
-    ctx.restore()
-    if (k === 0) alerta = [LX + LW - 90, y + (paso - 10) / 2]
-  })
   // el cursor va hasta la alerta y hace clic
   const target = alerta as [number, number] | null
   if (target) {

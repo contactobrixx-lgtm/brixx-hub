@@ -41,6 +41,14 @@ export const ESQUEMA_GUION = objeto({
       notificaciones: lista(objeto({ de: texto, texto, columna: texto })),
       tablero: { anyOf: [objeto({ nombre: texto, columnas: lista(texto), kpis: lista(objeto({ label: texto, valor: texto })) }), { type: 'null' }] },
       serie: lista(objeto({ label: texto, valor: { type: 'number' } })),
+      equipo: lista(
+        objeto({
+          nombre: texto,
+          rol: texto,
+          resumen: texto,
+          casos: lista(objeto({ quien: texto, que: texto, estado: { type: 'string', enum: ['listo', 'pendiente', 'urgente'] } })),
+        }),
+      ),
     }),
   ),
 })
@@ -86,11 +94,16 @@ salen del celular y caen ordenados en el panel del dueño. titulo ("De diez What
 6 mensajes de distintas personas (de = nombre de pila, texto = el mensaje en máx. 45 caracteres, columna = una de \
 tablero.columnas); tablero = { nombre ("Panel de Nexa"), columnas = de 2 a 4 categorías donde caen ("Recetas", "Turnos", \
 "Para vos"), kpis = 2 o 3 indicadores que suben mientras llegan (label corto + valor: "77", "40 s", "3") }.
-     - "dashboard" (en lugar del viejo "panel"): el sistema real que ve el dueño a la mañana: titulo ("Lo que ve Nexa a la \
-mañana"); subtitulo = título del gráfico ("Chats por día"); tablero = { nombre (el del negocio), columnas = 2 o 3 secciones del \
-menú ("Chats", "Recetas", "Médicos"), kpis = 3 o 4 indicadores (label + valor) }; serie = de 5 a 7 barras (label corto: "Lun" o \
-un nombre; valor numérico creíble); items = de 3 a 5 filas "para hoy" (titulo + detalle); la PRIMERA es la alerta más \
-importante (el cursor la toca).
+     - "dashboard" (en lugar del viejo "panel"): el sistema real que ve el dueño a la mañana, centrado en las PERSONAS y no \
+en números: el dueño suele tener más de 50 años y no le interesan gráficos ni métricas técnicas, quiere ver a su gente y a sus \
+pacientes o clientes. titulo ("Lo que ve Nexa a la mañana"); subtitulo: null; tablero = { nombre (el del negocio), columnas = \
+2 o 3 secciones del menú en palabras de todos los días ("Pacientes", "Recetas", "Médicos"), kpis = 3 indicadores simples que \
+cuentan gente o cosas ("Pacientes hoy" "34", "Recetas listas" "12", "Te necesitan" "1"; nada de porcentajes, tiempos de \
+respuesta ni "chats") }; equipo = de 2 a 3 personas del negocio (médicos, profesionales, vendedores; nombres del material si los \
+hay, si no inventados y creíbles: "Dr. Medina") con rol ("Clínica médica"), resumen corto ("12 pacientes hoy") y casos = 3 o 4 \
+casos de hoy de esa persona (quien = paciente o cliente con nombre y apellido corto: "Laura Paz"; que = qué pasa en máx. 32 \
+caracteres y palabras simples: "Pidió su receta de siempre"; estado = listo | pendiente | urgente); en TODO el equipo un solo \
+caso "urgente" (lo que necesita al dueño: el cursor lo toca y la narración lo nombra); serie: []; items: [].
   4. "flujo" (cómo funciona): titulo corto; items = de 3 a 5 cosas con las que se conecta o que usa (titulo = nombre \
 — "WhatsApp", "Agenda", "Obra social", "Panel" —, detalle de 2 a 6 palabras).
   5. "beneficios": titulo ("¿Qué gana Nexa?"); items = de 4 a 6 beneficios (titulo de 2 a 4 palabras + detalle de \
@@ -101,7 +114,7 @@ escenas "dashboard" y "chat" con vista "equipo" que muestren el día a día del 
 - El video tiene que ser DIDÁCTICO: que se entienda el recorrido de punta a punta (el cliente escribe por WhatsApp → el \
 mensaje cae en el panel → el dueño lo ve y decide). No uses la escena "panel" (es para los videos internos).
 - En cada escena, los campos que no usa van null o con lista vacía (vista: "cliente_final" si no es un chat; seccion: null; \
-tablero: null; notificaciones y serie: []).
+tablero: null; notificaciones, serie y equipo: []).
 
 Narración (campo narracion de cada escena, la lee una voz en off):
 - Total entre 1.350 y 1.850 caracteres sumando todas las escenas (≈ 95-120 segundos). Cada escena entre 60 y 220 caracteres.
@@ -151,7 +164,7 @@ decisiones: "Número de WhatsApp del consultorio", "Lista de obras sociales y qu
   7. "cierre": titulo = el próximo paso concreto ("Próximo paso: llamarla para relevar la agenda"); subtitulo = una línea \
 de ánimo corta ("Arrancamos esta semana.").
 - No uses escenas chat, agenda, migracion, dashboard ni beneficios. En cada escena, los campos que no usa van null o con lista \
-vacía (vista: "cliente_final"; tablero: null; notificaciones y serie: []).
+vacía (vista: "cliente_final"; tablero: null; notificaciones, serie y equipo: []).
 
 Narración: total entre 900 y 1.300 caracteres (≈ 60-90 segundos), cada escena de 60 a 200 caracteres. Nos hablás a \
 nosotros, en primera persona del plural ("vamos a…", "le pedimos…"), español rioplatense, directo y concreto, oraciones \
@@ -183,6 +196,7 @@ export interface Escena {
   notificaciones: { de: string; texto: string; columna: string }[]
   tablero: { nombre: string; columnas: string[]; kpis: { label: string; valor: string }[] } | null
   serie: { label: string; valor: number }[]
+  equipo: { nombre: string; rol: string; resumen: string; casos: { quien: string; que: string; estado: string }[] }[]
 }
 export interface Guion {
   titulo: string
@@ -223,7 +237,7 @@ ${pedido.links.length ? `<links_de_referencia>\n${pedido.links.join('\n')}\n</li
 Rehacé el guion aplicando TODAS las correcciones del socio. Lo que no pide cambiar, mantenelo igual (escenas, datos, nombres, \
 tono). ${imagenes.length ? `Las ${imagenes.length} imágenes de arriba son referencias visuales (capturas o cuadros de videos que le gustan): \
 mirá qué muestran y cómo cuentan la historia, y llevalo a este video con los tipos de escena que hay (por ejemplo, mensajes que \
-pasan de WhatsApp a un panel = "migracion"; un sistema con indicadores, gráfico y lista = "dashboard"). ` : ''}Si pide algo que el \
+pasan de WhatsApp a un panel = "migracion"; el sistema del dueño con su equipo y sus pacientes o clientes = "dashboard"). ` : ''}Si pide algo que el \
 video no puede mostrar tal cual (un estilo de dibujo, una animación 3D), hacé lo más parecido con las escenas disponibles. Respetá \
 las reglas de largo de la narración.`,
     },
