@@ -114,7 +114,7 @@ supabase/
 - `/ver/:id` — ficha abierta embebida en iframe (con botón "abrir en pestaña nueva").
 - `/pipeline` — kanban de prospectos.
 - `/videos/:id` — video explicativo: se arma (estado), se mira, se descarga, guion y borrar.
-- `/clientes` — carpetas de clientes (filtros Todos/Potenciales/Clientes/Perdidos + búsqueda); `/clientes/:id` — carpeta: objetivos, soluciones, hacé ahora, **propuestas** (`PropuestasCliente`: ver, link para el cliente, editar, nueva), intervenciones, datos, agentes y **videos** (siempre visible; generar solo si hay algo analizado). Los **Entregables** (propuestas, demos y sistemas, agentes y videos) van en una franja a todo el ancho arriba de las dos columnas: hasta 3 por línea en la compu, 2 en tablet y 1 en el celular deslizando hacia el costado.
+- `/clientes` — carpetas de clientes (filtros Todos/Potenciales/Clientes/Perdidos + búsqueda); `/clientes/:id` — carpeta: objetivos, soluciones, hacé ahora, **propuestas** (`PropuestasCliente`: ver, link para el cliente, editar, nueva), intervenciones, datos, agentes y **videos** (siempre visible; generar solo si hay algo analizado). Lo primero de la carpeta (debajo del encabezado) son **Objetivos del cliente** y **Soluciones que le proponemos**, lado a lado en la compu y uno abajo del otro en el celular. Después, los **Entregables** (propuestas, demos y sistemas, agentes y videos) en una franja a todo el ancho arriba de las dos columnas (Hacé ahora, Falta saber e Intervenciones a la izquierda; Instagram y Notas a la derecha): hasta 3 por línea en la compu, 2 en tablet y 1 en el celular deslizando hacia el costado.
 
 ## Convenciones
 

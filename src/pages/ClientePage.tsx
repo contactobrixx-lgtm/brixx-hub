@@ -202,6 +202,72 @@ export function ClientePage() {
         </div>
       )}
 
+      {/* Lo primero de la carpeta: qué quiere el cliente y qué le proponemos (lado a lado en la compu) */}
+      <div className="mb-4 flex flex-col gap-4">
+        {procesando && (
+          <div className="flex items-center gap-3 rounded-2xl border border-borde bg-superficie p-4">
+            <Spinner />
+            <p className="text-sm text-suave">Hay una intervención analizándose. Cuando termine, se actualiza este resumen.</p>
+          </div>
+        )}
+        {s ? (
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+            <Bloque
+              titulo="Objetivos del cliente"
+              acciones={
+                <Button size="sm" variant="fantasma" onClick={rearmar} disabled={actualizando} title="Volver a armar con todo lo del cliente">
+                  <RefreshCw className={`size-4 ${actualizando ? 'animate-spin' : ''}`} /> {actualizando ? 'Actualizando…' : 'Actualizar'}
+                </Button>
+              }
+            >
+              <p className="mb-3 text-sm text-tenue">{s.situacion}</p>
+              <ul className="flex flex-col gap-1.5">
+                {s.objetivos.map((o, i) => (
+                  <li key={i} className="flex gap-2 leading-snug">
+                    <span className="mt-[9px] size-1.5 shrink-0 rounded-full bg-acento-texto" aria-hidden />
+                    {o}
+                  </li>
+                ))}
+              </ul>
+            </Bloque>
+            <Bloque titulo="Soluciones que le proponemos">
+              <ul className="flex flex-col gap-2.5">
+                {s.soluciones.map((x, i) => {
+                  const cat = x.servicio_id ? porId.get(x.servicio_id) : undefined
+                  return (
+                    <li key={i} className="rounded-xl bg-elevada p-3.5">
+                      <p className="leading-snug">{x.solucion}</p>
+                      <div className="mt-2 flex flex-wrap items-center gap-2 text-sm">
+                        <Badge tono={cat ? 'acento' : 'neutro'}>{cat?.nombre ?? x.servicio}</Badge>
+                        {cat && precioServicio(cat) && <span className="text-tenue">{precioServicio(cat)}</span>}
+                      </div>
+                    </li>
+                  )
+                })}
+              </ul>
+            </Bloque>
+          </div>
+        ) : (
+          <section className="rounded-2xl border border-dashed border-borde-fuerte px-6 py-8 text-center">
+            <p className="font-semibold">Todavía no hay objetivos ni soluciones</p>
+            <p className="mx-auto mt-1 max-w-md text-sm text-tenue">
+              Cargá una intervención (un audio, el chat o tus notas) y Claude arma los objetivos del cliente y las soluciones que le
+              podemos proponer.
+            </p>
+            <div className="mt-4 flex flex-wrap justify-center gap-2">
+              <Button onClick={() => setIntervencion(true)}>
+                <Sparkles className="size-4" /> Nueva intervención
+              </Button>
+              {historia.some((g) => g.analisis) && (
+                <Button variant="secundario" onClick={rearmar} disabled={actualizando}>
+                  <RefreshCw className={`size-4 ${actualizando ? 'animate-spin' : ''}`} /> Armar con lo que hay
+                </Button>
+              )}
+            </div>
+          </section>
+        )}
+      </div>
+
       {/* Entregables: todo lo que le armamos al cliente, a todo el ancho. Un subcontenedor por tipo
           (cada bloque trae su propia caja; acá se la pasa a una caja interna, más oscura y con menos aire):
           hasta 3 por línea en la compu, 2 en tablet y 1 en el celular, deslizando hacia el costado. */}
@@ -223,51 +289,8 @@ export function ClientePage() {
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_340px]">
         <div className="flex flex-col gap-4">
-          {procesando && (
-            <div className="flex items-center gap-3 rounded-2xl border border-borde bg-superficie p-4">
-              <Spinner />
-              <p className="text-sm text-suave">Hay una intervención analizándose. Cuando termine, se actualiza este resumen.</p>
-            </div>
-          )}
-
-          {s ? (
+          {s && (
             <>
-              <Bloque
-                titulo="Objetivos del cliente"
-                acciones={
-                  <Button size="sm" variant="fantasma" onClick={rearmar} disabled={actualizando} title="Volver a armar con todo lo del cliente">
-                    <RefreshCw className={`size-4 ${actualizando ? 'animate-spin' : ''}`} /> {actualizando ? 'Actualizando…' : 'Actualizar'}
-                  </Button>
-                }
-              >
-                <p className="mb-3 text-sm text-tenue">{s.situacion}</p>
-                <ul className="flex flex-col gap-1.5">
-                  {s.objetivos.map((o, i) => (
-                    <li key={i} className="flex gap-2 leading-snug">
-                      <span className="mt-[9px] size-1.5 shrink-0 rounded-full bg-acento-texto" aria-hidden />
-                      {o}
-                    </li>
-                  ))}
-                </ul>
-              </Bloque>
-
-              <Bloque titulo="Soluciones que le proponemos">
-                <ul className="flex flex-col gap-2.5">
-                  {s.soluciones.map((x, i) => {
-                    const cat = x.servicio_id ? porId.get(x.servicio_id) : undefined
-                    return (
-                      <li key={i} className="rounded-xl bg-elevada p-3.5">
-                        <p className="leading-snug">{x.solucion}</p>
-                        <div className="mt-2 flex flex-wrap items-center gap-2 text-sm">
-                          <Badge tono={cat ? 'acento' : 'neutro'}>{cat?.nombre ?? x.servicio}</Badge>
-                          {cat && precioServicio(cat) && <span className="text-tenue">{precioServicio(cat)}</span>}
-                        </div>
-                      </li>
-                    )
-                  })}
-                </ul>
-              </Bloque>
-
               {s.hacer_ahora.length > 0 && (
                 <Bloque titulo="Hacé ahora">
                   <ul className="flex flex-col gap-2">
@@ -308,24 +331,6 @@ export function ClientePage() {
                 </Bloque>
               )}
             </>
-          ) : (
-            <section className="rounded-2xl border border-dashed border-borde-fuerte px-6 py-8 text-center">
-              <p className="font-semibold">Todavía no hay objetivos ni soluciones</p>
-              <p className="mx-auto mt-1 max-w-md text-sm text-tenue">
-                Cargá una intervención (un audio, el chat o tus notas) y Claude arma los objetivos del cliente y las soluciones que le
-                podemos proponer.
-              </p>
-              <div className="mt-4 flex flex-wrap justify-center gap-2">
-                <Button onClick={() => setIntervencion(true)}>
-                  <Sparkles className="size-4" /> Nueva intervención
-                </Button>
-                {historia.some((g) => g.analisis) && (
-                  <Button variant="secundario" onClick={rearmar} disabled={actualizando}>
-                    <RefreshCw className={`size-4 ${actualizando ? 'animate-spin' : ''}`} /> Armar con lo que hay
-                  </Button>
-                )}
-              </div>
-            </section>
           )}
 
           <Bloque titulo="Intervenciones">
