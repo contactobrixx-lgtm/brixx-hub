@@ -5,6 +5,7 @@ import type { Video } from "../../types/db";
 import { Badge, Segmentado } from "../../components/ui/Badge";
 import { Button } from "../../components/ui/Button";
 import { ErrorBox } from "../../components/ui/ErrorBox";
+import { Select } from "../../components/ui/Field";
 import {
   colgado,
   crearVideo,
@@ -99,6 +100,11 @@ export function VideosCliente({
       </div>
       {puedeGenerar ? (
         <>
+          {compacto ? (
+            <p className="mb-3 text-sm text-tenue">
+              Video de 1:30 a 2 min con voz y subtítulos, para el cliente o para nosotros.
+            </p>
+          ) : (
           <p className="mb-3 text-sm text-tenue">
             Claude arma un video de 1:30 a 2 min con las soluciones que le
             proponemos{grabacionId ? " a partir de esta charla" : ""}: lo que
@@ -106,34 +112,57 @@ export function VideosCliente({
             beneficios, con voz y subtítulos. Y uno corto para nosotros con el
             plan de implementación.
           </p>
+          )}
           <div
             className={
               compacto
-                ? "flex flex-col gap-2"
+                ? "flex items-center gap-2"
                 : "flex flex-wrap items-center gap-2"
             }
           >
-            <Segmentado
-              valor={enfoque}
-              onChange={setEnfoque}
-              opciones={(
-                ["cliente", "equipo", "interno"] as EnfoqueVideo[]
-              ).map((v) => ({ valor: v, label: ENFOQUE_VIDEO[v].label }))}
-            />
+            {compacto ? (
+              // En la carpeta hay poco ancho: un desplegable en vez de las tres pastillas
+              <Select
+                value={enfoque}
+                onChange={(e) => setEnfoque(e.target.value as EnfoqueVideo)}
+                aria-label="Para quién es el video"
+                className="min-w-0 flex-1"
+                title={ENFOQUE_VIDEO[enfoque].ayuda}
+              >
+                {(["cliente", "equipo", "interno"] as EnfoqueVideo[]).map((v) => (
+                  <option key={v} value={v}>
+                    {ENFOQUE_VIDEO[v].label}
+                  </option>
+                ))}
+              </Select>
+            ) : (
+              <Segmentado
+                valor={enfoque}
+                onChange={setEnfoque}
+                opciones={(
+                  ["cliente", "equipo", "interno"] as EnfoqueVideo[]
+                ).map((v) => ({ valor: v, label: ENFOQUE_VIDEO[v].label }))}
+              />
+            )}
             <Button onClick={generar} disabled={pidiendo}>
               {pidiendo ? (
                 <Loader2 className="size-4 animate-spin" />
               ) : (
                 <Clapperboard className="size-4" />
               )}{" "}
-              Generar video
+              {compacto ? "Generar" : "Generar video"}
             </Button>
           </div>
-          <p className="mt-1.5 text-xs text-tenue">
-            {ENFOQUE_VIDEO[enfoque].ayuda}
-          </p>
+          {!compacto && (
+            <p className="mt-1.5 text-xs text-tenue">
+              {ENFOQUE_VIDEO[enfoque].ayuda}
+            </p>
+          )}
           {automaticos.activo !== null && (
-            <label className="mt-3 flex cursor-pointer items-start gap-2.5 text-sm">
+            <label
+              className="mt-3 flex cursor-pointer items-start gap-2.5 text-sm"
+              title="Después de cada audio, texto o reunión analizada con un cliente, se arman el video para el cliente y el de para nosotros (gasta créditos de ElevenLabs)."
+            >
               <input
                 type="checkbox"
                 checked={automaticos.activo}
@@ -146,7 +175,7 @@ export function VideosCliente({
               />
               <span>
                 <b className="font-semibold">Armarlos solos</b>
-                <span className="block text-xs text-tenue">
+                <span className={compacto ? "sr-only" : "block text-xs text-tenue"}>
                   Después de cada audio, texto o reunión analizada con un
                   cliente, se arman el video para el cliente y el de "para
                   nosotros" (gasta créditos de ElevenLabs).
@@ -168,7 +197,9 @@ export function VideosCliente({
         </div>
       )}
       {videos.length > 0 && (
-        <ul className="-mx-1 mt-3 flex flex-col border-t border-borde pt-2">
+        <ul
+          className={`-mx-1 mt-3 flex flex-col border-t border-borde pt-2 ${compacto ? "max-h-44 overflow-y-auto" : ""}`}
+        >
           {videos.map((v) => {
             const e = colgado(v)
               ? { label: "Se cortó", tono: "peligro" as const }

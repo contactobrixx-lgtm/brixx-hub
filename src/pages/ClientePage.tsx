@@ -279,7 +279,7 @@ export function ClientePage() {
           </h2>
           <span className="ml-auto text-xs text-tenue md:hidden">Deslizá para ver más →</span>
         </div>
-        <div className="flex snap-x snap-mandatory gap-3 overflow-x-auto pb-1 md:grid md:grid-cols-2 md:overflow-visible md:pb-0 lg:grid-cols-3 [&>section]:min-w-0 [&>section]:shrink-0 [&>section]:basis-full [&>section]:snap-start [&>section]:rounded-xl [&>section]:border-borde [&>section]:bg-fondo [&>section]:p-3.5 [&>section_h2]:text-base">
+        <div className="flex snap-x snap-mandatory gap-3 overflow-x-auto pb-1 md:grid md:grid-cols-2 md:items-start md:overflow-visible md:pb-0 lg:grid-cols-3 [&>section]:min-w-0 [&>section]:shrink-0 [&>section]:basis-full [&>section]:snap-start [&>section]:rounded-xl [&>section]:border-borde [&>section]:bg-fondo [&>section]:p-3.5 [&>section_h2]:text-base">
           <PropuestasCliente prospectoId={p.id} nombre={p.empresa || p.nombre} />
           <FichasCliente p={p} />
           <AgentesCliente p={p} />
