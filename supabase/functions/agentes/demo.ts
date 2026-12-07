@@ -3,7 +3,18 @@
 // preguntas) con un esquema fijo; el hub lo dibuja con su diseño en /d/<token> (DemoArmada.tsx).
 // Así sale en ~1 minuto y siempre prolija. Al terminar crea la ficha en Demos web ("en desarrollo").
 // Mantener ESQUEMA_DEMO en sincronía con `ContenidoDemo` en src/types/db.ts.
+import type Anthropic from 'npm:@anthropic-ai/sdk@1.8.0'
 import { nombreCliente, pensarJSON, type Contexto, type Fila } from './comun.ts'
+
+/** URL pública de un archivo del bucket "demos" (material del cliente y videos 3D) */
+export const urlDemos = (path: string) => `${Deno.env.get('SUPABASE_URL')}/storage/v1/object/public/demos/${path}`
+
+export interface Material {
+  path: string
+  nombre?: string
+  ancho?: number
+  alto?: number
+}
 
 const T = { type: 'string' }
 const N = { type: 'number' }
@@ -58,6 +69,10 @@ export const ESQUEMA_DEMO = objeto({
   pasos: objeto({ titulo: T, items: lista(objeto({ titulo: T, texto: T })) }),
   preguntas: objeto({ titulo: T, items: lista(objeto({ pregunta: T, respuesta: T })) }),
   contacto: objeto({ titulo: T, texto: T, boton: T }),
+  // Con material del cliente: qué foto va en la portada y cuáles en la galería (índices del material, desde 0)
+  portada: oNulo({ type: 'integer' }),
+  galeria_titulo: T,
+  galeria: lista(objeto({ indice: { type: 'integer' }, titulo: T, texto: T })),
 })
 
 const SISTEMA = `Sos el diseñador de demos de brixx, una agencia de IA y soluciones digitales. Armás el CONTENIDO de una demo web \
@@ -87,10 +102,24 @@ convengan, "despues": 3 cosas que pasan después de pagar (confirmación, record
 - contacto: invitación a escribir, con el texto del botón.
 - textos.aviso_demo: "Demo preparada por brixx · datos de ejemplo · sin pagos reales" en el idioma de la demo.
 - Basate en la carpeta del cliente. Lo que no se sepa (precios, lugares exactos, horarios), inventalo creíble: es una demo y \
-el aviso lo aclara. Nunca pongas datos de contacto reales del cliente.`
+el aviso lo aclara. Nunca pongas datos de contacto reales del cliente.
+- Material del cliente: si te paso imágenes (<material>, numeradas desde 0), son lo real: fotos de su local o producto, \
+bocetos, planos, mockups o referencias de estilo. Miralas bien y que la demo sea FIEL a eso: paleta sacada de los colores y \
+materiales que se ven, estilo de la portada acorde, textos que describan lo que de verdad tiene (materiales, ambientes, \
+capacidad, detalles). Un boceto o plano se interpreta como el proyecto (contalo como "así va a ser"). Las referencias de estilo \
+de otras marcas sirven solo para el tono y los colores: no las muestres ni las nombres.
+  · portada: el índice de la mejor foto para la portada (vertical o apaisada, que se vea el producto); null si no hay una buena.
+  · galeria: 3 a 8 imágenes para mostrar (no referencias de otras marcas), en el orden en que cuentan mejor la historia, cada \
+una con un título corto y una línea. galeria_titulo: el título de esa sección en el idioma de la demo ("El proyecto", \
+"Il progetto"…). Sin material: portada null, galeria vacía y galeria_titulo vacío.
+- Si te paso <demo_actual>, es la versión anterior: mantené lo que sigue sirviendo y cambiá lo que el material o el pedido \
+del socio (<pedido_del_socio>) piden cambiar.`
 
 interface Salida {
   titulo: string
+  portada: number | null
+  portada_path?: string | null
+  galeria: { indice: number; titulo: string; texto: string; path?: string }[]
   marca: { nombre: string }
   hero: { subtitulo: string }
   [k: string]: unknown
@@ -109,25 +138,53 @@ export async function armarDemo(ctx: Contexto, id: string): Promise<void> {
       ctx.hub.clientes({ texto: cliente, tipo: 'todos' }),
       ctx.hub.buscarGrabaciones({ cliente, limite: 5 }),
     ])
-    const r = await pensarJSON<Salida>(ctx, {
-      esquema: ESQUEMA_DEMO,
-      timeoutMs: 130_000,
-      maxTokens: 9000,
-      sistema: SISTEMA,
-      pedido: `<solucion_a_mostrar>${d.solucion}${d.servicio ? ` (servicio: ${d.servicio})` : ''}</solucion_a_mostrar>
+    const material = ((d.material ?? []) as Material[]).slice(0, 12)
+    const texto = `<solucion_a_mostrar>${d.solucion}${d.servicio ? ` (servicio: ${d.servicio})` : ''}</solucion_a_mostrar>
 <cliente>${cliente}${p.rubro ? ` · ${p.rubro}` : ''}${p.industria ? ` · ${p.industria}` : ''}</cliente>
 <carpeta>\n${carpeta}\n</carpeta>
-<intervenciones_y_reuniones>\n${grabaciones}\n</intervenciones_y_reuniones>`,
+<intervenciones_y_reuniones>\n${grabaciones}\n</intervenciones_y_reuniones>${
+      d.contenido ? `\n<demo_actual>\n${JSON.stringify(d.contenido).slice(0, 12000)}\n</demo_actual>` : ''
+    }${d.instrucciones ? `\n<pedido_del_socio>${d.instrucciones}</pedido_del_socio>` : ''}`
+    // Las imágenes van como bloques para que Claude las vea (las toma de la URL pública del bucket)
+    const pedido: Anthropic.Beta.BetaContentBlockParam[] = [{ type: 'text', text: texto }]
+    if (material.length) {
+      pedido.push({ type: 'text', text: `<material> ${material.length} imágenes del cliente, numeradas desde 0:` })
+      material.forEach((m, i) => {
+        pedido.push({ type: 'text', text: `Imagen ${i}${m.nombre ? ` (${m.nombre})` : ''}:` })
+        pedido.push({ type: 'image', source: { type: 'url', url: urlDemos(m.path) } })
+      })
+      pedido.push({ type: 'text', text: '</material>' })
+    }
+    const r = await pensarJSON<Salida>(ctx, {
+      esquema: ESQUEMA_DEMO,
+      timeoutMs: 140_000,
+      maxTokens: 10000,
+      sistema: SISTEMA,
+      pedido: material.length ? pedido : texto,
     })
+    // Índices fuera de rango (por las dudas) se descartan
+    const valido = (i: unknown) => typeof i === 'number' && i >= 0 && i < material.length
+    r.portada = valido(r.portada) ? r.portada : null
+    r.galeria = (Array.isArray(r.galeria) ? r.galeria : []).filter((g: { indice: number }) => valido(g.indice))
+    // Se guarda también la ruta de cada foto: si después se saca o se suma material, la página sigue mostrando la correcta
+    r.portada_path = r.portada != null ? material[r.portada].path : null
+    r.galeria = r.galeria.map((g) => ({ ...g, path: material[g.indice].path }))
     const titulo = String(r.titulo || `${cliente} · demo`).slice(0, 120)
-    const { data: ficha } = await ctx.db
+    const datosFicha = {
+      nombre: titulo,
+      descripcion: `${r.hero?.subtitulo ?? ''} Armada con Claude desde la solución: ${d.solucion}.${material.length ? ` Con ${material.length} imágenes del cliente.` : ' Datos de ejemplo.'}`.trim().slice(0, 500),
+    }
+    // Al rehacerla se actualiza su ficha; la primera vez se crea
+    if (d.ficha_id) await ctx.db.from('fichas').update(datosFicha).eq('id', d.ficha_id)
+    const { data: ficha } = d.ficha_id
+      ? { data: { id: d.ficha_id as string } }
+      : await ctx.db
       .from('fichas')
       .insert({
         seccion: 'demo',
-        nombre: titulo,
+        ...datosFicha,
         cliente: (p.empresa as string) || (p.nombre as string),
         categoria: 'Demo armada',
-        descripcion: `${r.hero?.subtitulo ?? ''} Armada con Claude desde la solución: ${d.solucion}. Datos de ejemplo.`.trim().slice(0, 500),
         url: `/d/${d.token_publico}`,
         modo_apertura: 'iframe',
         estado: 'en_desarrollo',

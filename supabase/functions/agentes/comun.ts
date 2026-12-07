@@ -91,7 +91,8 @@ export async function marcarCorrida(ctx: Contexto, agente: string, estado: strin
 }
 
 /** Pide una respuesta JSON con esquema (sin herramientas). */
-export async function pensarJSON<T>(ctx: Contexto, o: { modelo?: string; sistema: string; pedido: string; esquema: Fila; maxTokens?: number; timeoutMs?: number }): Promise<T> {
+/** `pedido` puede llevar imágenes (bloques de contenido) además de texto, por ejemplo el material de un cliente */
+export async function pensarJSON<T>(ctx: Contexto, o: { modelo?: string; sistema: string; pedido: string | Anthropic.Beta.BetaContentBlockParam[]; esquema: Fila; maxTokens?: number; timeoutMs?: number }): Promise<T> {
   const rapido = o.modelo === MODELO_RAPIDO
   const r = await ctx.ia.beta.messages.create(
     {

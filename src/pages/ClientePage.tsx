@@ -20,6 +20,7 @@ import { VideosCliente } from '../features/videos/VideosCliente'
 import { PropuestasCliente } from '../features/cotizador/PropuestasCliente'
 import { useDemosCliente } from '../features/demos/useDemos'
 import { BotonDemo } from '../features/demos/BotonDemo'
+import { MaterialDemoForm } from '../features/demos/MaterialDemoForm'
 import { Badge } from '../components/ui/Badge'
 import { Button } from '../components/ui/Button'
 import { ErrorBox } from '../components/ui/ErrorBox'
@@ -58,6 +59,8 @@ export function ClientePage() {
   const miembros = useMiembros()
   const demos = useDemosParaSelector()
   const armadas = useDemosCliente(id)
+  const [materialDe, setMaterialDe] = useState<string | null>(null)
+  const demoMaterial = armadas.demos.find((d) => d.id === materialDe)
 
   const [editando, setEditando] = useState(false)
   const [intervencion, setIntervencion] = useState(false)
@@ -246,6 +249,7 @@ export function ClientePage() {
                         <span className="ml-auto">
                           <BotonDemo
                             demo={armadas.demos.find((d) => d.solucion === x.solucion)}
+                            onMaterial={() => setMaterialDe(armadas.demos.find((d) => d.solucion === x.solucion)?.id ?? null)}
                             onArmar={() =>
                               armadas.armar(x.solucion, cat?.nombre ?? x.servicio ?? null).catch((e) => {
                                 setMensaje({ tipo: 'error', texto: e instanceof Error ? e.message : 'No se pudo armar la demo.' })
@@ -416,6 +420,7 @@ export function ClientePage() {
           navigate(`/grabaciones/${gid}`)
         }}
       />
+      {demoMaterial && <MaterialDemoForm key={demoMaterial.id} demo={demoMaterial} acciones={armadas} onCerrar={() => setMaterialDe(null)} />}
     </div>
   )
 }

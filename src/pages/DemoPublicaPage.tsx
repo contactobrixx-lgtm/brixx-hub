@@ -17,7 +17,15 @@ export function DemoPublicaPage() {
     meta.name = 'robots'
     meta.content = 'noindex, nofollow'
     document.head.appendChild(meta)
-    return () => meta.remove()
+    // Serif fina de los títulos de la demo (look premium)
+    const fuente = document.createElement('link')
+    fuente.rel = 'stylesheet'
+    fuente.href = 'https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;500;600&display=swap'
+    document.head.appendChild(fuente)
+    return () => {
+      meta.remove()
+      fuente.remove()
+    }
   }, [])
 
   useEffect(() => {
@@ -34,5 +42,5 @@ export function DemoPublicaPage() {
         </div>
       </div>
     )
-  return <DemoArmada c={demo.contenido} />
+  return <DemoArmada c={demo.contenido} material={demo.material} videos={demo.videos} />
 }
