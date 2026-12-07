@@ -21,6 +21,7 @@ import { JarvisPage } from './pages/JarvisPage'
 import { AgentesPage } from './pages/AgentesPage'
 import { CampanaImprimiblePage } from './pages/CampanaImprimiblePage'
 import { PropuestaPublicaPage } from './pages/PropuestaPublicaPage'
+import { DemoPublicaPage } from './pages/DemoPublicaPage'
 import { supabaseConfigurado } from './lib/supabase'
 
 export default function App() {
@@ -44,6 +45,7 @@ export default function App() {
       <Route path="/login" element={<LoginPage />} />
       {/* Propuesta para el cliente: pública, con su link (sin iniciar sesión) */}
       <Route path="/p/:token" element={<PropuestaPublicaPage />} />
+      <Route path="/d/:token" element={<DemoPublicaPage />} />
       <Route
         path="/nueva-clave"
         element={

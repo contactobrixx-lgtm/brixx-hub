@@ -676,3 +676,68 @@ export interface EstrategiaContenido {
   recomendaciones: string[]
   que_ofrecerle: string
 }
+
+// ---------------------------------------------------------------------------
+// Demos armadas por Claude (0038): el contenido sigue ESQUEMA_DEMO de supabase/functions/agentes/demo.ts
+// ---------------------------------------------------------------------------
+export type EstiloDemo = 'montana' | 'mar' | 'ciudad' | 'calido' | 'natural' | 'minimal'
+export type TextosDemo = Record<
+  | 'reservar' | 'ver_mapa' | 'elegir_dia' | 'cuanto_tiempo' | 'a_que_hora' | 'ocupado' | 'personas' | 'extras' | 'continuar'
+  | 'atras' | 'metodo_pago' | 'pagar' | 'procesando' | 'confirmado' | 'que_sigue' | 'nueva_reserva' | 'total' | 'aviso_demo'
+  | 'como_llegar' | 'abrir_maps' | 'ahora' | 'proximo' | 'pronto' | 'hora' | 'horas' | 'hasta' | 'tu_reserva' | 'por_persona'
+  | 'consultar' | 'tarjeta' | 'numero_tarjeta' | 'vencimiento' | 'telefono',
+  string
+>
+export interface LugarDemo {
+  nombre: string
+  detalle: string
+  lat: number
+  lng: number
+  estado: 'ahora' | 'proximo' | 'pronto'
+  fechas: string
+  como_llegar: string
+}
+export interface ContenidoDemo {
+  idioma: string
+  titulo: string
+  marca: { nombre: string; eslogan: string }
+  paleta: { primario: string; acento: string; fondo: string; texto: string }
+  estilo: EstiloDemo
+  hero: { titulo: string; subtitulo: string; pastillas: string[]; boton_principal: string; boton_secundario: string }
+  textos: TextosDemo
+  mapa: { titulo: string; texto: string; lugares: LugarDemo[] } | null
+  reservas: {
+    titulo: string
+    texto: string
+    duraciones: number[]
+    desde: number
+    hasta: number
+    preparacion: { etiqueta: string; explicacion: string } | null
+    precio: number
+    moneda: string
+    precio_por: 'grupo' | 'persona'
+    capacidad: number
+    extras: { nombre: string; detalle: string; precio: number; por_persona: boolean }[]
+    metodos_pago: string[]
+    despues: string[]
+    mensaje_whatsapp: string
+  } | null
+  catalogo: { titulo: string; texto: string; moneda: string; categorias: { nombre: string; items: { nombre: string; descripcion: string; precio: number | null }[] }[] } | null
+  pasos: { titulo: string; items: { titulo: string; texto: string }[] }
+  preguntas: { titulo: string; items: { pregunta: string; respuesta: string }[] }
+  contacto: { titulo: string; texto: string; boton: string }
+}
+export interface DemoArmada {
+  id: string
+  prospecto_id: string
+  solucion: string
+  servicio: string | null
+  titulo: string | null
+  estado: 'armando' | 'lista' | 'error'
+  error: string | null
+  token_publico: string
+  ficha_id: string | null
+  pedido_por: string | null
+  created_at: string
+  updated_at: string
+}
