@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { FunctionsHttpError } from '@supabase/supabase-js'
 import { supabase } from '../../lib/supabase'
-import type { ContenidoDemo, DemoArmada, MaterialDemo, RevisionDemo, VideoDemo } from '../../types/db'
+import type { ContenidoDemo, DemoArmada, MaterialDemo, PlantillaDemo, RevisionDemo, VideoDemo } from '../../types/db'
 import { prepararArchivo, tipoVideo } from './archivos'
 
 /** Una demo que sigue "armando" después de 6 minutos se cortó (la función tiene tope de tiempo) */
@@ -20,7 +20,7 @@ export const urlDemos = (path: string) => (path.startsWith('/') ? path : supabas
 const delBucket = (paths: (string | null | undefined)[]) => paths.filter((p): p is string => !!p && !p.startsWith('/'))
 
 const COLUMNAS =
-  'id, prospecto_id, solucion, servicio, titulo, estado, error, token_publico, token_revision, revisiones, ficha_id, pedido_por, material, videos, instrucciones, created_at, updated_at'
+  'id, prospecto_id, solucion, servicio, titulo, estado, error, token_publico, token_revision, revisiones, ficha_id, pedido_por, material, videos, instrucciones, created_at, updated_at, plantilla:contenido->>plantilla'
 
 async function agentes(body: Record<string, unknown>) {
   const { data, error } = await supabase.functions.invoke('agentes', { body })
@@ -92,11 +92,15 @@ export function useDemosCliente(prospectoId: string | undefined) {
     return subidos
   }
 
-  /** Rehace la demo con el material (Claude lo mira) y lo que el socio pide cambiar */
-  const rehacer = async (demoId: string, material: MaterialDemo[], instrucciones: string) => {
-    await agentes({ accion: 'rehacer_demo', id: demoId, material, instrucciones })
+  /** Rehace la demo con el material (Claude lo mira), lo que el socio pide cambiar y la variante elegida */
+  const rehacer = async (demoId: string, material: MaterialDemo[], instrucciones: string, plantilla?: PlantillaDemo) => {
+    await agentes({ accion: 'rehacer_demo', id: demoId, material, instrucciones, plantilla })
     await recargar()
   }
+
+  /** Copia las fotos y videos de un link de Google Drive (compartido con cualquiera) al material de la demo */
+  const importarDrive = async (demoId: string, url: string) =>
+    (await agentes({ accion: 'importar_drive', id: demoId, url })) as unknown as { material: MaterialDemo[]; avisos: string[] }
 
   /** Video 3D de una foto con IA (Runway). Tira error legible si falta la clave. */
   const pedirVideo = async (demoId: string, path: string, indicacion: string) => {
@@ -125,7 +129,7 @@ export function useDemosCliente(prospectoId: string | undefined) {
     await recargar()
   }
 
-  return { demos, armar, subirMaterial, rehacer, pedirVideo, quitarArchivo, restaurar, borrar, recargar }
+  return { demos, armar, subirMaterial, rehacer, importarDrive, pedirVideo, quitarArchivo, restaurar, borrar, recargar }
 }
 
 export interface DemoPublica {

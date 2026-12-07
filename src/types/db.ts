@@ -687,7 +687,34 @@ export type TextosDemo = Record<
   | 'como_llegar' | 'abrir_maps' | 'ahora' | 'proximo' | 'pronto' | 'hora' | 'horas' | 'hasta' | 'tu_reserva' | 'por_persona'
   | 'consultar' | 'tarjeta' | 'numero_tarjeta' | 'vencimiento' | 'telefono',
   string
->
+> &
+  /** Las de inmuebles (desde las variantes arquitectura / inmobiliaria; las demos viejas no las tienen) */
+  Partial<Record<TextoInmuebles, string>>
+export type TextoInmuebles =
+  | 'disponible' | 'reservada' | 'vendida' | 'dormitorios' | 'banos' | 'superficie' | 'exterior' | 'piso' | 'ver_detalle'
+  | 'agendar_visita' | 'todas' | 'solo_disponibles' | 'plan_de_pago' | 'anticipo' | 'cuotas' | 'cuota' | 'entrega'
+/** Variantes del servicio de landings premium (la pone la función) */
+export type PlantillaDemo = 'general' | 'arquitectura' | 'inmobiliaria'
+export interface UnidadDemo {
+  nombre: string
+  tipologia: string
+  dormitorios: number
+  banos: number
+  /** m² cubiertos */
+  superficie: number
+  /** m² de balcón, patio o terraza (0 si no tiene) */
+  exterior: number
+  piso: string
+  orientacion: string
+  /** 0 = consultar */
+  precio: number
+  estado: 'disponible' | 'reservada' | 'vendida'
+  /** Imagen y plano: índices del material (-1 = sin) y su ruta (la pone la función; manda sobre el índice) */
+  indice: number
+  plano: number
+  path?: string | null
+  plano_path?: string | null
+}
 export interface LugarDemo {
   nombre: string
   detalle: string
@@ -736,6 +763,19 @@ export interface ContenidoDemo {
   portada_path?: string | null
   galeria_titulo?: string
   galeria?: { indice: number; titulo: string; texto: string; path?: string }[]
+  plantilla?: PlantillaDemo
+  /** Inmobiliaria: unidades con disponibilidad y plan de pago */
+  unidades?: {
+    titulo: string
+    texto: string
+    moneda: string
+    financiacion: { anticipo_pct: number; cuotas: number; texto: string }
+    items: UnidadDemo[]
+  } | null
+  /** Inmobiliaria: avance de obra */
+  avance?: { titulo: string; texto: string; entrega: string; etapas: { nombre: string; estado: 'hecho' | 'en_curso' | 'pendiente'; fecha: string; porcentaje: number }[] } | null
+  /** Arquitectura: obras del estudio */
+  obras?: { titulo: string; texto: string; items: { nombre: string; lugar: string; anio: string; tipo: string; texto: string; indice: number; path?: string | null }[] } | null
 }
 /** Una imagen del cliente subida a la demo (bucket público "demos") */
 export interface MaterialDemo {
@@ -770,9 +810,13 @@ export interface RevisionDemo {
   material: string[]
   /** Hay una versión anterior guardada para volver atrás */
   restaurable?: boolean
+  /** Lo que no se pudo importar de Google Drive */
+  avisos?: string[]
 }
 export interface DemoArmada {
   id: string
+  /** La variante con la que se armó (sale de contenido.plantilla) */
+  plantilla?: PlantillaDemo | null
   prospecto_id: string
   solucion: string
   servicio: string | null

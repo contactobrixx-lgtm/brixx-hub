@@ -1,6 +1,8 @@
 import { Fragment, lazy, Suspense, useEffect, useMemo, useState, type CSSProperties } from 'react'
 import type { ContenidoDemo, EstiloDemo, MaterialDemo, VideoDemo } from '../../types/db'
 import { urlDemos } from './useDemos'
+import { Medio, plata, Titulo } from './piezas'
+import { Avance, Obras, Unidades } from './Inmuebles'
 import './demo.css'
 
 // El mapa (MapLibre) pesa: se carga solo si la demo tiene mapa
@@ -19,6 +21,9 @@ export function DemoArmada({ c, material = [], videos = [] }: { c: ContenidoDemo
     '--d-texto': c.paleta.texto,
   } as CSSProperties
   const anclas = [
+    c.obras?.items.length && { id: 'obras', label: c.obras.titulo },
+    c.unidades?.items.length && { id: 'unidades', label: c.unidades.titulo },
+    c.avance?.etapas.length && { id: 'avance', label: c.avance.titulo },
     c.mapa && { id: 'mapa', label: c.mapa.titulo },
     c.reservas && { id: 'reservas', label: c.reservas.titulo },
     c.catalogo && { id: 'catalogo', label: c.catalogo.titulo },
@@ -67,7 +72,7 @@ export function DemoArmada({ c, material = [], videos = [] }: { c: ContenidoDemo
             {c.marca.nombre}
           </a>
           <nav className="demo-menu">
-            {anclas.map((a) => (
+            {anclas.slice(0, 5).map((a) => (
               <a key={a.id} href={`#${a.id}`}>
                 {a.label}
               </a>
@@ -194,6 +199,9 @@ export function DemoArmada({ c, material = [], videos = [] }: { c: ContenidoDemo
         </section>
       ))}
 
+      {!!c.obras?.items.length && <Obras c={c} n={numero()} foto={foto} videoDe={videoDe} />}
+      {!!c.unidades?.items.length && <Unidades c={c} n={numero()} foto={foto} videoDe={videoDe} />}
+
       {(galeria.length > 0 || videosSueltos.length > 0) && (
         <section className="demo-bloque" id="galeria">
           <div className="demo-ancho">
@@ -217,6 +225,8 @@ export function DemoArmada({ c, material = [], videos = [] }: { c: ContenidoDemo
           </div>
         </section>
       )}
+
+      {!!c.avance?.etapas.length && <Avance c={c} n={numero()} />}
 
       {c.mapa && (
         <section className="demo-bloque" id="mapa">
@@ -310,25 +320,6 @@ export function DemoArmada({ c, material = [], videos = [] }: { c: ContenidoDemo
   )
 }
 
-function Titulo({ n, titulo, texto }: { n?: string; titulo: string; texto?: string }) {
-  return (
-    <div className="demo-titulo">
-      {n && <span className="demo-indice">{n}</span>}
-      <h2>{titulo}</h2>
-      {texto && <p>{texto}</p>}
-    </div>
-  )
-}
-
-/** Una pieza del material: el video (sin sonido, en bucle) si lo hay; si no, la foto */
-function Medio({ m, video, alt = '' }: { m: MaterialDemo; video: string | null; alt?: string }) {
-  return video ? (
-    <video src={urlDemos(video)} poster={urlDemos(m.path)} autoPlay muted loop playsInline preload="metadata" />
-  ) : (
-    <img src={urlDemos(m.path)} alt={alt} loading="lazy" />
-  )
-}
-
 /**
  * Efecto "cine" (gratis, en código): las fotos del cliente con un movimiento lento de cámara (acercarse y desplazarse,
  * cada una en otra dirección) y fundido entre una y otra. Es la alternativa al video 3D con IA.
@@ -347,16 +338,6 @@ function Cine({ fotos }: { fotos: MaterialDemo[] }) {
       ))}
     </div>
   )
-}
-
-/** Formato de plata del país (es → "$ 3.500" en pesos, it → "60 €") */
-const LOCALES: Record<string, string> = { es: 'es-AR', it: 'it-IT', en: 'en-US', pt: 'pt-BR', de: 'de-DE', fr: 'fr-FR' }
-function plata(n: number, moneda: string, idioma: string) {
-  try {
-    return new Intl.NumberFormat(LOCALES[idioma] ?? idioma, { style: 'currency', currency: moneda, maximumFractionDigits: n % 1 ? 2 : 0 }).format(n)
-  } catch {
-    return `${n} ${moneda}`
-  }
 }
 
 // ---------------------------------------------------------------------------

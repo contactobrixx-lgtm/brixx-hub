@@ -3,6 +3,7 @@
 // material) y el contenido anterior en `versiones`, para poder volver atrás desde el hub.
 import type { SupabaseClient } from 'npm:@supabase/supabase-js@2'
 import { MAX_MATERIAL, type Material } from './demo.ts'
+import { esLinkDrive } from './drive.ts'
 
 const MAX_REVISIONES = 40
 const MAX_VERSIONES = 8
@@ -23,6 +24,8 @@ export interface Revision {
   links: string[]
   material: string[]
   restaurable: boolean
+  /** Lo que no se pudo importar de Drive */
+  avisos?: string[]
 }
 
 /** ¿Es una ruta de material válida para esta demo? (del socio, del cliente o de referencia en el sitio) */
@@ -79,7 +82,9 @@ export function nuevoCambio(
     `Lo pide ${quien} el ${fecha}.`,
     rev.notas || (o.material.length ? 'Sin notas: mejorá la demo con el material nuevo.' : ''),
     o.material.length ? `Material nuevo: ${o.material.length} archivo(s) (están en <material>).` : '',
-    links.length ? `Links que pasó (no los podés abrir; tomalos como referencia por su nombre): ${links.join(' · ')}` : '',
+    links.length
+      ? `Links que pasó: ${links.join(' · ')} (lo de Google Drive se importa al material si se puede; los demás no los podés abrir: tomalos como referencia por su nombre).`
+      : '',
   ]
     .filter(Boolean)
     .join('\n')
@@ -101,7 +106,7 @@ export async function accionRevision(
   admin: SupabaseClient,
   body: Record<string, unknown>,
   json: Responder,
-  rehacer: (id: string) => void,
+  rehacer: (id: string, drive: string[]) => void,
   hayClaude: boolean,
 ): Promise<Response> {
   const clave = String(body.clave ?? '')
@@ -135,14 +140,15 @@ export async function accionRevision(
 
     const nuevo = limpiarMaterial(d.id, body.material, ['c-']).map((m) => ({ ...m, de: 'cliente' as const }))
     const notas = String(body.notas ?? '')
-    if (!notas.trim() && !nuevo.length) return json({ error: 'Escribí qué cambiar o sumá material.' }, 400)
     const previo = (d.material ?? []) as Material[]
     // Lo nuevo del cliente va primero (es lo real); si se pasa del tope, se cae lo más viejo
     const material = [...nuevo, ...previo.filter((m) => !nuevo.some((x) => x.path === m.path))].slice(0, MAX_MATERIAL)
-    const { cambios } = nuevoCambio(d, { autor: 'cliente', nombre: String(body.nombre ?? '') || null, notas, links: body.links, material: nuevo })
+    const { revision, cambios } = nuevoCambio(d, { autor: 'cliente', nombre: String(body.nombre ?? '') || null, notas, links: body.links, material: nuevo })
+    const drive = revision.links.filter(esLinkDrive)
+    if (!notas.trim() && !nuevo.length && !drive.length) return json({ error: 'Escribí qué cambiar o sumá material.' }, 400)
     const { error } = await admin.from('demos_armadas').update({ ...cambios, material }).eq('id', d.id)
     if (error) return json({ error: error.message }, 400)
-    rehacer(d.id)
+    rehacer(d.id, drive)
     return json({ ok: true })
   }
 

@@ -18,6 +18,10 @@
 //   { accion: "video_demo", id, path, indicacion? } → video 3D de una foto con Runway (si está RUNWAY_API_KEY) → { ok, videos }
 //   { accion: "videos_demo", id }               → cómo van los videos 3D; los listos se guardan en el bucket → { videos, runway }
 //   { accion: "restaurar_demo", id, revision_id } → vuelve al contenido de antes de ese cambio
+//   { accion: "importar_drive", id, url }      → copia las fotos y videos de un link de Google Drive al bucket de la demo
+//                                                (no la rehace: el hub los suma a la lista) → { material, avisos }
+// armar_demo y rehacer_demo aceptan además plantilla (general | arquitectura | inmobiliaria) y drive (links de Drive).
+// También la llama el conector de Claude (función "conector", firmada con x-brixx-conector).
 // Sin sesión (link de revisión del cliente, validado por su token): revision_subida y revision_enviar (revision.ts)
 //
 // Programados: preparador (brief antes de cada reunión), postventa (semanal), monitor (cada hora),
@@ -39,7 +43,8 @@ import { auditar } from './auditor.ts'
 import { armarMeta, empezarMeta, leerParametros } from './meta.ts'
 import { correrFinanciero } from './financiero.ts'
 import { correrVentas } from './ventas.ts'
-import { armarDemo, MAX_MATERIAL, urlDemos, type Material } from './demo.ts'
+import { armarDemo, esPlantilla, MAX_MATERIAL, urlDemos, type Material } from './demo.ts'
+import { driveConfigurado, esLinkDrive, importarDrive } from './drive.ts'
 import { accionRevision, limpiarMaterial, nuevoCambio } from './revision.ts'
 import { consultarVideo, indicacionVideo, pedirVideo, proporcion, runwayConfigurado } from './runway.ts'
 
@@ -64,8 +69,16 @@ const CON_IA: Agente[] = ['preparador', 'postventa', 'cobranzas', 'propuesta', '
 /** Los que trabajan sobre un cliente puntual */
 const POR_CLIENTE: Agente[] = ['propuesta', 'auditor', 'meta_ads', 'contenido']
 
-/** Quién llama: un socio (con su sesión) o el programador de la base (con el token interno) */
+async function hmac(texto: string): Promise<string> {
+  const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(SERVICE), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign'])
+  const sig = await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(texto))
+  return Array.from(new Uint8Array(sig), (b) => b.toString(16).padStart(2, '0')).join('')
+}
+
+/** Quién llama: un socio (con su sesión), el conector de Claude (firmado) o el programador de la base (con el token interno) */
 async function quien(req: Request): Promise<{ socio: string | null } | null> {
+  const conector = req.headers.get('x-brixx-conector')
+  if (conector) return conector === (await hmac('conector-agentes')) ? { socio: 'Claude (conector)' } : null
   const token = req.headers.get('x-agentes-token')
   if (token) {
     const { data } = await admin.rpc('agentes_token_valido', { t: token })
@@ -163,6 +176,7 @@ Deno.serve(async (req) => {
   let body: {
     accion?: string; agente?: string; reunion_id?: string; prospecto_id?: string; grabacion_id?: string; parametros?: Record<string, unknown>; id?: string
     solucion?: string; servicio?: string; material?: Material[]; instrucciones?: string; path?: string; indicacion?: string; revision_id?: string
+    plantilla?: string; drive?: string[]; url?: string
   }
   try {
     body = await req.json()
@@ -174,7 +188,7 @@ Deno.serve(async (req) => {
   if (body.accion === 'revision_subida' || body.accion === 'revision_enviar') {
     try {
       const ctxCliente = nuevoContexto(admin, null)
-      return await accionRevision(admin, body as Record<string, unknown>, json, (id) => enSegundoPlano(armarDemo(ctxCliente, id)), hayClaude())
+      return await accionRevision(admin, body as Record<string, unknown>, json, (id, drive) => enSegundoPlano(armarDemo(ctxCliente, id, { drive, de: 'cliente' })), hayClaude())
     } catch (e) {
       console.error('revisión', e)
       return json({ error: e instanceof Error ? e.message : 'Error' }, 500)
@@ -184,6 +198,8 @@ Deno.serve(async (req) => {
   const llamador = await quien(req)
   if (!llamador) return json({ error: 'No autorizado' }, 401)
   const ctx = nuevoContexto(admin, llamador.socio)
+  const plantilla = esPlantilla(body.plantilla) ? body.plantilla : null
+  const drive = (Array.isArray(body.drive) ? body.drive : []).map((l) => String(l ?? '').trim()).filter(esLinkDrive).slice(0, 5)
 
   try {
     if (body.accion === 'tic') return json({ ok: true, corridos: await tic(ctx) })
@@ -248,12 +264,18 @@ Deno.serve(async (req) => {
       if (!hayClaude()) return json({ error: 'Falta cargar la clave de Anthropic.', falta: 'anthropic' }, 503)
       const { data: fila, error } = await admin
         .from('demos_armadas')
-        .insert({ prospecto_id: body.prospecto_id, solucion, servicio: body.servicio?.slice(0, 200) || null, pedido_por: llamador.socio })
-        .select('id')
+        .insert({
+          prospecto_id: body.prospecto_id,
+          solucion,
+          servicio: body.servicio?.slice(0, 200) || null,
+          pedido_por: llamador.socio,
+          instrucciones: body.instrucciones?.trim().slice(0, 2000) || null,
+        })
+        .select('id, token_publico, token_revision')
         .single()
       if (error) return json({ error: error.message }, 400)
-      enSegundoPlano(armarDemo(ctx, fila.id))
-      return json({ ok: true, id: fila.id })
+      enSegundoPlano(armarDemo(ctx, fila.id, { plantilla, drive }))
+      return json({ ok: true, id: fila.id, token_publico: fila.token_publico, token_revision: fila.token_revision, drive: drive.length ? driveConfigurado() : null })
     }
 
     if (body.accion === 'rehacer_demo') {
@@ -268,13 +290,24 @@ Deno.serve(async (req) => {
         autor: 'socio',
         nombre: llamador.socio,
         notas: body.instrucciones ?? '',
-        links: [],
+        links: drive,
         material: material.filter((m) => !antes.has(m.path)),
       })
       const { error } = await admin.from('demos_armadas').update({ ...cambios, material }).eq('id', body.id)
       if (error) return json({ error: error.message }, 400)
-      enSegundoPlano(armarDemo(ctx, body.id))
-      return json({ ok: true })
+      enSegundoPlano(armarDemo(ctx, body.id, { plantilla, drive }))
+      return json({ ok: true, drive: drive.length ? driveConfigurado() : null })
+    }
+
+    if (body.accion === 'importar_drive') {
+      if (!llamador.socio || !body.id || !body.url) return json({ error: 'Pedido inválido.' }, 400)
+      if (!esLinkDrive(body.url)) return json({ error: 'Ese link no es de Google Drive.' }, 400)
+      if (!driveConfigurado()) return json({ error: 'Falta la clave de Google para leer Drive (GOOGLE_DRIVE_API_KEY en los secrets de Supabase).', falta: 'drive' }, 503)
+      const { data: d } = await admin.from('demos_armadas').select('material').eq('id', body.id).maybeSingle()
+      if (!d) return json({ error: 'No existe esa demo.' }, 404)
+      const ya = ((d.material ?? []) as Material[]).map((m) => m.path)
+      const r = await importarDrive(admin, body.id, [body.url], { prefijo: 'm-', de: 'socio', yaEstan: ya, max: Math.max(0, MAX_MATERIAL - ya.length) })
+      return json({ ok: true, ...r })
     }
 
     if (body.accion === 'restaurar_demo') {
