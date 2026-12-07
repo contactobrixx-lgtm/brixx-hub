@@ -22,6 +22,7 @@ import { AgentesPage } from './pages/AgentesPage'
 import { CampanaImprimiblePage } from './pages/CampanaImprimiblePage'
 import { PropuestaPublicaPage } from './pages/PropuestaPublicaPage'
 import { DemoPublicaPage } from './pages/DemoPublicaPage'
+import { RevisionDemoPage } from './pages/RevisionDemoPage'
 import { supabaseConfigurado } from './lib/supabase'
 
 export default function App() {
@@ -46,6 +47,7 @@ export default function App() {
       {/* Propuesta para el cliente: pública, con su link (sin iniciar sesión) */}
       <Route path="/p/:token" element={<PropuestaPublicaPage />} />
       <Route path="/d/:token" element={<DemoPublicaPage />} />
+      <Route path="/r/:clave" element={<RevisionDemoPage />} />
       <Route
         path="/nueva-clave"
         element={

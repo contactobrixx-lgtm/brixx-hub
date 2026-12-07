@@ -6,14 +6,26 @@
 import type Anthropic from 'npm:@anthropic-ai/sdk@1.8.0'
 import { nombreCliente, pensarJSON, type Contexto, type Fila } from './comun.ts'
 
-/** URL pública de un archivo del bucket "demos" (material del cliente y videos 3D) */
-export const urlDemos = (path: string) => `${Deno.env.get('SUPABASE_URL')}/storage/v1/object/public/demos/${path}`
+/**
+ * URL pública de un archivo de la demo: del bucket "demos" (material y videos 3D) o, si empieza con "/", del sitio
+ * del hub (material de referencia en public/material/).
+ */
+export const urlDemos = (path: string) =>
+  path.startsWith('/')
+    ? `${(Deno.env.get('HUB_URL') ?? 'https://brixx-hub.vercel.app').replace(/\/$/, '')}${path}`
+    : `${Deno.env.get('SUPABASE_URL')}/storage/v1/object/public/demos/${path}`
+
+/** Tope de imágenes que mira Claude por demo */
+export const MAX_MATERIAL = 20
 
 export interface Material {
   path: string
+  /** Si es un video: su archivo (path es su primer cuadro) */
+  video?: string | null
   nombre?: string
-  ancho?: number
-  alto?: number
+  ancho?: number | null
+  alto?: number | null
+  de?: 'socio' | 'cliente'
 }
 
 const T = { type: 'string' }
@@ -71,6 +83,9 @@ export const ESQUEMA_DEMO = objeto({
   contacto: objeto({ titulo: T, texto: T, boton: T }),
   // Con material del cliente: qué foto va en la portada y cuáles en la galería (índices del material, desde 0)
   portada: oNulo({ type: 'integer' }),
+  // Banda de cifras bajo la portada y secciones editoriales (imagen o video del material + texto)
+  numeros: lista(objeto({ valor: T, etiqueta: T })),
+  secciones: lista(objeto({ titulo: T, texto: T, puntos: lista(objeto({ titulo: T, texto: T })), etiquetas: lista(T), indice: oNulo({ type: 'integer' }) })),
   galeria_titulo: T,
   galeria: lista(objeto({ indice: { type: 'integer' }, titulo: T, texto: T })),
 })
@@ -89,7 +104,21 @@ incluidas las etiquetas de "textos", van en ese idioma.
 - paleta: 4 colores hex (#rrggbb) que le queden al rubro y al lugar. "fondo" claro, "texto" oscuro con buen contraste, \
 "primario" para títulos y fondos fuertes, "acento" para los botones (contraste con texto blanco).
 - estilo: el fondo dibujado de la portada (montana, mar, ciudad, calido, natural, minimal).
-- hero: título que venda el resultado (no la tecnología), subtítulo de 1 o 2 oraciones, 3 pastillas cortas con emoji.
+- hero: título que venda el resultado (no la tecnología), corto y con fuerza (se dibuja grande, en serif), subtítulo de 1 o 2 \
+oraciones, 3 pastillas cortas (sin emoji si el rubro es de alta gama: arquitectura, inmobiliaria, hotelería, diseño).
+- El diseño es PREMIUM (serif fina, mucho aire, fotos grandes). Escribí como una marca de alta gama: frases cortas, concretas, \
+sensoriales, sin exclamaciones ni relleno, nada de "¡Bienvenidos!".
+- numeros: 3 cifras que vendan (valor corto + etiqueta: "6" "personas, solo para ustedes"; "120 m²" "de superficie"; \
+"2027" "entrega"). Vacío si no hay cifras creíbles.
+- secciones: 2 a 4 bloques editoriales que cuenten la propuesta (la experiencia, el proyecto, los materiales, las unidades o \
+tipologías, los espacios comunes, la ubicación y el entorno, la terminación). Cada una: título, 1 o 2 oraciones, 0 a 3 puntos \
+(título + una línea) y 0 a 6 etiquetas cortas (materiales, ambientes, amenities). indice: la imagen del material que la \
+acompaña (si hay; no repitas la de la portada si podés), si no null.
+- Arquitectos, estudios, desarrolladoras e inmobiliarias: la demo vende el PROYECTO como si ya existiera. Usá el material \
+(renders, planos, bocetos, fotos de obra) en portada y secciones; secciones para el concepto, los espacios y los materiales; \
+catalogo para las unidades o tipologías (m², ambientes y precio o "consultar"); reservas para agendar una visita o una \
+reunión (precio 0, duraciones [1], sin extras, metodos_pago vacío; "despues" con lo que pasa después de agendar); mapa con la \
+ubicación del proyecto (y 1 a 3 puntos de interés cercanos).
 - Módulos: completá SOLO los que muestran la solución; el resto en null.
   · mapa: si el negocio tiene uno o varios lugares (o se mueve). 2 a 4 lugares con lat/lng reales y precisos de lugares que \
 existan, estado ahora/proximo/pronto, fechas o horario y cómo llegar.
@@ -112,14 +141,19 @@ de otras marcas sirven solo para el tono y los colores: no las muestres ni las n
   · galeria: 3 a 8 imágenes para mostrar (no referencias de otras marcas), en el orden en que cuentan mejor la historia, cada \
 una con un título corto y una línea. galeria_titulo: el título de esa sección en el idioma de la demo ("El proyecto", \
 "Il progetto"…). Sin material: portada null, galeria vacía y galeria_titulo vacío.
+- Algunas imágenes del material son el primer cuadro de un VIDEO del cliente (te lo aclaro): elegilas para la portada o una \
+sección, porque en la página se ven en movimiento.
 - Si te paso <demo_actual>, es la versión anterior: mantené lo que sigue sirviendo y cambiá lo que el material o el pedido \
-del socio (<pedido_del_socio>) piden cambiar.`
+(<pedido>, del socio de brixx o del propio cliente) piden cambiar. Si el pedido es del cliente, es su negocio: respetalo \
+(textos, precios, lugares, colores) salvo que rompa el diseño; si pide algo que la página no puede hacer, hacé lo más \
+parecido posible.`
 
 interface Salida {
   titulo: string
   portada: number | null
   portada_path?: string | null
   galeria: { indice: number; titulo: string; texto: string; path?: string }[]
+  secciones: { indice: number | null; path?: string | null }[]
   marca: { nombre: string }
   hero: { subtitulo: string }
   [k: string]: unknown
@@ -138,19 +172,22 @@ export async function armarDemo(ctx: Contexto, id: string): Promise<void> {
       ctx.hub.clientes({ texto: cliente, tipo: 'todos' }),
       ctx.hub.buscarGrabaciones({ cliente, limite: 5 }),
     ])
-    const material = ((d.material ?? []) as Material[]).slice(0, 12)
+    const material = ((d.material ?? []) as Material[]).slice(0, MAX_MATERIAL)
     const texto = `<solucion_a_mostrar>${d.solucion}${d.servicio ? ` (servicio: ${d.servicio})` : ''}</solucion_a_mostrar>
 <cliente>${cliente}${p.rubro ? ` · ${p.rubro}` : ''}${p.industria ? ` · ${p.industria}` : ''}</cliente>
 <carpeta>\n${carpeta}\n</carpeta>
 <intervenciones_y_reuniones>\n${grabaciones}\n</intervenciones_y_reuniones>${
       d.contenido ? `\n<demo_actual>\n${JSON.stringify(d.contenido).slice(0, 12000)}\n</demo_actual>` : ''
-    }${d.instrucciones ? `\n<pedido_del_socio>${d.instrucciones}</pedido_del_socio>` : ''}`
+    }${d.instrucciones ? `\n<pedido>${d.instrucciones}</pedido>` : ''}`
     // Las imágenes van como bloques para que Claude las vea (las toma de la URL pública del bucket)
     const pedido: Anthropic.Beta.BetaContentBlockParam[] = [{ type: 'text', text: texto }]
     if (material.length) {
       pedido.push({ type: 'text', text: `<material> ${material.length} imágenes del cliente, numeradas desde 0:` })
       material.forEach((m, i) => {
-        pedido.push({ type: 'text', text: `Imagen ${i}${m.nombre ? ` (${m.nombre})` : ''}:` })
+        pedido.push({
+          type: 'text',
+          text: `Imagen ${i}${m.nombre ? ` (${m.nombre})` : ''}${m.video ? ' · es el primer cuadro de un VIDEO' : ''}${m.de === 'cliente' ? ' · la subió el cliente' : ''}:`,
+        })
         pedido.push({ type: 'image', source: { type: 'url', url: urlDemos(m.path) } })
       })
       pedido.push({ type: 'text', text: '</material>' })
@@ -169,6 +206,7 @@ export async function armarDemo(ctx: Contexto, id: string): Promise<void> {
     // Se guarda también la ruta de cada foto: si después se saca o se suma material, la página sigue mostrando la correcta
     r.portada_path = r.portada != null ? material[r.portada].path : null
     r.galeria = r.galeria.map((g) => ({ ...g, path: material[g.indice].path }))
+    r.secciones = (Array.isArray(r.secciones) ? r.secciones : []).map((x) => ({ ...x, path: valido(x.indice) ? material[x.indice!].path : null }))
     const titulo = String(r.titulo || `${cliente} · demo`).slice(0, 120)
     const datosFicha = {
       nombre: titulo,

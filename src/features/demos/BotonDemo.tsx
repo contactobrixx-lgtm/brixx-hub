@@ -3,6 +3,9 @@ import { ExternalLink, ImagePlus, Loader2, RotateCw, Wand2 } from 'lucide-react'
 import type { DemoArmada } from '../../types/db'
 import { demoColgada, linkDemo } from './useDemos'
 
+/** El cliente pidió cambios desde su link de revisión en la última semana */
+const pidioElCliente = (d: DemoArmada) => d.revisiones.some((r) => r.autor === 'cliente' && Date.now() - new Date(r.fecha).getTime() < 7 * 864e5)
+
 /**
  * Botón de cada solución de la carpeta: "Armar demo" → "Armando demo…" (~1 min) → "Ver demo" (link público)
  * + "Otra versión". Si falló o se cortó, "Reintentar".
@@ -40,6 +43,7 @@ export function BotonDemo({ demo, onArmar, onMaterial }: { demo: DemoArmada | un
           >
             <ImagePlus className="size-3.5" />
             {demo.material.length ? <span>{demo.material.length}</span> : <span className="sr-only">Material</span>}
+            {pidioElCliente(demo) && <span className="size-2 rounded-full bg-naranja" title="El cliente pidió cambios en los últimos días" />}
           </button>
         )}
         <button type="button" onClick={pedir} className={`${clase} text-tenue hover:bg-hover hover:text-texto`} title="Armar otra versión de la demo">

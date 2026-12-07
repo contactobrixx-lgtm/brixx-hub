@@ -1,12 +1,15 @@
 import { useRef, useState } from 'react'
-import { AlertTriangle, Clapperboard, ImagePlus, Loader2, Sparkles, X } from 'lucide-react'
+import { AlertTriangle, Clapperboard, Copy, ExternalLink, ImagePlus, Loader2, RotateCcw, Sparkles, X } from 'lucide-react'
 import { Modal } from '../../components/ui/Modal'
 import { Button } from '../../components/ui/Button'
 import { Field, Textarea } from '../../components/ui/Field'
 import type { DemoArmada, MaterialDemo } from '../../types/db'
-import { demoColgada, linkDemo, urlDemos, type useDemosCliente } from './useDemos'
+import { demoColgada, linkDemo, linkRevision, urlDemos, type useDemosCliente } from './useDemos'
 
-type Acciones = Pick<ReturnType<typeof useDemosCliente>, 'subirMaterial' | 'rehacer' | 'pedirVideo' | 'quitarArchivo'>
+type Acciones = Pick<ReturnType<typeof useDemosCliente>, 'subirMaterial' | 'rehacer' | 'pedirVideo' | 'quitarArchivo' | 'restaurar'>
+
+/** Lo que mira Claude por demo (en sincronía con MAX_MATERIAL de la función) */
+const MAX_MATERIAL = 20
 
 /**
  * Material del cliente para una demo armada: fotos reales, bocetos, planos, mockups o referencias de estilo.
@@ -16,7 +19,9 @@ type Acciones = Pick<ReturnType<typeof useDemosCliente>, 'subirMaterial' | 'reha
  */
 export function MaterialDemoForm({ demo, acciones, onCerrar }: { demo: DemoArmada; acciones: Acciones; onCerrar: () => void }) {
   const [lista, setLista] = useState<MaterialDemo[]>(demo.material)
-  const [instrucciones, setInstrucciones] = useState(demo.instrucciones ?? '')
+  const [instrucciones, setInstrucciones] = useState('')
+  const [copiado, setCopiado] = useState(false)
+  const [volviendo, setVolviendo] = useState<string | null>(null)
   const [subiendo, setSubiendo] = useState(false)
   const [guardando, setGuardando] = useState(false)
   const [pidiendo, setPidiendo] = useState<string | null>(null)
@@ -30,8 +35,8 @@ export function MaterialDemoForm({ demo, acciones, onCerrar }: { demo: DemoArmad
 
   const subir = async (files: FileList | null) => {
     if (!files?.length) return
-    const elegidos = [...files].slice(0, Math.max(0, 12 - lista.length))
-    if (!elegidos.length) return setError('Hasta 12 imágenes por demo: sacá alguna para sumar otras.')
+    const elegidos = [...files].slice(0, Math.max(0, MAX_MATERIAL - lista.length))
+    if (!elegidos.length) return setError(`Hasta ${MAX_MATERIAL} fotos o videos por demo: sacá alguno para sumar otros.`)
     setSubiendo(true)
     setError(null)
     try {
@@ -48,12 +53,12 @@ export function MaterialDemoForm({ demo, acciones, onCerrar }: { demo: DemoArmad
   const sacar = (m: MaterialDemo) => {
     setLista((l) => l.filter((x) => x.path !== m.path))
     // Las recién subidas se borran ya; las guardadas, cuando se rehace la demo sin ellas
-    if (!guardadas.has(m.path)) acciones.quitarArchivo(m.path).catch(() => null)
+    if (!guardadas.has(m.path)) acciones.quitarArchivo(m.path, m.video).catch(() => null)
   }
 
   const cerrar = () => {
     // Lo subido y no usado no queda dando vueltas en el bucket
-    nuevas.forEach((m) => acciones.quitarArchivo(m.path).catch(() => null))
+    nuevas.forEach((m) => acciones.quitarArchivo(m.path, m.video).catch(() => null))
     onCerrar()
   }
 
@@ -63,12 +68,40 @@ export function MaterialDemoForm({ demo, acciones, onCerrar }: { demo: DemoArmad
     try {
       await acciones.rehacer(demo.id, lista, instrucciones)
       const quitadas = demo.material.filter((m) => !lista.some((x) => x.path === m.path))
-      quitadas.forEach((m) => acciones.quitarArchivo(m.path).catch(() => null))
+      quitadas.forEach((m) => acciones.quitarArchivo(m.path, m.video).catch(() => null))
       onCerrar()
     } catch (e) {
       setError(e instanceof Error ? e.message : 'No se pudo rehacer la demo.')
     } finally {
       setGuardando(false)
+    }
+  }
+
+  /** El link de revisión: en el celular abre el menú para compartir; si no, se copia */
+  const compartirRevision = async () => {
+    const url = `${location.origin}${linkRevision(demo)}`
+    try {
+      if (navigator.share && matchMedia('(pointer: coarse)').matches) await navigator.share({ title: demo.titulo ?? 'Demo', url })
+      else {
+        await navigator.clipboard.writeText(url)
+        setCopiado(true)
+        setTimeout(() => setCopiado(false), 2500)
+      }
+    } catch {
+      /* canceló el menú para compartir */
+    }
+  }
+
+  const volver = async (revisionId: string) => {
+    // Doble toque: el primero pide confirmar
+    if (volviendo !== revisionId) return setVolviendo(revisionId)
+    setError(null)
+    try {
+      await acciones.restaurar(demo.id, revisionId)
+      setVolviendo(null)
+      setAviso('Listo: la demo volvió a como estaba antes de ese cambio.')
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'No se pudo volver atrás.')
     }
   }
 
@@ -113,9 +146,30 @@ export function MaterialDemoForm({ demo, acciones, onCerrar }: { demo: DemoArmad
           <a href={linkDemo(demo)} target="_blank" rel="noreferrer" className="text-acento-texto underline-offset-2 hover:underline">
             {demo.titulo ?? demo.solucion}
           </a>{' '}
-          para que sea fiel a lo que tiene el cliente: colores, textos, portada y galería. Mientras se rehace, el link sigue mostrando la
-          versión anterior.
+          para que sea fiel a lo que tiene el cliente: colores, textos, portada, secciones y galería. Los videos se ven en movimiento en la
+          página. Mientras se rehace, el link sigue mostrando la versión anterior.
         </p>
+
+        <div className="rounded-xl border border-borde bg-superficie p-3.5">
+          <p className="text-sm font-semibold">Que el cliente la revise</p>
+          <p className="mt-0.5 text-sm text-tenue">
+            Mandale este link: ve la misma página con un panel para pedir cambios y subir fotos, videos, planos o renders. Claude la
+            actualiza sola (hasta 8 pedidos por día) y acá queda todo lo que pidió.
+          </p>
+          <div className="mt-2.5 flex flex-wrap gap-2">
+            <Button size="sm" onClick={compartirRevision}>
+              <Copy className="size-4" /> {copiado ? 'Link copiado' : 'Link para revisión'}
+            </Button>
+            <a
+              href={linkRevision(demo)}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex min-h-9 items-center gap-1.5 rounded-[11px] px-3 text-sm font-semibold text-acento-texto hover:bg-acento-tenue"
+            >
+              <ExternalLink className="size-4" /> Ver como el cliente
+            </a>
+          </div>
+        </div>
 
         {armando && (
           <p className="flex items-center gap-2 rounded-xl bg-elevada p-3 text-sm">
@@ -132,6 +186,10 @@ export function MaterialDemoForm({ demo, acciones, onCerrar }: { demo: DemoArmad
             return (
               <figure key={m.path} className="group relative m-0 min-w-0 overflow-hidden rounded-xl border border-borde bg-elevada">
                 <img src={urlDemos(m.path)} alt={m.nombre ?? ''} className="aspect-[4/3] w-full object-cover" loading="lazy" />
+                <span className="absolute top-1.5 left-1.5 flex gap-1">
+                  {m.video && <span className="rounded-full bg-black/60 px-2 py-0.5 text-[11px] text-white">▶ Video</span>}
+                  {m.de === 'cliente' && <span className="rounded-full bg-black/60 px-2 py-0.5 text-[11px] text-white">Del cliente</span>}
+                </span>
                 <button
                   type="button"
                   onClick={() => sacar(m)}
@@ -148,6 +206,8 @@ export function MaterialDemoForm({ demo, acciones, onCerrar }: { demo: DemoArmad
                     <span className="flex items-center gap-1 text-tenue">
                       <Loader2 className="size-3 animate-spin" /> Haciendo video 3D…
                     </span>
+                  ) : m.video ? (
+                    <span className="text-tenue">Se ve en movimiento</span>
                   ) : listo ? (
                     <a href={urlDemos(listo.path!)} target="_blank" rel="noreferrer" className="font-semibold text-ok">
                       Video 3D listo · ver
@@ -168,7 +228,7 @@ export function MaterialDemoForm({ demo, acciones, onCerrar }: { demo: DemoArmad
               </figure>
             )
           })}
-          {lista.length < 12 && (
+          {lista.length < MAX_MATERIAL && (
             <button
               type="button"
               onClick={() => archivos.current?.click()}
@@ -176,15 +236,56 @@ export function MaterialDemoForm({ demo, acciones, onCerrar }: { demo: DemoArmad
               className="flex aspect-[4/3] cursor-pointer flex-col items-center justify-center gap-1.5 rounded-xl border border-dashed border-borde-fuerte text-sm text-tenue hover:bg-hover hover:text-texto disabled:cursor-default"
             >
               {subiendo ? <Loader2 className="size-5 animate-spin" /> : <ImagePlus className="size-5" />}
-              {subiendo ? 'Subiendo…' : 'Sumar imágenes'}
+              {subiendo ? 'Subiendo…' : 'Sumar fotos o videos'}
             </button>
           )}
         </div>
-        <input ref={archivos} type="file" accept="image/*" multiple hidden onChange={(e) => subir(e.target.files)} />
+        <input ref={archivos} type="file" accept="image/*,video/mp4,video/quicktime,video/webm" multiple hidden onChange={(e) => subir(e.target.files)} />
 
         <Field label="Qué querés que cambie (opcional)" ayuda="Por ejemplo: «usá la foto del deck al atardecer en la portada», «más sobrio», «sumá la reserva por persona».">
           <Textarea rows={3} value={instrucciones} onChange={(e) => setInstrucciones(e.target.value)} maxLength={1500} />
         </Field>
+
+        {demo.revisiones.length > 0 && (
+          <div>
+            <p className="mb-2 text-sm font-semibold">Cambios pedidos</p>
+            <ul className="flex flex-col gap-2">
+              {[...demo.revisiones].reverse().map((r) => (
+                <li key={r.id} className="min-w-0 rounded-xl bg-elevada p-3 text-sm">
+                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                    <span className={r.autor === 'cliente' ? 'font-semibold text-naranja' : 'font-semibold'}>
+                      {r.autor === 'cliente' ? `Cliente${r.nombre ? ` · ${r.nombre}` : ''}` : (r.nombre ?? 'Socio')}
+                    </span>
+                    <span className="text-tenue">
+                      {new Date(r.fecha).toLocaleString('es-AR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}
+                    </span>
+                    {r.material.length > 0 && <span className="text-tenue">· {r.material.length} archivo(s)</span>}
+                    {r.restaurable && (
+                      <button
+                        type="button"
+                        onClick={() => volver(r.id)}
+                        className="ml-auto inline-flex cursor-pointer items-center gap-1 text-xs font-semibold text-tenue hover:text-texto"
+                        title="Vuelve el contenido de la demo a como estaba antes de este cambio"
+                      >
+                        <RotateCcw className="size-3" /> {volviendo === r.id ? 'Tocá de nuevo para volver' : 'Volver a antes de esto'}
+                      </button>
+                    )}
+                  </div>
+                  {r.notas && <p className="mt-1 whitespace-pre-wrap">{r.notas}</p>}
+                  {r.links.length > 0 && (
+                    <div className="mt-1 flex min-w-0 flex-col">
+                      {r.links.map((l) => (
+                        <a key={l} href={l} target="_blank" rel="noreferrer" className="max-w-full truncate text-acento-texto hover:underline">
+                          {l}
+                        </a>
+                      ))}
+                    </div>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
 
         {aviso && <p className="rounded-xl bg-elevada p-3 text-sm">{aviso}</p>}
         {error && (

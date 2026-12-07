@@ -15,7 +15,7 @@ const headers = () => ({
 })
 
 /** Proporción del video según la foto (vertical, cuadrada o apaisada) */
-export function proporcion(ancho?: number, alto?: number): string {
+export function proporcion(ancho?: number | null, alto?: number | null): string {
   if (!ancho || !alto) return '1280:720'
   const r = ancho / alto
   if (r < 0.85) return '720:1280'
