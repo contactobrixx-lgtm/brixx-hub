@@ -15,6 +15,7 @@ const TEXTOS = {
     sumar: 'Sumar fotos o videos',
     subiendo: 'Subiendo…',
     links: 'Links (Google Drive, Dropbox, web…) · uno por línea',
+    drive: 'Las carpetas de Google Drive compartidas como «Cualquier persona con el enlace» se importan solas.',
     enviar: 'Enviar y actualizar la página',
     aplicando: 'Estamos actualizando la página con tu pedido…',
     listo: 'Listo: la página ya tiene tus cambios.',
@@ -35,6 +36,7 @@ const TEXTOS = {
     sumar: 'Aggiungi foto o video',
     subiendo: 'Caricamento…',
     links: 'Link (Google Drive, Dropbox, sito…) · uno per riga',
+    drive: 'Le cartelle di Google Drive condivise con «Chiunque abbia il link» vengono importate automaticamente.',
     enviar: 'Invia e aggiorna la pagina',
     aplicando: 'Stiamo aggiornando la pagina con la tua richiesta…',
     listo: 'Fatto: la pagina ha le tue modifiche.',
@@ -55,6 +57,7 @@ const TEXTOS = {
     sumar: 'Add photos or videos',
     subiendo: 'Uploading…',
     links: 'Links (Google Drive, Dropbox, website…) · one per line',
+    drive: 'Google Drive folders shared as “Anyone with the link” are imported automatically.',
     enviar: 'Send and update the page',
     aplicando: 'We are updating the page with your request…',
     listo: 'Done: the page has your changes.',
@@ -123,7 +126,7 @@ export function PanelRevision({ idioma, revisiones, aplicando, subir, enviar }: 
   }
 
   const mandar = async () => {
-    if (!notas.trim() && !material.length) return setError(t.vacio)
+    if (!notas.trim() && !material.length && !/drive\.google\.com|docs\.google\.com/i.test(links)) return setError(t.vacio)
     setEnviando(true)
     setError(null)
     setRecien(false)
@@ -203,6 +206,7 @@ export function PanelRevision({ idioma, revisiones, aplicando, subir, enviar }: 
         <label>
           {t.links}
           <textarea rows={2} value={links} onChange={(e) => setLinks(e.target.value)} />
+          <small className="rev-nota">{t.drive}</small>
         </label>
 
         {error && <p className="rev-error">{error}</p>}

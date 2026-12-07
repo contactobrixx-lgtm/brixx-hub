@@ -1,12 +1,20 @@
 import { useRef, useState } from 'react'
-import { AlertTriangle, Clapperboard, Copy, ExternalLink, ImagePlus, Loader2, RotateCcw, Sparkles, X } from 'lucide-react'
+import { AlertTriangle, Clapperboard, Copy, ExternalLink, FolderDown, ImagePlus, Loader2, RotateCcw, Sparkles, X } from 'lucide-react'
 import { Modal } from '../../components/ui/Modal'
 import { Button } from '../../components/ui/Button'
-import { Field, Textarea } from '../../components/ui/Field'
-import type { DemoArmada, MaterialDemo } from '../../types/db'
+import { Field, Input, Textarea } from '../../components/ui/Field'
+import { Segmentado } from '../../components/ui/Badge'
+import type { DemoArmada, MaterialDemo, PlantillaDemo } from '../../types/db'
 import { demoColgada, linkDemo, linkRevision, urlDemos, type useDemosCliente } from './useDemos'
 
-type Acciones = Pick<ReturnType<typeof useDemosCliente>, 'subirMaterial' | 'rehacer' | 'pedirVideo' | 'quitarArchivo' | 'restaurar'>
+type Acciones = Pick<ReturnType<typeof useDemosCliente>, 'subirMaterial' | 'rehacer' | 'importarDrive' | 'pedirVideo' | 'quitarArchivo' | 'restaurar'>
+
+/** Variantes del servicio de landings premium (en sincronía con PLANTILLAS de la función) */
+const PLANTILLAS: { valor: PlantillaDemo; label: string; ayuda: string }[] = [
+  { valor: 'general', label: 'General', ayuda: 'Cualquier negocio: mapa, reservas o catálogo.' },
+  { valor: 'arquitectura', label: 'Arquitectura', ayuda: 'Estudios y arquitectos: obras, proceso y primera reunión.' },
+  { valor: 'inmobiliaria', label: 'Inmobiliaria', ayuda: 'Desarrolladoras y real estate: unidades con disponibilidad y plan de pago, avance de obra y visitas.' },
+]
 
 /** Lo que mira Claude por demo (en sincronía con MAX_MATERIAL de la función) */
 const MAX_MATERIAL = 20
@@ -20,6 +28,9 @@ const MAX_MATERIAL = 20
 export function MaterialDemoForm({ demo, acciones, onCerrar }: { demo: DemoArmada; acciones: Acciones; onCerrar: () => void }) {
   const [lista, setLista] = useState<MaterialDemo[]>(demo.material)
   const [instrucciones, setInstrucciones] = useState('')
+  const [plantilla, setPlantilla] = useState<PlantillaDemo>(demo.plantilla ?? 'general')
+  const [drive, setDrive] = useState('')
+  const [importando, setImportando] = useState(false)
   const [copiado, setCopiado] = useState(false)
   const [volviendo, setVolviendo] = useState<string | null>(null)
   const [subiendo, setSubiendo] = useState(false)
@@ -66,7 +77,7 @@ export function MaterialDemoForm({ demo, acciones, onCerrar }: { demo: DemoArmad
     setGuardando(true)
     setError(null)
     try {
-      await acciones.rehacer(demo.id, lista, instrucciones)
+      await acciones.rehacer(demo.id, lista, instrucciones, plantilla)
       const quitadas = demo.material.filter((m) => !lista.some((x) => x.path === m.path))
       quitadas.forEach((m) => acciones.quitarArchivo(m.path, m.video).catch(() => null))
       onCerrar()
@@ -74,6 +85,26 @@ export function MaterialDemoForm({ demo, acciones, onCerrar }: { demo: DemoArmad
       setError(e instanceof Error ? e.message : 'No se pudo rehacer la demo.')
     } finally {
       setGuardando(false)
+    }
+  }
+
+  /** Trae las fotos y videos de una carpeta o archivo de Drive (compartido como "Cualquier persona con el enlace") */
+  const traerDrive = async () => {
+    if (!drive.trim()) return
+    setImportando(true)
+    setError(null)
+    setAviso(null)
+    try {
+      const r = await acciones.importarDrive(demo.id, drive.trim())
+      const nuevos = r.material.filter((m) => !lista.some((x) => x.path === m.path))
+      setLista((l) => [...l, ...nuevos].slice(0, MAX_MATERIAL))
+      setDrive('')
+      const partes = [nuevos.length ? `Se sumaron ${nuevos.length} archivo(s) de Drive.` : 'No había archivos nuevos en ese link.', ...r.avisos]
+      setAviso(partes.join(' '))
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'No se pudo leer Drive.')
+    } finally {
+      setImportando(false)
     }
   }
 
@@ -134,7 +165,7 @@ export function MaterialDemoForm({ demo, acciones, onCerrar }: { demo: DemoArmad
           <Button variant="secundario" onClick={cerrar}>
             Cerrar
           </Button>
-          <Button onClick={mejorar} disabled={guardando || subiendo || armando || (!lista.length && !instrucciones.trim())}>
+          <Button onClick={mejorar} disabled={guardando || subiendo || importando || armando || (!lista.length && !instrucciones.trim() && plantilla === (demo.plantilla ?? 'general'))}>
             {guardando ? <Loader2 className="size-4 animate-spin" /> : <Sparkles className="size-4" />} Mejorar la demo con esto
           </Button>
         </div>
@@ -242,6 +273,23 @@ export function MaterialDemoForm({ demo, acciones, onCerrar }: { demo: DemoArmad
         </div>
         <input ref={archivos} type="file" accept="image/*,video/mp4,video/quicktime,video/webm" multiple hidden onChange={(e) => subir(e.target.files)} />
 
+        <Field label="Desde Google Drive" ayuda="Link de una carpeta o archivo compartido como «Cualquier persona con el enlace». Se copian las fotos y videos (hasta 12 por vez).">
+          <div className="flex gap-2">
+            <Input value={drive} onChange={(e) => setDrive(e.target.value)} placeholder="https://drive.google.com/drive/folders/…" inputMode="url" className="min-w-0 flex-1" />
+            <Button variant="secundario" onClick={traerDrive} disabled={!drive.trim() || importando || lista.length >= MAX_MATERIAL}>
+              {importando ? <Loader2 className="size-4 animate-spin" /> : <FolderDown className="size-4" />} Traer
+            </Button>
+          </div>
+        </Field>
+
+        <div className="flex flex-col gap-1.5">
+          <p className="text-sm font-semibold">Tipo de landing</p>
+          <div className="max-w-full overflow-x-auto">
+            <Segmentado opciones={PLANTILLAS} valor={plantilla} onChange={setPlantilla} />
+          </div>
+          <p className="text-xs text-tenue">{PLANTILLAS.find((p) => p.valor === plantilla)?.ayuda} Se aplica al mejorar la demo.</p>
+        </div>
+
         <Field label="Qué querés que cambie (opcional)" ayuda="Por ejemplo: «usá la foto del deck al atardecer en la portada», «más sobrio», «sumá la reserva por persona».">
           <Textarea rows={3} value={instrucciones} onChange={(e) => setInstrucciones(e.target.value)} maxLength={1500} />
         </Field>
@@ -272,6 +320,7 @@ export function MaterialDemoForm({ demo, acciones, onCerrar }: { demo: DemoArmad
                     )}
                   </div>
                   {r.notas && <p className="mt-1 whitespace-pre-wrap">{r.notas}</p>}
+                  {!!r.avisos?.length && <p className="mt-1 text-xs text-naranja">Drive: {r.avisos.join(' ')}</p>}
                   {r.links.length > 0 && (
                     <div className="mt-1 flex min-w-0 flex-col">
                       {r.links.map((l) => (

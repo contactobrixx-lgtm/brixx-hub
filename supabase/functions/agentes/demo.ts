@@ -5,6 +5,7 @@
 // Mantener ESQUEMA_DEMO en sincronía con `ContenidoDemo` en src/types/db.ts.
 import type Anthropic from 'npm:@anthropic-ai/sdk@1.8.0'
 import { nombreCliente, pensarJSON, type Contexto, type Fila } from './comun.ts'
+import { driveConfigurado, esLinkDrive, importarDrive } from './drive.ts'
 
 /**
  * URL pública de un archivo de la demo: del bucket "demos" (material y videos 3D) o, si empieza con "/", del sitio
@@ -40,7 +41,30 @@ const TEXTOS = [
   'atras', 'metodo_pago', 'pagar', 'procesando', 'confirmado', 'que_sigue', 'nueva_reserva', 'total', 'aviso_demo',
   'como_llegar', 'abrir_maps', 'ahora', 'proximo', 'pronto', 'hora', 'horas', 'hasta', 'tu_reserva', 'por_persona',
   'consultar', 'tarjeta', 'numero_tarjeta', 'vencimiento', 'telefono',
+  // Inmuebles (unidades, plan de pago y avance de obra)
+  'disponible', 'reservada', 'vendida', 'dormitorios', 'banos', 'superficie', 'exterior', 'piso', 'ver_detalle',
+  'agendar_visita', 'todas', 'solo_disponibles', 'plan_de_pago', 'anticipo', 'cuotas', 'cuota', 'entrega',
 ] as const
+
+/**
+ * El servicio de landings premium tiene variantes por rubro: comparten el diseño y suman módulos propios.
+ *   general       · cualquier negocio (mapa, reservas, catálogo)
+ *   arquitectura  · estudios y arquitectos: obras (portfolio), proceso y primera reunión
+ *   inmobiliaria  · desarrolladoras, inmobiliarias y real estate: unidades con disponibilidad y plan de pago, avance de obra y visitas
+ */
+export const PLANTILLAS = ['general', 'arquitectura', 'inmobiliaria'] as const
+export type Plantilla = (typeof PLANTILLAS)[number]
+export const esPlantilla = (x: unknown): x is Plantilla => PLANTILLAS.includes(x as Plantilla)
+
+const sinTildes = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+/** La variante que corresponde por el rubro del cliente y la solución */
+export function detectarPlantilla(p: Fila, solucion: string): Plantilla {
+  const t = sinTildes([p.rubro, p.industria, p.empresa, solucion].filter(Boolean).join(' '))
+  if (/inmobiliar|desarrolladora|real estate|bienes raices|emprendimiento|loteo|barrio cerrado|countr|constructora|venta de departamentos|immobiliar|propiedades/.test(t))
+    return 'inmobiliaria'
+  if (/arquitect|architett|architect|interiorism|estudio de diseno|paisajis/.test(t)) return 'arquitectura'
+  return 'general'
+}
 
 export const ESQUEMA_DEMO = objeto({
   idioma: T,
@@ -88,7 +112,66 @@ export const ESQUEMA_DEMO = objeto({
   secciones: lista(objeto({ titulo: T, texto: T, puntos: lista(objeto({ titulo: T, texto: T })), etiquetas: lista(T), indice: oNulo({ type: 'integer' }) })),
   galeria_titulo: T,
   galeria: lista(objeto({ indice: { type: 'integer' }, titulo: T, texto: T })),
+  // Inmuebles y arquitectura (null en el resto). Imágenes por índice del material; -1 = sin imagen.
+  unidades: oNulo(
+    objeto({
+      titulo: T,
+      texto: T,
+      moneda: T,
+      financiacion: objeto({ anticipo_pct: N, cuotas: { type: 'integer' }, texto: T }),
+      items: lista(
+        objeto({
+          nombre: T,
+          tipologia: T,
+          dormitorios: { type: 'integer' },
+          banos: { type: 'integer' },
+          superficie: N,
+          exterior: N,
+          piso: T,
+          orientacion: T,
+          precio: N,
+          estado: { type: 'string', enum: ['disponible', 'reservada', 'vendida'] },
+          indice: { type: 'integer' },
+          plano: { type: 'integer' },
+        }),
+      ),
+    }),
+  ),
+  avance: oNulo(
+    objeto({ titulo: T, texto: T, entrega: T, etapas: lista(objeto({ nombre: T, estado: { type: 'string', enum: ['hecho', 'en_curso', 'pendiente'] }, fecha: T, porcentaje: { type: 'integer' } })) }),
+  ),
+  obras: oNulo(objeto({ titulo: T, texto: T, items: lista(objeto({ nombre: T, lugar: T, anio: T, tipo: T, texto: T, indice: { type: 'integer' } })) })),
 })
+
+/** Las reglas de cada variante (van después de las reglas generales) */
+const REGLAS_PLANTILLA: Record<Plantilla, string> = {
+  general: `Variante: GENERAL. unidades, avance y obras van en null.`,
+  arquitectura: `Variante: ARQUITECTURA (estudio o arquitecto). La landing es la del ESTUDIO o la de un PROYECTO del estudio.
+- Web del estudio: obras = 3 a 6 obras (nombre, lugar, año, tipo: vivienda, interiorismo, comercial…, una línea que diga la \
+idea, indice de su imagen o -1); secciones = la mirada del estudio, el proceso, los materiales; numeros = años, obras, m² \
+proyectados; pasos = cómo trabajan (de la primera reunión a la obra); reservas = agendar la primera reunión o visita al estudio \
+(precio 0, duraciones [1], sin extras, metodos_pago vacío); mapa = el estudio (y 1 o 2 obras visitables) o null.
+- Un proyecto puntual del estudio: como la variante inmobiliaria (unidades y avance si se venden; si es una casa, sin unidades).
+- catalogo en null salvo que venda servicios con precio. unidades y avance en null si no hay unidades a la venta.
+- Tono: de revista de arquitectura. Luz, materia, proporción, silencio. Nada de "soluciones integrales".`,
+  inmobiliaria: `Variante: INMOBILIARIA (desarrolladora, inmobiliaria, real estate). La landing vende un EMPRENDIMIENTO como si ya \
+existiera (o la cartera de la inmobiliaria, con las propiedades como unidades).
+- unidades: 4 a 10 unidades o tipologías reales del proyecto (nombre "2B · Piso 2", tipologia "2 ambientes", dormitorios, \
+banos, superficie cubierta en m², exterior (balcón, patio o terraza; 0 si no tiene), piso, orientacion, precio (0 = consultar), \
+estado: la mayoría disponibles, algunas reservadas y 1 o 2 vendidas para mostrar que se mueve. indice: la imagen de la unidad \
+(render, foto) y plano: la del plano si hay en el material; -1 si no. moneda: la del mercado (USD en Argentina). \
+financiacion: anticipo_pct (por ejemplo 30), cuotas (por ejemplo 36; 0 si no financia) y una línea de cómo se paga.
+- avance: si está en pozo o en obra, 4 a 6 etapas (proyecto, excavación, estructura, cerramientos, terminaciones, entrega) con \
+estado y porcentaje coherentes, fecha corta y "entrega" (por ejemplo "Diciembre 2027"). Si ya está terminado, null.
+- mapa: el proyecto (estado "ahora") y 2 o 3 puntos de interés cercanos reales (colegio, parque, transporte, centro comercial) \
+con estado "pronto". Cambiá textos.ahora por "El proyecto" y textos.pronto por "A minutos" (en el idioma de la demo); \
+textos.proximo por "Cerca".
+- reservas: agendar una visita al showroom o a la obra (precio 0, duraciones [1], desde/hasta del horario de visitas, \
+capacidad 4, sin extras, metodos_pago vacío; despues: confirmación, recordatorio y quién los recibe). catalogo en null. obras en null.
+- numeros: unidades, m² o metros al mar/al centro, año de entrega. secciones: el concepto, los espacios comunes (amenities en \
+etiquetas), las terminaciones, la ubicación.
+- Tono: lujo sobrio, nada de "¡oportunidad única!". Hablá de cómo se vive ahí.`,
+}
 
 const SISTEMA = `Sos el diseñador de demos de brixx, una agencia de IA y soluciones digitales. Armás el CONTENIDO de una demo web \
 para mostrarle a un cliente cómo se vería la solución que le proponemos, como si ya estuviera funcionando. El hub la dibuja con \
@@ -115,10 +198,7 @@ tipologías, los espacios comunes, la ubicación y el entorno, la terminación).
 (título + una línea) y 0 a 6 etiquetas cortas (materiales, ambientes, amenities). indice: la imagen del material que la \
 acompaña (si hay; no repitas la de la portada si podés), si no null.
 - Arquitectos, estudios, desarrolladoras e inmobiliarias: la demo vende el PROYECTO como si ya existiera. Usá el material \
-(renders, planos, bocetos, fotos de obra) en portada y secciones; secciones para el concepto, los espacios y los materiales; \
-catalogo para las unidades o tipologías (m², ambientes y precio o "consultar"); reservas para agendar una visita o una \
-reunión (precio 0, duraciones [1], sin extras, metodos_pago vacío; "despues" con lo que pasa después de agendar); mapa con la \
-ubicación del proyecto (y 1 a 3 puntos de interés cercanos).
+(renders, planos, bocetos, fotos de obra) en portada y secciones; lo demás lo dicen las reglas de la variante (al final).
 - Módulos: completá SOLO los que muestran la solución; el resto en null.
   · mapa: si el negocio tiene uno o varios lugares (o se mueve). 2 a 4 lugares con lat/lng reales y precisos de lugares que \
 existan, estado ahora/proximo/pronto, fechas o horario y cómo llegar.
@@ -143,6 +223,8 @@ una con un título corto y una línea. galeria_titulo: el título de esa secció
 "Il progetto"…). Sin material: portada null, galeria vacía y galeria_titulo vacío.
 - Algunas imágenes del material son el primer cuadro de un VIDEO del cliente (te lo aclaro): elegilas para la portada o una \
 sección, porque en la página se ven en movimiento.
+- Unidades y obras: indice y plano son posiciones del material (desde 0); -1 si no hay imagen. Un plano va en "plano", \
+nunca en la portada.
 - Si te paso <demo_actual>, es la versión anterior: mantené lo que sigue sirviendo y cambiá lo que el material o el pedido \
 (<pedido>, del socio de brixx o del propio cliente) piden cambiar. Si el pedido es del cliente, es su negocio: respetalo \
 (textos, precios, lugares, colores) salvo que rompa el diseño; si pide algo que la página no puede hacer, hacé lo más \
@@ -150,6 +232,9 @@ parecido posible.`
 
 interface Salida {
   titulo: string
+  plantilla?: Plantilla
+  unidades?: { items: { indice: number; plano: number; path?: string | null; plano_path?: string | null }[] } | null
+  obras?: { items: { indice: number; path?: string | null }[] } | null
   portada: number | null
   portada_path?: string | null
   galeria: { indice: number; titulo: string; texto: string; path?: string }[]
@@ -159,15 +244,57 @@ interface Salida {
   [k: string]: unknown
 }
 
+export interface OpcionesDemo {
+  /** La variante; si no viene, la que ya tenía o la que corresponde por el rubro */
+  plantilla?: Plantilla | null
+  /** Links de Google Drive con material para importar antes de armar */
+  drive?: string[]
+  /** Quién pasó esos links */
+  de?: 'socio' | 'cliente'
+}
+
+/**
+ * Importa el material de los links de Drive (si hay clave de Google) y lo suma primero al de la demo. Lo anota en el
+ * último cambio pedido (con los avisos de lo que no se pudo) y en el pedido para Claude.
+ */
+async function sumarDrive(ctx: Contexto, d: Fila, o: OpcionesDemo): Promise<Fila> {
+  const links = (o.drive ?? []).filter(esLinkDrive)
+  if (!links.length || !driveConfigurado()) return d
+  const previo = (d.material ?? []) as Material[]
+  let nuevo: Material[] = []
+  let avisos: string[] = []
+  try {
+    ;({ material: nuevo, avisos } = await importarDrive(ctx.db, d.id as string, links, {
+      prefijo: o.de === 'cliente' ? 'c-' : 'm-',
+      de: o.de ?? 'socio',
+      yaEstan: previo.map((m) => m.path),
+    }))
+  } catch (e) {
+    avisos = [e instanceof Error ? e.message : String(e)]
+  }
+  const material = [...nuevo, ...previo].slice(0, MAX_MATERIAL)
+  const revisiones = ((d.revisiones ?? []) as Fila[]).map((r, i, a) =>
+    i === a.length - 1 ? { ...r, material: [...((r.material as string[]) ?? []), ...nuevo.map((m) => m.path)], avisos } : r,
+  )
+  const instrucciones = [d.instrucciones, nuevo.length ? `Del link de Google Drive se importaron ${nuevo.length} archivo(s): están primeros en <material>.` : '']
+    .filter(Boolean)
+    .join('\n')
+  await ctx.db.from('demos_armadas').update({ material, revisiones, instrucciones: instrucciones || null }).eq('id', d.id)
+  return { ...d, material, revisiones, instrucciones }
+}
+
 /** Arma la demo de la fila `id` (ya creada en estado "armando") y su ficha. */
-export async function armarDemo(ctx: Contexto, id: string): Promise<void> {
-  const { data: d } = await ctx.db.from('demos_armadas').select('*, prospectos(*)').eq('id', id).maybeSingle()
-  if (!d) return
+export async function armarDemo(ctx: Contexto, id: string, o: OpcionesDemo = {}): Promise<void> {
+  const { data: fila } = await ctx.db.from('demos_armadas').select('*, prospectos(*)').eq('id', id).maybeSingle()
+  if (!fila) return
   const fallar = (e: unknown) =>
     ctx.db.from('demos_armadas').update({ estado: 'error', error: e instanceof Error ? e.message : String(e) }).eq('id', id)
   try {
+    const d = await sumarDrive(ctx, fila, o)
     const p = d.prospectos as Fila
     const cliente = nombreCliente(p)
+    const anterior = (d.contenido ?? null) as { plantilla?: unknown } | null
+    const plantilla: Plantilla = esPlantilla(o.plantilla) ? o.plantilla : esPlantilla(anterior?.plantilla) ? anterior.plantilla : detectarPlantilla(p, String(d.solucion ?? ''))
     const [carpeta, grabaciones] = await Promise.all([
       ctx.hub.clientes({ texto: cliente, tipo: 'todos' }),
       ctx.hub.buscarGrabaciones({ cliente, limite: 5 }),
@@ -196,7 +323,7 @@ export async function armarDemo(ctx: Contexto, id: string): Promise<void> {
       esquema: ESQUEMA_DEMO,
       timeoutMs: 140_000,
       maxTokens: 10000,
-      sistema: SISTEMA,
+      sistema: `${SISTEMA}\n\n${REGLAS_PLANTILLA[plantilla]}`,
       pedido: material.length ? pedido : texto,
     })
     // Índices fuera de rango (por las dudas) se descartan
@@ -207,6 +334,10 @@ export async function armarDemo(ctx: Contexto, id: string): Promise<void> {
     r.portada_path = r.portada != null ? material[r.portada].path : null
     r.galeria = r.galeria.map((g) => ({ ...g, path: material[g.indice].path }))
     r.secciones = (Array.isArray(r.secciones) ? r.secciones : []).map((x) => ({ ...x, path: valido(x.indice) ? material[x.indice!].path : null }))
+    const ruta = (i: unknown) => (valido(i) ? material[i as number].path : null)
+    if (r.unidades?.items) r.unidades.items = r.unidades.items.map((u) => ({ ...u, path: ruta(u.indice), plano_path: ruta(u.plano) }))
+    if (r.obras?.items) r.obras.items = r.obras.items.map((x) => ({ ...x, path: ruta(x.indice) }))
+    r.plantilla = plantilla
     const titulo = String(r.titulo || `${cliente} · demo`).slice(0, 120)
     const datosFicha = {
       nombre: titulo,
