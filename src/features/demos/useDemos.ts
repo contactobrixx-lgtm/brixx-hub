@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from 'react'
 import { FunctionsHttpError } from '@supabase/supabase-js'
 import { supabase } from '../../lib/supabase'
-import type { ContenidoDemo, DemoArmada, MaterialDemo, VideoDemo } from '../../types/db'
+import type { ContenidoDemo, DemoArmada, MaterialDemo, RevisionDemo, VideoDemo } from '../../types/db'
+import { prepararArchivo, tipoVideo } from './archivos'
 
 /** Una demo que sigue "armando" después de 6 minutos se cortó (la función tiene tope de tiempo) */
 export const demoColgada = (d: DemoArmada) => d.estado === 'armando' && Date.now() - new Date(d.updated_at).getTime() > 6 * 60_000
@@ -9,10 +10,17 @@ export const demoColgada = (d: DemoArmada) => d.estado === 'armando' && Date.now
 /** Link público de la demo (se abre sin iniciar sesión) */
 export const linkDemo = (d: Pick<DemoArmada, 'token_publico'>) => `/d/${d.token_publico}`
 
-/** URL pública de un archivo del bucket "demos" (fotos del cliente y videos 3D) */
-export const urlDemos = (path: string) => supabase.storage.from('demos').getPublicUrl(path).data.publicUrl
+/** Link de revisión para el cliente: ve la demo, sube fotos o videos y deja notas (Claude la mejora sola) */
+export const linkRevision = (d: Pick<DemoArmada, 'token_revision'>) => `/r/${d.token_revision}`
 
-const COLUMNAS = 'id, prospecto_id, solucion, servicio, titulo, estado, error, token_publico, ficha_id, pedido_por, material, videos, instrucciones, created_at, updated_at'
+/** URL pública de un archivo de la demo: del bucket "demos" o, si empieza con "/", del sitio (material de referencia) */
+export const urlDemos = (path: string) => (path.startsWith('/') ? path : supabase.storage.from('demos').getPublicUrl(path).data.publicUrl)
+
+/** Los archivos del bucket (los de referencia del sitio no se borran) */
+const delBucket = (paths: (string | null | undefined)[]) => paths.filter((p): p is string => !!p && !p.startsWith('/'))
+
+const COLUMNAS =
+  'id, prospecto_id, solucion, servicio, titulo, estado, error, token_publico, token_revision, revisiones, ficha_id, pedido_por, material, videos, instrucciones, created_at, updated_at'
 
 async function agentes(body: Record<string, unknown>) {
   const { data, error } = await supabase.functions.invoke('agentes', { body })
@@ -26,19 +34,7 @@ async function agentes(body: Record<string, unknown>) {
   return data as Record<string, unknown>
 }
 
-/** Achica una imagen a JPEG de hasta 1600 px (así pesa poco y Claude la lee bien) */
-async function achicar(archivo: File): Promise<{ blob: Blob; ancho: number; alto: number }> {
-  const bitmap = await createImageBitmap(archivo)
-  const escala = Math.min(1, 1600 / Math.max(bitmap.width, bitmap.height))
-  const ancho = Math.round(bitmap.width * escala)
-  const alto = Math.round(bitmap.height * escala)
-  const lienzo = document.createElement('canvas')
-  lienzo.width = ancho
-  lienzo.height = alto
-  lienzo.getContext('2d')!.drawImage(bitmap, 0, 0, ancho, alto)
-  const blob = await new Promise<Blob>((ok, mal) => lienzo.toBlob((b) => (b ? ok(b) : mal(new Error('No se pudo leer la imagen.'))), 'image/jpeg', 0.86))
-  return { blob, ancho, alto }
-}
+const azar = () => `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`
 
 /** Demos armadas de un cliente; mientras alguna se arma (o tiene un video 3D en camino), se relee sola */
 export function useDemosCliente(prospectoId: string | undefined) {
@@ -48,7 +44,7 @@ export function useDemosCliente(prospectoId: string | undefined) {
     if (!prospectoId) return
     const { data, error } = await supabase.from('demos_armadas').select(COLUMNAS).eq('prospecto_id', prospectoId).order('created_at', { ascending: false })
     // Sin la tabla o sin las columnas nuevas (migración todavía sin aplicar) no se muestra nada
-    if (!error) setDemos((data as DemoArmada[]).map((d) => ({ ...d, material: d.material ?? [], videos: d.videos ?? [] })))
+    if (!error) setDemos((data as DemoArmada[]).map((d) => ({ ...d, material: d.material ?? [], videos: d.videos ?? [], revisiones: d.revisiones ?? [] })))
   }, [prospectoId])
 
   useEffect(() => {
@@ -79,16 +75,19 @@ export function useDemosCliente(prospectoId: string | undefined) {
     await recargar()
   }
 
-  /** Sube imágenes del cliente a la demo (fotos, bocetos, planos, mockups) y devuelve cómo quedaron */
+  /** Sube material del cliente a la demo (fotos, bocetos, planos, mockups o videos) y devuelve cómo quedó */
   const subirMaterial = async (demoId: string, archivos: File[]): Promise<MaterialDemo[]> => {
     const subidos: MaterialDemo[] = []
     for (const archivo of archivos) {
-      if (!archivo.type.startsWith('image/')) throw new Error(`"${archivo.name}" no es una imagen.`)
-      const { blob, ancho, alto } = await achicar(archivo)
-      const path = `${demoId}/m-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}.jpg`
-      const { error } = await supabase.storage.from('demos').upload(path, blob, { contentType: 'image/jpeg' })
-      if (error) throw new Error(`No se pudo subir "${archivo.name}": ${error.message}`)
-      subidos.push({ path, nombre: archivo.name.replace(/\.[^.]+$/, '').slice(0, 80), ancho, alto })
+      const a = await prepararArchivo(archivo)
+      const base = `${demoId}/m-${azar()}`
+      const sube = async (path: string, blob: Blob, tipo: string) => {
+        const { error } = await supabase.storage.from('demos').upload(path, blob, { contentType: tipo })
+        if (error) throw new Error(`No se pudo subir "${archivo.name}": ${error.message}`)
+      }
+      if (a.video) await sube(`${base}.${a.ext}`, a.video, tipoVideo(a.ext!))
+      await sube(`${base}.jpg`, a.imagen, 'image/jpeg')
+      subidos.push({ path: `${base}.jpg`, video: a.video ? `${base}.${a.ext}` : null, nombre: a.nombre, ancho: a.ancho, alto: a.alto, de: 'socio' })
     }
     return subidos
   }
@@ -105,21 +104,28 @@ export function useDemosCliente(prospectoId: string | undefined) {
     await recargar()
   }
 
-  /** Saca una imagen o un video de la demo (borra el archivo); se ve en la página la próxima vez que se rehaga o al instante si es un video */
-  const quitarArchivo = async (path: string) => {
-    await supabase.storage.from('demos').remove([path])
+  /** Borra archivos del material (los de referencia del sitio quedan) */
+  const quitarArchivo = async (...paths: (string | null | undefined)[]) => {
+    const borrar = delBucket(paths)
+    if (borrar.length) await supabase.storage.from('demos').remove(borrar)
+  }
+
+  /** Vuelve al contenido de antes de un cambio (la versión de ahora también queda guardada) */
+  const restaurar = async (demoId: string, revisionId: string) => {
+    await agentes({ accion: 'restaurar_demo', id: demoId, revision_id: revisionId })
+    await recargar()
   }
 
   /** Borra la demo, sus archivos y su ficha de Demos web (trigger de la 0038) */
   const borrar = async (d: DemoArmada) => {
-    const paths = [...d.material.map((m) => m.path), ...d.videos.map((v) => v.path).filter((p): p is string => !!p)]
+    const paths = delBucket([...d.material.flatMap((m) => [m.path, m.video]), ...d.videos.map((v) => v.path)])
     if (paths.length) await supabase.storage.from('demos').remove(paths)
     const { error } = await supabase.from('demos_armadas').delete().eq('id', d.id)
     if (error) throw new Error(error.message)
     await recargar()
   }
 
-  return { demos, armar, subirMaterial, rehacer, pedirVideo, quitarArchivo, borrar, recargar }
+  return { demos, armar, subirMaterial, rehacer, pedirVideo, quitarArchivo, restaurar, borrar, recargar }
 }
 
 export interface DemoPublica {
@@ -142,4 +148,61 @@ export function useDemoPublica(token: string | undefined) {
     })
   }, [token])
   return { demo, cargando }
+}
+
+export interface DemoRevision extends DemoPublica {
+  estado: DemoArmada['estado']
+  revisiones: RevisionDemo[]
+  token_publico: string
+  actualizada: string
+}
+
+/**
+ * El link de revisión del cliente (/r/:clave), sin sesión: la demo, sus pedidos anteriores y cómo mandar uno nuevo.
+ * Mientras Claude aplica un pedido se relee sola cada 5 s.
+ */
+export function useDemoRevision(clave: string | undefined) {
+  const [demo, setDemo] = useState<DemoRevision | null>(null)
+  const [cargando, setCargando] = useState(true)
+
+  const recargar = useCallback(async () => {
+    if (!clave) return
+    const { data } = await supabase.rpc('demo_revision', { t: clave })
+    const d = data as DemoRevision | null
+    setDemo(d ? { ...d, material: d.material ?? [], videos: d.videos ?? [], revisiones: d.revisiones ?? [] } : null)
+    setCargando(false)
+  }, [clave])
+
+  useEffect(() => {
+    recargar()
+  }, [recargar])
+
+  const aplicando = demo?.estado === 'armando' && Date.now() - new Date(demo.actualizada).getTime() < 6 * 60_000
+  useEffect(() => {
+    if (!aplicando) return
+    const t = setInterval(recargar, 5000)
+    return () => clearInterval(t)
+  }, [aplicando, recargar])
+
+  /** Sube un archivo con el permiso firmado que da la función (el cliente no tiene sesión) */
+  const subir = async (archivo: File): Promise<MaterialDemo> => {
+    const a = await prepararArchivo(archivo)
+    const permiso = async (tipo: 'imagen' | 'video', ext: string) => (await agentes({ accion: 'revision_subida', clave, tipo, ext })) as { path: string; token: string }
+    const sube = async (tipo: 'imagen' | 'video', ext: string, blob: Blob, contentType: string) => {
+      const p = await permiso(tipo, ext)
+      const { error } = await supabase.storage.from('demos').uploadToSignedUrl(p.path, p.token, blob, { contentType })
+      if (error) throw new Error(error.message)
+      return p.path
+    }
+    const video = a.video ? await sube('video', a.ext!, a.video, tipoVideo(a.ext!)) : null
+    const path = await sube('imagen', 'jpg', a.imagen, 'image/jpeg')
+    return { path, video, nombre: a.nombre, ancho: a.ancho, alto: a.alto, de: 'cliente' }
+  }
+
+  const enviar = async (o: { notas: string; nombre: string; links: string[]; material: MaterialDemo[] }) => {
+    await agentes({ accion: 'revision_enviar', clave, ...o })
+    await recargar()
+  }
+
+  return { demo, cargando, aplicando, subir, enviar, recargar }
 }

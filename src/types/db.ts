@@ -728,6 +728,10 @@ export interface ContenidoDemo {
   contacto: { titulo: string; texto: string; boton: string }
   /** Con material del cliente (0039): índice de la foto de la portada y las que van en la galería */
   portada?: number | null
+  /** Banda de cifras debajo de la portada ("6 · personas", "85° · stufa a legna") */
+  numeros?: { valor: string; etiqueta: string }[]
+  /** Secciones editoriales (imagen o video + texto + puntos), alternadas: la experiencia, el proyecto, los materiales, las unidades… */
+  secciones?: { titulo: string; texto: string; puntos: { titulo: string; texto: string }[]; etiquetas: string[]; indice: number | null; path?: string | null }[]
   /** Ruta de la foto de la portada y de cada foto de la galería (la pone la función; manda sobre el índice) */
   portada_path?: string | null
   galeria_titulo?: string
@@ -735,7 +739,12 @@ export interface ContenidoDemo {
 }
 /** Una imagen del cliente subida a la demo (bucket público "demos") */
 export interface MaterialDemo {
+  /** La imagen (si es un video, su primer cuadro: es lo que mira Claude) */
   path: string
+  /** Si el material es un video, su archivo (mp4/mov/webm) */
+  video?: string | null
+  /** Quién lo subió: el socio desde el hub o el cliente desde su link de revisión */
+  de?: 'socio' | 'cliente'
   nombre?: string
   ancho?: number | null
   alto?: number | null
@@ -749,6 +758,18 @@ export interface VideoDemo {
   path?: string
   error?: string
   creado?: string
+}
+/** Un cambio pedido sobre la demo (por el socio o por el cliente desde su link de revisión) */
+export interface RevisionDemo {
+  id: string
+  fecha: string
+  autor: 'socio' | 'cliente'
+  nombre?: string | null
+  notas: string
+  links: string[]
+  material: string[]
+  /** Hay una versión anterior guardada para volver atrás */
+  restaurable?: boolean
 }
 export interface DemoArmada {
   id: string
@@ -764,6 +785,9 @@ export interface DemoArmada {
   material: MaterialDemo[]
   videos: VideoDemo[]
   instrucciones: string | null
+  /** Link de revisión para el cliente (/r/:token_revision): ve la demo, sube material y deja notas */
+  token_revision: string
+  revisiones: RevisionDemo[]
   created_at: string
   updated_at: string
 }

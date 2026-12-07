@@ -8,16 +8,13 @@ import { PantallaCarga } from '../components/ui/Spinner'
  * /d/:token — demo armada por Claude desde la carpeta del cliente. Se abre sin iniciar sesión,
  * así se le puede mandar el link al cliente; también la abre la ficha de Demos web.
  */
-export function DemoPublicaPage() {
-  const { token } = useParams()
-  const { demo, cargando } = useDemoPublica(token)
-
+/** noindex + la serif fina de los títulos de la demo (look premium) */
+export function useFuenteDemo() {
   useEffect(() => {
     const meta = document.createElement('meta')
     meta.name = 'robots'
     meta.content = 'noindex, nofollow'
     document.head.appendChild(meta)
-    // Serif fina de los títulos de la demo (look premium)
     const fuente = document.createElement('link')
     fuente.rel = 'stylesheet'
     fuente.href = 'https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;500;600&display=swap'
@@ -27,6 +24,13 @@ export function DemoPublicaPage() {
       fuente.remove()
     }
   }, [])
+}
+
+export function DemoPublicaPage() {
+  const { token } = useParams()
+  const { demo, cargando } = useDemoPublica(token)
+
+  useFuenteDemo()
 
   useEffect(() => {
     if (demo) document.title = `${demo.contenido.marca.nombre} · ${demo.contenido.marca.eslogan}`

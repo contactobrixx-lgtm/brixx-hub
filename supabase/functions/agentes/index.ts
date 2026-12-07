@@ -17,6 +17,8 @@
 //   { accion: "rehacer_demo", id, material?, instrucciones? } → la rehace mirando el material del cliente (fotos, bocetos…)
 //   { accion: "video_demo", id, path, indicacion? } → video 3D de una foto con Runway (si está RUNWAY_API_KEY) → { ok, videos }
 //   { accion: "videos_demo", id }               → cómo van los videos 3D; los listos se guardan en el bucket → { videos, runway }
+//   { accion: "restaurar_demo", id, revision_id } → vuelve al contenido de antes de ese cambio
+// Sin sesión (link de revisión del cliente, validado por su token): revision_subida y revision_enviar (revision.ts)
 //
 // Programados: preparador (brief antes de cada reunión), postventa (semanal), monitor (cada hora),
 // cobranzas (diario), financiero y ventas (mensuales). A pedido, desde la carpeta del cliente: propuesta (cotización en borrador +
@@ -37,7 +39,8 @@ import { auditar } from './auditor.ts'
 import { armarMeta, empezarMeta, leerParametros } from './meta.ts'
 import { correrFinanciero } from './financiero.ts'
 import { correrVentas } from './ventas.ts'
-import { armarDemo, urlDemos, type Material } from './demo.ts'
+import { armarDemo, MAX_MATERIAL, urlDemos, type Material } from './demo.ts'
+import { accionRevision, limpiarMaterial, nuevoCambio } from './revision.ts'
 import { consultarVideo, indicacionVideo, pedirVideo, proporcion, runwayConfigurado } from './runway.ts'
 
 declare const EdgeRuntime: { waitUntil(p: Promise<unknown>): void } | undefined
@@ -156,18 +159,30 @@ async function tic(ctx: Contexto): Promise<string[]> {
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS })
   if (req.method !== 'POST') return json({ error: 'Método no permitido' }, 405)
-  const llamador = await quien(req)
-  if (!llamador) return json({ error: 'No autorizado' }, 401)
 
   let body: {
     accion?: string; agente?: string; reunion_id?: string; prospecto_id?: string; grabacion_id?: string; parametros?: Record<string, unknown>; id?: string
-    solucion?: string; servicio?: string; material?: Material[]; instrucciones?: string; path?: string; indicacion?: string
+    solucion?: string; servicio?: string; material?: Material[]; instrucciones?: string; path?: string; indicacion?: string; revision_id?: string
   }
   try {
     body = await req.json()
   } catch {
     return json({ error: 'Pedido inválido' }, 400)
   }
+
+  // Link de revisión del cliente: sin sesión, lo valida el token de revisión de la demo
+  if (body.accion === 'revision_subida' || body.accion === 'revision_enviar') {
+    try {
+      const ctxCliente = nuevoContexto(admin, null)
+      return await accionRevision(admin, body as Record<string, unknown>, json, (id) => enSegundoPlano(armarDemo(ctxCliente, id)), hayClaude())
+    } catch (e) {
+      console.error('revisión', e)
+      return json({ error: e instanceof Error ? e.message : 'Error' }, 500)
+    }
+  }
+
+  const llamador = await quien(req)
+  if (!llamador) return json({ error: 'No autorizado' }, 401)
   const ctx = nuevoContexto(admin, llamador.socio)
 
   try {
@@ -244,17 +259,33 @@ Deno.serve(async (req) => {
     if (body.accion === 'rehacer_demo') {
       if (!llamador.socio || !body.id) return json({ error: 'Pedido inválido.' }, 400)
       if (!hayClaude()) return json({ error: 'Falta cargar la clave de Anthropic.', falta: 'anthropic' }, 503)
-      const cambios: Record<string, unknown> = { estado: 'armando', error: null, instrucciones: body.instrucciones?.trim().slice(0, 1500) || null }
-      if (Array.isArray(body.material)) {
-        // Solo rutas de esta demo en el bucket (las sube el hub con la sesión del socio)
-        cambios.material = body.material
-          .filter((m) => typeof m?.path === 'string' && m.path.startsWith(`${body.id}/m-`))
-          .slice(0, 12)
-          .map((m) => ({ path: m.path, nombre: String(m.nombre ?? '').slice(0, 120), ancho: Number(m.ancho) || null, alto: Number(m.alto) || null }))
-      }
-      const { error } = await admin.from('demos_armadas').update(cambios).eq('id', body.id)
+      const { data: d } = await admin.from('demos_armadas').select('contenido, material, revisiones, versiones').eq('id', body.id).maybeSingle()
+      if (!d) return json({ error: 'No existe esa demo.' }, 404)
+      // Solo rutas de esta demo (del socio, del cliente) o material de referencia del sitio
+      const material = Array.isArray(body.material) ? limpiarMaterial(body.id, body.material).slice(0, MAX_MATERIAL) : ((d.material ?? []) as Material[])
+      const antes = new Set(((d.material ?? []) as Material[]).map((m) => m.path))
+      const { cambios } = nuevoCambio(d, {
+        autor: 'socio',
+        nombre: llamador.socio,
+        notas: body.instrucciones ?? '',
+        links: [],
+        material: material.filter((m) => !antes.has(m.path)),
+      })
+      const { error } = await admin.from('demos_armadas').update({ ...cambios, material }).eq('id', body.id)
       if (error) return json({ error: error.message }, 400)
       enSegundoPlano(armarDemo(ctx, body.id))
+      return json({ ok: true })
+    }
+
+    if (body.accion === 'restaurar_demo') {
+      if (!llamador.socio || !body.id || !body.revision_id) return json({ error: 'Pedido inválido.' }, 400)
+      const { data: d } = await admin.from('demos_armadas').select('contenido, estado, versiones').eq('id', body.id).maybeSingle()
+      const v = ((d?.versiones ?? []) as { revision_id: string; contenido: unknown }[]).find((x) => x.revision_id === body.revision_id)
+      if (!d || !v) return json({ error: 'Esa versión ya no está guardada.' }, 404)
+      // La de ahora también se guarda, por si se quiere volver
+      const versiones = [...(d.versiones as unknown[]), ...(d.contenido ? [{ revision_id: `restaurada-${Date.now()}`, contenido: d.contenido }] : [])].slice(-8)
+      const { error } = await admin.from('demos_armadas').update({ contenido: v.contenido, estado: 'lista', error: null, versiones }).eq('id', body.id)
+      if (error) return json({ error: error.message }, 400)
       return json({ ok: true })
     }
 

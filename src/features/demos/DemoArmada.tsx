@@ -26,18 +26,31 @@ export function DemoArmada({ c, material = [], videos = [] }: { c: ContenidoDemo
   ].filter(Boolean) as { id: string; label: string }[]
   const destino = c.reservas ? '#reservas' : c.catalogo ? '#catalogo' : '#contacto'
 
-  // Material del cliente (0039): fotos elegidas por Claude y videos 3D listos
+  // Material del cliente (0039/0040): fotos y videos elegidos por Claude y videos 3D listos
   const foto = (path: string | null | undefined, i: number | null | undefined) =>
     path !== undefined ? (material.find((m) => m.path === path) ?? null) : i != null && material[i] ? material[i] : null
+  /** El video de un material: el que subió el cliente o uno 3D hecho con IA a partir de esa foto */
+  const videoDe = (m: MaterialDemo | null) =>
+    m ? (m.video ?? videos.find((v) => v.estado === 'listo' && v.path && v.imagen === m.path)?.path ?? null) : null
   const galeria = (c.galeria ?? []).flatMap((g) => {
     const m = foto(g.path, g.indice)
-    return m ? [{ ...g, m, video: videos.find((v) => v.estado === 'listo' && v.path && v.imagen === m.path) }] : []
+    return m ? [{ ...g, m }] : []
   })
+  const secciones = (c.secciones ?? []).map((x) => ({ ...x, m: foto(x.path, x.indice) }))
   const portada = foto(c.portada_path, c.portada) ?? galeria[0]?.m ?? null
-  const videoPortada =
-    videos.find((v) => v.estado === 'listo' && v.path && portada && v.imagen === portada.path) ?? videos.find((v) => v.estado === 'listo' && v.path)
-  const fotosCine = [portada, ...galeria.map((g) => g.m)].filter((m, i, a): m is MaterialDemo => !!m && a.findIndex((x) => x?.path === m.path) === i).slice(0, 5)
-  const videosSueltos = videos.filter((v) => v.estado === 'listo' && v.path && v !== videoPortada && !galeria.some((g) => g.video === v))
+  const vertical = (m: MaterialDemo | null) => !!m && (m.alto ?? 0) > (m.ancho ?? 0) * 1.1
+  // Portada vertical (fotos o videos de celular): portada partida, con el texto a un lado y las piezas al otro
+  const partida = vertical(portada)
+  const segunda = partida
+    ? [...secciones.map((x) => x.m), ...galeria.map((g) => g.m), ...material].find((m) => m && m.path !== portada!.path && vertical(m)) ?? null
+    : null
+  const videoPortada = videoDe(portada) ?? (portada ? null : (videos.find((v) => v.estado === 'listo' && v.path)?.path ?? null))
+  const fotosCine = [portada, ...galeria.map((g) => g.m), ...secciones.map((x) => x.m)]
+    .filter((m, i, a): m is MaterialDemo => !!m && a.findIndex((x) => x?.path === m.path) === i)
+    .slice(0, 5)
+  const usados = new Set([portada?.path, segunda?.path, ...galeria.map((g) => g.m.path), ...secciones.map((x) => x.m?.path)])
+  const videosSueltos = videos.filter((v) => v.estado === 'listo' && v.path && !usados.has(v.imagen) && v.path !== videoPortada)
+  const ahora = c.mapa?.lugares.find((l) => l.estado === 'ahora')
   if (galeria.length) anclas.unshift({ id: 'galeria', label: c.galeria_titulo || c.titulo })
   let n = 0
   const numero = () => String(++n).padStart(2, '0')
@@ -66,41 +79,120 @@ export function DemoArmada({ c, material = [], videos = [] }: { c: ContenidoDemo
         </div>
       </header>
 
-      <section className={`demo-hero${videoPortada || fotosCine.length ? ' demo-hero-real' : ''}`} id="inicio">
-        {videoPortada?.path ? (
-          <video
-            className="demo-hero-media"
-            src={urlDemos(videoPortada.path)}
-            poster={urlDemos(videoPortada.imagen)}
-            autoPlay
-            muted
-            loop
-            playsInline
-          />
-        ) : fotosCine.length ? (
-          <Cine fotos={fotosCine} />
-        ) : (
-          <ArteHero estilo={c.estilo} />
-        )}
-        <div className="demo-ancho demo-hero-texto">
-          <p className="demo-eslogan">{c.marca.eslogan}</p>
-          <h1>{c.hero.titulo}</h1>
-          <p className="demo-sub">{c.hero.subtitulo}</p>
-          <div className="demo-pastillas">
-            {c.hero.pastillas.map((x) => (
-              <span key={x}>{x}</span>
+      {partida ? (
+        <section className="demo-hero-partida" id="inicio">
+          <div className="demo-ancho demo-hero-partida-fila">
+            <div className="demo-hero-partida-texto">
+              <p className="demo-eslogan">{c.marca.eslogan}</p>
+              <h1>{c.hero.titulo}</h1>
+              <p className="demo-sub">{c.hero.subtitulo}</p>
+              <div className="demo-acciones">
+                <a className="demo-boton" href={destino}>
+                  {c.hero.boton_principal}
+                </a>
+                <a className="demo-boton demo-boton-claro" href={c.mapa ? '#mapa' : '#pasos'}>
+                  {c.hero.boton_secundario}
+                </a>
+              </div>
+              <div className="demo-pastillas">
+                {c.hero.pastillas.map((x) => (
+                  <span key={x}>{x}</span>
+                ))}
+              </div>
+            </div>
+            <div className={`demo-hero-piezas${segunda ? ' dos' : ''}`}>
+              {[portada!, segunda].filter((m): m is MaterialDemo => !!m).map((m) => (
+                <figure key={m.path}>
+                  <Medio m={m} video={videoDe(m)} />
+                </figure>
+              ))}
+              {ahora && (
+                <div className="demo-hero-ahora">
+                  <span>● {c.textos.ahora}</span>
+                  <b>{ahora.nombre}</b>
+                  <small>{ahora.detalle}</small>
+                </div>
+              )}
+            </div>
+          </div>
+        </section>
+      ) : (
+        <section className={`demo-hero${videoPortada || fotosCine.length ? ' demo-hero-real' : ''}`} id="inicio">
+          {videoPortada ? (
+            <video className="demo-hero-media" src={urlDemos(videoPortada)} poster={portada ? urlDemos(portada.path) : undefined} autoPlay muted loop playsInline />
+          ) : fotosCine.length ? (
+            <Cine fotos={fotosCine} />
+          ) : (
+            <ArteHero estilo={c.estilo} />
+          )}
+          <div className="demo-ancho demo-hero-texto">
+            <p className="demo-eslogan">{c.marca.eslogan}</p>
+            <h1>{c.hero.titulo}</h1>
+            <p className="demo-sub">{c.hero.subtitulo}</p>
+            <div className="demo-pastillas">
+              {c.hero.pastillas.map((x) => (
+                <span key={x}>{x}</span>
+              ))}
+            </div>
+            <div className="demo-acciones">
+              <a className="demo-boton" href={destino}>
+                {c.hero.boton_principal}
+              </a>
+              <a className="demo-boton demo-boton-claro" href={c.mapa ? '#mapa' : '#pasos'}>
+                {c.hero.boton_secundario}
+              </a>
+            </div>
+          </div>
+        </section>
+      )}
+
+      {!!c.numeros?.length && (
+        <div className="demo-numeros">
+          <div className="demo-ancho">
+            {c.numeros.map((x) => (
+              <div key={x.etiqueta}>
+                <b>{x.valor}</b>
+                <span>{x.etiqueta}</span>
+              </div>
             ))}
           </div>
-          <div className="demo-acciones">
-            <a className="demo-boton" href={destino}>
-              {c.hero.boton_principal}
-            </a>
-            <a className="demo-boton demo-boton-claro" href={c.mapa ? '#mapa' : '#pasos'}>
-              {c.hero.boton_secundario}
-            </a>
-          </div>
         </div>
-      </section>
+      )}
+
+      {secciones.map((x, i) => (
+        <section key={x.titulo} className={`demo-bloque demo-seccion${i % 2 ? ' invertida' : ''}${x.m ? '' : ' sin-medio'}`}>
+          <div className="demo-ancho demo-seccion-fila">
+            {x.m && (
+              <figure className={vertical(x.m) ? 'vertical' : undefined}>
+                <Medio m={x.m} video={videoDe(x.m)} />
+              </figure>
+            )}
+            <div className="demo-seccion-texto">
+              <Titulo n={numero()} titulo={x.titulo} texto={x.texto} />
+              {x.puntos.length > 0 && (
+                <ol className="demo-puntos">
+                  {x.puntos.map((pt, k) => (
+                    <li key={pt.titulo}>
+                      <span>{String(k + 1).padStart(2, '0')}</span>
+                      <div>
+                        <b>{pt.titulo}</b>
+                        <p>{pt.texto}</p>
+                      </div>
+                    </li>
+                  ))}
+                </ol>
+              )}
+              {x.etiquetas.length > 0 && (
+                <div className="demo-etiquetas">
+                  {x.etiquetas.map((e) => (
+                    <span key={e}>{e}</span>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        </section>
+      ))}
 
       {(galeria.length > 0 || videosSueltos.length > 0) && (
         <section className="demo-bloque" id="galeria">
@@ -108,12 +200,8 @@ export function DemoArmada({ c, material = [], videos = [] }: { c: ContenidoDemo
             <Titulo n={numero()} titulo={c.galeria_titulo || c.titulo} />
             <div className={`demo-galeria${galeria.length + videosSueltos.length <= 3 ? ' pocas' : ''}`}>
               {galeria.map((g) => (
-                <figure key={g.m.path} className={(g.m.alto ?? 0) > (g.m.ancho ?? 0) * 1.1 ? 'vertical' : undefined}>
-                  {g.video?.path ? (
-                    <video src={urlDemos(g.video.path)} poster={urlDemos(g.m.path)} autoPlay muted loop playsInline />
-                  ) : (
-                    <img src={urlDemos(g.m.path)} alt={g.titulo} loading="lazy" />
-                  )}
+                <figure key={g.m.path} className={vertical(g.m) ? 'vertical' : undefined}>
+                  <Medio m={g.m} video={videoDe(g.m)} alt={g.titulo} />
                   <figcaption>
                     <b>{g.titulo}</b>
                     {g.texto && <span>{g.texto}</span>}
@@ -229,6 +317,15 @@ function Titulo({ n, titulo, texto }: { n?: string; titulo: string; texto?: stri
       <h2>{titulo}</h2>
       {texto && <p>{texto}</p>}
     </div>
+  )
+}
+
+/** Una pieza del material: el video (sin sonido, en bucle) si lo hay; si no, la foto */
+function Medio({ m, video, alt = '' }: { m: MaterialDemo; video: string | null; alt?: string }) {
+  return video ? (
+    <video src={urlDemos(video)} poster={urlDemos(m.path)} autoPlay muted loop playsInline preload="metadata" />
+  ) : (
+    <img src={urlDemos(m.path)} alt={alt} loading="lazy" />
   )
 }
 
@@ -418,7 +515,7 @@ function Reservas({ c }: { c: ContenidoDemo }) {
               <button className="demo-boton demo-boton-borde" onClick={() => setPaso(1)}>
                 {t.atras}
               </button>
-              <button className="demo-boton" onClick={() => setPaso(3)}>
+              <button className="demo-boton" onClick={() => (total === 0 ? pagar() : setPaso(3))}>
                 {t.continuar}
               </button>
             </div>
