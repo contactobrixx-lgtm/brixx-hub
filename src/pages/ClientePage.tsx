@@ -18,6 +18,8 @@ import { InstagramCliente } from '../features/clientes/InstagramCliente'
 import { AgentesCliente } from '../features/agentes/AgentesCliente'
 import { VideosCliente } from '../features/videos/VideosCliente'
 import { PropuestasCliente } from '../features/cotizador/PropuestasCliente'
+import { useDemosCliente } from '../features/demos/useDemos'
+import { BotonDemo } from '../features/demos/BotonDemo'
 import { Badge } from '../components/ui/Badge'
 import { Button } from '../components/ui/Button'
 import { ErrorBox } from '../components/ui/ErrorBox'
@@ -55,6 +57,7 @@ export function ClientePage() {
   const { crearIntervencion } = useGrabaciones()
   const miembros = useMiembros()
   const demos = useDemosParaSelector()
+  const armadas = useDemosCliente(id)
 
   const [editando, setEditando] = useState(false)
   const [intervencion, setIntervencion] = useState(false)
@@ -240,6 +243,16 @@ export function ClientePage() {
                       <div className="mt-2 flex flex-wrap items-center gap-2 text-sm">
                         <Badge tono={cat ? 'acento' : 'neutro'}>{cat?.nombre ?? x.servicio}</Badge>
                         {cat && precioServicio(cat) && <span className="text-tenue">{precioServicio(cat)}</span>}
+                        <span className="ml-auto">
+                          <BotonDemo
+                            demo={armadas.demos.find((d) => d.solucion === x.solucion)}
+                            onArmar={() =>
+                              armadas.armar(x.solucion, cat?.nombre ?? x.servicio ?? null).catch((e) => {
+                                setMensaje({ tipo: 'error', texto: e instanceof Error ? e.message : 'No se pudo armar la demo.' })
+                              })
+                            }
+                          />
+                        </span>
                       </div>
                     </li>
                   )

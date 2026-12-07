@@ -12,6 +12,8 @@
 //   { accion: "continuar_contenido", id }     → segundo paso de Competencia y contenido (se llama sola)
 //   { accion: "continuar_meta", id }           → segundo paso de la campaña de Meta Ads (se llama sola)
 //   { accion: "estado" }                       → agentes, última corrida y si el programador está andando
+//   { accion: "armar_demo", prospecto_id, solucion, servicio? } → Claude arma el contenido de una demo para esa solución
+//                                              (en segundo plano; queda en demos_armadas y como ficha en Demos web) → { ok, id }
 //
 // Programados: preparador (brief antes de cada reunión), postventa (semanal), monitor (cada hora),
 // cobranzas (diario), financiero y ventas (mensuales). A pedido, desde la carpeta del cliente: propuesta (cotización en borrador +
@@ -32,6 +34,7 @@ import { auditar } from './auditor.ts'
 import { armarMeta, empezarMeta, leerParametros } from './meta.ts'
 import { correrFinanciero } from './financiero.ts'
 import { correrVentas } from './ventas.ts'
+import { armarDemo } from './demo.ts'
 
 declare const EdgeRuntime: { waitUntil(p: Promise<unknown>): void } | undefined
 
@@ -152,7 +155,7 @@ Deno.serve(async (req) => {
   const llamador = await quien(req)
   if (!llamador) return json({ error: 'No autorizado' }, 401)
 
-  let body: { accion?: string; agente?: string; reunion_id?: string; prospecto_id?: string; grabacion_id?: string; parametros?: Record<string, unknown>; id?: string }
+  let body: { accion?: string; agente?: string; reunion_id?: string; prospecto_id?: string; grabacion_id?: string; parametros?: Record<string, unknown>; id?: string; solucion?: string; servicio?: string }
   try {
     body = await req.json()
   } catch {
@@ -214,6 +217,21 @@ Deno.serve(async (req) => {
       }
       await trabajo
       return json({ ok: true })
+    }
+
+    if (body.accion === 'armar_demo') {
+      if (!llamador.socio) return json({ error: 'Solo a pedido de un socio.' }, 403)
+      const solucion = String(body.solucion ?? '').trim().slice(0, 600)
+      if (!body.prospecto_id || !solucion) return json({ error: 'Falta el cliente o la solución.' }, 400)
+      if (!hayClaude()) return json({ error: 'Falta cargar la clave de Anthropic.', falta: 'anthropic' }, 503)
+      const { data: fila, error } = await admin
+        .from('demos_armadas')
+        .insert({ prospecto_id: body.prospecto_id, solucion, servicio: body.servicio?.slice(0, 200) || null, pedido_por: llamador.socio })
+        .select('id')
+        .single()
+      if (error) return json({ error: error.message }, 400)
+      enSegundoPlano(armarDemo(ctx, fila.id))
+      return json({ ok: true, id: fila.id })
     }
 
     if (body.accion === 'continuar_contenido') {
