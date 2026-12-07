@@ -726,6 +726,29 @@ export interface ContenidoDemo {
   pasos: { titulo: string; items: { titulo: string; texto: string }[] }
   preguntas: { titulo: string; items: { pregunta: string; respuesta: string }[] }
   contacto: { titulo: string; texto: string; boton: string }
+  /** Con material del cliente (0039): índice de la foto de la portada y las que van en la galería */
+  portada?: number | null
+  /** Ruta de la foto de la portada y de cada foto de la galería (la pone la función; manda sobre el índice) */
+  portada_path?: string | null
+  galeria_titulo?: string
+  galeria?: { indice: number; titulo: string; texto: string; path?: string }[]
+}
+/** Una imagen del cliente subida a la demo (bucket público "demos") */
+export interface MaterialDemo {
+  path: string
+  nombre?: string
+  ancho?: number | null
+  alto?: number | null
+}
+/** Video 3D hecho con IA (Runway) a partir de una imagen del material */
+export interface VideoDemo {
+  id: string
+  imagen: string
+  estado: 'generando' | 'listo' | 'error'
+  tarea?: string
+  path?: string
+  error?: string
+  creado?: string
 }
 export interface DemoArmada {
   id: string
@@ -738,6 +761,9 @@ export interface DemoArmada {
   token_publico: string
   ficha_id: string | null
   pedido_por: string | null
+  material: MaterialDemo[]
+  videos: VideoDemo[]
+  instrucciones: string | null
   created_at: string
   updated_at: string
 }

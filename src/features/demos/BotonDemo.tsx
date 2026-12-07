@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { ExternalLink, Loader2, RotateCw, Wand2 } from 'lucide-react'
+import { ExternalLink, ImagePlus, Loader2, RotateCw, Wand2 } from 'lucide-react'
 import type { DemoArmada } from '../../types/db'
 import { demoColgada, linkDemo } from './useDemos'
 
@@ -7,7 +7,7 @@ import { demoColgada, linkDemo } from './useDemos'
  * Botón de cada solución de la carpeta: "Armar demo" → "Armando demo…" (~1 min) → "Ver demo" (link público)
  * + "Otra versión". Si falló o se cortó, "Reintentar".
  */
-export function BotonDemo({ demo, onArmar }: { demo: DemoArmada | undefined; onArmar: () => Promise<void> }) {
+export function BotonDemo({ demo, onArmar, onMaterial }: { demo: DemoArmada | undefined; onArmar: () => Promise<void>; onMaterial?: () => void }) {
   const [pidiendo, setPidiendo] = useState(false)
   const pedir = async () => {
     setPidiendo(true)
@@ -31,6 +31,17 @@ export function BotonDemo({ demo, onArmar }: { demo: DemoArmada | undefined; onA
         <a href={linkDemo(demo)} target="_blank" rel="noreferrer" className={`${clase} text-acento-texto hover:bg-acento-tenue`}>
           <ExternalLink className="size-3.5" /> Ver demo
         </a>
+        {onMaterial && (
+          <button
+            type="button"
+            onClick={onMaterial}
+            className={`${clase} text-tenue hover:bg-hover hover:text-texto`}
+            title="Subir fotos, bocetos o planos del cliente para que Claude mejore la demo (y videos 3D)"
+          >
+            <ImagePlus className="size-3.5" />
+            {demo.material.length ? <span>{demo.material.length}</span> : <span className="sr-only">Material</span>}
+          </button>
+        )}
         <button type="button" onClick={pedir} className={`${clase} text-tenue hover:bg-hover hover:text-texto`} title="Armar otra versión de la demo">
           <RotateCw className="size-3.5" />
           <span className="sr-only">Otra versión</span>

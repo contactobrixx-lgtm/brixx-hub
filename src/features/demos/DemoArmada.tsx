@@ -1,5 +1,6 @@
-import { Fragment, lazy, Suspense, useMemo, useState, type CSSProperties } from 'react'
-import type { ContenidoDemo, EstiloDemo } from '../../types/db'
+import { Fragment, lazy, Suspense, useEffect, useMemo, useState, type CSSProperties } from 'react'
+import type { ContenidoDemo, EstiloDemo, MaterialDemo, VideoDemo } from '../../types/db'
+import { urlDemos } from './useDemos'
 import './demo.css'
 
 // El mapa (MapLibre) pesa: se carga solo si la demo tiene mapa
@@ -10,7 +11,7 @@ const MapaDemo = lazy(() => import('./MapaDemo'))
  * portada con fondo dibujado según el rubro, mapa, reservas con pago de mentira, catálogo, pasos,
  * preguntas y contacto. Todo en el idioma y con los colores de la demo. Lo usa /d/:token.
  */
-export function DemoArmada({ c }: { c: ContenidoDemo }) {
+export function DemoArmada({ c, material = [], videos = [] }: { c: ContenidoDemo; material?: MaterialDemo[]; videos?: VideoDemo[] }) {
   const estilo = {
     '--d-primario': c.paleta.primario,
     '--d-acento': c.paleta.acento,
@@ -24,6 +25,22 @@ export function DemoArmada({ c }: { c: ContenidoDemo }) {
     { id: 'pasos', label: c.pasos.titulo },
   ].filter(Boolean) as { id: string; label: string }[]
   const destino = c.reservas ? '#reservas' : c.catalogo ? '#catalogo' : '#contacto'
+
+  // Material del cliente (0039): fotos elegidas por Claude y videos 3D listos
+  const foto = (path: string | null | undefined, i: number | null | undefined) =>
+    path !== undefined ? (material.find((m) => m.path === path) ?? null) : i != null && material[i] ? material[i] : null
+  const galeria = (c.galeria ?? []).flatMap((g) => {
+    const m = foto(g.path, g.indice)
+    return m ? [{ ...g, m, video: videos.find((v) => v.estado === 'listo' && v.path && v.imagen === m.path) }] : []
+  })
+  const portada = foto(c.portada_path, c.portada) ?? galeria[0]?.m ?? null
+  const videoPortada =
+    videos.find((v) => v.estado === 'listo' && v.path && portada && v.imagen === portada.path) ?? videos.find((v) => v.estado === 'listo' && v.path)
+  const fotosCine = [portada, ...galeria.map((g) => g.m)].filter((m, i, a): m is MaterialDemo => !!m && a.findIndex((x) => x?.path === m.path) === i).slice(0, 5)
+  const videosSueltos = videos.filter((v) => v.estado === 'listo' && v.path && v !== videoPortada && !galeria.some((g) => g.video === v))
+  if (galeria.length) anclas.unshift({ id: 'galeria', label: c.galeria_titulo || c.titulo })
+  let n = 0
+  const numero = () => String(++n).padStart(2, '0')
 
   return (
     <div className="demo" style={estilo} lang={c.idioma}>
@@ -49,8 +66,22 @@ export function DemoArmada({ c }: { c: ContenidoDemo }) {
         </div>
       </header>
 
-      <section className="demo-hero" id="inicio">
-        <ArteHero estilo={c.estilo} />
+      <section className={`demo-hero${videoPortada || fotosCine.length ? ' demo-hero-real' : ''}`} id="inicio">
+        {videoPortada?.path ? (
+          <video
+            className="demo-hero-media"
+            src={urlDemos(videoPortada.path)}
+            poster={urlDemos(videoPortada.imagen)}
+            autoPlay
+            muted
+            loop
+            playsInline
+          />
+        ) : fotosCine.length ? (
+          <Cine fotos={fotosCine} />
+        ) : (
+          <ArteHero estilo={c.estilo} />
+        )}
         <div className="demo-ancho demo-hero-texto">
           <p className="demo-eslogan">{c.marca.eslogan}</p>
           <h1>{c.hero.titulo}</h1>
@@ -71,10 +102,38 @@ export function DemoArmada({ c }: { c: ContenidoDemo }) {
         </div>
       </section>
 
+      {(galeria.length > 0 || videosSueltos.length > 0) && (
+        <section className="demo-bloque" id="galeria">
+          <div className="demo-ancho">
+            <Titulo n={numero()} titulo={c.galeria_titulo || c.titulo} />
+            <div className={`demo-galeria${galeria.length + videosSueltos.length <= 3 ? ' pocas' : ''}`}>
+              {galeria.map((g) => (
+                <figure key={g.m.path} className={(g.m.alto ?? 0) > (g.m.ancho ?? 0) * 1.1 ? 'vertical' : undefined}>
+                  {g.video?.path ? (
+                    <video src={urlDemos(g.video.path)} poster={urlDemos(g.m.path)} autoPlay muted loop playsInline />
+                  ) : (
+                    <img src={urlDemos(g.m.path)} alt={g.titulo} loading="lazy" />
+                  )}
+                  <figcaption>
+                    <b>{g.titulo}</b>
+                    {g.texto && <span>{g.texto}</span>}
+                  </figcaption>
+                </figure>
+              ))}
+              {videosSueltos.map((v) => (
+                <figure key={v.id}>
+                  <video src={urlDemos(v.path!)} poster={urlDemos(v.imagen)} autoPlay muted loop playsInline />
+                </figure>
+              ))}
+            </div>
+          </div>
+        </section>
+      )}
+
       {c.mapa && (
         <section className="demo-bloque" id="mapa">
           <div className="demo-ancho">
-            <Titulo titulo={c.mapa.titulo} texto={c.mapa.texto} />
+            <Titulo n={numero()} titulo={c.mapa.titulo} texto={c.mapa.texto} />
             <Suspense fallback={<div className="demo-mapa-cargando" />}>
               <MapaDemo lugares={c.mapa.lugares} textos={c.textos} estilo={c.estilo} />
             </Suspense>
@@ -85,7 +144,7 @@ export function DemoArmada({ c }: { c: ContenidoDemo }) {
       {c.reservas && (
         <section className="demo-bloque" id="reservas">
           <div className="demo-ancho">
-            <Titulo titulo={c.reservas.titulo} texto={c.reservas.texto} />
+            <Titulo n={numero()} titulo={c.reservas.titulo} texto={c.reservas.texto} />
             <Reservas c={c} />
           </div>
         </section>
@@ -94,7 +153,7 @@ export function DemoArmada({ c }: { c: ContenidoDemo }) {
       {c.catalogo && (
         <section className="demo-bloque" id="catalogo">
           <div className="demo-ancho">
-            <Titulo titulo={c.catalogo.titulo} texto={c.catalogo.texto} />
+            <Titulo n={numero()} titulo={c.catalogo.titulo} texto={c.catalogo.texto} />
             <div className="demo-catalogo">
               {c.catalogo.categorias.map((cat) => (
                 <div key={cat.nombre} className="demo-tarjeta">
@@ -119,7 +178,7 @@ export function DemoArmada({ c }: { c: ContenidoDemo }) {
 
       <section className="demo-bloque" id="pasos">
         <div className="demo-ancho">
-          <Titulo titulo={c.pasos.titulo} />
+          <Titulo n={numero()} titulo={c.pasos.titulo} />
           <div className="demo-pasos">
             {c.pasos.items.map((p, i) => (
               <div key={p.titulo} className="demo-tarjeta">
@@ -134,7 +193,7 @@ export function DemoArmada({ c }: { c: ContenidoDemo }) {
 
       <section className="demo-bloque">
         <div className="demo-ancho demo-angosto">
-          <Titulo titulo={c.preguntas.titulo} />
+          <Titulo n={numero()} titulo={c.preguntas.titulo} />
           {c.preguntas.items.map((q) => (
             <details key={q.pregunta} className="demo-pregunta">
               <summary>{q.pregunta}</summary>
@@ -163,11 +222,32 @@ export function DemoArmada({ c }: { c: ContenidoDemo }) {
   )
 }
 
-function Titulo({ titulo, texto }: { titulo: string; texto?: string }) {
+function Titulo({ n, titulo, texto }: { n?: string; titulo: string; texto?: string }) {
   return (
     <div className="demo-titulo">
+      {n && <span className="demo-indice">{n}</span>}
       <h2>{titulo}</h2>
       {texto && <p>{texto}</p>}
+    </div>
+  )
+}
+
+/**
+ * Efecto "cine" (gratis, en código): las fotos del cliente con un movimiento lento de cámara (acercarse y desplazarse,
+ * cada una en otra dirección) y fundido entre una y otra. Es la alternativa al video 3D con IA.
+ */
+function Cine({ fotos }: { fotos: MaterialDemo[] }) {
+  const [actual, setActual] = useState(0)
+  useEffect(() => {
+    if (fotos.length < 2 || matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    const t = setInterval(() => setActual((a) => (a + 1) % fotos.length), 7000)
+    return () => clearInterval(t)
+  }, [fotos.length])
+  return (
+    <div className="demo-cine" aria-hidden>
+      {fotos.map((f, i) => (
+        <img key={f.path} src={urlDemos(f.path)} alt="" className={`mov-${i % 4}${i === actual ? ' activa' : ''}`} />
+      ))}
     </div>
   )
 }

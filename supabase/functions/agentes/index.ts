@@ -14,6 +14,9 @@
 //   { accion: "estado" }                       → agentes, última corrida y si el programador está andando
 //   { accion: "armar_demo", prospecto_id, solucion, servicio? } → Claude arma el contenido de una demo para esa solución
 //                                              (en segundo plano; queda en demos_armadas y como ficha en Demos web) → { ok, id }
+//   { accion: "rehacer_demo", id, material?, instrucciones? } → la rehace mirando el material del cliente (fotos, bocetos…)
+//   { accion: "video_demo", id, path, indicacion? } → video 3D de una foto con Runway (si está RUNWAY_API_KEY) → { ok, videos }
+//   { accion: "videos_demo", id }               → cómo van los videos 3D; los listos se guardan en el bucket → { videos, runway }
 //
 // Programados: preparador (brief antes de cada reunión), postventa (semanal), monitor (cada hora),
 // cobranzas (diario), financiero y ventas (mensuales). A pedido, desde la carpeta del cliente: propuesta (cotización en borrador +
@@ -34,7 +37,8 @@ import { auditar } from './auditor.ts'
 import { armarMeta, empezarMeta, leerParametros } from './meta.ts'
 import { correrFinanciero } from './financiero.ts'
 import { correrVentas } from './ventas.ts'
-import { armarDemo } from './demo.ts'
+import { armarDemo, urlDemos, type Material } from './demo.ts'
+import { consultarVideo, indicacionVideo, pedirVideo, proporcion, runwayConfigurado } from './runway.ts'
 
 declare const EdgeRuntime: { waitUntil(p: Promise<unknown>): void } | undefined
 
@@ -155,7 +159,10 @@ Deno.serve(async (req) => {
   const llamador = await quien(req)
   if (!llamador) return json({ error: 'No autorizado' }, 401)
 
-  let body: { accion?: string; agente?: string; reunion_id?: string; prospecto_id?: string; grabacion_id?: string; parametros?: Record<string, unknown>; id?: string; solucion?: string; servicio?: string }
+  let body: {
+    accion?: string; agente?: string; reunion_id?: string; prospecto_id?: string; grabacion_id?: string; parametros?: Record<string, unknown>; id?: string
+    solucion?: string; servicio?: string; material?: Material[]; instrucciones?: string; path?: string; indicacion?: string
+  }
   try {
     body = await req.json()
   } catch {
@@ -232,6 +239,62 @@ Deno.serve(async (req) => {
       if (error) return json({ error: error.message }, 400)
       enSegundoPlano(armarDemo(ctx, fila.id))
       return json({ ok: true, id: fila.id })
+    }
+
+    if (body.accion === 'rehacer_demo') {
+      if (!llamador.socio || !body.id) return json({ error: 'Pedido inválido.' }, 400)
+      if (!hayClaude()) return json({ error: 'Falta cargar la clave de Anthropic.', falta: 'anthropic' }, 503)
+      const cambios: Record<string, unknown> = { estado: 'armando', error: null, instrucciones: body.instrucciones?.trim().slice(0, 1500) || null }
+      if (Array.isArray(body.material)) {
+        // Solo rutas de esta demo en el bucket (las sube el hub con la sesión del socio)
+        cambios.material = body.material
+          .filter((m) => typeof m?.path === 'string' && m.path.startsWith(`${body.id}/m-`))
+          .slice(0, 12)
+          .map((m) => ({ path: m.path, nombre: String(m.nombre ?? '').slice(0, 120), ancho: Number(m.ancho) || null, alto: Number(m.alto) || null }))
+      }
+      const { error } = await admin.from('demos_armadas').update(cambios).eq('id', body.id)
+      if (error) return json({ error: error.message }, 400)
+      enSegundoPlano(armarDemo(ctx, body.id))
+      return json({ ok: true })
+    }
+
+    if (body.accion === 'video_demo') {
+      if (!llamador.socio || !body.id || !body.path) return json({ error: 'Pedido inválido.' }, 400)
+      if (!runwayConfigurado()) return json({ error: 'Falta cargar la clave de Runway (RUNWAY_API_KEY) en Supabase.', falta: 'runway' }, 503)
+      const { data: d } = await admin.from('demos_armadas').select('material, videos').eq('id', body.id).maybeSingle()
+      const m = ((d?.material ?? []) as Material[]).find((x) => x.path === body.path)
+      if (!m) return json({ error: 'Esa imagen no es de esta demo.' }, 400)
+      const tarea = await pedirVideo({ imagenUrl: urlDemos(m.path), indicacion: indicacionVideo(body.indicacion), ratio: proporcion(m.ancho, m.alto) })
+      const videos = [...((d?.videos ?? []) as Record<string, unknown>[]), { id: crypto.randomUUID(), imagen: m.path, estado: 'generando', tarea, creado: new Date().toISOString() }]
+      await admin.from('demos_armadas').update({ videos }).eq('id', body.id)
+      return json({ ok: true, videos })
+    }
+
+    if (body.accion === 'videos_demo') {
+      if (!llamador.socio || !body.id) return json({ error: 'Pedido inválido.' }, 400)
+      const { data: d } = await admin.from('demos_armadas').select('videos').eq('id', body.id).maybeSingle()
+      const videos = ((d?.videos ?? []) as Record<string, unknown>[]).map((v) => ({ ...v }))
+      let cambio = false
+      if (runwayConfigurado()) {
+        for (const v of videos.filter((x) => x.estado === 'generando')) {
+          const r = await consultarVideo(String(v.tarea))
+          if (r.estado === 'generando') continue
+          cambio = true
+          if (r.estado === 'error') Object.assign(v, { estado: 'error', error: r.error })
+          else {
+            // Runway da un link que vence: el video se copia al bucket de la demo
+            const bajada = await fetch(r.url)
+            if (!bajada.ok) Object.assign(v, { estado: 'error', error: `No se pudo bajar el video (${bajada.status}).` })
+            else {
+              const path = `${body.id}/v-${v.id}.mp4`
+              const sube = await admin.storage.from('demos').upload(path, await bajada.blob(), { contentType: 'video/mp4', upsert: true })
+              Object.assign(v, sube.error ? { estado: 'error', error: sube.error.message } : { estado: 'listo', path })
+            }
+          }
+        }
+      }
+      if (cambio) await admin.from('demos_armadas').update({ videos }).eq('id', body.id)
+      return json({ videos, runway: runwayConfigurado() })
     }
 
     if (body.accion === 'continuar_contenido') {

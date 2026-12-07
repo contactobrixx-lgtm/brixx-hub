@@ -176,3 +176,53 @@
 .demo-pie { background: var(--d-primario); color: rgba(255,255,255,.85); padding: 28px 0; font-size: 14px; }
 .demo-pie b { color: #fff; }
 .demo-pie span { opacity: .6; }
+
+/* ===== Look premium (0039): títulos en serif fina, índices de sección y la portada con el material real ===== */
+.demo { --d-serif: 'Cormorant Garamond', 'Bricolage Grotesque', Georgia, serif; }
+.demo h1, .demo h2, .demo-total b, .demo-dias b, .demo-numero { font-family: var(--d-serif); font-weight: 500; letter-spacing: -.01em; font-variant-numeric: lining-nums; }
+.demo h1 { font-weight: 400; line-height: 1.02; }
+.demo h3 { font-weight: 600; letter-spacing: -.005em; }
+.demo-titulo h2 { font-size: clamp(34px, 4.6vw, 52px); }
+.demo-indice { display: flex; align-items: center; gap: 12px; font-size: 12px; font-weight: 600; letter-spacing: .22em; color: var(--d-acento); margin-bottom: 12px; }
+.demo-indice::after { content: ''; width: 48px; height: 1px; background: currentColor; opacity: .6; }
+.demo-eslogan { letter-spacing: .28em; font-weight: 600; font-size: 12px; }
+.demo-hero h1 { font-size: clamp(42px, 7vw, 84px); }
+.demo-bloque { padding-top: 96px; }
+.demo-bloque:last-of-type { padding-bottom: 96px; }
+.demo-tarjeta { border-radius: 4px; box-shadow: 0 1px 0 var(--d-borde); }
+.demo-boton { border-radius: 2px; letter-spacing: .04em; }
+
+/* Portada con fotos o video del cliente */
+.demo-hero-real { height: min(92vh, 860px); }
+.demo-hero-real::after { background: linear-gradient(180deg, rgba(0,0,0,.35) 0%, rgba(0,0,0,.05) 35%, rgba(0,0,0,.7) 100%); }
+.demo-hero-media, .demo-cine img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.demo-cine { position: absolute; inset: 0; overflow: hidden; background: #000; }
+.demo-cine img { opacity: 0; transition: opacity 1.8s ease; will-change: transform, opacity; }
+.demo-cine img.activa { opacity: 1; }
+.demo-cine .mov-0.activa { animation: demo-cine-0 9s ease-out both; }
+.demo-cine .mov-1.activa { animation: demo-cine-1 9s ease-out both; }
+.demo-cine .mov-2.activa { animation: demo-cine-2 9s ease-out both; }
+.demo-cine .mov-3.activa { animation: demo-cine-3 9s ease-out both; }
+@keyframes demo-cine-0 { from { transform: scale(1.02) translate(0, 0); } to { transform: scale(1.16) translate(-2%, -1.5%); } }
+@keyframes demo-cine-1 { from { transform: scale(1.16) translate(2%, 0); } to { transform: scale(1.04) translate(-1%, 1%); } }
+@keyframes demo-cine-2 { from { transform: scale(1.05) translate(-2%, 1%); } to { transform: scale(1.18) translate(1.5%, -1%); } }
+@keyframes demo-cine-3 { from { transform: scale(1.14) translate(0, -2%); } to { transform: scale(1.03) translate(0, 1%); } }
+@media (prefers-reduced-motion: reduce) { .demo-cine img.activa { animation: none !important; } }
+
+/* Galería del material */
+.demo-galeria { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-rows: 260px; grid-auto-flow: dense; gap: 14px; }
+.demo-galeria figure { position: relative; margin: 0; overflow: hidden; border-radius: 4px; background: var(--d-suave); }
+.demo-galeria figure:first-child:not(.vertical) { grid-column: span 2; grid-row: span 2; }
+.demo-galeria.pocas { grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); grid-auto-rows: 520px; }
+.demo-galeria.pocas figure { grid-column: auto !important; grid-row: auto !important; }
+.demo-galeria figure.vertical { grid-row: span 2; }
+.demo-galeria img, .demo-galeria video { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform 1.2s ease; }
+.demo-galeria figure:hover img { transform: scale(1.04); }
+.demo-galeria figcaption { position: absolute; inset: auto 0 0 0; padding: 40px 18px 16px; color: #fff; background: linear-gradient(180deg, transparent, rgba(0,0,0,.66)); display: flex; flex-direction: column; gap: 2px; }
+.demo-galeria figcaption b { font-family: var(--d-serif); font-weight: 500; font-size: 22px; }
+.demo-galeria figcaption span { font-size: 13.5px; opacity: .88; }
+@media (max-width: 760px) {
+  .demo-galeria, .demo-galeria.pocas { grid-template-columns: minmax(0, 1fr); grid-auto-rows: auto; }
+  .demo-galeria figure, .demo-galeria figure:first-child, .demo-galeria figure.vertical { grid-column: auto; grid-row: auto; aspect-ratio: 4 / 3; }
+  .demo-galeria figure.vertical { aspect-ratio: 4 / 5; }
+}
