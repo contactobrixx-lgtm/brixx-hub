@@ -285,6 +285,51 @@ export function ClientePage() {
         )}
       </div>
 
+      {/* Lo que sigue: Hacé ahora a la izquierda y Falta saber a la derecha en la compu, arriba de los entregables */}
+      {s && (s.hacer_ahora.length > 0 || s.falta_saber.length > 0) && (
+        <div className={`mb-4 grid grid-cols-1 items-start gap-4 ${s.hacer_ahora.length > 0 && s.falta_saber.length > 0 ? 'lg:grid-cols-2' : ''}`}>
+        {s.hacer_ahora.length > 0 && (
+          <Bloque titulo="Hacé ahora">
+            <ul className="flex flex-col gap-2">
+              {s.hacer_ahora.map((h, i) => (
+                <li key={i} className="flex flex-col gap-1.5 rounded-xl bg-elevada p-3 sm:flex-row sm:items-center sm:gap-2">
+                  <span className="min-w-0 leading-snug sm:flex-1">
+                    {h.accion}
+                    {h.fecha && <span className="text-tenue"> · {formatFecha(h.fecha)}</span>}
+                  </span>
+                  {/* En el celular los botones van abajo del texto (al lado lo dejaban en una columnita) */}
+                  <span className="-ml-2 flex shrink-0 flex-wrap gap-1 sm:ml-0">
+                  <Button size="sm" variant="fantasma" onClick={() => aPipeline(h.accion, h.fecha)}>
+                    <ListChecks className="size-4" /> Al pipeline
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="fantasma"
+                    onClick={() =>
+                      navigate(`/calendario?${new URLSearchParams({ agendar: '1', titulo: h.accion, fecha: h.fecha ?? hoyISO(), prospecto: p.id })}`)
+                    }
+                  >
+                    <CalendarPlus className="size-4" /> Agendar
+                  </Button>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </Bloque>
+        )}
+
+        {s.falta_saber.length > 0 && (
+          <Bloque titulo="Falta saber">
+            <ul className="flex flex-col gap-1.5 text-suave">
+              {s.falta_saber.map((f, i) => (
+                <li key={i}>· {f}</li>
+              ))}
+            </ul>
+          </Bloque>
+        )}
+        </div>
+      )}
+
       {/* Entregables: todo lo que le armamos al cliente, a todo el ancho. Un subcontenedor por tipo
           (cada bloque trae su propia caja; acá se la pasa a una caja interna, más oscura y con menos aire):
           hasta 3 por línea en la compu, 2 en tablet y 1 en el celular, deslizando hacia el costado. */}
@@ -306,50 +351,6 @@ export function ClientePage() {
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_340px]">
         <div className="flex flex-col gap-4">
-          {s && (
-            <>
-              {s.hacer_ahora.length > 0 && (
-                <Bloque titulo="Hacé ahora">
-                  <ul className="flex flex-col gap-2">
-                    {s.hacer_ahora.map((h, i) => (
-                      <li key={i} className="flex flex-col gap-1.5 rounded-xl bg-elevada p-3 sm:flex-row sm:items-center sm:gap-2">
-                        <span className="min-w-0 leading-snug sm:flex-1">
-                          {h.accion}
-                          {h.fecha && <span className="text-tenue"> · {formatFecha(h.fecha)}</span>}
-                        </span>
-                        {/* En el celular los botones van abajo del texto (al lado lo dejaban en una columnita) */}
-                        <span className="-ml-2 flex shrink-0 flex-wrap gap-1 sm:ml-0">
-                        <Button size="sm" variant="fantasma" onClick={() => aPipeline(h.accion, h.fecha)}>
-                          <ListChecks className="size-4" /> Al pipeline
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="fantasma"
-                          onClick={() =>
-                            navigate(`/calendario?${new URLSearchParams({ agendar: '1', titulo: h.accion, fecha: h.fecha ?? hoyISO(), prospecto: p.id })}`)
-                          }
-                        >
-                          <CalendarPlus className="size-4" /> Agendar
-                        </Button>
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
-                </Bloque>
-              )}
-
-              {s.falta_saber.length > 0 && (
-                <Bloque titulo="Falta saber">
-                  <ul className="flex flex-col gap-1.5 text-suave">
-                    {s.falta_saber.map((f, i) => (
-                      <li key={i}>· {f}</li>
-                    ))}
-                  </ul>
-                </Bloque>
-              )}
-            </>
-          )}
-
           <Bloque titulo="Intervenciones">
             {historia.length === 0 ? (
               <p className="text-sm text-tenue">Todavía no hay audios, chats ni reuniones de este cliente.</p>
