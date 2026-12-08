@@ -4,7 +4,7 @@ import type { EstadoCotizacion, Prospecto } from '../../types/db'
 import { ESTADO_COTIZACION_LABEL, numeroCotizacion } from '../../lib/format'
 import { nombreComparable } from '../fichas/useFichas'
 
-export type TipoLink = 'propuesta' | 'demo' | 'ficha' | 'video'
+export type TipoLink = 'propuesta' | 'demo' | 'sistema' | 'video'
 
 export interface LinkCliente {
   tipo: TipoLink
@@ -50,8 +50,9 @@ interface Vid {
 const ENFOQUE: Record<string, string> = { cliente: 'Video para el cliente', equipo: 'Video para su equipo', interno: 'Video para nosotros' }
 
 /**
- * Links y archivos de cada cliente para la tarjeta del pipeline: propuestas (link para el cliente o la versión
- * para imprimir), demos armadas, fichas de demos y sistemas, y videos listos. Una sola lectura para todo el tablero.
+ * Links y archivos de cada cliente para la tarjeta del pipeline, uno por tipo para no repetir: la propuesta vigente
+ * (aceptada > enviada > la más reciente; link para el cliente o la versión para imprimir), la demo (la armada más
+ * reciente o, si no hay, la ficha de demo), el sistema y el último video actualizado. Una sola lectura para todo el tablero.
  */
 export function useLinksPipeline(prospectos: Prospecto[]): Map<string, LinkCliente[]> {
   const [datos, setDatos] = useState<{ cots: Cot[]; demos: Dem[]; fichas: Fic[]; videos: Vid[] } | null>(null)
@@ -62,7 +63,7 @@ export function useLinksPipeline(prospectos: Prospecto[]): Map<string, LinkClien
       supabase.from('cotizaciones').select('id, numero, titulo, estado, token_publico, prospecto_id').not('prospecto_id', 'is', null).order('fecha', { ascending: false }),
       supabase.from('demos_armadas').select('id, prospecto_id, titulo, solucion, estado, token_publico, ficha_id').eq('estado', 'lista').order('created_at', { ascending: false }),
       supabase.from('fichas').select('id, nombre, cliente, url, seccion').neq('estado', 'archivado'),
-      supabase.from('videos').select('id, prospecto_id, titulo, enfoque, archivo_path').eq('estado', 'listo').not('prospecto_id', 'is', null).order('created_at', { ascending: false }),
+      supabase.from('videos').select('id, prospecto_id, titulo, enfoque, archivo_path').eq('estado', 'listo').not('prospecto_id', 'is', null).order('updated_at', { ascending: false }),
     ]).then(([c, d, f, v]) => {
       if (!vivo) return
       setDatos({
@@ -80,14 +81,18 @@ export function useLinksPipeline(prospectos: Prospecto[]): Map<string, LinkClien
   return useMemo(() => {
     const mapa = new Map<string, LinkCliente[]>()
     if (!datos) return mapa
+    const ORDEN: TipoLink[] = ['propuesta', 'demo', 'sistema', 'video']
+    // El primero que llega de cada tipo gana: cada lista ya viene en el orden de preferencia
+    const elegidos = new Map<string, Partial<Record<TipoLink, LinkCliente>>>()
     const sumar = (id: string, l: LinkCliente) => {
-      const lista = mapa.get(id) ?? []
-      if (!lista.some((x) => x.href === l.href)) lista.push(l)
-      mapa.set(id, lista)
+      const e = elegidos.get(id) ?? {}
+      if (!e[l.tipo]) e[l.tipo] = l
+      elegidos.set(id, e)
     }
     const fichaDeDemo = new Set(datos.demos.map((d) => d.ficha_id).filter(Boolean))
+    const peso: Record<EstadoCotizacion, number> = { aceptada: 0, enviada: 1, borrador: 2, rechazada: 3 }
 
-    for (const c of datos.cots) {
+    for (const c of [...datos.cots].sort((a, b) => peso[a.estado] - peso[b.estado])) {
       if (!c.prospecto_id) continue
       sumar(c.prospecto_id, {
         tipo: 'propuesta',
@@ -102,12 +107,19 @@ export function useLinksPipeline(prospectos: Prospecto[]): Map<string, LinkClien
     }
     for (const p of prospectos) {
       const nombres = [p.empresa, p.nombre].map(nombreComparable).filter(Boolean)
-      for (const f of datos.fichas) {
-        if (fichaDeDemo.has(f.id)) continue
-        const suya = f.id === p.ficha_demo_id || (!!f.cliente && nombres.includes(nombreComparable(f.cliente)))
-        if (!suya) continue
-        const externo = /^https?:\/\//i.test(f.url)
-        sumar(p.id, { tipo: 'ficha', titulo: f.nombre, detalle: f.seccion === 'sistemas' ? 'Sistema' : 'Demo web', href: f.url, externo })
+      // La demo vinculada primero
+      const suyas = datos.fichas
+        .filter((f) => !fichaDeDemo.has(f.id) && (f.id === p.ficha_demo_id || (!!f.cliente && nombres.includes(nombreComparable(f.cliente)))))
+        .sort((a, b) => Number(b.id === p.ficha_demo_id) - Number(a.id === p.ficha_demo_id))
+      for (const f of suyas) {
+        const sistema = f.seccion === 'sistemas'
+        sumar(p.id, {
+          tipo: sistema ? 'sistema' : 'demo',
+          titulo: f.nombre,
+          detalle: sistema ? 'Sistema' : 'Demo web',
+          href: f.url,
+          externo: /^https?:\/\//i.test(f.url),
+        })
       }
     }
     for (const v of datos.videos) {
@@ -120,6 +132,7 @@ export function useLinksPipeline(prospectos: Prospecto[]): Map<string, LinkClien
         externo: false,
       })
     }
+    for (const [id, e] of elegidos) mapa.set(id, ORDEN.flatMap((t) => (e[t] ? [e[t]!] : [])))
     return mapa
   }, [datos, prospectos])
 }

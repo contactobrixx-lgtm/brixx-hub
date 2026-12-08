@@ -4,7 +4,7 @@ import { ExternalLink, FileText, Link2, MonitorSmartphone, Presentation, Video }
 import { cn } from '../../components/ui/cn'
 import type { LinkCliente, TipoLink } from './useLinksPipeline'
 
-const ICONO: Record<TipoLink, typeof FileText> = { propuesta: FileText, demo: Presentation, ficha: MonitorSmartphone, video: Video }
+const ICONO: Record<TipoLink, typeof FileText> = { propuesta: FileText, demo: Presentation, sistema: MonitorSmartphone, video: Video }
 
 /**
  * Ícono de links en la tarjeta del pipeline: se toca y abre la lista de propuestas, demos, fichas y videos del
