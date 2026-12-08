@@ -79,7 +79,7 @@ export function useDashboard(periodo: Periodo) {
     const porCobrarCliente = new Map<string, number>()
     for (const q of aceptadas) {
       if (!q.prospecto_id) continue
-      porCobrarCliente.set(q.prospecto_id, (porCobrarCliente.get(q.prospecto_id) ?? 0) + usd(totalesCotizacion(q).implementacion, q.moneda))
+      porCobrarCliente.set(q.prospecto_id, (porCobrarCliente.get(q.prospecto_id) ?? 0) + usd(totalesCotizacion(q).implementacion, totalesCotizacion(q).monedaImplementacion))
     }
     for (const c of cobros.filas) {
       if (c.concepto === 'abono' || !c.prospecto_id || !porCobrarCliente.has(c.prospecto_id)) continue

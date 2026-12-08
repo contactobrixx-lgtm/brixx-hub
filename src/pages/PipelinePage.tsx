@@ -18,9 +18,17 @@ import { ETAPA_LABEL, formatMonto } from '../lib/format'
 
 function sumar(lista: Prospecto[]) {
   const suma: Partial<Record<Moneda, number>> = {}
-  for (const p of lista) if (p.valor_estimado != null) suma[p.moneda] = (suma[p.moneda] ?? 0) + Number(p.valor_estimado)
-  const partes = Object.entries(suma).map(([m, v]) => formatMonto(v, m as Moneda))
-  return partes.join(' · ')
+  const mes: Partial<Record<Moneda, number>> = {}
+  for (const p of lista) {
+    if (p.valor_estimado != null) suma[p.moneda] = (suma[p.moneda] ?? 0) + Number(p.valor_estimado)
+    if (p.valor_mensual) mes[p.moneda_mensual ?? p.moneda] = (mes[p.moneda_mensual ?? p.moneda] ?? 0) + Number(p.valor_mensual)
+  }
+  return [
+    Object.entries(suma).map(([m, v]) => formatMonto(v, m as Moneda)).join(' · '),
+    ...Object.entries(mes).map(([m, v]) => `+ ${formatMonto(v, m as Moneda)}/mes`),
+  ]
+    .filter(Boolean)
+    .join(' ')
 }
 
 export function PipelinePage() {

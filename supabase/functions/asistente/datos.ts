@@ -308,13 +308,15 @@ export class Hub {
     const items = todos.filter((i) => !i.opcional)
     const impl = items.reduce((t, i) => t + Number(i.cantidad) * Number(i.precio_implementacion), 0) * (1 - Number(c.descuento_pct ?? 0) / 100)
     const mes = items.reduce((t, i) => t + Number(i.cantidad) * Number(i.precio_mensual), 0)
-    return { impl: Math.round(impl), mes, items }
+    // Precio acordado (0042): reemplaza a la implementación de lista y puede ir en otra moneda
+    if (c.precio_acordado != null) return { impl: Math.round(Number(c.precio_acordado)), mes, items, monedaImpl: String(c.moneda_acordado ?? c.moneda), lista: Math.round(impl) }
+    return { impl: Math.round(impl), mes, items, monedaImpl: String(c.moneda), lista: null as number | null }
   }
 
   async cotizaciones(o: { cliente?: string; estado?: string }): Promise<string> {
     let q = this.db
       .from('cotizaciones')
-      .select('id, numero, prospecto_id, titulo, estado, fecha, valida_hasta, moneda, descuento_pct, notas, cotizacion_items(descripcion, cantidad, precio_implementacion, precio_mensual, opcional)')
+      .select('id, numero, prospecto_id, titulo, estado, fecha, valida_hasta, moneda, descuento_pct, precio_acordado, moneda_acordado, notas, cotizacion_items(descripcion, cantidad, precio_implementacion, precio_mensual, opcional)')
       .order('fecha', { ascending: false })
       .limit(40)
     if (o.estado) q = q.eq('estado', o.estado)
@@ -328,7 +330,7 @@ export class Hub {
     const lineas = await Promise.all(
       data.map(async (c) => {
         const t = this.totales(c)
-        return `- COT-${String(c.numero).padStart(4, '0')} | ${(await this.nombreDe(c.prospecto_id)) ?? 'sin cliente'} | ${c.titulo ?? ''} | ${c.estado} | ${c.fecha}${c.valida_hasta ? ` (válida hasta ${c.valida_hasta})` : ''} | implementación ${c.moneda} ${t.impl}${t.mes ? ` + ${c.moneda} ${t.mes}/mes` : ''} | ítems: ${t.items.map((i) => corto(i.descripcion, 60)).join('; ')}`
+        return `- COT-${String(c.numero).padStart(4, '0')} | ${(await this.nombreDe(c.prospecto_id)) ?? 'sin cliente'} | ${c.titulo ?? ''} | ${c.estado} | ${c.fecha}${c.valida_hasta ? ` (válida hasta ${c.valida_hasta})` : ''} | implementación ${t.monedaImpl} ${t.impl}${t.lista != null ? ` (precio acordado; de lista ${c.moneda} ${t.lista})` : ''}${t.mes ? ` + ${c.moneda} ${t.mes}/mes` : ''} | ítems: ${t.items.map((i) => corto(i.descripcion, 60)).join('; ')}`
       }),
     )
     return lineas.join('\n')
@@ -371,7 +373,7 @@ export class Hub {
     const hoy = hoyAR()
     const [{ data: metas }, { data: aceptadas }] = await Promise.all([
       this.db.from('metas').select('tipo, periodo, clientes_nuevos, ingreso_recurrente').order('periodo'),
-      this.db.from('cotizaciones').select('prospecto_id, moneda, descuento_pct, cotizacion_items(cantidad, precio_implementacion, precio_mensual, opcional)').eq('estado', 'aceptada'),
+      this.db.from('cotizaciones').select('prospecto_id, moneda, descuento_pct, precio_acordado, moneda_acordado, cotizacion_items(cantidad, precio_implementacion, precio_mensual, opcional)').eq('estado', 'aceptada'),
     ])
     const prospectos = await this.prospectos()
     const activos = new Set(prospectos.filter((p) => ['implementacion', 'mantenimiento'].includes(p.etapa as string)).map((p) => p.id))
@@ -548,7 +550,7 @@ export class Hub {
       this.prospectos(),
       this.tipoCambio(),
       this.db.from('cobros').select('monto, moneda').gte('fecha', inicioMes).lte('fecha', hoy),
-      this.db.from('cotizaciones').select('prospecto_id, moneda, descuento_pct, cotizacion_items(cantidad, precio_implementacion, precio_mensual, opcional)').eq('estado', 'aceptada'),
+      this.db.from('cotizaciones').select('prospecto_id, moneda, descuento_pct, precio_acordado, moneda_acordado, cotizacion_items(cantidad, precio_implementacion, precio_mensual, opcional)').eq('estado', 'aceptada'),
       this.db.from('metas').select('clientes_nuevos, ingreso_recurrente').eq('tipo', 'mes').eq('periodo', inicioMes).maybeSingle(),
       this.db.from('cobros').select('prospecto_id, monto, moneda, concepto'),
     ])
@@ -563,7 +565,7 @@ export class Hub {
     const cobradoPorCliente = new Map<unknown, number>()
     for (const c of cobrosTodos ?? []) if (c.concepto !== 'abono') cobradoPorCliente.set(c.prospecto_id, (cobradoPorCliente.get(c.prospecto_id) ?? 0) + usd(c.monto as number, c.moneda))
     const implPorCliente = new Map<unknown, number>()
-    for (const c of aceptadas ?? []) implPorCliente.set(c.prospecto_id, (implPorCliente.get(c.prospecto_id) ?? 0) + usd(this.totales(c).impl, c.moneda))
+    for (const c of aceptadas ?? []) implPorCliente.set(c.prospecto_id, (implPorCliente.get(c.prospecto_id) ?? 0) + usd(this.totales(c).impl, this.totales(c).monedaImpl))
     let porCobrar = 0
     for (const [id, impl] of implPorCliente) porCobrar += Math.max(0, impl - (cobradoPorCliente.get(id) ?? 0))
     return [

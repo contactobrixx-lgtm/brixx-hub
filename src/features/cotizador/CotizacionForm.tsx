@@ -88,6 +88,9 @@ function FormInterno({ cotizacion: c, prospectoInicial, prospectos, servicios, t
   const [validaHasta, setValidaHasta] = useState(c?.valida_hasta ?? enDias(15))
   const [moneda, setMoneda] = useState<Moneda>(c?.moneda ?? 'USD')
   const [descuento, setDescuento] = useState(String(c?.descuento_pct ?? 0))
+  // Precio acordado: lo que finalmente se cobra de implementación si se cerró distinto a la lista (0042)
+  const [acordado, setAcordado] = useState(c?.precio_acordado != null ? String(c.precio_acordado) : '')
+  const [monedaAcordado, setMonedaAcordado] = useState<Moneda>(c?.moneda_acordado ?? c?.moneda ?? 'USD')
   const [notas, setNotas] = useState(c?.notas ?? '')
   const [items, setItems] = useState<ItemEditable[]>(() =>
     [...(c?.cotizacion_items ?? [])]
@@ -231,8 +234,12 @@ function FormInterno({ cotizacion: c, prospectoInicial, prospectos, servicios, t
 
   const numericos = itemsNumericos()
   const desc = parseNumero(descuento) ?? 0
+  const acordadoNum = acordado.trim() ? parseNumero(acordado) : null
   const totales = totalesCotizacion({
     descuento_pct: desc,
+    moneda,
+    precio_acordado: acordadoNum,
+    moneda_acordado: acordadoNum != null ? monedaAcordado : null,
     cotizacion_items: (numericos ?? []).map((it) => ({ ...it, id: '', cotizacion_id: '' })),
   })
 
@@ -243,6 +250,7 @@ function FormInterno({ cotizacion: c, prospectoInicial, prospectos, servicios, t
     if (items.length === 0) return setError('Agregá al menos un ítem.')
     if (!numericos) return setError('Revisá los ítems: cada uno necesita descripción y números válidos.')
     if (desc < 0 || desc > 100) return setError('El descuento tiene que estar entre 0 y 100.')
+    if (acordado.trim() && (acordadoNum == null || acordadoNum < 0)) return setError('Revisá el precio acordado: tiene que ser un número.')
     setGuardando(true)
     try {
       await onGuardar(
@@ -254,6 +262,8 @@ function FormInterno({ cotizacion: c, prospectoInicial, prospectos, servicios, t
           valida_hasta: validaHasta || null,
           moneda,
           descuento_pct: desc,
+          precio_acordado: acordadoNum,
+          moneda_acordado: acordadoNum != null ? monedaAcordado : null,
           notas: vacioANull(notas),
           introduccion: vacioANull(introduccion),
           video_url: vacioANull(videoUrl),
@@ -689,9 +699,25 @@ function FormInterno({ cotizacion: c, prospectoInicial, prospectos, servicios, t
               <Input id="descuento" value={descuento} onChange={(e) => setDescuento(e.target.value)} inputMode="decimal" className="text-right" />
             </div>
           </div>
+          <div className="mt-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5">
+            <label htmlFor="acordado" className="text-suave" title="Si se cerró a otro precio (por ejemplo, otra moneda o un descuento puntual): reemplaza al total de implementación en la propuesta, el pipeline y las finanzas.">
+              Precio acordado (opcional)
+            </label>
+            <div className="flex shrink-0 gap-2">
+              <div className="w-24">
+                <Select value={monedaAcordado} onChange={(e) => setMonedaAcordado(e.target.value as Moneda)} aria-label="Moneda del precio acordado">
+                  <option value="USD">USD</option>
+                  <option value="ARS">ARS</option>
+                </Select>
+              </div>
+              <div className="w-32">
+                <Input id="acordado" value={acordado} onChange={(e) => setAcordado(e.target.value)} inputMode="decimal" className="text-right" placeholder="—" />
+              </div>
+            </div>
+          </div>
           <div className="mt-3 flex items-end justify-between gap-3 border-t border-borde pt-3">
-            <span className="font-semibold">Total implementación</span>
-            <span className="tabular font-display text-2xl font-bold">{formatMonto(totales.implementacion, moneda)}</span>
+            <span className="font-semibold">Total implementación{totales.acordado != null ? ' (acordado)' : ''}</span>
+            <span className="tabular font-display text-2xl font-bold">{formatMonto(totales.implementacion, totales.monedaImplementacion)}</span>
           </div>
           <div className="mt-1 flex items-end justify-between gap-3">
             <span className="font-semibold">Abono mensual</span>

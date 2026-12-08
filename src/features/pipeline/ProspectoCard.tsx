@@ -44,7 +44,12 @@ export function ProspectoCard({ prospecto: p, miembros, tieneDemo, arrastrando, 
       {(p.valor_estimado != null || p.rubro || tieneDemo) && (
         <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px]">
           {p.valor_estimado != null && (
-            <span className="tabular font-semibold text-texto">{formatMonto(p.valor_estimado, p.moneda)}</span>
+            <span className="tabular font-semibold text-texto">
+              {formatMonto(p.valor_estimado, p.moneda)}
+              {p.valor_mensual != null && p.valor_mensual > 0 && (
+                <span className="font-normal text-tenue"> + {formatMonto(p.valor_mensual, p.moneda_mensual ?? p.moneda)}/mes</span>
+              )}
+            </span>
           )}
           {p.rubro && <span className="text-tenue">{p.rubro}</span>}
           {tieneDemo && <Presentation className="size-3.5 text-acento-texto" aria-label="Tiene demo vinculada" />}

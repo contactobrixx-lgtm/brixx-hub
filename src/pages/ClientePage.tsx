@@ -184,7 +184,14 @@ export function ClientePage() {
               />
               <Dato label="Rubro" valor={p.rubro} />
               <Dato label="Industria" valor={p.industria} />
-              <Dato label="Valor" valor={p.valor_estimado != null ? formatMonto(Number(p.valor_estimado), p.moneda) : null} />
+              <Dato
+                label="Valor"
+                valor={
+                  p.valor_estimado != null
+                    ? `${formatMonto(Number(p.valor_estimado), p.moneda)}${p.valor_mensual ? ` + ${formatMonto(Number(p.valor_mensual), p.moneda_mensual ?? p.moneda)}/mes` : ''}`
+                    : null
+                }
+              />
               <Dato label="Próxima" valor={p.proxima_accion ? `${p.proxima_accion}${p.fecha_proxima_accion ? ` · ${formatFecha(p.fecha_proxima_accion)}` : ''}` : null} />
             </div>
           )}

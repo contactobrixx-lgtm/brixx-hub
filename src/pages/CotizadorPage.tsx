@@ -160,7 +160,7 @@ export function CotizadorPage() {
                     </span>
                     <Badge tono={TONO_ESTADO[c.estado]}>{ESTADO_COTIZACION_LABEL[c.estado]}</Badge>
                     <span className="tabular w-full text-right sm:w-auto sm:min-w-40">
-                      <span className="block font-semibold">{formatMonto(t.implementacion, c.moneda)}</span>
+                      <span className="block font-semibold">{formatMonto(t.implementacion, t.monedaImplementacion)}</span>
                       {t.mensual > 0 && <span className="block text-[13px] text-tenue">+ {formatMonto(t.mensual, c.moneda)}/mes</span>}
                     </span>
                   </button>

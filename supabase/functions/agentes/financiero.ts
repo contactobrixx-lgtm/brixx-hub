@@ -37,7 +37,7 @@ async function numeros(ctx: Contexto): Promise<{ texto: string; claves: Fila }> 
     ctx.hub.tipoCambio(),
     ctx.db.from('cobros').select('fecha, monto, moneda, concepto, prospecto_id').gte('fecha', `${ult[0]}-01`),
     ctx.db.from('costos').select('nombre, categoria, monto, moneda, frecuencia, desde, hasta'),
-    ctx.db.from('cotizaciones').select('prospecto_id, moneda, descuento_pct, cotizacion_items(cantidad, precio_implementacion, precio_mensual, opcional)').eq('estado', 'aceptada'),
+    ctx.db.from('cotizaciones').select('prospecto_id, moneda, descuento_pct, precio_acordado, moneda_acordado, cotizacion_items(cantidad, precio_implementacion, precio_mensual, opcional)').eq('estado', 'aceptada'),
   ])
   const aUSD = (m: number, moneda: unknown) => (moneda === 'USD' ? Number(m) : tc ? Number(m) / tc : 0)
   const sinTC = !tc && [...(cobros ?? []), ...(costos ?? [])].some((x) => x.moneda === 'ARS')
@@ -66,7 +66,7 @@ async function numeros(ctx: Contexto): Promise<{ texto: string; claves: Fila }> 
   const cobradoImpl = new Map<unknown, number>()
   for (const c of todosCobros ?? []) if (c.concepto !== 'abono') cobradoImpl.set(c.prospecto_id, (cobradoImpl.get(c.prospecto_id) ?? 0) + aUSD(c.monto as number, c.moneda))
   const implPorCliente = new Map<unknown, number>()
-  for (const c of aceptadas ?? []) if (GANADAS.includes(String(porId.get(c.prospecto_id as string)?.etapa))) implPorCliente.set(c.prospecto_id, (implPorCliente.get(c.prospecto_id) ?? 0) + aUSD(totales(c).impl, c.moneda))
+  for (const c of aceptadas ?? []) if (GANADAS.includes(String(porId.get(c.prospecto_id as string)?.etapa))) implPorCliente.set(c.prospecto_id, (implPorCliente.get(c.prospecto_id) ?? 0) + aUSD(totales(c).impl, totales(c).monedaImpl))
   let porCobrar = 0
   for (const [id, impl] of implPorCliente) porCobrar += Math.max(0, impl - (cobradoImpl.get(id) ?? 0))
 

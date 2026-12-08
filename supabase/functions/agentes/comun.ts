@@ -176,8 +176,11 @@ export function separarResumen(texto: string): { resumen: string; contenido: str
   return { resumen: primera.slice(0, 280), contenido: texto }
 }
 
-/** Totales de una cotización (en su moneda); el descuento aplica a la implementación */
-export function totales(c: Fila): { impl: number; mes: number } {
+/**
+ * Totales de una cotización. El descuento aplica a la implementación; si hay precio acordado (0042), ese es el
+ * total de implementación y puede ir en otra moneda (monedaImpl). El abono va en la moneda de la cotización.
+ */
+export function totales(c: Fila): { impl: number; mes: number; monedaImpl: string } {
   let impl = 0
   let mes = 0
   for (const it of (c.cotizacion_items as Fila[]) ?? []) {
@@ -185,7 +188,8 @@ export function totales(c: Fila): { impl: number; mes: number } {
     impl += Number(it.cantidad) * Number(it.precio_implementacion)
     mes += Number(it.cantidad) * Number(it.precio_mensual)
   }
-  return { impl: impl * (1 - Number(c.descuento_pct ?? 0) / 100), mes }
+  if (c.precio_acordado != null) return { impl: Number(c.precio_acordado), mes, monedaImpl: String(c.moneda_acordado ?? c.moneda ?? 'USD') }
+  return { impl: impl * (1 - Number(c.descuento_pct ?? 0) / 100), mes, monedaImpl: String(c.moneda ?? 'USD') }
 }
 
 export const nombreCliente = (p: Fila | undefined | null) => (p ? String(p.empresa || p.nombre || 'Sin nombre') : 'Sin cliente')

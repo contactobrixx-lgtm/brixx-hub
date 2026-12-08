@@ -23,17 +23,32 @@ export function costoVigente(c: Costo, mes = mesISO(new Date())): boolean {
   return c.desde.slice(0, 7) <= mes && (!c.hasta || c.hasta.slice(0, 7) >= mes)
 }
 
-/** Totales de una cotización (en su moneda). El descuento aplica a la implementación. */
-export function totalesCotizacion(c: Pick<Cotizacion, 'descuento_pct' | 'cotizacion_items'>) {
-  let implementacion = 0
+/**
+ * Totales de una cotización. El descuento aplica a la implementación; si hay precio acordado, ese es el total de
+ * implementación (puede ir en otra moneda: monedaImplementacion). El abono va en la moneda de la cotización.
+ */
+export function totalesCotizacion(
+  c: Pick<Cotizacion, 'descuento_pct' | 'cotizacion_items'> & Partial<Pick<Cotizacion, 'moneda' | 'precio_acordado' | 'moneda_acordado'>>,
+) {
+  let subtotal = 0
   let mensual = 0
   for (const it of c.cotizacion_items) {
     if (it.opcional) continue // opcional: se ofrece aparte y no suma al total
-    implementacion += Number(it.cantidad) * Number(it.precio_implementacion)
+    subtotal += Number(it.cantidad) * Number(it.precio_implementacion)
     mensual += Number(it.cantidad) * Number(it.precio_mensual)
   }
-  const descuento = implementacion * (Number(c.descuento_pct) / 100)
-  return { subtotal: implementacion, descuento, implementacion: implementacion - descuento, mensual }
+  const descuento = subtotal * (Number(c.descuento_pct) / 100)
+  const acordado = c.precio_acordado != null ? Number(c.precio_acordado) : null
+  return {
+    subtotal,
+    descuento,
+    /** De lista (ítems − descuento), en la moneda de la cotización */
+    lista: subtotal - descuento,
+    acordado,
+    implementacion: acordado ?? subtotal - descuento,
+    monedaImplementacion: (acordado != null ? c.moneda_acordado : null) ?? c.moneda ?? 'USD',
+    mensual,
+  }
 }
 
 /** Suma en USD, contando aparte lo que no se pudo convertir. */
