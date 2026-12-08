@@ -63,6 +63,7 @@ function FormInterno({
   const [etapa, setEtapa] = useState<Etapa>(p?.etapa ?? etapaInicial)
   const [valor, setValor] = useState(p?.valor_estimado != null ? String(p.valor_estimado) : '')
   const [moneda, setMoneda] = useState<Moneda>(p?.moneda ?? 'ARS')
+  const [servicio, setServicio] = useState(p?.servicio ?? '')
   const [responsable, setResponsable] = useState(p?.responsable ?? emailActual)
   const [proximaAccion, setProximaAccion] = useState(p?.proxima_accion ?? '')
   const [fecha, setFecha] = useState(p?.fecha_proxima_accion ?? '')
@@ -94,6 +95,8 @@ function FormInterno({
           etapa,
           valor_estimado: valorNum,
           moneda,
+          // Solo si la base ya tiene la columna (0045) o se cargó algo
+          ...(p && 'servicio' in p) || servicio.trim() ? { servicio: vacioANull(servicio) } : {},
           responsable: vacioANull(responsable),
           proxima_accion: vacioANull(proximaAccion),
           fecha_proxima_accion: fecha || null,
@@ -233,6 +236,9 @@ function FormInterno({
                 </Select>
               </div>
             </div>
+          </Field>
+          <Field label="Servicio / producto">
+            <Input value={servicio} onChange={(e) => setServicio(e.target.value)} placeholder="Carta digital, bot de WhatsApp…" />
           </Field>
           <Field label="Demo mostrada">
             <Select value={demoId} onChange={(e) => setDemoId(e.target.value)}>
