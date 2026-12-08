@@ -19,8 +19,8 @@ export interface AccionVisible {
 const VENCE_MIN = 30
 const ZONA = 'America/Argentina/Buenos_Aires'
 
-// Flujo de 5 etapas (0035): contacto → propuesta → demo (aceptó la propuesta) → implementación → mantenimiento; más "perdido".
-export const ETAPAS = ['contacto', 'propuesta', 'demo', 'implementacion', 'mantenimiento', 'perdido'] as const
+// Flujo de 5 etapas (0043): contacto → demo (le mostramos demos) → propuesta (se la mandamos) → implementación (la aceptó) → mantenimiento; más "perdido".
+export const ETAPAS = ['contacto', 'demo', 'propuesta', 'implementacion', 'mantenimiento', 'perdido'] as const
 const ETAPA_LABEL: Record<string, string> = {
   contacto: 'Contacto',
   propuesta: 'Propuesta',

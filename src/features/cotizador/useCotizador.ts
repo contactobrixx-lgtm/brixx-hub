@@ -31,11 +31,11 @@ export function useCotizaciones() {
       if (ins.error) throw new Error(ins.error.message)
     }
 
-    // Aceptada → el prospecto pasa a "demo" (se diseñan las demos). Los valores del pipeline los copia la base
+    // Aceptada → el prospecto pasa a "implementacion" (0043: las demos van antes de la propuesta). Los valores del pipeline los copia la base
     // desde la propuesta vigente cada vez que cambia (0042).
     if (input.estado === 'aceptada' && input.prospecto_id) {
       const { data: p } = await supabase.from('prospectos').select('etapa').eq('id', input.prospecto_id).single()
-      if (p && ETAPAS_ABIERTAS.includes(p.etapa)) await supabase.from('prospectos').update({ etapa: 'demo' }).eq('id', input.prospecto_id)
+      if (p && ETAPAS_ABIERTAS.includes(p.etapa)) await supabase.from('prospectos').update({ etapa: 'implementacion' }).eq('id', input.prospecto_id)
     }
 
     await tabla.recargar()

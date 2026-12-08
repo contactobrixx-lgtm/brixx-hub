@@ -5,7 +5,7 @@ import { ahoraAR, empezarInforme, marcarCorrida, nombreCliente, pensarJSON, term
 
 const ACTIVOS = ['implementacion', 'mantenimiento']
 // Cliente ganado = aceptó la propuesta (demo) en adelante
-const GANADAS = ['demo', 'implementacion', 'mantenimiento']
+const GANADAS = ['implementacion', 'mantenimiento']
 
 /** "AAAA-MM" de los últimos n meses (el actual al final) */
 function meses(n: number, hoy: string): string[] {
