@@ -4,6 +4,7 @@ import { ETAPAS_TABLERO, ETAPAS_ABIERTAS, ETAPAS_GANADAS, type Etapa, type Moned
 import { useMiembros, useProspectos } from '../features/pipeline/useProspectos'
 import { useDemosParaSelector } from '../features/fichas/useFichas'
 import { Tablero } from '../features/pipeline/Tablero'
+import { useLinksPipeline } from '../features/pipeline/useLinksPipeline'
 import { ProspectoForm } from '../features/pipeline/ProspectoForm'
 import { useAuth } from '../auth/AuthProvider'
 import { PageHeader } from '../components/layout/PageHeader'
@@ -39,6 +40,7 @@ export function PipelinePage() {
   const { prospectos, cargando, error, guardar, eliminar, mover, ordenAlFinal } = useProspectos()
   const miembros = useMiembros()
   const demos = useDemosParaSelector()
+  const links = useLinksPipeline(prospectos)
 
   const [responsable, setResponsable] = useState('')
   const [formAbierto, setFormAbierto] = useState(false)
@@ -127,6 +129,7 @@ export function PipelinePage() {
         <Tablero
           prospectos={visibles}
           miembros={miembros}
+          links={links}
           onMover={onMover}
           onAbrir={(p) => {
             setEditando(p)
