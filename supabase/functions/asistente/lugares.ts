@@ -93,12 +93,16 @@ export function zonaConocida(texto: string): Zona | null {
   return null
 }
 
-/** Ubica una zona o dirección con Nominatim (OpenStreetMap). Prioriza Tucumán. */
-export async function ubicar(texto: string): Promise<Zona | null> {
+/** Ubica una zona o dirección con Nominatim (OpenStreetMap). Prioriza Tucumán (con `enTucuman = false`, en cualquier lado). */
+export async function ubicar(texto: string, enTucuman = true): Promise<Zona | null> {
   const q = texto.trim()
   if (!q) return null
   const url = new URL('https://nominatim.openstreetmap.org/search')
-  url.search = new URLSearchParams({ q, format: 'jsonv2', countrycodes: 'ar', limit: '1', viewbox: VIEWBOX_TUCUMAN, 'accept-language': 'es' }).toString()
+  url.search = new URLSearchParams(
+    enTucuman
+      ? { q, format: 'jsonv2', countrycodes: 'ar', limit: '1', viewbox: VIEWBOX_TUCUMAN, 'accept-language': 'es' }
+      : { q, format: 'jsonv2', limit: '1', 'accept-language': 'es' },
+  ).toString()
   const res = await fetch(url, { headers: { 'user-agent': AGENTE }, signal: AbortSignal.timeout(8000) })
   if (!res.ok) throw new Error(`No pude ubicar "${q}" (OpenStreetMap respondió ${res.status}).`)
   const [r] = (await res.json()) as { lat: string; lon: string; boundingbox: string[]; display_name: string }[]
@@ -297,7 +301,17 @@ export function resumir(lugares: Lugar[], max = 15): string {
 }
 
 /** Ubica una zona: primero las de Tucumán conocidas, después Nominatim (con y sin "Tucumán") */
-export async function resolverZona(texto: string): Promise<Zona | null> {
+export async function resolverZona(texto: string, region?: string): Promise<Zona | null> {
+  // Otra región (no Tucumán): la zona se busca dentro de esa región, sin las zonas conocidas de Tucumán
+  const otra = region?.trim()
+  if (otra && !/tucum/i.test(otra)) {
+    try {
+      const z = texto.trim()
+      return (z && !z.toLowerCase().includes(otra.toLowerCase()) ? await ubicar(`${z}, ${otra}`, false) : null) ?? (await ubicar(z || otra, false)) ?? (await ubicar(otra, false))
+    } catch {
+      return null
+    }
+  }
   const pedida = texto.trim() || CENTRO_BASE.titulo
   const conocida = zonaConocida(pedida)
   if (conocida) return conocida

@@ -36,7 +36,7 @@ import { RedNeural, type NodoRed } from '../features/asistente/RedNeural'
 import { HudTele } from '../features/asistente/HudTele'
 import { ListaAgentes, RegistroMision, ResultadoMision } from '../features/asistente/PanelMision'
 import { useOportunidades } from '../features/oportunidades/useOportunidades'
-import { PanelOportunidades } from '../features/oportunidades/PanelOportunidades'
+import { PanelOportunidades, RegionEditable } from '../features/oportunidades/PanelOportunidades'
 import { useMisiones } from '../features/asistente/useMisiones'
 import { useDemo } from '../features/asistente/useDemo'
 import { EscenaDemo } from '../features/asistente/EscenaDemo'
@@ -859,7 +859,7 @@ export function JarvisPage() {
               </Panel>
             )}
 
-            <Panel titulo="Oportunidades potenciales" extra={<span className="text-xs font-semibold text-turquesa">Tucumán</span>}>
+            <Panel titulo="Oportunidades potenciales" extra={<RegionEditable o={oportunidades} />}>
               <PanelOportunidades
                 o={oportunidades}
                 onVerMapa={(op) => op.busqueda_id && abrirMapa({ busqueda_id: op.busqueda_id, oportunidad_id: op.id, titulo: op.titulo, zona: op.zona })}
