@@ -111,7 +111,7 @@ export function JarvisPage() {
   const { filas: reuniones, recargar: recargarReuniones } = useReuniones()
   const config = useConfigGrabaciones()
   const voz = useVoz()
-  const { mensajes, pensando, consultando, acciones, tiempos, preguntar, resolverAccion } = useAsistente()
+  const { mensajes, pensando, consultando, acciones, preguntar, resolverAccion } = useAsistente()
   const memoria = useMemoria()
   const informes = useInformesRecientes(4)
   const agentesActivos = useAgentesActivos()
@@ -426,7 +426,7 @@ export function JarvisPage() {
         </header>
 
         <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[260px_minmax(0,1fr)_300px]">
-          {/* Izquierda: estado */}
+          {/* Izquierda: resumen, agenda y comandos */}
           <div className="order-2 flex min-w-0 flex-col gap-4 lg:order-1">
             <Panel titulo="Resumen">
               <div className="grid grid-cols-2 gap-2">
@@ -467,9 +467,28 @@ export function JarvisPage() {
                 <p className="text-sm text-tenue">Nada agendado para hoy.</p>
               )}
             </Panel>
+
+            <Panel titulo="Comandos rápidos">
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-2">
+                {COMANDOS.map((c) => (
+                  <button
+                    key={c.label}
+                    onClick={() => {
+                      voz.destrabar()
+                      if (!activado) setActivado(true)
+                      enviar(c.pregunta)
+                    }}
+                    disabled={pensando}
+                    className="min-h-11 cursor-pointer rounded-xl border border-acento/30 bg-acento-tenue/60 px-3 py-2 text-sm font-semibold text-acento-claro transition-colors hover:border-acento hover:bg-acento-tenue disabled:opacity-50"
+                  >
+                    {c.label}
+                  </button>
+                ))}
+              </div>
+            </Panel>
           </div>
 
-          {/* Centro: núcleo, comandos y agenda */}
+          {/* Centro: núcleo, para confirmar y oportunidades */}
           <div className="order-1 flex min-w-0 flex-col gap-4 lg:order-2">
             <section
               ref={hud}
@@ -847,28 +866,10 @@ export function JarvisPage() {
               />
             </Panel>
 
-            <Panel titulo="Comandos rápidos">
-              <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-                {COMANDOS.map((c) => (
-                  <button
-                    key={c.label}
-                    onClick={() => {
-                      voz.destrabar()
-                      if (!activado) setActivado(true)
-                      enviar(c.pregunta)
-                    }}
-                    disabled={pensando}
-                    className="min-h-11 cursor-pointer rounded-xl border border-acento/30 bg-acento-tenue/60 px-3 py-2 text-sm font-semibold text-acento-claro transition-colors hover:border-acento hover:bg-acento-tenue disabled:opacity-50"
-                  >
-                    {c.label}
-                  </button>
-                ))}
-              </div>
-            </Panel>
 
           </div>
 
-          {/* Derecha: feed y conversación */}
+          {/* Derecha: feed y agentes */}
           <div className="order-3 flex min-w-0 flex-col gap-4">
             <Panel titulo="Feed del día" extra={<span className="rounded bg-ok-tenue px-1.5 py-0.5 text-[10px] font-bold text-ok">EN VIVO</span>}>
               {d.pendientes?.length ? (
@@ -922,32 +923,6 @@ export function JarvisPage() {
               )}
             </Panel>
 
-            <Panel titulo="Conversación">
-              {mensajes.length ? (
-                <div className="flex max-h-72 flex-col gap-2 overflow-y-auto pr-1">
-                  {mensajes.filter((m) => !(m.enCurso && !m.texto)).slice(-8).map((m) => (
-                    <div key={m.id} className={cn('text-sm', m.rol === 'usuario' ? 'text-acento-claro' : m.error ? 'text-peligro' : 'text-suave')}>
-                      <span className="mr-1.5 text-[10px] font-bold tracking-wider uppercase opacity-70">{m.rol === 'usuario' ? 'Vos' : 'Jarvis'}</span>
-                      {m.texto}
-                      {m.rol === 'asistente' && !m.error && !m.enCurso && voz.disponible && (
-                        <button onClick={() => voz.decir(m.voz ?? m.texto)} className="ml-1.5 cursor-pointer align-middle text-tenue hover:text-texto" aria-label="Escuchar de nuevo">
-                          <Volume2 className="inline size-3.5" />
-                        </button>
-                      )}
-                    </div>
-                  ))}
-                </div>
-              ) : (
-                <p className="text-sm text-tenue">Todavía no hablaron.</p>
-              )}
-              {tiempos && (
-                <p className="mt-2 border-t border-borde pt-2 text-[11px] text-tenue" title={tiempos.servidor ? JSON.stringify(tiempos.servidor) : undefined}>
-                  Última respuesta: {tiempos.primeraPalabra != null ? `empezó a los ${(tiempos.primeraPalabra / 1000).toFixed(1)} s · ` : ''}
-                  completa a los {(tiempos.total / 1000).toFixed(1)} s
-                  {tiempos.modelo ? ` · ${tiempos.modelo.includes('haiku') ? 'modelo rápido' : 'modelo de análisis'}` : ''}
-                </p>
-              )}
-            </Panel>
           </div>
         </div>
 
