@@ -60,6 +60,8 @@ export interface Prospecto {
   responsable: string | null
   proxima_accion: string | null
   fecha_proxima_accion: string | null
+  /** La próxima acción ya se hizo (círculo / tilde). Vuelve a false sola si cambia el texto. 0044 */
+  proxima_accion_hecha?: boolean
   ficha_demo_id: string | null
   motivo_perdida: string | null
   notas: string | null

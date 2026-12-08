@@ -1,7 +1,8 @@
-import { CalendarClock, Presentation } from 'lucide-react'
+import { Circle, CircleCheck, Presentation } from 'lucide-react'
 import type { Miembro, Prospecto } from '../../types/db'
 import { formatFecha, formatMonto, hoyISO, iniciales } from '../../lib/format'
 import { cn } from '../../components/ui/cn'
+import { ESTILO_ETAPA } from './etapas'
 
 interface Props {
   prospecto: Prospecto
@@ -14,8 +15,9 @@ interface Props {
 export function ProspectoCard({ prospecto: p, miembros, tieneDemo, arrastrando, overlay }: Props) {
   const responsable = miembros.find((m) => m.email.toLowerCase() === p.responsable?.toLowerCase())
   const abierto = p.etapa !== 'perdido'
-  const vencida = abierto && !!p.fecha_proxima_accion && p.fecha_proxima_accion < hoyISO()
-  const esHoy = abierto && p.fecha_proxima_accion === hoyISO()
+  const hecha = !!p.proxima_accion_hecha
+  const vencida = abierto && !hecha && !!p.fecha_proxima_accion && p.fecha_proxima_accion < hoyISO()
+  const esHoy = abierto && !hecha && p.fecha_proxima_accion === hoyISO()
 
   return (
     <div
@@ -33,7 +35,12 @@ export function ProspectoCard({ prospecto: p, miembros, tieneDemo, arrastrando, 
         </div>
         {responsable && (
           <div
-            className="grid size-7 shrink-0 place-items-center rounded-full bg-acento-tenue text-[11px] font-semibold text-acento-texto"
+            className={cn(
+              'grid size-7 shrink-0 place-items-center rounded-full text-[11px] font-semibold ring-1 ring-current/25 ring-inset',
+              // Del color de la etapa: cambia sola al mover la tarjeta de columna
+              p.etapa === 'contacto' ? 'bg-superficie' : ESTILO_ETAPA[p.etapa].fondo,
+              ESTILO_ETAPA[p.etapa].texto,
+            )}
             title={responsable.nombre}
           >
             {iniciales(responsable.nombre)}
@@ -60,11 +67,21 @@ export function ProspectoCard({ prospecto: p, miembros, tieneDemo, arrastrando, 
         <div
           className={cn(
             'mt-2.5 flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium',
-            vencida ? 'bg-peligro-tenue text-peligro' : esHoy ? 'bg-aviso-tenue text-aviso' : 'bg-superficie text-suave',
+            hecha
+              ? 'bg-superficie text-tenue'
+              : vencida
+                ? 'bg-peligro-tenue text-peligro'
+                : esHoy
+                  ? 'bg-aviso-tenue text-aviso'
+                  : 'bg-superficie text-suave ring-1 ring-acento/60 ring-inset',
           )}
         >
-          <CalendarClock className="size-3 shrink-0" />
-          <span className="truncate">{p.proxima_accion}</span>
+          {hecha ? (
+            <CircleCheck className="size-3.5 shrink-0 text-ok" aria-label="Hecha" />
+          ) : (
+            <Circle className="size-3.5 shrink-0" aria-label="Pendiente" />
+          )}
+          <span className={cn('truncate', hecha && 'line-through')}>{p.proxima_accion}</span>
           {p.fecha_proxima_accion && (
             <span className="ml-auto shrink-0">{esHoy ? 'hoy' : formatFecha(p.fecha_proxima_accion)}</span>
           )}

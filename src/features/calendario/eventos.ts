@@ -21,7 +21,7 @@ export function armarEventos(reuniones: Reunion[], prospectos: Prospecto[]): Eve
     }
   })
   for (const p of prospectos) {
-    if (p.fecha_proxima_accion && p.proxima_accion && p.etapa !== 'perdido') {
+    if (p.fecha_proxima_accion && p.proxima_accion && !p.proxima_accion_hecha && p.etapa !== 'perdido') {
       eventos.push({ tipo: 'accion', id: `acc-${p.id}`, fecha: p.fecha_proxima_accion, titulo: p.proxima_accion, prospecto: p })
     }
   }
