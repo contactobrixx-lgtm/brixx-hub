@@ -332,7 +332,7 @@ export function JarvisPage() {
           : 'reposo'
 
   const leyenda = !activado
-    ? 'Tocá el rayo para activarlo: te saluda con el briefing del día.'
+    ? ''
     : pensando
       ? consultando
         ? `Consultando ${consultando}…`
@@ -484,14 +484,14 @@ export function JarvisPage() {
                 agentes={agentesRed}
                 nivel={voz.nivel}
                 intenso={modoTele}
-                abajo={modoTele ? 0 : abajoRed}
+                abajo={modoTele && demo.activo ? 0 : abajoRed}
                 className="size-full"
               >
                 {/* El núcleo se toca para activar o para hablar */}
                 <button
                   onClick={activado ? tocarMicrofono : activar}
                   disabled={pensando}
-                  style={{ top: `calc((100% - ${modoTele ? 0 : abajoRed}px) * 0.47)` }}
+                  style={{ top: `calc((100% - ${modoTele && demo.activo ? 0 : abajoRed}px) * 0.47)` }}
                   className="absolute left-1/2 grid aspect-square w-[min(44vw,230px)] -translate-x-1/2 -translate-y-1/2 cursor-pointer place-items-center rounded-full focus-visible:outline-2 focus-visible:outline-acento-claro disabled:cursor-wait"
                   aria-label={activado ? (ptt.escuchando ? 'Terminar y preguntar' : 'Hablar con Jarvis') : 'Activar Jarvis'}
                 >
@@ -646,6 +646,7 @@ export function JarvisPage() {
                       ) : undefined
                     }
                     derecha={demo.activo ? (demo.agentes.length ? <RegistroMision agentes={demo.agentes} /> : undefined) : misiones.activa ? <RegistroMision agentes={misiones.agentes} /> : undefined}
+                    abajo={demo.activo ? 0 : abajoRed}
                     conPanel={Boolean(pantalla) || Boolean(demo.paso?.escena) || (!demo.activo && misiones.mision?.estado === 'lista')}
                     controles={
                       demo.activo ? (
@@ -682,31 +683,6 @@ export function JarvisPage() {
                         </>
                       ) : (
                       <>
-                        {activado && ptt.disponible && (
-                          <button
-                            onClick={tocarMicrofono}
-                            disabled={pensando}
-                            className={cn(
-                              'grid size-12 cursor-pointer place-items-center rounded-full border backdrop-blur disabled:opacity-50',
-                              ptt.escuchando ? 'border-peligro bg-peligro/80 text-white' : 'border-acento/40 bg-fondo/60 text-acento-claro',
-                            )}
-                            aria-label={ptt.escuchando ? 'Terminar y preguntar' : 'Hablar'}
-                          >
-                            {ptt.escuchando ? <Square className="size-4" /> : <Mic className="size-5" />}
-                          </button>
-                        )}
-                        {activado && manos.disponible && (
-                          <button
-                            onClick={() => (manos.activo ? manos.desactivar() : manos.activar())}
-                            className={cn(
-                              'grid size-12 cursor-pointer place-items-center rounded-full border backdrop-blur',
-                              manos.activo ? 'border-ok/60 bg-ok-tenue text-ok' : 'border-acento/40 bg-fondo/60 text-acento-claro',
-                            )}
-                            aria-label={manos.activo ? 'Apagar manos libres' : 'Prender manos libres'}
-                          >
-                            {manos.activo ? <Ear className="size-5" /> : <EarOff className="size-5" />}
-                          </button>
-                        )}
                         <button
                           onClick={salirTele}
                           className="grid size-12 cursor-pointer place-items-center rounded-full border border-acento/40 bg-fondo/60 text-acento-claro backdrop-blur hover:text-white"
@@ -749,7 +725,7 @@ export function JarvisPage() {
                 )}
 
                 {/* Estado + barra para hablar con Jarvis (dentro del bloque) */}
-                <div ref={barraRed} className="absolute inset-x-0 bottom-0 flex flex-col items-center gap-2 px-2 pb-2 sm:px-3 sm:pb-3">
+                <div ref={barraRed} className="absolute inset-x-0 bottom-0 z-20 flex flex-col items-center gap-2 px-2 pb-2 sm:px-3 sm:pb-3">
                   {activado && (
                     <div className={cn('items-center gap-3 rounded-full bg-fondo/50 px-3 py-1 backdrop-blur', modoTele ? 'hidden md:flex' : 'flex')}>
                       <Onda activa={estadoNucleo === 'escuchando' || estadoNucleo === 'hablando'} />
@@ -759,7 +735,7 @@ export function JarvisPage() {
                       <Onda activa={estadoNucleo === 'escuchando' || estadoNucleo === 'hablando'} />
                     </div>
                   )}
-                  {!modoTele && (
+                  {!(modoTele && demo.activo) && (
                     <div className="w-full max-w-3xl rounded-2xl border border-acento/40 bg-superficie/90 p-2.5 shadow-[0_0_40px_-12px_var(--color-acento)] sm:p-3">
                       <div className="mb-2 flex min-h-6 items-start gap-2 text-sm" aria-live="polite">
               <span className="shrink-0 text-[10px] font-bold tracking-[0.2em] text-acento-claro uppercase">Hablá con Jarvis</span>
