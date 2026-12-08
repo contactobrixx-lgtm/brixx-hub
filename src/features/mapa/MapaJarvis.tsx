@@ -974,7 +974,7 @@ export default function MapaJarvis({
                   ))}
                 {!oportunidades.some((o) => o.busqueda_id) && (
                   <li className="px-2.5 py-3 text-sm text-suave">
-                    {analizando ? 'Jarvis está analizando oportunidades en Tucumán…' : 'Todavía no hay oportunidades. Analizalas desde el panel "Oportunidades potenciales" de Jarvis.'}
+                    {analizando ? 'Jarvis está analizando oportunidades…' : 'Todavía no hay oportunidades. Analizalas desde el panel "Oportunidades potenciales" de Jarvis.'}
                   </li>
                 )}
                 <li className="px-2.5 pt-1 pb-2 text-xs leading-relaxed text-tenue">Tocá una para ver sus negocios, o tocá la esfera y pedile: "buscame hamburgueserías en Yerba Buena".</li>

@@ -1,8 +1,8 @@
-import { useState, type FormEvent } from 'react'
-import { Globe2, Loader2, MapPin, RefreshCw, Sparkles, Store, X } from 'lucide-react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { Check, Globe2, Loader2, MapPin, Pencil, RefreshCw, Sparkles, Store, X } from 'lucide-react'
 import { cn } from '../../components/ui/cn'
 import type { Oportunidad } from '../../types/db'
-import { REGION, type Oportunidades } from './useOportunidades'
+import type { Oportunidades } from './useOportunidades'
 
 /** Potencial de 1 a 5 en puntitos */
 export function Puntaje({ valor, className }: { valor: number; className?: string }) {
@@ -15,10 +15,68 @@ export function Puntaje({ valor, className }: { valor: number; className?: strin
   )
 }
 
+/** La región de arriba a la derecha del panel: se toca para cambiarla (Tucumán, Córdoba, Salta…) */
+export function RegionEditable({ o }: { o: Oportunidades }) {
+  const [editando, setEditando] = useState(false)
+  const [texto, setTexto] = useState(o.region)
+  const campo = useRef<HTMLInputElement>(null)
+  useEffect(() => {
+    if (editando) campo.current?.select()
+  }, [editando])
+
+  const guardar = (e?: FormEvent) => {
+    e?.preventDefault()
+    if (texto.trim()) o.cambiarRegion(texto)
+    else setTexto(o.region)
+    setEditando(false)
+  }
+
+  if (!editando)
+    return (
+      <button
+        type="button"
+        onClick={() => {
+          setTexto(o.region)
+          setEditando(true)
+        }}
+        className="inline-flex max-w-[11rem] cursor-pointer items-center gap-1.5 rounded-md px-1.5 py-0.5 text-xs font-semibold text-turquesa hover:bg-elevada"
+        title="Cambiar la región"
+        aria-label={`Región: ${o.region}. Tocá para cambiarla`}
+      >
+        <span className="truncate">{o.region}</span>
+        <Pencil className="size-3 shrink-0 opacity-70" />
+      </button>
+    )
+
+  return (
+    <form onSubmit={guardar} className="flex items-center gap-1">
+      <input
+        ref={campo}
+        value={texto}
+        onChange={(e) => setTexto(e.target.value)}
+        onBlur={() => guardar()}
+        onKeyDown={(e) => {
+          if (e.key === 'Escape') {
+            setTexto(o.region)
+            setEditando(false)
+          }
+        }}
+        maxLength={80}
+        placeholder="Tucumán, Córdoba…"
+        aria-label="Región a analizar"
+        className="h-7 w-36 rounded-md border border-turquesa/50 bg-elevada px-2 text-xs font-semibold text-texto focus:outline-none"
+      />
+      <button type="submit" onMouseDown={(e) => e.preventDefault()} className="grid size-7 cursor-pointer place-items-center rounded-md text-turquesa hover:bg-elevada" aria-label="Guardar la región">
+        <Check className="size-3.5" />
+      </button>
+    </form>
+  )
+}
+
 const PASOS = { trabajando: 'Investigando el mercado y lo que ya vendimos…', buscando: 'Buscando los negocios en el mapa…' }
 
 /**
- * Oportunidades potenciales de la región (Tucumán): Jarvis, con agentes, propone rubros o nichos, la zona, qué
+ * Oportunidades potenciales de la región (Tucumán por defecto, editable arriba a la derecha): Jarvis, con agentes, propone rubros o nichos, la zona, qué
  * ofrecerles y por qué; cada una se abre en el mapa con sus negocios y un mensaje para calentarlos.
  */
 export function PanelOportunidades({ o, onVerMapa }: { o: Oportunidades; onVerMapa: (op: Oportunidad) => void }) {
@@ -54,7 +112,7 @@ export function PanelOportunidades({ o, onVerMapa }: { o: Oportunidades; onVerMa
         disabled={pidiendo}
         className="inline-flex min-h-11 shrink-0 cursor-pointer items-center justify-center gap-2 rounded-[11px] bg-acento px-4 text-sm font-semibold text-white hover:bg-acento-fuerte disabled:opacity-50"
       >
-        {pidiendo ? <Loader2 className="size-4 animate-spin" /> : <Sparkles className="size-4" />} Analizar {REGION}
+        {pidiendo ? <Loader2 className="size-4 animate-spin" /> : <Sparkles className="size-4" />} Analizar
       </button>
     </form>
   )
@@ -76,7 +134,7 @@ export function PanelOportunidades({ o, onVerMapa }: { o: Oportunidades; onVerMa
         <>
           {!a && (
             <p className="text-sm text-suave">
-              Jarvis analiza {REGION} con agentes: qué rubros o nichos conviene encarar, en qué zona, qué del catálogo ofrecerles y por qué. Cada oportunidad se abre en el mapa con sus negocios y un mensaje para calentarlos.
+              Jarvis analiza {o.region} con agentes: qué rubros o nichos conviene encarar, en qué zona, qué del catálogo ofrecerles y por qué. Cada oportunidad se abre en el mapa con sus negocios y un mensaje para calentarlos.
             </p>
           )}
           {formulario}

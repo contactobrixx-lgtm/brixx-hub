@@ -5,6 +5,15 @@ import { llamar } from '../agentes/useAgentes'
 import type { AnalisisOportunidades, ContactoOportunidad, Oportunidad } from '../../types/db'
 
 export const REGION = 'Tucumán'
+const CLAVE_REGION = 'brixx-oportunidades-region'
+
+function regionGuardada(): string | null {
+  try {
+    return localStorage.getItem(CLAVE_REGION)
+  } catch {
+    return null
+  }
+}
 /** Más que esto "trabajando" = se cortó */
 const TOPE_MS = 12 * 60_000
 
@@ -28,6 +37,19 @@ export function useOportunidades() {
   const [negocios, setNegocios] = useState<Record<string, number>>({})
   const [disponible, setDisponible] = useState(true)
   const [cargando, setCargando] = useState(true)
+  /** Región a analizar: la que eligió el socio (se recuerda en el navegador), si no la del último análisis, si no Tucumán */
+  const [regionElegida, setRegionElegida] = useState<string | null>(regionGuardada)
+  const region = regionElegida || analisis?.region || REGION
+  const cambiarRegion = (r: string) => {
+    const limpia = r.trim().slice(0, 80)
+    if (!limpia) return
+    setRegionElegida(limpia)
+    try {
+      localStorage.setItem(CLAVE_REGION, limpia)
+    } catch {
+      /* sin almacenamiento: queda solo en esta visita */
+    }
+  }
   const [error, setError] = useState<string | null>(null)
 
   const refrescar = useCallback(async () => {
@@ -66,7 +88,7 @@ export function useOportunidades() {
   const analizar = async (enfoque: string) => {
     setError(null)
     try {
-      await llamar({ accion: 'oportunidades', region: REGION, enfoque: enfoque.trim() || null })
+      await llamar({ accion: 'oportunidades', region, enfoque: enfoque.trim() || null })
       await refrescar()
     } catch (e) {
       setError(e instanceof Error ? e.message : 'No se pudo arrancar el análisis.')
@@ -90,6 +112,8 @@ export function useOportunidades() {
   }
 
   return {
+    region,
+    cambiarRegion,
     analisis,
     oportunidades,
     visibles: oportunidades.filter((o) => !o.descartada),

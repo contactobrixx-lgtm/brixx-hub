@@ -32,13 +32,13 @@ export async function empezarOportunidades(
         web: true,
         vueltas: 6,
         topeMs: 105_000,
-        sistema: `Sos el analista de nuevos negocios de brixx. Tu trabajo: encontrar OPORTUNIDADES POTENCIALES en ${o.region} (Argentina): \
+        sistema: `Sos el analista de nuevos negocios de brixx. Tu trabajo: encontrar OPORTUNIDADES POTENCIALES en ${o.region} (si no dice el país, es en Argentina): \
 rubros, industrias o nichos de negocios locales a los que brixx les puede vender un producto o servicio de su catálogo, y en qué zona \
 de ${o.region} están concentrados.
 Pasos:
 1. Mirá el catálogo de servicios (catalogo_servicios), los productos que vendemos (sistemas_y_demos) y los clientes y prospectos \
 (clientes_y_prospectos, tipo todos): qué rubros ya compraron, cuáles se perdieron y por qué, qué funcionó.
-2. Investigá en la web el mercado de ${o.region}: rubros que crecen, zonas comerciales (Yerba Buena, Barrio Norte, centro, Tafí Viejo…), \
+2. Investigá en la web el mercado de ${o.region}: rubros que crecen, zonas comerciales${/tucum/i.test(o.region) ? ' (Yerba Buena, Barrio Norte, centro, Tafí Viejo…)' : ` (barrios o localidades reales de ${o.region})`}, \
 negocios que todavía atienden a mano por WhatsApp o teléfono, turnos, reservas, pedidos, catálogos, temporadas y fechas que vienen.
 3. Pensá 6 a 8 candidatas: rubro concreto (que se pueda buscar en Google Maps, por ejemplo "consultorios odontológicos", no "salud"), \
 la zona, el dolor típico de ese negocio, qué del catálogo le resuelve y por qué ahora.
@@ -75,7 +75,7 @@ const ESQUEMA = obj({
       rubro: { ...T, description: 'Lo que se busca en Google Maps, en plural y concreto: "consultorios odontológicos", "hamburgueserías", "inmobiliarias".' },
       palabras: { type: 'array', items: T, description: 'Para OpenStreetMap: 1 a 3 palabras en minúscula, sin tildes (dentista, odontolog, inmobiliaria).' },
       nicho: { ...T, description: 'El segmento puntual dentro del rubro (vacío si no hace falta).' },
-      zona: { ...T, description: `Zona de la región donde buscarlos. Si es en Tucumán, una de: ${ZONAS_CONOCIDAS.join(', ')}.` },
+      zona: { ...T, description: `Zona de la región donde buscarlos (un barrio o localidad real que se encuentre en el mapa). Si es en Tucumán, una de: ${ZONAS_CONOCIDAS.join(', ')}.` },
       servicio_id: { ...T, description: 'Id del servicio del catálogo que les ofrecemos (de la lista <catalogo>), o vacío si es una idea fuera del catálogo.' },
       servicio: { ...T, description: 'Qué les ofrecemos, en pocas palabras.' },
       por_que: { ...T, description: 'Por qué es una buena oportunidad ahora (2 o 3 oraciones, con lo que se sabe del mercado y de nuestros clientes).' },
@@ -138,7 +138,7 @@ ${a.investigacion}
     const filas = await Promise.all(
       lista.map(async (op, orden) => {
         let busqueda_id: string | null = null
-        const zona = await resolverZona(op.zona || String(a.region))
+        const zona = await resolverZona(op.zona || String(a.region), String(a.region))
         if (zona) {
           const { lugares } = await buscarLugares(op.rubro, zona, op.palabras ?? [], 2)
           const { data: b } = await ctx.db
