@@ -22,6 +22,8 @@ interface Props {
   agentes?: { nombre: string; estado: string; progreso: number }[]
   /** Lo que va encima de la red (botón del núcleo, estado, etc.) */
   children?: ReactNode
+  /** Píxeles de abajo que tapa otra cosa (la barra para hablar): la red se centra en el resto */
+  abajo?: number
 }
 
 // ---------------------------------------------------------------------------
@@ -82,7 +84,7 @@ interface Onda {
  * orbitando conectados por pulsos de luz. Reacciona al estado (reposo, escuchando, pensando, hablando).
  * Canvas 2D, sin librerías. En el celular usa menos partículas; se pausa con la pestaña oculta.
  */
-export function RedNeural({ estado, nodos, className, nivel: nivelVoz, intenso = false, agentes = [], children }: Props) {
+export function RedNeural({ estado, nodos, className, nivel: nivelVoz, intenso = false, agentes = [], children, abajo = 0 }: Props) {
   const lienzo = useRef<HTMLCanvasElement>(null)
   const estadoRef = useRef(estado)
   const nodosRef = useRef(nodos)
@@ -90,6 +92,8 @@ export function RedNeural({ estado, nodos, className, nivel: nivelVoz, intenso =
   const intensoRef = useRef(intenso)
   const agentesRef = useRef(agentes)
   agentesRef.current = agentes
+  const abajoRef = useRef(abajo)
+  abajoRef.current = abajo
   estadoRef.current = estado
   nodosRef.current = nodos
   nivelRef.current = nivelVoz
@@ -188,11 +192,14 @@ export function RedNeural({ estado, nodos, className, nivel: nivelVoz, intenso =
     let raf = 0
 
     const geometria = () => {
-      const lado = Math.min(w, h)
+      // Alto útil: sin lo que tapa la barra de abajo
+      const hu = Math.max(200, h - abajoRef.current)
+      const lado = Math.min(w, hu)
       return {
         cx: w / 2,
-        cy: h * 0.47,
-        alto: Math.min(h * 0.7, lado * 1.1),
+        cy: hu * 0.47,
+        hu,
+        alto: Math.min(hu * 0.7, lado * 1.1),
         ancho: lado * (movil ? 0.17 : 0.14),
       }
     }
@@ -203,7 +210,7 @@ export function RedNeural({ estado, nodos, className, nivel: nivelVoz, intenso =
       // Que las etiquetas entren: se deja lugar a los costados para el texto
       const rx = Math.min(w / 2 - (movil ? 78 : 120), g.alto * (movil ? 0.62 : 0.95))
       // Abajo de los botones y tags de arriba
-      const ry = Math.min(h / 2 - 74, g.alto * 0.62)
+      const ry = Math.min(g.hu / 2 - 74, g.alto * 0.62)
       return { x: g.cx + Math.cos(a) * rx, y: g.cy + Math.sin(a) * ry, a }
     }
 

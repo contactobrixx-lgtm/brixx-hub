@@ -285,6 +285,19 @@ export function JarvisPage() {
     return () => window.clearTimeout(t)
   }, [voz.hablando])
 
+  // Lo que mide la barra de abajo de la red: la red se centra en el resto
+  const barraRed = useRef<HTMLDivElement>(null)
+  const [abajoRed, setAbajoRed] = useState(0)
+  useEffect(() => {
+    const el = barraRed.current
+    if (!el) return
+    const medir = () => setAbajoRed(Math.round(el.getBoundingClientRect().height))
+    medir()
+    const ro = new ResizeObserver(medir)
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [])
+
   const activar = () => {
     voz.destrabar()
     setActivado(true)
@@ -319,7 +332,7 @@ export function JarvisPage() {
           : 'reposo'
 
   const leyenda = !activado
-    ? 'Tocá "Activar Jarvis" para empezar.'
+    ? 'Tocá el rayo para activarlo: te saluda con el briefing del día.'
     : pensando
       ? consultando
         ? `Consultando ${consultando}…`
@@ -379,7 +392,7 @@ export function JarvisPage() {
   const saludo = ahora.getHours() < 12 ? 'Buen día' : ahora.getHours() < 20 ? 'Buenas tardes' : 'Buenas noches'
 
   return (
-    <div className="relative min-h-full overflow-hidden bg-fondo px-4 pt-4 pb-28 md:px-8 md:pt-5 md:pb-8 [@media(max-height:520px)]:pb-6">
+    <div className="relative min-h-full overflow-hidden bg-fondo px-4 pt-4 pb-24 md:px-8 md:pt-5 md:pb-8 [@media(max-height:520px)]:pb-6">
       {/* Fondo de grilla tenue */}
       <div
         className="pointer-events-none absolute inset-0 opacity-[0.06]"
@@ -462,7 +475,7 @@ export function JarvisPage() {
               ref={hud}
               className={cn(
                 'overflow-hidden bg-fondo',
-                modoTele ? 'fixed inset-0 z-[70] h-dvh w-screen' : 'relative h-[clamp(300px,calc(100svh-330px),520px)] rounded-2xl border border-acento/25 sm:h-[480px] lg:h-[min(70vh,760px)] [@media(max-height:520px)]:h-[calc(100svh-70px)] [@media(max-height:520px)]:min-h-[220px]',
+                modoTele ? 'fixed inset-0 z-[70] h-dvh w-screen' : 'relative h-[clamp(460px,calc(100svh-150px),680px)] rounded-2xl border border-acento/25 sm:h-[620px] lg:h-[min(84vh,900px)] [@media(max-height:520px)]:h-[calc(100svh-40px)] [@media(max-height:520px)]:min-h-[360px]',
               )}
             >
               <RedNeural
@@ -471,13 +484,15 @@ export function JarvisPage() {
                 agentes={agentesRed}
                 nivel={voz.nivel}
                 intenso={modoTele}
+                abajo={modoTele ? 0 : abajoRed}
                 className="size-full"
               >
                 {/* El núcleo se toca para activar o para hablar */}
                 <button
                   onClick={activado ? tocarMicrofono : activar}
                   disabled={pensando}
-                  className="absolute top-[47%] left-1/2 grid aspect-square w-[min(44vw,230px)] -translate-x-1/2 -translate-y-1/2 cursor-pointer place-items-center rounded-full focus-visible:outline-2 focus-visible:outline-acento-claro disabled:cursor-wait"
+                  style={{ top: `calc((100% - ${modoTele ? 0 : abajoRed}px) * 0.47)` }}
+                  className="absolute left-1/2 grid aspect-square w-[min(44vw,230px)] -translate-x-1/2 -translate-y-1/2 cursor-pointer place-items-center rounded-full focus-visible:outline-2 focus-visible:outline-acento-claro disabled:cursor-wait"
                   aria-label={activado ? (ptt.escuchando ? 'Terminar y preguntar' : 'Hablar con Jarvis') : 'Activar Jarvis'}
                 >
                   <span className="pointer-events-none text-center drop-shadow-[0_0_12px_var(--color-acento)]">
@@ -733,27 +748,103 @@ export function JarvisPage() {
                   />
                 )}
 
-                {/* Estado / activar */}
-                <div className="absolute inset-x-0 bottom-4 flex flex-col items-center px-4">
-                  {!activado ? (
-                    <>
-                      <button
-                        onClick={activar}
-                        className="inline-flex min-h-12 cursor-pointer items-center gap-2 rounded-full bg-acento px-6 font-semibold text-white shadow-[0_0_30px_-6px_var(--color-acento)] hover:bg-acento-fuerte"
-                      >
-                        <Zap className="size-5" /> Activar Jarvis
-                      </button>
-                      <p className="mt-2 max-w-sm text-center text-xs text-tenue">
-                        Te saluda con el briefing del día{manos.disponible ? ' y queda escuchando: decí "Jarvis" y tu pregunta.' : '. Después tocá el núcleo para hablar.'}
-                      </p>
-                    </>
-                  ) : (
+                {/* Estado + barra para hablar con Jarvis (dentro del bloque) */}
+                <div ref={barraRed} className="absolute inset-x-0 bottom-0 flex flex-col items-center gap-2 px-2 pb-2 sm:px-3 sm:pb-3">
+                  {activado && (
                     <div className={cn('items-center gap-3 rounded-full bg-fondo/50 px-3 py-1 backdrop-blur', modoTele ? 'hidden md:flex' : 'flex')}>
                       <Onda activa={estadoNucleo === 'escuchando' || estadoNucleo === 'hablando'} />
                       <span className="text-sm font-semibold tracking-[0.15em] text-acento-claro uppercase">
                         {estadoNucleo === 'reposo' ? (manos.activo ? 'Escuchando "Jarvis"' : 'Listo') : estadoNucleo}
                       </span>
                       <Onda activa={estadoNucleo === 'escuchando' || estadoNucleo === 'hablando'} />
+                    </div>
+                  )}
+                  {!modoTele && (
+                    <div className="w-full max-w-3xl rounded-2xl border border-acento/40 bg-superficie/90 p-2.5 shadow-[0_0_40px_-12px_var(--color-acento)] sm:p-3">
+                      <div className="mb-2 flex min-h-6 items-start gap-2 text-sm" aria-live="polite">
+              <span className="shrink-0 text-[10px] font-bold tracking-[0.2em] text-acento-claro uppercase">Hablá con Jarvis</span>
+              <span className={cn('min-w-0 flex-1 md:whitespace-normal', !pensando && ultima?.error ? 'whitespace-normal text-peligro' : 'truncate text-suave')}>
+                {pensando || ptt.escuchando || manos.estado === 'escuchando_pregunta' || !ultima
+                  ? leyenda
+                  : `${ultimaPregunta ? `«${ultimaPregunta.texto}» — ` : ''}${ultima.texto}`}
+              </span>
+            </div>
+            {(manos.error || ptt.error) && <p className="mb-2 text-xs text-aviso">{manos.error ?? ptt.error}</p>}
+            <form onSubmit={enviarTexto} className="flex flex-wrap items-center gap-2 sm:flex-nowrap">
+              <button
+                type="button"
+                onClick={() => (activado ? (voz.hablando ? voz.callar() : tocarMicrofono()) : activar())}
+                disabled={activado && pensando}
+                className={cn(
+                  'grid size-11 shrink-0 cursor-pointer place-items-center rounded-full transition-transform active:scale-95 disabled:opacity-50',
+                  activado ? 'border border-acento/50 bg-acento/15 text-acento-claro' : 'animate-pulse bg-acento text-white shadow-[0_0_24px_-4px_var(--color-acento)]',
+                )}
+                aria-label={activado ? (voz.hablando ? 'Callar a Jarvis' : 'Hablarle a Jarvis') : 'Activar Jarvis'}
+                title={activado ? 'Jarvis activo: tocá para hablarle o callarlo' : 'Activar Jarvis: te saluda con el briefing del día'}
+              >
+                <Zap className="size-5" />
+              </button>
+              {ptt.disponible && (
+                <button
+                  type="button"
+                  onClick={tocarMicrofono}
+                  disabled={pensando}
+                  className={cn(
+                    'grid size-11 shrink-0 cursor-pointer place-items-center rounded-full text-white transition-transform active:scale-95 disabled:opacity-50',
+                    ptt.escuchando ? 'animate-pulse bg-peligro' : 'bg-acento hover:bg-acento-fuerte',
+                  )}
+                  aria-label={ptt.escuchando ? 'Terminar y preguntar' : 'Hablar'}
+                >
+                  {ptt.escuchando ? <Square className="size-4 fill-current" /> : <Mic className="size-5" />}
+                </button>
+              )}
+              {manos.disponible && (
+                <button
+                  type="button"
+                  onClick={() => (manos.activo ? manos.desactivar() : (voz.destrabar(), setActivado(true), manos.activar()))}
+                  className={cn(
+                    'grid size-11 shrink-0 cursor-pointer place-items-center rounded-full border transition-colors',
+                    manos.activo ? 'border-ok/50 bg-ok-tenue text-ok' : 'border-borde-fuerte text-tenue hover:text-texto',
+                  )}
+                  aria-label={manos.activo ? 'Apagar manos libres' : 'Prender manos libres'}
+                  aria-pressed={manos.activo}
+                  title={manos.activo ? 'Manos libres: prendido' : 'Manos libres: apagado'}
+                >
+                  {manos.activo ? <Ear className="size-5" /> : <EarOff className="size-5" />}
+                </button>
+              )}
+              <div className="order-first min-w-0 basis-full sm:order-none sm:flex-1 sm:basis-auto">
+                <Input value={texto} onChange={(e) => setTexto(e.target.value)} placeholder="O escribí tu pregunta…" aria-label="Pregunta" />
+              </div>
+              {voz.hablando ? (
+                <button
+                  type="button"
+                  onClick={voz.callar}
+                  className="grid size-11 shrink-0 cursor-pointer place-items-center rounded-full border border-peligro/40 bg-peligro-tenue text-peligro"
+                  aria-label="Frenar lectura"
+                >
+                  <Square className="size-4 fill-current" />
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setVozActiva((v) => !v)}
+                  className="grid size-11 shrink-0 cursor-pointer place-items-center rounded-full border border-borde-fuerte text-tenue hover:text-texto"
+                  aria-label={vozActiva ? 'Silenciar la voz' : 'Activar la voz'}
+                  aria-pressed={vozActiva}
+                >
+                  {vozActiva ? <Volume2 className="size-5" /> : <VolumeX className="size-5" />}
+                </button>
+              )}
+              <button
+                type="submit"
+                disabled={!texto.trim() || pensando}
+                className="ml-auto grid size-11 shrink-0 cursor-pointer place-items-center rounded-full bg-acento text-white disabled:opacity-40 sm:ml-0"
+                aria-label="Enviar"
+              >
+                <Send className="size-4" />
+              </button>
+            </form>
                     </div>
                   )}
                 </div>
@@ -884,80 +975,6 @@ export function JarvisPage() {
           </div>
         </div>
 
-        {/* Barra "Hablá con Jarvis" */}
-        <section className="fixed inset-x-0 bottom-[calc(4.25rem+env(safe-area-inset-bottom))] z-30 px-3 md:static md:mt-4 md:px-0 [@media(max-height:520px)]:static [@media(max-height:520px)]:mt-3 [@media(max-height:520px)]:px-0">
-          <div className="mx-auto max-w-[1400px] rounded-2xl border border-acento/40 bg-superficie/95 p-3 shadow-[0_0_40px_-12px_var(--color-acento)] backdrop-blur md:p-4">
-            <div className="mb-2 flex min-h-6 items-start gap-2 text-sm" aria-live="polite">
-              <span className="shrink-0 text-[10px] font-bold tracking-[0.2em] text-acento-claro uppercase">Hablá con Jarvis</span>
-              <span className={cn('min-w-0 flex-1 md:whitespace-normal', !pensando && ultima?.error ? 'whitespace-normal text-peligro' : 'truncate text-suave')}>
-                {pensando || ptt.escuchando || manos.estado === 'escuchando_pregunta' || !ultima
-                  ? leyenda
-                  : `${ultimaPregunta ? `«${ultimaPregunta.texto}» — ` : ''}${ultima.texto}`}
-              </span>
-            </div>
-            {(manos.error || ptt.error) && <p className="mb-2 text-xs text-aviso">{manos.error ?? ptt.error}</p>}
-            <form onSubmit={enviarTexto} className="flex items-center gap-2">
-              {ptt.disponible && (
-                <button
-                  type="button"
-                  onClick={tocarMicrofono}
-                  disabled={pensando}
-                  className={cn(
-                    'grid size-11 shrink-0 cursor-pointer place-items-center rounded-full text-white transition-transform active:scale-95 disabled:opacity-50',
-                    ptt.escuchando ? 'animate-pulse bg-peligro' : 'bg-acento hover:bg-acento-fuerte',
-                  )}
-                  aria-label={ptt.escuchando ? 'Terminar y preguntar' : 'Hablar'}
-                >
-                  {ptt.escuchando ? <Square className="size-4 fill-current" /> : <Mic className="size-5" />}
-                </button>
-              )}
-              {manos.disponible && (
-                <button
-                  type="button"
-                  onClick={() => (manos.activo ? manos.desactivar() : (voz.destrabar(), setActivado(true), manos.activar()))}
-                  className={cn(
-                    'grid size-11 shrink-0 cursor-pointer place-items-center rounded-full border transition-colors',
-                    manos.activo ? 'border-ok/50 bg-ok-tenue text-ok' : 'border-borde-fuerte text-tenue hover:text-texto',
-                  )}
-                  aria-label={manos.activo ? 'Apagar manos libres' : 'Prender manos libres'}
-                  aria-pressed={manos.activo}
-                  title={manos.activo ? 'Manos libres: prendido' : 'Manos libres: apagado'}
-                >
-                  {manos.activo ? <Ear className="size-5" /> : <EarOff className="size-5" />}
-                </button>
-              )}
-              <Input value={texto} onChange={(e) => setTexto(e.target.value)} placeholder="O escribí tu pregunta…" aria-label="Pregunta" />
-              {voz.hablando ? (
-                <button
-                  type="button"
-                  onClick={voz.callar}
-                  className="grid size-11 shrink-0 cursor-pointer place-items-center rounded-full border border-peligro/40 bg-peligro-tenue text-peligro"
-                  aria-label="Frenar lectura"
-                >
-                  <Square className="size-4 fill-current" />
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => setVozActiva((v) => !v)}
-                  className="grid size-11 shrink-0 cursor-pointer place-items-center rounded-full border border-borde-fuerte text-tenue hover:text-texto"
-                  aria-label={vozActiva ? 'Silenciar la voz' : 'Activar la voz'}
-                  aria-pressed={vozActiva}
-                >
-                  {vozActiva ? <Volume2 className="size-5" /> : <VolumeX className="size-5" />}
-                </button>
-              )}
-              <button
-                type="submit"
-                disabled={!texto.trim() || pensando}
-                className="grid size-11 shrink-0 cursor-pointer place-items-center rounded-full bg-acento text-white disabled:opacity-40"
-                aria-label="Enviar"
-              >
-                <Send className="size-4" />
-              </button>
-            </form>
-          </div>
-        </section>
       </div>
       {mapa && (
         <Suspense fallback={<div className="fixed inset-0 z-[75] grid place-items-center bg-fondo text-sm text-acento-claro">Cargando el mapa…</div>}>
