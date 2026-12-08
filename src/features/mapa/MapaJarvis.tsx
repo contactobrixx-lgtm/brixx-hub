@@ -12,6 +12,7 @@ import { CENTRO_BASE, linkInstagram, useBusqueda, whatsapp } from './useMapa'
 import { CAPA_EDIFICIOS_3D, estiloMapa, INTENSIDAD, texturaGlobo } from './estilo'
 import { EsferaJarvis, GloboApertura, type EstadoEsfera } from './Apertura'
 import './mapa.css'
+import { ConEnlaces } from '../../components/ui/ConEnlaces'
 
 setWorkerUrl(urlWorker)
 
@@ -988,7 +989,7 @@ export default function MapaJarvis({
       <div ref={barraRef} className="absolute inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] flex flex-col items-center gap-2 md:bottom-5">
         {!conGlobo && linea?.texto && (
           <p aria-live="polite" className={cn('max-w-[640px] rounded-lg bg-fondo/75 px-3 py-1.5 text-center text-sm leading-snug', linea.error ? 'text-peligro' : 'text-suave')}>
-            <span className="line-clamp-2">{linea.texto}</span>
+            <span className="line-clamp-2"><ConEnlaces texto={linea.texto} /></span>
           </p>
         )}
         {teclado && !conGlobo && (

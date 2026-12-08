@@ -10,6 +10,7 @@ import { useReconocimientoVoz } from './useReconocimientoVoz'
 import { useVoz } from './useVoz'
 import { TarjetaAccion } from './TarjetaAccion'
 import { useAsistente } from './useAsistente'
+import { ConEnlaces } from '../../components/ui/ConEnlaces'
 
 const SUGERENCIAS = [
   '¿Qué tengo pendiente?',
@@ -206,7 +207,9 @@ export function Asistente() {
                   m.error && 'rounded-bl-md bg-peligro-tenue text-peligro',
                 )}
               >
-                <p className="whitespace-pre-line">{m.texto}</p>
+                <p className="whitespace-pre-line">
+                  <ConEnlaces texto={m.texto} />
+                </p>
                 {(m.acciones ?? []).map((id) => {
                   const a = acciones.find((x) => x.id === id)
                   return a ? (

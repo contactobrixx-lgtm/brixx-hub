@@ -55,6 +55,7 @@ import { useConfigGrabaciones } from '../features/grabaciones/useGrabaciones'
 import { Input } from '../components/ui/Field'
 import { cn } from '../components/ui/cn'
 import { formatHora, formatUSD, hoyISO, isoLocal } from '../lib/format'
+import { ConEnlaces } from '../components/ui/ConEnlaces'
 
 const COMANDOS = [
   { label: 'Briefing del día', pregunta: 'Dame el briefing de hoy: qué tengo que hacer y qué es lo más importante.' },
@@ -761,7 +762,7 @@ export function JarvisPage() {
               <span className={cn('min-w-0 flex-1 md:whitespace-normal', !pensando && ultima?.error ? 'whitespace-normal text-peligro' : 'truncate text-suave')}>
                 {pensando || ptt.escuchando || manos.estado === 'escuchando_pregunta' || !ultima
                   ? leyenda
-                  : `${ultimaPregunta ? `«${ultimaPregunta.texto}» — ` : ''}${ultima.texto}`}
+                  : <ConEnlaces texto={`${ultimaPregunta ? `«${ultimaPregunta.texto}» — ` : ''}${ultima.texto}`} />}
               </span>
             </div>
             {(manos.error || ptt.error) && <p className="mb-2 text-xs text-aviso">{manos.error ?? ptt.error}</p>}
