@@ -21,6 +21,7 @@
 // Pedido del hub (POST JSON, con la sesión del socio):  { accion: "enlace" } → { url }
 import { createClient } from 'npm:@supabase/supabase-js@2'
 import { Hub, normalizar, ZONA } from '../asistente/datos.ts'
+import { textoError } from '../asistente/errores.ts'
 
 const URL_SUPABASE = Deno.env.get('SUPABASE_URL')!
 const ANON = Deno.env.get('SUPABASE_ANON_KEY')!
@@ -477,7 +478,7 @@ async function rpc(m: Rpc): Promise<Record<string, unknown> | null> {
         const texto = await llamar(nombre, (m.params?.arguments ?? {}) as Record<string, unknown>)
         return ok({ content: [{ type: 'text', text: texto }] })
       } catch (e) {
-        return ok({ content: [{ type: 'text', text: e instanceof Error ? e.message : String(e) }], isError: true })
+        return ok({ content: [{ type: 'text', text: textoError(e) }], isError: true })
       }
     }
     default:

@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { ExternalLink, ImagePlus, Loader2, RotateCw, Wand2 } from 'lucide-react'
 import type { DemoArmada } from '../../types/db'
 import { demoColgada, linkDemo } from './useDemos'
+import { errorLegible } from '../../lib/format'
 
 /** El cliente pidió cambios desde su link de revisión en la última semana */
 const pidioElCliente = (d: DemoArmada) => d.revisiones.some((r) => r.autor === 'cliente' && Date.now() - new Date(r.fecha).getTime() < 7 * 864e5)
@@ -54,7 +55,7 @@ export function BotonDemo({ demo, onArmar, onMaterial }: { demo: DemoArmada | un
     )
   if (demo && (demo.estado === 'error' || demoColgada(demo)))
     return (
-      <button type="button" onClick={pedir} className={`${clase} text-peligro hover:bg-peligro-tenue`} title={demo.error ?? 'Se cortó'}>
+      <button type="button" onClick={pedir} className={`${clase} text-peligro hover:bg-peligro-tenue`} title={errorLegible(demo.error) || 'Se cortó'}>
         <RotateCw className="size-3.5" /> No salió · Reintentar
       </button>
     )

@@ -2,13 +2,14 @@ import { useCallback, useEffect, useState } from 'react'
 import { FunctionsHttpError } from '@supabase/supabase-js'
 import { supabase } from '../../lib/supabase'
 import type { AgenteConfig, IdAgente, InformeAgente } from '../../types/db'
+import { errorLegible } from '../../lib/format'
 
 export async function llamar(body: Record<string, unknown>) {
   const { data, error } = await supabase.functions.invoke('agentes', { body })
   if (error) {
     if (error instanceof FunctionsHttpError) {
       const cuerpo = await error.context.json().catch(() => null)
-      if (cuerpo?.error) throw new Error(cuerpo.error)
+      if (cuerpo?.error) throw new Error(errorLegible(cuerpo.error))
       if (error.context.status === 404) throw new Error('La función de agentes todavía no está publicada.')
       throw new Error(`La función respondió ${error.context.status}.`)
     }

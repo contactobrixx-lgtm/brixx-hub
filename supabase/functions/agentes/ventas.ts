@@ -2,6 +2,7 @@
 // que se perdió: por servicio, por rubro, por precio y por tiempo, los motivos de pérdida y las objeciones
 // que se repiten en reuniones e intervenciones. Los números se calculan acá; Claude saca las conclusiones.
 import { ahoraAR, empezarInforme, marcarCorrida, nombreCliente, pensarJSON, terminarInforme, totales, type Contexto, type Fila } from './comun.ts'
+import { textoError } from '../asistente/errores.ts'
 
 // Cliente ganado = aceptó la propuesta (demo) en adelante
 const GANADAS = ['implementacion', 'mantenimiento']
@@ -108,7 +109,7 @@ resumen: 1 o 2 oraciones para decir en voz alta.`,
     await marcarCorrida(ctx, 'ventas', r.resumen)
     return r.resumen
   } catch (e) {
-    await ctx.db.from('agentes_informes').update({ estado: 'error', titulo: 'Aprendizaje de ventas', error: e instanceof Error ? e.message : String(e) }).eq('id', id)
+    await ctx.db.from('agentes_informes').update({ estado: 'error', titulo: 'Aprendizaje de ventas', error: textoError(e) }).eq('id', id)
     await marcarCorrida(ctx, 'ventas', 'Con error.')
     throw e
   }

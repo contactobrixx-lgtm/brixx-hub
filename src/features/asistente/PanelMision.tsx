@@ -4,6 +4,7 @@ import { Button } from '../../components/ui/Button'
 import { Input } from '../../components/ui/Field'
 import { cn } from '../../components/ui/cn'
 import type { AgenteMision, Mision } from './useMisiones'
+import { errorLegible } from '../../lib/format'
 
 const ESTADO: Record<Mision['estado'], string> = {
   planificando: 'Armando el equipo…',
@@ -161,7 +162,7 @@ export function PanelMision({ mision, agentes, activa, onCrear, onCancelar, onOc
       </div>
       {agentes.length > 0 && <ListaAgentes agentes={agentes} compacta={mision.estado === 'lista'} />}
       {mision.estado === 'lista' && <ResultadoMision mision={mision} onEscuchar={onEscuchar} />}
-      {mision.estado === 'error' && <p className="text-sm text-peligro">{mision.error}</p>}
+      {mision.estado === 'error' && <p className="text-sm text-peligro">{errorLegible(mision.error)}</p>}
     </div>
   )
 }

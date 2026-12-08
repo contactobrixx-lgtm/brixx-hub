@@ -7,6 +7,7 @@
 // Solo lee: nunca publica ni escribe a nadie.
 import { conInforme, empezarInforme, investigar, marcarCorrida, nombreCliente, pensarJSON, type Contexto, type Fila } from './comun.ts'
 import { metaConfigurado, usuarioInstagram, type PerfilInstagram } from '../asistente/meta.ts'
+import { textoError } from '../asistente/errores.ts'
 
 export interface ParametrosContenido {
   referentes: string[]
@@ -60,7 +61,7 @@ async function leerCuentas(ctx: Contexto, usuarios: { usuario: string; es_client
         const r = await ctx.hub.instagramPerfil(usuario, es_cliente ? prospectoId : null)
         return resumirPerfil(r.perfil, es_cliente)
       } catch (e) {
-        return { usuario, es_cliente, error: e instanceof Error ? e.message : String(e) }
+        return { usuario, es_cliente, error: textoError(e) }
       }
     }),
   )
@@ -127,7 +128,7 @@ ${cuentas.map(textoCuenta).join('\n\n')}
       await continuar(id)
     } catch (e) {
       console.error(e)
-      await ctx.db.from('agentes_informes').update({ estado: 'error', error: e instanceof Error ? e.message : String(e) }).eq('id', id)
+      await ctx.db.from('agentes_informes').update({ estado: 'error', error: textoError(e) }).eq('id', id)
     }
   })()
   return { id, trabajo }

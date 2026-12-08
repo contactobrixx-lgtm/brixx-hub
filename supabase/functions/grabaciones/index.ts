@@ -22,6 +22,7 @@ import { analizar, claudeConfigurado, MODELO } from './analisis.ts'
 import { analizarIntervencion, carpetaDelCliente, linksDeUrls } from './intervencion.ts'
 import { sintetizarYGuardar } from './sintesis.ts'
 import { pedirVideosAutomaticos } from '../videos/auto.ts'
+import { textoError } from '../asistente/errores.ts'
 
 declare const EdgeRuntime: { waitUntil(p: Promise<unknown>): void } | undefined
 
@@ -172,7 +173,7 @@ async function analizarGrabacion(id: string) {
     // Videos para el cliente y para nosotros (si están prendidos en el hub y la reunión es de un cliente)
     if (prospectoId) await pedirVideosAutomaticos(id)
   } catch (e) {
-    const mensaje = e instanceof Error ? e.message : String(e)
+    const mensaje = textoError(e)
     await actualizarFila(id, { estado: 'error', error: `No se pudo analizar con Claude: ${mensaje}` })
   }
 }
@@ -224,7 +225,7 @@ async function analizarComoIntervencion(g: any) {
     await actualizarSintesis(carpeta.id)
     await pedirVideosAutomaticos(id)
   } catch (e) {
-    const mensaje = e instanceof Error ? e.message : String(e)
+    const mensaje = textoError(e)
     await actualizarFila(id, { estado: 'error', error: `No se pudo analizar con Claude: ${mensaje}` })
   }
 }
@@ -298,7 +299,7 @@ Deno.serve(async (req) => {
         return json({ error: 'Acción desconocida' }, 400)
     }
   } catch (e) {
-    const mensaje = e instanceof Error ? e.message : String(e)
+    const mensaje = textoError(e)
     if (body.id) await actualizarFila(body.id, { estado: 'error', error: mensaje }).catch(() => {})
     return json({ error: mensaje }, 500)
   }

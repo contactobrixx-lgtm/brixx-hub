@@ -2,6 +2,7 @@
 // hace cuánto no hablamos, qué dice su carpeta) y marca riesgos y oportunidades de venderle algo más,
 // con un mensaje sugerido. No manda nada ni cambia datos.
 import { ahoraAR, empezarInforme, marcarCorrida, nombreCliente, pensarJSON, terminarInforme, totales, type Contexto, type Fila } from './comun.ts'
+import { textoError } from '../asistente/errores.ts'
 
 // Cliente ganado = aceptó la propuesta (demo) en adelante
 const GANADAS = ['implementacion', 'mantenimiento']
@@ -100,7 +101,7 @@ resumen: 1 o 2 oraciones para los socios con lo más importante (quién está en
     await marcarCorrida(ctx, 'postventa', r.resumen)
     return r.resumen
   } catch (e) {
-    await ctx.db.from('agentes_informes').update({ estado: 'error', titulo: 'Postventa', error: e instanceof Error ? e.message : String(e) }).eq('id', id)
+    await ctx.db.from('agentes_informes').update({ estado: 'error', titulo: 'Postventa', error: textoError(e) }).eq('id', id)
     await marcarCorrida(ctx, 'postventa', 'Con error.')
     throw e
   }

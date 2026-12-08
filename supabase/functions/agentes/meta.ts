@@ -8,6 +8,7 @@
 //   1. investigar (con la web)  → guarda la investigación en el informe
 //   2. armar (JSON con esquema) → calcula los techos (CPA, máx. por evento, CPC, CPM) y deja la campaña
 import { ahoraAR, conInforme, empezarInforme, investigar, marcarCorrida, nombreCliente, pensarJSON, type Contexto, type Fila } from './comun.ts'
+import { textoError } from '../asistente/errores.ts'
 
 export interface ParametrosMeta {
   tipo: 'fisico' | 'infoproducto'
@@ -138,7 +139,7 @@ No inventes precios ni métricas: lo que no verificaste, marcalo como "supuesto"
       await continuar(id)
     } catch (e) {
       console.error(e)
-      await ctx.db.from('agentes_informes').update({ estado: 'error', error: e instanceof Error ? e.message : String(e) }).eq('id', id)
+      await ctx.db.from('agentes_informes').update({ estado: 'error', error: textoError(e) }).eq('id', id)
     }
   })()
   return { id, trabajo }

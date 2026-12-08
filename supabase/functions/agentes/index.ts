@@ -51,6 +51,7 @@ import { armarDemo, esPlantilla, MAX_MATERIAL, urlDemos, type Material } from '.
 import { driveConfigurado, esLinkDrive, importarDrive } from './drive.ts'
 import { accionRevision, limpiarMaterial, nuevoCambio } from './revision.ts'
 import { consultarVideo, indicacionVideo, pedirVideo, proporcion, runwayConfigurado } from './runway.ts'
+import { textoError } from '../asistente/errores.ts'
 
 declare const EdgeRuntime: { waitUntil(p: Promise<unknown>): void } | undefined
 
@@ -245,7 +246,7 @@ Deno.serve(async (req) => {
         })
       } catch (e) {
         const motivo = e instanceof ErrorMeta ? e.motivo : 'meta'
-        return json({ error: e instanceof Error ? e.message : String(e), motivo }, motivo === 'no_encontrada' ? 404 : 502)
+        return json({ error: textoError(e), motivo }, motivo === 'no_encontrada' ? 404 : 502)
       }
     }
 
@@ -475,6 +476,6 @@ Deno.serve(async (req) => {
     return json({ error: 'Acción desconocida' }, 400)
   } catch (e) {
     console.error(e)
-    return json({ error: e instanceof Error ? e.message : String(e) }, 500)
+    return json({ error: textoError(e) }, 500)
   }
 })

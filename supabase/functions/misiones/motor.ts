@@ -6,6 +6,7 @@ import Anthropic from 'npm:@anthropic-ai/sdk@1.8.0'
 import type { SupabaseClient } from 'npm:@supabase/supabase-js@2'
 import { Hub } from '../asistente/datos.ts'
 import { ejecutar, HERRAMIENTAS, HERRAMIENTAS_WEB, NOMBRE_CONSULTA } from '../asistente/herramientas.ts'
+import { textoError } from '../asistente/errores.ts'
 
 export const MODELO = 'claude-sonnet-5-5'
 const MAX_AGENTES = 5
@@ -91,7 +92,7 @@ export class Motor {
       await this.mision({ estado: 'lista', resultado: final.resultado, resumen: final.resumen })
     } catch (e) {
       console.error('Misión con error:', e)
-      await this.mision({ estado: 'error', error: e instanceof Error ? e.message : String(e) })
+      await this.mision({ estado: 'error', error: textoError(e) })
     }
   }
 
