@@ -1,16 +1,33 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { ExternalLink, FileText, Link2, MonitorSmartphone, Presentation, Video } from 'lucide-react'
+import { ExternalLink, FileText, MonitorSmartphone, Package, Presentation, Video } from 'lucide-react'
 import { cn } from '../../components/ui/cn'
 import type { LinkCliente, TipoLink } from './useLinksPipeline'
 
 const ICONO: Record<TipoLink, typeof FileText> = { propuesta: FileText, demo: Presentation, sistema: MonitorSmartphone, video: Video }
 
+/** El círculo de entregables arriba a la derecha de la tarjeta, con el color de la etapa (`colores`) */
+export function CirculoEntregables({ colores, cantidad, titulo }: { colores: string; cantidad: number; titulo?: string }) {
+  return (
+    <span
+      title={titulo}
+      className={cn('relative grid size-7 shrink-0 place-items-center rounded-full ring-1 ring-current/25 ring-inset', colores, !cantidad && 'opacity-60')}
+    >
+      <Package className="size-3.5" strokeWidth={1.9} />
+      {cantidad > 0 && (
+        <span className="tabular absolute -top-1 -right-1 grid h-4 min-w-4 place-items-center rounded-full bg-elevada px-1 text-[10px] leading-none font-semibold ring-1 ring-current/40">
+          {cantidad}
+        </span>
+      )}
+    </span>
+  )
+}
+
 /**
- * Ícono de links en la tarjeta del pipeline: se toca y abre la lista de propuestas, demos, fichas y videos del
- * cliente. No abre la tarjeta ni la arrastra (corta el puntero y el clic).
+ * Círculo de entregables de la tarjeta del pipeline: se toca y abre la lista de propuestas, demos, sistemas y
+ * videos del cliente. No abre la tarjeta ni la arrastra (corta el puntero y el clic).
  */
-export function LinksTarjeta({ links }: { links: LinkCliente[] }) {
+export function LinksTarjeta({ links, colores, titulo }: { links: LinkCliente[]; colores: string; titulo?: string }) {
   const [abierto, setAbierto] = useState(false)
   const boton = useRef<HTMLButtonElement>(null)
   const menu = useRef<HTMLDivElement>(null)
@@ -60,16 +77,11 @@ export function LinksTarjeta({ links }: { links: LinkCliente[] }) {
           e.stopPropagation()
           setAbierto((a) => !a)
         }}
-        aria-label={`Links y archivos (${links.length})`}
+        aria-label={`Entregables (${links.length})`}
         aria-expanded={abierto}
-        title="Links y archivos"
-        className={cn(
-          'inline-flex h-6 items-center gap-1 rounded-md px-1.5 text-tenue transition-colors hover:bg-superficie hover:text-texto focus-visible:ring-2 focus-visible:ring-acento focus-visible:outline-none',
-          abierto && 'bg-superficie text-texto',
-        )}
+        className={cn('rounded-full transition-transform hover:scale-110 focus-visible:ring-2 focus-visible:ring-acento focus-visible:outline-none', abierto && 'scale-110')}
       >
-        <Link2 className="size-3.5" />
-        <span className="tabular text-xs font-medium">{links.length}</span>
+        <CirculoEntregables colores={colores} cantidad={links.length} titulo={titulo ?? 'Entregables'} />
       </button>
       {abierto &&
         createPortal(
