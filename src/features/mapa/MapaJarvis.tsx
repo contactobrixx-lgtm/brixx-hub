@@ -3,8 +3,10 @@ import { LngLatBounds, Map as MapaGL, Marker, setWorkerUrl, type ErrorEvent, typ
 // MapLibre 6 lee las teselas en un worker aparte: Vite lo publica como archivo y acá se le dice dónde está
 import urlWorker from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url'
 import { Link } from 'react-router-dom'
-import { ArrowLeft, AtSign, Check, ChevronDown, ChevronRight, ChevronUp, Crosshair, Globe2, Keyboard, Loader2, MapPin, MessageCircle, Phone, Plus, Send, Settings, Star, X } from 'lucide-react'
-import type { AvisoMapa, LugarBusqueda } from '../../types/db'
+import { ArrowLeft, AtSign, Check, ChevronDown, ChevronRight, ChevronUp, Copy, Crosshair, Globe2, Keyboard, Lightbulb, Loader2, MapPin, MessageCircle, Phone, Plus, Save, Send, Settings, Star, X } from 'lucide-react'
+import type { AvisoMapa, ContactoOportunidad, LugarBusqueda, Oportunidad } from '../../types/db'
+import { mensajePara } from '../oportunidades/useOportunidades'
+import { Puntaje } from '../oportunidades/PanelOportunidades'
 import { cn } from '../../components/ui/cn'
 import { CENTRO_BASE, linkInstagram, useBusqueda, whatsapp } from './useMapa'
 import { CAPA_EDIFICIOS_3D, estiloMapa, INTENSIDAD, texturaGlobo } from './estilo'
@@ -49,6 +51,22 @@ interface Props {
   onDecir?: (texto: string) => void
   onCerrar: () => void
   onConfigurar: () => void
+  /** Oportunidades potenciales (Tucumán): se listan en el mapa y cada una abre sus negocios */
+  oportunidades?: Oportunidad[]
+  /** busqueda_id → cantidad de negocios */
+  negocios?: Record<string, number>
+  onOportunidad?: (o: Oportunidad) => void
+  /** Se le escribió a un negocio desde el mensaje para calentar */
+  onContactado?: (o: Oportunidad, nombre: string, via: ContactoOportunidad['via']) => void
+  /** Guardar el mensaje base de la oportunidad ({negocio} donde va el nombre) */
+  onGuardarMensaje?: (o: Oportunidad, mensaje: string) => Promise<void>
+}
+
+/** Lo que hace falta para el mensaje para calentar en la ficha de cada negocio */
+interface ConOportunidad {
+  op: Oportunidad
+  onContactado?: Props['onContactado']
+  onGuardarMensaje?: Props['onGuardarMensaje']
 }
 
 const FUENTE = 'lugares'
@@ -145,7 +163,7 @@ function Contacto({ l, sumando, onSumar }: { l: LugarBusqueda; sumando: boolean;
 }
 
 /** Ficha del comercio elegido */
-function Ficha({ l, i, sumando, onSumar, onVolver }: { l: LugarBusqueda; i: number; sumando: boolean; onSumar: () => void; onVolver?: () => void }) {
+function Ficha({ l, i, sumando, onSumar, onVolver, oportunidad }: { l: LugarBusqueda; i: number; sumando: boolean; onSumar: () => void; onVolver?: () => void; oportunidad?: ConOportunidad }) {
   return (
     <div className="flex flex-col gap-2">
       {onVolver && (
@@ -173,7 +191,132 @@ function Ficha({ l, i, sumando, onSumar, onVolver }: { l: LugarBusqueda; i: numb
       {l.horario && <p className="text-xs leading-relaxed whitespace-pre-line text-tenue">{l.horario.replaceAll(' · ', '\n')}</p>}
       {l.nota && <p className="text-xs text-aviso">{l.nota}</p>}
       {l.lat == null && <p className="text-xs text-tenue">Sin ubicación en el mapa.</p>}
+      {oportunidad?.op.mensaje && <MensajeCalentar key={`${oportunidad.op.id}:${l.nombre}`} l={l} {...oportunidad} />}
       <Contacto l={l} sumando={sumando} onSumar={onSumar} />
+    </div>
+  )
+}
+
+/**
+ * Mensaje para calentar a un negocio de una oportunidad: el de la oportunidad con su nombre, editable. Se manda por
+ * WhatsApp (con el texto ya escrito) o se copia para Instagram; queda anotado como contactado. Nunca se manda solo.
+ */
+function MensajeCalentar({ l, op, onContactado, onGuardarMensaje }: { l: LugarBusqueda } & ConOportunidad) {
+  const inicial = mensajePara(op, l.nombre)
+  const [texto, setTexto] = useState(inicial)
+  const [copiado, setCopiado] = useState(false)
+  const [guardando, setGuardando] = useState(false)
+  const [guardado, setGuardado] = useState(false)
+  const wa = l.telefono ? whatsapp(l.telefono) : null
+  const hecho = op.contactados?.find((c) => c.nombre === l.nombre)
+  const chip = 'inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-lg px-2.5 text-xs font-semibold'
+
+  const copiar = async () => {
+    try {
+      await navigator.clipboard.writeText(texto)
+      setCopiado(true)
+      setTimeout(() => setCopiado(false), 2000)
+      return true
+    } catch {
+      return false
+    }
+  }
+  const guardarBase = async () => {
+    if (!onGuardarMensaje) return
+    setGuardando(true)
+    try {
+      // El nombre de este negocio vuelve a ser {negocio}, así sirve para los demás
+      await onGuardarMensaje(op, l.nombre ? texto.replaceAll(l.nombre, '{negocio}') : texto)
+      setGuardado(true)
+    } finally {
+      setGuardando(false)
+    }
+  }
+
+  return (
+    <div className="mt-1 rounded-xl border border-turquesa/40 bg-turquesa-tenue/30 p-3">
+      <div className="mb-1.5 flex items-center justify-between gap-2">
+        <span className="font-mono text-[10px] font-bold tracking-[0.2em] text-turquesa uppercase">Mensaje para calentar</span>
+        {hecho && (
+          <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-ok" title={hecho.por ? `Por ${hecho.por}` : undefined}>
+            <Check className="size-3" /> {new Date(hecho.fecha).toLocaleDateString('es-AR', { day: 'numeric', month: 'numeric' })}
+          </span>
+        )}
+      </div>
+      <textarea
+        value={texto}
+        onChange={(e) => {
+          setTexto(e.target.value)
+          setGuardado(false)
+        }}
+        rows={6}
+        aria-label={`Mensaje para ${l.nombre}`}
+        className="w-full resize-y rounded-lg border border-borde bg-fondo/80 px-2.5 py-2 text-[13px] leading-relaxed text-texto focus:border-turquesa focus:outline-none"
+      />
+      <div className="mt-2 flex flex-wrap gap-1.5">
+        {wa && (
+          <a
+            href={`${wa}?text=${encodeURIComponent(texto)}`}
+            target="_blank"
+            rel="noreferrer"
+            onClick={() => onContactado?.(op, l.nombre, 'whatsapp')}
+            className={cn(chip, 'bg-ok-tenue text-ok hover:brightness-125')}
+          >
+            <MessageCircle className="size-3.5" /> Enviar por WhatsApp
+          </a>
+        )}
+        {l.instagram && (
+          <a
+            href={linkInstagram(l.instagram)}
+            target="_blank"
+            rel="noreferrer"
+            onClick={() => {
+              copiar()
+              onContactado?.(op, l.nombre, 'instagram')
+            }}
+            title="Copia el mensaje y abre su Instagram para pegarlo en un mensaje directo"
+            className={cn(chip, 'bg-violeta-tenue text-violeta hover:brightness-125')}
+          >
+            <AtSign className="size-3.5" /> Copiar y abrir Instagram
+          </a>
+        )}
+        <button
+          onClick={async () => {
+            if (await copiar()) onContactado?.(op, l.nombre, 'copiado')
+          }}
+          className={cn(chip, 'bg-elevada text-suave hover:text-white')}
+        >
+          {copiado ? <Check className="size-3.5" /> : <Copy className="size-3.5" />} {copiado ? 'Copiado' : 'Copiar'}
+        </button>
+        {texto !== inicial && onGuardarMensaje && (
+          <button onClick={guardarBase} disabled={guardando || guardado} className={cn(chip, 'bg-elevada text-acento-texto hover:text-white disabled:opacity-60')} title="Usar este texto para todos los negocios de esta oportunidad">
+            {guardando ? <Loader2 className="size-3.5 animate-spin" /> : guardado ? <Check className="size-3.5" /> : <Save className="size-3.5" />} {guardado ? 'Guardado' : 'Usar para todos'}
+          </button>
+        )}
+      </div>
+      {!wa && !l.instagram && <p className="mt-1.5 text-[11px] text-tenue">Sin WhatsApp ni Instagram: copialo y mandalo por donde lo encuentres.</p>}
+    </div>
+  )
+}
+
+/** La oportunidad abierta, arriba de la lista de negocios */
+function CabeceraOportunidad({ op, otras, onOtra }: { op: Oportunidad; otras: Oportunidad[]; onOtra?: (o: Oportunidad) => void }) {
+  return (
+    <div className="shrink-0 border-b border-acento/20 px-4 pt-3 pb-2.5">
+      <div className="flex items-center gap-2 font-mono text-[10px] font-bold tracking-[0.2em] text-turquesa uppercase">
+        <Lightbulb className="size-3.5" /> Oportunidad <Puntaje valor={op.puntaje} className="ml-auto" />
+      </div>
+      <div className="mt-1 text-sm leading-snug font-semibold">{op.titulo}</div>
+      {op.servicio && <div className="mt-0.5 truncate text-xs text-acento-claro">Ofrecerles: {op.servicio}</div>}
+      {otras.length > 0 && onOtra && (
+        <div className="-mx-1 mt-2 flex gap-1.5 overflow-x-auto px-1 pb-0.5">
+          {otras.map((o) => (
+            <button key={o.id} onClick={() => onOtra(o)} title={o.titulo} className="max-w-[11rem] shrink-0 cursor-pointer truncate rounded-full border border-acento/30 px-2.5 py-1 text-[11px] text-suave hover:border-acento hover:text-white">
+              {o.rubro}
+            </button>
+          ))}
+        </div>
+      )}
     </div>
   )
 }
@@ -199,6 +342,11 @@ export default function MapaJarvis({
   onDecir,
   onCerrar,
   onConfigurar,
+  oportunidades = [],
+  negocios = {},
+  onOportunidad,
+  onContactado,
+  onGuardarMensaje,
 }: Props) {
   const contenedor = useRef<HTMLDivElement>(null)
   const mapa = useRef<MapaGL | null>(null)
@@ -231,6 +379,10 @@ export default function MapaJarvis({
   const [altoBarra, setAltoBarra] = useState(150)
   const { busqueda, sumarAlPipeline } = useBusqueda(aviso.busqueda_id, aviso.version)
   const lugares = useMemo(() => busqueda?.lugares ?? [], [busqueda])
+  // La oportunidad abierta (si se entró desde "Ver en el mapa"), solo mientras se ve su búsqueda
+  const op = aviso.oportunidad_id ? (oportunidades.find((o) => o.id === aviso.oportunidad_id && o.busqueda_id === aviso.busqueda_id) ?? null) : null
+  const conOp: ConOportunidad | undefined = op ? { op, onContactado, onGuardarMensaje } : undefined
+  const contactadoA = (nombre: string) => !!op?.contactados?.some((c) => c.nombre === nombre)
   const activoRef = useRef(activo)
   activoRef.current = activo
 
@@ -708,7 +860,7 @@ export default function MapaJarvis({
       {/* Ficha del elegido (compu: a la izquierda; en el celular va en el panel de abajo) */}
       {!conGlobo && elegido && activo != null && (
         <div ref={fichaRef} className="panel-vidrio absolute top-28 left-6 hidden max-h-[calc(100%-15rem)] w-[300px] overflow-y-auto p-4 md:block">
-          <Ficha l={elegido} i={activo} sumando={sumando === activo} onSumar={() => sumar(activo)} />
+          <Ficha l={elegido} i={activo} sumando={sumando === activo} onSumar={() => sumar(activo)} oportunidad={conOp} />
         </div>
       )}
 
@@ -724,6 +876,7 @@ export default function MapaJarvis({
         >
           {busqueda ? (
             <>
+              {op && listaAbierta && <CabeceraOportunidad op={op} otras={oportunidades.filter((o) => o.id !== op.id && o.busqueda_id)} onOtra={onOportunidad} />}
               <button
                 onClick={() => setListaAbierta((v) => !v)}
                 className="relative shrink-0 cursor-pointer px-4 pt-3 pb-2 text-left md:cursor-default"
@@ -742,7 +895,7 @@ export default function MapaJarvis({
               {/* En el celular, el elegido se ve acá (con vuelta a la lista) */}
               {elegido && activo != null && (
                 <div className="min-h-0 flex-1 overflow-y-auto border-t border-acento/20 px-4 py-3 md:hidden">
-                  <Ficha l={elegido} i={activo} sumando={sumando === activo} onSumar={() => sumar(activo)} onVolver={() => setActivo(null)} />
+                  <Ficha l={elegido} i={activo} sumando={sumando === activo} onSumar={() => sumar(activo)} onVolver={() => setActivo(null)} oportunidad={conOp} />
                 </div>
               )}
               {grupo && (
@@ -776,6 +929,7 @@ export default function MapaJarvis({
                             <span className="truncate text-tenue">{l.direccion ?? 'Sin dirección'}</span>
                           )}
                           {l.prospecto_id && <span className="ml-1 text-ok">· En el pipeline</span>}
+                          {!l.prospecto_id && contactadoA(l.nombre) && <span className="ml-1 text-turquesa">· Contactado</span>}
                           {l.lat == null && <span className="ml-1 text-tenue">· sin ubicación</span>}
                         </span>
                       </span>
@@ -792,6 +946,33 @@ export default function MapaJarvis({
             </>
           ) : (
             <>
+              {oportunidades.some((o) => o.busqueda_id) && onOportunidad && (
+                <div className="flex max-h-[55%] shrink-0 flex-col border-b border-acento/20">
+                  <div className="flex items-center gap-2 px-4 pt-3 pb-2 font-mono text-[10px] font-bold tracking-[0.25em] text-turquesa uppercase">
+                    <Lightbulb className="size-3.5" /> Oportunidades potenciales
+                  </div>
+                  <ul className="overflow-y-auto px-2 pb-2">
+                    {oportunidades
+                      .filter((o) => o.busqueda_id)
+                      .map((o) => (
+                        <li key={o.id}>
+                          <button onClick={() => onOportunidad(o)} className="my-0.5 flex w-full cursor-pointer items-center gap-3 rounded-xl px-2.5 py-2 text-left hover:bg-elevada/60">
+                            <span className="min-w-0 flex-1">
+                              <span className="block truncate text-sm font-semibold">{o.titulo}</span>
+                              <span className="flex items-center gap-2 text-xs text-suave">
+                                <Puntaje valor={o.puntaje} />
+                                <span className="truncate">
+                                  {sinProvincia(o.zona)} · {negocios[o.busqueda_id!] ?? 0} negocios
+                                </span>
+                              </span>
+                            </span>
+                            <ChevronRight className="size-4 shrink-0 text-tenue" />
+                          </button>
+                        </li>
+                      ))}
+                  </ul>
+                </div>
+              )}
               <div className="px-4 pt-3 pb-2">
                 <div className="font-mono text-[10px] font-bold tracking-[0.25em] text-acento-claro uppercase">Hoy</div>
                 <div className="mt-0.5 font-semibold">{agenda.length ? `${agenda.length} ${agenda.length === 1 ? 'cosa' : 'cosas'} en la agenda` : 'Agenda libre'}</div>

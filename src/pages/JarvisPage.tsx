@@ -16,6 +16,7 @@ import {
   Square,
   Volume2,
   VolumeX,
+  Sparkles,
   Zap,
   Maximize2,
   Minimize2,
@@ -27,15 +28,16 @@ import { useMemoria } from '../features/asistente/useMemoria'
 import { usePersonalidad } from '../features/asistente/usePersonalidad'
 import { TarjetaAccion } from '../features/asistente/TarjetaAccion'
 import { PersonalidadForm } from '../features/asistente/PersonalidadForm'
-import { VozForm } from '../features/asistente/VozForm'
-import { ENERGIAS_VOZ, useConfigVoz } from '../features/asistente/useConfigVoz'
+import { useConfigVoz } from '../features/asistente/useConfigVoz'
 import { useVoz } from '../features/asistente/useVoz'
 import { useReconocimientoVoz } from '../features/asistente/useReconocimientoVoz'
 import { useManosLibres } from '../features/asistente/useManosLibres'
 import { Onda, type EstadoNucleo } from '../features/asistente/Nucleo'
 import { RedNeural, type NodoRed } from '../features/asistente/RedNeural'
 import { HudTele } from '../features/asistente/HudTele'
-import { ListaAgentes, PanelMision, RegistroMision, ResultadoMision } from '../features/asistente/PanelMision'
+import { ListaAgentes, RegistroMision, ResultadoMision } from '../features/asistente/PanelMision'
+import { useOportunidades } from '../features/oportunidades/useOportunidades'
+import { PanelOportunidades } from '../features/oportunidades/PanelOportunidades'
 import { useMisiones } from '../features/asistente/useMisiones'
 import { useDemo } from '../features/asistente/useDemo'
 import { EscenaDemo } from '../features/asistente/EscenaDemo'
@@ -106,7 +108,8 @@ export function JarvisPage() {
   const personalidad = usePersonalidad()
   const [editandoPersonalidad, setEditandoPersonalidad] = useState(false)
   const configVoz = useConfigVoz()
-  const [editandoVoz, setEditandoVoz] = useState(false)
+  const [viendoEstado, setViendoEstado] = useState(false)
+  const oportunidades = useOportunidades()
   // Modo mapa: abierto con un aviso de Jarvis (búsqueda o lugar). version cambia en cada aviso para reaccionar aunque sea el mismo.
   const [mapa, setMapa] = useState<(AvisoMapa & { version: number }) | null>(null)
   const [configurandoMapa, setConfigurandoMapa] = useState(false)
@@ -361,9 +364,11 @@ export function JarvisPage() {
       { etiqueta: 'Pipeline', valor: `${abiertos} abiertos` },
       { etiqueta: 'Recurrente', valor: formatUSD(d.mrr ?? 0) },
       { etiqueta: 'Pendientes', valor: String(pendientesGrab) },
-      { etiqueta: 'Memoria', valor: `${memoria.notas.length} notas` },
+      { etiqueta: 'Oportunidades', valor: oportunidades.enCurso ? 'analizando' : String(oportunidades.visibles.length) },
     ]
-  }, [agendaHoy.length, d.prospectos, d.activos, d.mrr, pendientesGrab, memoria.notas.length])
+  }, [agendaHoy.length, d.prospectos, d.activos, d.mrr, pendientesGrab, oportunidades.enCurso, oportunidades.visibles.length])
+  // La luz del tag "Estado": verde si Claude y la transcripción están conectados, amarilla si falta algo
+  const sistemaOk = config == null ? null : Boolean(config.funcion && config.anthropic && config.assemblyai && voz.disponible)
   const saludo = ahora.getHours() < 12 ? 'Buen día' : ahora.getHours() < 20 ? 'Buenas tardes' : 'Buenas noches'
 
   return (
@@ -403,31 +408,6 @@ export function JarvisPage() {
         <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[260px_minmax(0,1fr)_300px]">
           {/* Izquierda: estado */}
           <div className="order-2 flex min-w-0 flex-col gap-4 lg:order-1">
-            <Panel titulo="Estado del sistema">
-              <div className="flex flex-col gap-1.5">
-                <FilaEstado label="Jarvis" valor={activado ? 'Activo' : 'En espera'} ok={activado ? true : null} />
-                <FilaEstado
-                  label="Escucha"
-                  valor={manos.activo ? 'Manos libres' : ptt.disponible ? 'Tocar para hablar' : 'Solo teclado'}
-                  ok={manos.activo ? true : ptt.disponible ? null : false}
-                />
-                <FilaEstado
-                  label="Voz"
-                  valor={!voz.disponible ? 'No disponible' : !vozActiva ? 'Silenciada' : voz.premium && voz.fuente !== 'dispositivo' ? 'Premium' : 'Del dispositivo'}
-                  ok={voz.disponible ? vozActiva : false}
-                />
-                <FilaEstado
-                  label="Claude"
-                  valor={config == null ? '…' : config.funcion && config.anthropic ? 'Conectado' : 'Sin clave'}
-                  ok={config == null ? null : config.funcion && config.anthropic}
-                />
-                <FilaEstado
-                  label="Transcripción"
-                  valor={config == null ? '…' : config.funcion && config.assemblyai ? 'Conectada' : 'Sin clave'}
-                  ok={config == null ? null : config.funcion && config.assemblyai}
-                />
-              </div>
-            </Panel>
             <Panel titulo="Resumen">
               <div className="grid grid-cols-2 gap-2">
                 {[
@@ -449,6 +429,22 @@ export function JarvisPage() {
                 <p className="mt-3 text-xs text-tenue">
                   Faltan {d.metasMes.diasRestantes} días para cerrar {d.metasMes.periodo.etiqueta.toLowerCase()}.
                 </p>
+              )}
+            </Panel>
+
+            <Panel titulo="Agenda de hoy" extra={<Link to="/calendario" className="text-xs font-semibold text-acento-texto hover:underline">Calendario</Link>}>
+              {agendaHoy.length ? (
+                <ol className="relative ml-2 border-l border-acento/30">
+                  {agendaHoy.map((a, i) => (
+                    <li key={i} className="relative mb-3 ml-4 last:mb-0">
+                      <span className="absolute top-1.5 -left-[21px] size-2.5 rounded-full border-2 border-fondo bg-acento" />
+                      <span className="tabular mr-2 text-sm font-semibold text-acento-texto">{a.hora}</span>
+                      <span className="text-sm">{a.texto}</span>
+                    </li>
+                  ))}
+                </ol>
+              ) : (
+                <p className="text-sm text-tenue">Nada agendado para hoy.</p>
               )}
             </Panel>
           </div>
@@ -482,6 +478,69 @@ export function JarvisPage() {
                     <span className="mt-0.5 block pl-[0.25em] text-[9px] font-semibold tracking-[0.25em] text-acento-claro uppercase">brixx · hub</span>
                   </span>
                 </button>
+
+                {/* Tags: estado del sistema y personalidad (con la voz) */}
+                {!modoTele && (
+                  <div className="absolute top-3 left-3 z-10 flex flex-wrap gap-2">
+                    <div className="relative">
+                      <button
+                        onClick={() => setViendoEstado((v) => !v)}
+                        aria-expanded={viendoEstado}
+                        className="inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-full border border-acento/30 bg-fondo/60 px-3 text-xs font-semibold text-acento-claro backdrop-blur hover:text-white"
+                        title="Estado del sistema"
+                      >
+                        <span className={cn('size-2 rounded-full', sistemaOk === false ? 'bg-aviso' : sistemaOk ? 'bg-ok' : 'bg-tenue')} />
+                        Estado
+                      </button>
+                      {viendoEstado && (
+                        <div className="absolute top-12 left-0 w-[min(280px,calc(100vw-3rem))] rounded-xl border border-acento/30 bg-superficie/95 p-2 shadow-[0_0_40px_-12px_var(--color-acento)] backdrop-blur animate-aparecer">
+                          <div className="flex items-center justify-between px-1.5 pt-0.5 pb-2">
+                            <span className="text-[11px] font-bold tracking-[0.2em] text-acento-claro uppercase">Estado del sistema</span>
+                            <button onClick={() => setViendoEstado(false)} className="cursor-pointer text-tenue hover:text-texto" aria-label="Cerrar">
+                              <X className="size-4" />
+                            </button>
+                          </div>
+                          <div className="flex flex-col gap-1.5">
+                          <FilaEstado label="Jarvis" valor={activado ? 'Activo' : 'En espera'} ok={activado ? true : null} />
+                          <FilaEstado
+                            label="Escucha"
+                            valor={manos.activo ? 'Manos libres' : ptt.disponible ? 'Tocar para hablar' : 'Solo teclado'}
+                            ok={manos.activo ? true : ptt.disponible ? null : false}
+                          />
+                          <FilaEstado
+                            label="Voz"
+                            valor={!voz.disponible ? 'No disponible' : !vozActiva ? 'Silenciada' : voz.premium && voz.fuente !== 'dispositivo' ? 'Premium' : 'Del dispositivo'}
+                            ok={voz.disponible ? vozActiva : false}
+                          />
+                          <FilaEstado
+                            label="Claude"
+                            valor={config == null ? '…' : config.funcion && config.anthropic ? 'Conectado' : 'Sin clave'}
+                            ok={config == null ? null : config.funcion && config.anthropic}
+                          />
+                          <FilaEstado
+                            label="Transcripción"
+                            valor={config == null ? '…' : config.funcion && config.assemblyai ? 'Conectada' : 'Sin clave'}
+                            ok={config == null ? null : config.funcion && config.assemblyai}
+                          />
+                        </div>
+                        </div>
+                      )}
+                    </div>
+                    {personalidad.disponible && (
+                      <button
+                        onClick={() => {
+                          setViendoEstado(false)
+                          setEditandoPersonalidad(true)
+                        }}
+                        className="inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-full border border-acento/30 bg-fondo/60 px-3 text-xs font-semibold text-acento-claro backdrop-blur hover:text-white"
+                        title="Personalidad y voz de Jarvis"
+                        aria-label="Personalidad"
+                      >
+                        <Sparkles className="size-3.5" /> <span className="hidden sm:inline">Personalidad</span>
+                      </button>
+                    )}
+                  </div>
+                )}
 
                 {/* Modo tele (para una tele o un monitor) */}
                 {!modoTele && (
@@ -731,15 +790,10 @@ export function JarvisPage() {
               </Panel>
             )}
 
-            <Panel titulo="Misión">
-              <PanelMision
-                mision={misiones.mision}
-                agentes={misiones.agentes}
-                activa={misiones.activa}
-                onCrear={misiones.crear}
-                onCancelar={misiones.cancelar}
-                onOcultar={misiones.ocultar}
-                onEscuchar={(t) => voz.decir(t)}
+            <Panel titulo="Oportunidades potenciales" extra={<span className="text-xs font-semibold text-turquesa">Tucumán</span>}>
+              <PanelOportunidades
+                o={oportunidades}
+                onVerMapa={(op) => op.busqueda_id && abrirMapa({ busqueda_id: op.busqueda_id, oportunidad_id: op.id, titulo: op.titulo, zona: op.zona })}
               />
             </Panel>
 
@@ -762,21 +816,6 @@ export function JarvisPage() {
               </div>
             </Panel>
 
-            <Panel titulo="Agenda de hoy" extra={<Link to="/calendario" className="text-xs font-semibold text-acento-texto hover:underline">Calendario</Link>}>
-              {agendaHoy.length ? (
-                <ol className="relative ml-2 border-l border-acento/30">
-                  {agendaHoy.map((a, i) => (
-                    <li key={i} className="relative mb-3 ml-4 last:mb-0">
-                      <span className="absolute top-1.5 -left-[21px] size-2.5 rounded-full border-2 border-fondo bg-acento" />
-                      <span className="tabular mr-2 text-sm font-semibold text-acento-texto">{a.hora}</span>
-                      <span className="text-sm">{a.texto}</span>
-                    </li>
-                  ))}
-                </ol>
-              ) : (
-                <p className="text-sm text-tenue">Nada agendado para hoy.</p>
-              )}
-            </Panel>
           </div>
 
           {/* Derecha: feed y conversación */}
@@ -834,40 +873,6 @@ export function JarvisPage() {
             </Panel>
 
             <Panel
-              titulo="Personalidad"
-              extra={
-                personalidad.disponible ? (
-                  <button onClick={() => setEditandoPersonalidad(true)} className="cursor-pointer text-xs font-semibold text-acento-texto hover:underline">
-                    Editar
-                  </button>
-                ) : null
-              }
-            >
-              <p className={cn('line-clamp-4 text-sm whitespace-pre-line', personalidad.texto ? 'text-suave' : 'text-tenue')}>
-                {personalidad.texto || 'Escribí cómo querés que sea Jarvis: su tono, qué priorizar, qué evitar.'}
-              </p>
-            </Panel>
-
-            <Panel
-              titulo="Voz"
-              extra={
-                configVoz.disponible ? (
-                  <button onClick={() => setEditandoVoz(true)} className="cursor-pointer text-xs font-semibold text-acento-texto hover:underline">
-                    Cambiar
-                  </button>
-                ) : null
-              }
-            >
-              <p className="text-sm text-suave">
-                {configVoz.vozId === 'KuCuu213C5LmCbAvbEb8' ? 'Luis (español neutro)' : configVoz.vozId ? `Voz elegida (${configVoz.vozId.slice(0, 6)}…)` : 'Daniel, la de ElevenLabs por defecto (acento británico)'}
-                {' · '}
-                {configVoz.modelo === 'eleven_multilingual_v2' ? 'más natural' : 'rápida'}
-                {' · '}
-                {ENERGIAS_VOZ.find((e) => e.valor === configVoz.energia)?.label.toLowerCase()}
-              </p>
-            </Panel>
-
-            <Panel
               titulo="Mapa"
               extra={
                 claveMapa.disponible ? (
@@ -887,29 +892,6 @@ export function JarvisPage() {
               >
                 <Globe2 className="size-4" /> Abrir el mapa
               </button>
-            </Panel>
-
-            <Panel titulo="Memoria">
-              {memoria.notas.length ? (
-                <ul className="flex max-h-56 flex-col gap-1.5 overflow-y-auto pr-1">
-                  {memoria.notas.map((n) => (
-                    <li key={n.id} className="group flex items-start gap-2 text-sm text-suave">
-                      <span className="mt-[7px] size-1.5 shrink-0 rounded-full bg-acento-texto" aria-hidden />
-                      <span className="min-w-0 flex-1">{n.contenido}</span>
-                      <button
-                        onClick={() => memoria.borrar(n.id)}
-                        className="cursor-pointer text-tenue opacity-60 hover:text-peligro hover:opacity-100"
-                        aria-label={`Olvidar: ${n.contenido}`}
-                        title="Olvidar"
-                      >
-                        <X className="size-3.5" />
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <p className="text-sm text-tenue">Decile "Jarvis, recordá que…" y lo va a tener presente siempre.</p>
-              )}
             </Panel>
 
             <Panel titulo="Conversación">
@@ -1055,24 +1037,29 @@ export function JarvisPage() {
             }}
             onCerrar={() => setMapa(null)}
             onConfigurar={() => setConfigurandoMapa(true)}
+            oportunidades={oportunidades.visibles}
+            negocios={oportunidades.negocios}
+            onOportunidad={(op) => op.busqueda_id && abrirMapa({ busqueda_id: op.busqueda_id, oportunidad_id: op.id, titulo: op.titulo, zona: op.zona })}
+            onContactado={(op, nombre, via) => oportunidades.contactado(op, nombre, via)}
+            onGuardarMensaje={oportunidades.guardarMensaje}
           />
         </Suspense>
       )}
       <MapaForm abierto={configurandoMapa} clave={claveMapa.clave} onCerrar={() => setConfigurandoMapa(false)} onGuardar={claveMapa.guardar} />
-      <VozForm
-        abierto={editandoVoz}
-        vozId={configVoz.vozId}
-        modelo={configVoz.modelo}
-        energia={configVoz.energia}
-        onCerrar={() => setEditandoVoz(false)}
-        onGuardar={configVoz.guardar}
-        onProbar={configVoz.probar}
-      />
       <PersonalidadForm
         abierto={editandoPersonalidad}
         texto={personalidad.texto}
         onCerrar={() => setEditandoPersonalidad(false)}
         onGuardar={personalidad.guardar}
+        voz={
+          configVoz.disponible
+            ? {
+                valor: { vozId: configVoz.vozId, modelo: configVoz.modelo, energia: configVoz.energia },
+                onGuardar: configVoz.guardar,
+                onProbar: configVoz.probar,
+              }
+            : undefined
+        }
       />
     </div>
   )

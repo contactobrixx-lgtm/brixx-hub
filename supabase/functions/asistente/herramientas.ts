@@ -70,6 +70,11 @@ export const HERRAMIENTAS: Anthropic.Beta.BetaTool[] = [
     hasta: fecha,
   }),
   herramienta('metas', 'Metas por mes y trimestre con el avance real (clientes nuevos e ingreso recurrente).', {}),
+  herramienta(
+    'oportunidades',
+    'Oportunidades potenciales del último análisis por región (Tucumán): rubros o nichos, zona, qué ofrecerles, por qué, cuántos negocios hay en el mapa y a cuántos ya se les escribió. Para abrirlas en el mapa, el socio toca "Ver en el mapa" en el panel.',
+    {},
+  ),
   herramienta('catalogo_servicios', 'Servicios del estudio con precios de implementación y abono.', {}),
   herramienta('sistemas_y_demos', 'Sistemas entregados y demos web del estudio (fichas con su URL).', {
     texto: opcional({ type: 'string' }),
@@ -234,6 +239,7 @@ export const NOMBRE_CONSULTA: Record<string, string> = {
   cotizacion_borrador: 'cotizador',
   confirmar_accion: 'acción',
   mostrar_pantalla: 'pantallas',
+  oportunidades: 'oportunidades',
   lanzar_mision: 'misión',
   leer_mision: 'misión',
   leer_informes: 'informes de los agentes',
@@ -329,6 +335,8 @@ async function ejecutarCrudo(
       return hub.metas()
     case 'catalogo_servicios':
       return hub.catalogo()
+    case 'oportunidades':
+      return hub.oportunidades()
     case 'sistemas_y_demos':
       return hub.fichas(s(e.texto))
     default:

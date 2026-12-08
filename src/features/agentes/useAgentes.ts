@@ -3,7 +3,7 @@ import { FunctionsHttpError } from '@supabase/supabase-js'
 import { supabase } from '../../lib/supabase'
 import type { AgenteConfig, IdAgente, InformeAgente } from '../../types/db'
 
-async function llamar(body: Record<string, unknown>) {
+export async function llamar(body: Record<string, unknown>) {
   const { data, error } = await supabase.functions.invoke('agentes', { body })
   if (error) {
     if (error instanceof FunctionsHttpError) {

@@ -401,6 +401,26 @@ export class Hub {
     return `Hoy es ${hoy}. Ingreso recurrente actual: USD ${Math.round(mrr)}/mes.\nMetas:\n${lineas.join('\n') || '(no hay metas cargadas)'}`
   }
 
+  // ------------------------------------------------------- oportunidades potenciales
+  async oportunidades(): Promise<string> {
+    const { data: a } = await this.db.from('oportunidades_analisis').select('id, region, enfoque, estado, resumen, error, created_at').order('created_at', { ascending: false }).limit(1).maybeSingle()
+    if (!a) return 'Todavía no se analizaron oportunidades. Se arrancan desde el panel "Oportunidades potenciales" de /jarvis (botón Analizar).'
+    if (a.estado === 'trabajando' || a.estado === 'buscando') return `Hay un análisis de oportunidades en ${a.region} trabajando (${a.estado === 'buscando' ? 'buscando los negocios en el mapa' : 'investigando'}).`
+    if (a.estado === 'error') return `El último análisis de oportunidades en ${a.region} falló: ${a.error ?? 'sin detalle'}.`
+    const { data: ops } = await this.db.from('oportunidades').select('titulo, rubro, zona, servicio, por_que, puntaje, contactados, descartada, busqueda_id').eq('analisis_id', a.id).order('orden')
+    const { data: bs } = await this.db.from('jarvis_busquedas').select('id, lugares').in('id', (ops ?? []).map((o) => o.busqueda_id).filter(Boolean) as string[])
+    const cuantos = new Map((bs ?? []).map((b) => [b.id as string, ((b.lugares as unknown[]) ?? []).length]))
+    return [
+      `Oportunidades potenciales en ${a.region} (${fechaHoraAR(a.created_at as string)}${a.enfoque ? `, enfoque: ${a.enfoque}` : ''}): ${a.resumen ?? ''}`,
+      ...(ops ?? [])
+        .filter((o) => !o.descartada)
+        .map(
+          (o) =>
+            `- ${o.titulo} [${o.puntaje}/5] · ${o.rubro} en ${o.zona} · ofrecer: ${o.servicio ?? 'a definir'} · ${o.busqueda_id ? `${cuantos.get(o.busqueda_id as string) ?? 0} negocios en el mapa` : 'sin negocios en el mapa'}, ${((o.contactados as unknown[]) ?? []).length} contactados. ${corto(String(o.por_que ?? ''), 220)}`,
+        ),
+    ].join('\n')
+  }
+
   // ------------------------------------------------------- catálogo y fichas
   async catalogo(): Promise<string> {
     const { data } = await this.db.from('servicios').select('nombre, descripcion, precio_implementacion, precio_mensual, activo').order('orden')

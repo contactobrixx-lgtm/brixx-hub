@@ -521,6 +521,52 @@ export interface AvisoMapa {
   previo?: boolean
   /** Dónde se busca ("Yerba Buena"), para el globo de apertura */
   zona?: string
+  /** Si se abrió desde una oportunidad potencial: su id (para el mensaje en la ficha de cada negocio) */
+  oportunidad_id?: string
+}
+
+/** Una corrida del análisis de oportunidades potenciales de una región (0048) */
+export interface AnalisisOportunidades {
+  id: string
+  region: string
+  enfoque: string | null
+  estado: 'trabajando' | 'buscando' | 'lista' | 'error'
+  resumen: string | null
+  error: string | null
+  pedido_por: string | null
+  created_at: string
+  updated_at: string
+}
+
+/** A quién ya se le escribió desde una oportunidad */
+export interface ContactoOportunidad {
+  nombre: string
+  via: 'whatsapp' | 'instagram' | 'copiado'
+  fecha: string
+  por: string | null
+}
+
+/** Una oportunidad potencial: rubro en una zona, qué ofrecerles, por qué, mensaje para calentar y sus negocios en el mapa */
+export interface Oportunidad {
+  id: string
+  analisis_id: string
+  orden: number
+  titulo: string
+  rubro: string
+  nicho: string | null
+  zona: string
+  servicio_id: string | null
+  servicio: string | null
+  por_que: string | null
+  dolor: string | null
+  propuesta: string | null
+  /** {negocio} se reemplaza por el nombre de cada negocio */
+  mensaje: string | null
+  puntaje: number
+  busqueda_id: string | null
+  contactados: ContactoOportunidad[]
+  descartada: boolean
+  created_at: string
 }
 
 // ---------------------------------------------------------------------------
