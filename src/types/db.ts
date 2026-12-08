@@ -54,6 +54,9 @@ export interface Prospecto {
   etapa: Etapa
   valor_estimado: number | null
   moneda: Moneda
+  /** Mantenimiento mensual de la propuesta vigente (lo sincroniza la base desde la cotización). 0042 */
+  valor_mensual?: number | null
+  moneda_mensual?: Moneda | null
   responsable: string | null
   proxima_accion: string | null
   fecha_proxima_accion: string | null
@@ -190,6 +193,9 @@ export interface Cotizacion {
   token_publico?: string | null
   /** Video del hub (MP4 guardado) que va en la propuesta. Sin video_id ni video_url, va el último guardado del cliente. 0032 */
   video_id?: string | null
+  /** Implementación que finalmente se cobra (reemplaza a ítems − descuento); puede ir en otra moneda. 0042 */
+  precio_acordado?: number | null
+  moneda_acordado?: Moneda | null
   created_at: string
   updated_at: string
   cotizacion_items: CotizacionItem[]

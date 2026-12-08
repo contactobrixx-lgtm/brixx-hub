@@ -125,8 +125,18 @@ export function Tablero({ prospectos, miembros, onMover, onAbrir, onNuevo }: Pro
 
 function totales(items: Prospecto[]) {
   const suma: Partial<Record<Moneda, number>> = {}
-  for (const p of items) if (p.valor_estimado != null) suma[p.moneda] = (suma[p.moneda] ?? 0) + Number(p.valor_estimado)
-  return Object.entries(suma).map(([m, v]) => formatMonto(v, m as Moneda))
+  const mes: Partial<Record<Moneda, number>> = {}
+  for (const p of items) {
+    if (p.valor_estimado != null) suma[p.moneda] = (suma[p.moneda] ?? 0) + Number(p.valor_estimado)
+    if (p.valor_mensual) mes[p.moneda_mensual ?? p.moneda] = (mes[p.moneda_mensual ?? p.moneda] ?? 0) + Number(p.valor_mensual)
+  }
+  // Implementación y mantenimiento por separado (cada uno en su moneda)
+  return [
+    Object.entries(suma).map(([m, v]) => formatMonto(v, m as Moneda)).join(' · '),
+    ...Object.entries(mes).map(([m, v]) => `+ ${formatMonto(v, m as Moneda)}/mes`),
+  ]
+    .filter(Boolean)
+    .join(' ')
 }
 
 interface ColumnaProps {
@@ -160,7 +170,7 @@ function Columna({ etapa, items, miembros, onAbrir, onNuevo }: ColumnaProps) {
           <Plus className="size-4" />
         </button>
       </header>
-      <div className="tabular min-h-5 px-4 pb-3 text-[13px] text-tenue">{montos.join(' · ')}</div>
+      <div className="tabular min-h-5 px-4 pb-3 text-[13px] text-tenue">{montos}</div>
       <div ref={setNodeRef} className="flex min-h-24 flex-1 flex-col gap-2 overflow-y-auto px-3 pb-3">
         {items.map((p) => (
           <TarjetaArrastrable
