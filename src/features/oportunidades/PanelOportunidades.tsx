@@ -134,7 +134,7 @@ export function PanelOportunidades({ o, onVerMapa }: { o: Oportunidades; onVerMa
         <>
           {!a && (
             <p className="text-sm text-suave">
-              Jarvis analiza {o.region} con agentes: qué rubros o nichos conviene encarar, en qué zona, qué del catálogo ofrecerles y por qué. Cada oportunidad se abre en el mapa con sus negocios y un mensaje para calentarlos.
+              Jarvis analiza oportunidades con agentes: qué rubros o nichos conviene encarar, en qué zona, qué del catálogo ofrecerles y por qué. Cada oportunidad se abre en el mapa con sus negocios y un mensaje para calentarlos.
             </p>
           )}
           {formulario}
