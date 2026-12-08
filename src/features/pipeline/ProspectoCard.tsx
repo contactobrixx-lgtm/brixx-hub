@@ -1,9 +1,9 @@
 import { Circle, CircleCheck } from 'lucide-react'
 import type { Miembro, Prospecto } from '../../types/db'
-import { formatFecha, formatMonto, hoyISO, iniciales } from '../../lib/format'
+import { formatFecha, formatMonto, hoyISO } from '../../lib/format'
 import { cn } from '../../components/ui/cn'
 import { ESTILO_ETAPA } from './etapas'
-import { LinksTarjeta } from './LinksTarjeta'
+import { CirculoEntregables, LinksTarjeta } from './LinksTarjeta'
 import type { LinkCliente } from './useLinksPipeline'
 
 interface Props {
@@ -21,6 +21,7 @@ export function ProspectoCard({ prospecto: p, miembros, links = [], arrastrando,
   const hecha = !!p.proxima_accion_hecha
   const vencida = abierto && !hecha && !!p.fecha_proxima_accion && p.fecha_proxima_accion < hoyISO()
   const esHoy = abierto && !hecha && p.fecha_proxima_accion === hoyISO()
+  const colores = cn(p.etapa === 'contacto' ? 'bg-superficie' : ESTILO_ETAPA[p.etapa].fondo, ESTILO_ETAPA[p.etapa].texto)
 
   return (
     <div
@@ -39,22 +40,15 @@ export function ProspectoCard({ prospecto: p, miembros, links = [], arrastrando,
             <div className="truncate text-[13px] text-tenue">{p.empresa ? p.nombre : p.industria || p.rubro}</div>
           )}
         </div>
-        {responsable && (
-          <div
-            className={cn(
-              'grid size-7 shrink-0 place-items-center rounded-full text-[11px] font-semibold ring-1 ring-current/25 ring-inset',
-              // Del color de la etapa: cambia sola al mover la tarjeta de columna
-              p.etapa === 'contacto' ? 'bg-superficie' : ESTILO_ETAPA[p.etapa].fondo,
-              ESTILO_ETAPA[p.etapa].texto,
-            )}
-            title={responsable.nombre}
-          >
-            {iniciales(responsable.nombre)}
-          </div>
+        {/* Entregables (propuesta, demo, sistema, video) con el color de la etapa: cambia solo al moverla de columna */}
+        {links.length > 0 && !overlay ? (
+          <LinksTarjeta links={links} colores={colores} titulo={`Entregables${responsable ? ` · ${responsable.nombre}` : ''}`} />
+        ) : (
+          <CirculoEntregables colores={colores} cantidad={links.length} titulo={links.length ? 'Entregables' : 'Sin entregables todavía'} />
         )}
       </div>
 
-      {(p.valor_estimado != null || p.servicio || links.length > 0) && (
+      {(p.valor_estimado != null || p.servicio) && (
         <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px]">
           {p.valor_estimado != null && (
             <span className="tabular font-semibold text-texto">
@@ -65,11 +59,6 @@ export function ProspectoCard({ prospecto: p, miembros, links = [], arrastrando,
             </span>
           )}
           {p.servicio && <span className="min-w-0 max-w-full truncate text-suave">{p.servicio}</span>}
-          {links.length > 0 && !overlay && (
-            <span className="ml-auto shrink-0">
-              <LinksTarjeta links={links} />
-            </span>
-          )}
         </div>
       )}
 
