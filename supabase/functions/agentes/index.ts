@@ -20,6 +20,9 @@
 //   { accion: "restaurar_demo", id, revision_id } → vuelve al contenido de antes de ese cambio
 //   { accion: "importar_drive", id, url }      → copia las fotos y videos de un link de Google Drive al bucket de la demo
 //                                                (no la rehace: el hub los suma a la lista) → { material, avisos }
+//   { accion: "oportunidades", region?, enfoque? } → oportunidades potenciales de la región (Tucumán por defecto): rubros,
+//                                                zona, qué ofrecerles, mensaje para calentar y sus negocios en el mapa → { ok, id }
+//   { accion: "continuar_oportunidades", id }  → segundo paso de las oportunidades (se llama sola)
 // armar_demo y rehacer_demo aceptan además plantilla (general | arquitectura | inmobiliaria) y drive (links de Drive).
 // También la llama el conector de Claude (función "conector", firmada con x-brixx-conector).
 // Sin sesión (link de revisión del cliente, validado por su token): revision_subida y revision_enviar (revision.ts)
@@ -43,6 +46,7 @@ import { auditar } from './auditor.ts'
 import { armarMeta, empezarMeta, leerParametros } from './meta.ts'
 import { correrFinanciero } from './financiero.ts'
 import { correrVentas } from './ventas.ts'
+import { armarOportunidades, empezarOportunidades, REGION_POR_DEFECTO } from './oportunidades.ts'
 import { armarDemo, esPlantilla, MAX_MATERIAL, urlDemos, type Material } from './demo.ts'
 import { driveConfigurado, esLinkDrive, importarDrive } from './drive.ts'
 import { accionRevision, limpiarMaterial, nuevoCambio } from './revision.ts'
@@ -176,7 +180,7 @@ Deno.serve(async (req) => {
   let body: {
     accion?: string; agente?: string; reunion_id?: string; prospecto_id?: string; grabacion_id?: string; parametros?: Record<string, unknown>; id?: string
     solucion?: string; servicio?: string; material?: Material[]; instrucciones?: string; path?: string; indicacion?: string; revision_id?: string
-    plantilla?: string; drive?: string[]; url?: string
+    plantilla?: string; drive?: string[]; url?: string; region?: string; enfoque?: string
   }
   try {
     body = await req.json()
@@ -364,6 +368,34 @@ Deno.serve(async (req) => {
     if (body.accion === 'continuar_contenido') {
       if (!llamador.socio || !body.id) return json({ error: 'Pedido inválido.' }, 400)
       enSegundoPlano(armarContenido(ctx, body.id))
+      return json({ ok: true })
+    }
+
+    if (body.accion === 'oportunidades') {
+      if (!llamador.socio) return json({ error: 'Solo a pedido de un socio.' }, 403)
+      if (!hayClaude()) return json({ error: 'Falta cargar la clave de Anthropic.', falta: 'anthropic' }, 503)
+      const auth = req.headers.get('Authorization') ?? ''
+      // El segundo paso va en otra llamada a la función (con la misma sesión del socio), por el tope de tiempo
+      const continuar = async (id: string) => {
+        const r = await fetch(`${URL_SUPABASE}/functions/v1/agentes`, {
+          method: 'POST',
+          headers: { Authorization: auth, apikey: ANON, 'content-type': 'application/json' },
+          body: JSON.stringify({ accion: 'continuar_oportunidades', id }),
+        })
+        if (!r.ok) throw new Error(`No arrancó el segundo paso (${r.status}).`)
+      }
+      const p = await empezarOportunidades(
+        ctx,
+        { region: String(body.region ?? '').trim().slice(0, 80) || REGION_POR_DEFECTO, enfoque: String(body.enfoque ?? '').trim().slice(0, 300) || null },
+        continuar,
+      )
+      enSegundoPlano(p.trabajo)
+      return json({ ok: true, id: p.id })
+    }
+
+    if (body.accion === 'continuar_oportunidades') {
+      if (!llamador.socio || !body.id) return json({ error: 'Pedido inválido.' }, 400)
+      enSegundoPlano(armarOportunidades(ctx, body.id))
       return json({ ok: true })
     }
 

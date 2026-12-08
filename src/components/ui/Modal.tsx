@@ -13,10 +13,12 @@ interface Props {
   subtitulo?: ReactNode
   /** Arriba a la derecha, antes de cerrar (por ejemplo, la etapa) */
   extra?: ReactNode
+  /** Por encima de capas a pantalla completa (por ejemplo, el modo tele de Jarvis) */
+  encima?: boolean
 }
 
 /** Editor en hoja lateral (derecha en escritorio, pantalla completa en celular). */
-export function Modal({ abierto, onCerrar, titulo, children, pie, subtitulo, extra }: Props) {
+export function Modal({ abierto, onCerrar, titulo, children, pie, subtitulo, extra, encima }: Props) {
   useEffect(() => {
     if (!abierto) return
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onCerrar()
@@ -32,7 +34,7 @@ export function Modal({ abierto, onCerrar, titulo, children, pie, subtitulo, ext
   if (!abierto) return null
 
   return createPortal(
-    <div className="fixed inset-0 z-50">
+    <div className={encima ? 'fixed inset-0 z-[90]' : 'fixed inset-0 z-50'}>
       <div className="absolute inset-0 bg-black/60" onClick={onCerrar} />
       <div
         role="dialog"

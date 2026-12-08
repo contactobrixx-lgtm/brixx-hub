@@ -74,6 +74,9 @@ const ZONAS_TUCUMAN: [string, string[], number, number, number][] = [
   ['San Miguel de Tucumán', ['san miguel de tucuman', 'san miguel', 'tucuman', 'la capital', 'capital'], -26.8241, -65.2226, 0.05],
 ]
 
+/** Los nombres de las zonas conocidas de Tucumán (para que Claude elija una que el mapa ubica sin Nominatim) */
+export const ZONAS_CONOCIDAS = ZONAS_TUCUMAN.map((z) => z[0])
+
 const sinTildes = (t: string) =>
   t
     .normalize('NFD')
@@ -293,6 +296,36 @@ export function resumir(lugares: Lugar[], max = 15): string {
     .join('\n')
 }
 
+/** Ubica una zona: primero las de Tucumán conocidas, después Nominatim (con y sin "Tucumán") */
+export async function resolverZona(texto: string): Promise<Zona | null> {
+  const pedida = texto.trim() || CENTRO_BASE.titulo
+  const conocida = zonaConocida(pedida)
+  if (conocida) return conocida
+  try {
+    return (await ubicar(/tucum/i.test(pedida) ? pedida : `${pedida}, Tucumán`)) ?? (await ubicar(pedida))
+  } catch {
+    return null
+  }
+}
+
+/** Negocios de un rubro en una zona: Google Maps si está la clave (y responde), si no OpenStreetMap */
+export async function buscarLugares(rubro: string, zona: Zona, palabras: string[], paginasGoogle = 3): Promise<{ lugares: Lugar[]; fuente: 'Google Maps' | 'OpenStreetMap'; falla: string }> {
+  const google = claveGoogle()
+  if (google) {
+    try {
+      const lugares = await buscarGoogle(rubro, zona, google, paginasGoogle)
+      if (lugares.length) return { lugares, fuente: 'Google Maps', falla: '' }
+    } catch (e) {
+      console.error('Google Places:', e)
+    }
+  }
+  try {
+    return { lugares: await locales(palabras.length ? palabras : [rubro], zona), fuente: 'OpenStreetMap', falla: '' }
+  } catch (e) {
+    return { lugares: [], fuente: 'OpenStreetMap', falla: e instanceof Error ? e.message : String(e) }
+  }
+}
+
 /** Lo que Jarvis hace con el mapa y las búsquedas (escribe con el cliente de servicio). */
 export class Lugares {
   constructor(
@@ -303,37 +336,11 @@ export class Lugares {
 
   async buscar(rubro: string, zonaTexto: string, palabras: string[]): Promise<string> {
     const zonaPedida = zonaTexto.trim() || CENTRO_BASE.titulo
-    let zona = zonaConocida(zonaPedida)
-    if (!zona) {
-      try {
-        zona = (await ubicar(/tucum/i.test(zonaPedida) ? zonaPedida : `${zonaPedida}, Tucumán`)) ?? (await ubicar(zonaPedida))
-      } catch {
-        zona = null
-      }
-    }
+    const zona = await resolverZona(zonaPedida)
     if (!zona) return `No encontré la zona "${zonaPedida}" en el mapa. Preguntale al socio una referencia más clara (barrio y ciudad).`
     // El mapa vuela a la zona mientras busca (se ve el radar)
     this.avisar({ centro: { lat: zona.lat, lng: zona.lng, zoom: 13.5 }, titulo: `Buscando ${rubro}…`, previo: true, zona: zonaPedida.replace(/,\s*Tucum[aá]n$/i, '') })
-    let lugares: Lugar[] = []
-    let fallaOsm = ''
-    let fuente = 'OpenStreetMap'
-    const google = claveGoogle()
-    if (google) {
-      try {
-        lugares = await buscarGoogle(rubro, zona, google)
-        fuente = 'Google Maps'
-      } catch (e) {
-        console.error('Google Places:', e)
-      }
-    }
-    if (!lugares.length) {
-      try {
-        lugares = await locales(palabras.length ? palabras : [rubro], zona)
-        fuente = 'OpenStreetMap'
-      } catch (e) {
-        fallaOsm = e instanceof Error ? e.message : String(e)
-      }
-    }
+    const { lugares, fuente, falla: fallaOsm } = await buscarLugares(rubro, zona, palabras)
     const { data, error } = await this.db
       .from('jarvis_busquedas')
       .insert({ usuario: this.usuario, rubro: rubro.trim().slice(0, 120), zona: zona.nombre, centro: { lat: zona.lat, lng: zona.lng, bbox: zona.bbox }, lugares })
