@@ -855,28 +855,6 @@ export function JarvisPage() {
               )}
             </Panel>
 
-            <Panel
-              titulo="Mapa"
-              extra={
-                claveMapa.disponible ? (
-                  <button onClick={() => setConfigurandoMapa(true)} className="cursor-pointer text-xs font-semibold text-acento-texto hover:underline">
-                    Configurar
-                  </button>
-                ) : null
-              }
-            >
-              <p className="text-sm text-suave">
-                {claveMapa.clave ? 'Satélite, relieve y edificios en 3D (MapTiler).' : 'Sin imagen satelital: calles y edificios en 3D.'}
-              </p>
-              <p className="mt-1 text-xs text-tenue">Pedile "buscame hamburgueserías en Yerba Buena" y te los marca con su contacto.</p>
-              <button
-                onClick={() => abrirMapa()}
-                className="mt-3 inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-[11px] border border-acento/40 px-3 text-sm font-semibold text-acento-claro hover:bg-acento-tenue"
-              >
-                <Globe2 className="size-4" /> Abrir el mapa
-              </button>
-            </Panel>
-
             <Panel titulo="Conversación">
               {mensajes.length ? (
                 <div className="flex max-h-72 flex-col gap-2 overflow-y-auto pr-1">
