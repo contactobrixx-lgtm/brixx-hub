@@ -189,7 +189,7 @@ export function motivoAnthropic(e: InstanceType<typeof Anthropic.APIError>): str
   const tipo = cuerpo.error?.type ?? ''
   const detalle = (cuerpo.error?.message ?? e.message ?? '').trim()
   if (/credit balance|billing|purchase credits/i.test(detalle))
-    return 'Se terminó el saldo de la cuenta de Anthropic. Cargá crédito en console.anthropic.com → Billing y volvé a probar.'
+    return 'Se terminó el crédito de Claude (la cuenta de Anthropic). Cargalo en console.anthropic.com → Plans & Billing y volvé a probar.'
   if (e.status === 529 || tipo === 'overloaded_error') return 'Anthropic está sobrecargado en este momento. Probá de nuevo en un minuto.'
   if (e.status === 403 || tipo === 'permission_error') return `La clave de Anthropic no tiene permiso para esto: ${detalle.slice(0, 160)}`
   if (e.status === 404 || tipo === 'not_found_error') return `Anthropic no encontró el modelo o el recurso pedido: ${detalle.slice(0, 160)}`

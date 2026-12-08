@@ -9,6 +9,7 @@ import { ReproductorVideo } from '../features/videos/ReproductorVideo'
 import { CorreccionesVideo } from '../features/videos/CorreccionesVideo'
 import { ENFOQUE_VIDEO, ESTADO_VIDEO } from '../features/videos/VideosCliente'
 import { colgado, linkArchivoVideo, reintentarVideo, useVideo, useVideos } from '../features/videos/useVideos'
+import { errorLegible } from '../lib/format'
 
 /** /videos/:id — el video explicativo: se arma, se mira y se descarga. */
 export function VideoPage() {
@@ -98,7 +99,7 @@ export function VideoPage() {
       )}
       {(v.estado === 'error' || cortado) && (
         <div className="mb-5 space-y-3">
-          <ErrorBox mensaje={v.error ?? 'El video se cortó antes de terminar.'} />
+          <ErrorBox mensaje={errorLegible(v.error) || 'El video se cortó antes de terminar.'} />
           <Button variant="secundario" onClick={reintentar} disabled={ocupado}>
             <RotateCw className="size-4" /> Reintentar
           </Button>

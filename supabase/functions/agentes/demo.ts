@@ -6,6 +6,7 @@
 import type Anthropic from 'npm:@anthropic-ai/sdk@1.8.0'
 import { nombreCliente, pensarJSON, type Contexto, type Fila } from './comun.ts'
 import { driveConfigurado, esLinkDrive, importarDrive } from './drive.ts'
+import { textoError } from '../asistente/errores.ts'
 
 /**
  * URL pública de un archivo de la demo: del bucket "demos" (material y videos 3D) o, si empieza con "/", del sitio
@@ -270,7 +271,7 @@ async function sumarDrive(ctx: Contexto, d: Fila, o: OpcionesDemo): Promise<Fila
       yaEstan: previo.map((m) => m.path),
     }))
   } catch (e) {
-    avisos = [e instanceof Error ? e.message : String(e)]
+    avisos = [textoError(e)]
   }
   const material = [...nuevo, ...previo].slice(0, MAX_MATERIAL)
   const revisiones = ((d.revisiones ?? []) as Fila[]).map((r, i, a) =>
@@ -288,7 +289,7 @@ export async function armarDemo(ctx: Contexto, id: string, o: OpcionesDemo = {})
   const { data: fila } = await ctx.db.from('demos_armadas').select('*, prospectos(*)').eq('id', id).maybeSingle()
   if (!fila) return
   const fallar = (e: unknown) =>
-    ctx.db.from('demos_armadas').update({ estado: 'error', error: e instanceof Error ? e.message : String(e) }).eq('id', id)
+    ctx.db.from('demos_armadas').update({ estado: 'error', error: textoError(e) }).eq('id', id)
   try {
     const d = await sumarDrive(ctx, fila, o)
     const p = d.prospectos as Fila

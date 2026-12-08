@@ -2,6 +2,7 @@
 // últimos 6 meses, margen, cuánto se va en IA, ingreso recurrente, por cobrar, de qué clientes depende el
 // ingreso y la proyección del mes. Los números se calculan acá; Claude solo los interpreta.
 import { ahoraAR, empezarInforme, marcarCorrida, nombreCliente, pensarJSON, terminarInforme, totales, type Contexto, type Fila } from './comun.ts'
+import { textoError } from '../asistente/errores.ts'
 
 const ACTIVOS = ['implementacion', 'mantenimiento']
 // Cliente ganado = aceptó la propuesta (demo) en adelante
@@ -129,7 +130,7 @@ resumen: 1 o 2 oraciones para decir en voz alta.`,
     await marcarCorrida(ctx, 'financiero', r.resumen)
     return r.resumen
   } catch (e) {
-    await ctx.db.from('agentes_informes').update({ estado: 'error', titulo: 'Análisis financiero', error: e instanceof Error ? e.message : String(e) }).eq('id', id)
+    await ctx.db.from('agentes_informes').update({ estado: 'error', titulo: 'Análisis financiero', error: textoError(e) }).eq('id', id)
     await marcarCorrida(ctx, 'financiero', 'Con error.')
     throw e
   }

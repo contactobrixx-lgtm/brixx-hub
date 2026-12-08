@@ -7,6 +7,7 @@
 // Nunca le escribe a nadie: el mensaje lo manda el socio desde el mapa.
 import { investigar, pensarJSON, type Contexto } from './comun.ts'
 import { buscarLugares, resolverZona, ZONAS_CONOCIDAS } from '../asistente/lugares.ts'
+import { textoError } from '../asistente/errores.ts'
 
 export const REGION_POR_DEFECTO = 'Tucumán'
 
@@ -56,7 +57,7 @@ que aprendiste del hub, después una sección por candidata.`,
       await continuar(id)
     } catch (e) {
       console.error(e)
-      await ctx.db.from('oportunidades_analisis').update({ estado: 'error', error: e instanceof Error ? e.message : String(e) }).eq('id', id)
+      await ctx.db.from('oportunidades_analisis').update({ estado: 'error', error: textoError(e) }).eq('id', id)
     }
   })()
   return { id, trabajo }
@@ -171,6 +172,6 @@ ${a.investigacion}
     await ctx.db.from('oportunidades_analisis').update({ estado: 'lista', error: null }).eq('id', id)
   } catch (e) {
     console.error(e)
-    await ctx.db.from('oportunidades_analisis').update({ estado: 'error', error: e instanceof Error ? e.message : String(e) }).eq('id', id)
+    await ctx.db.from('oportunidades_analisis').update({ estado: 'error', error: textoError(e) }).eq('id', id)
   }
 }

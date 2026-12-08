@@ -18,6 +18,7 @@ import { Select } from '../components/ui/Field'
 import { ErrorBox } from '../components/ui/ErrorBox'
 import { PantallaCarga, Spinner } from '../components/ui/Spinner'
 import { formatDuracion, formatHora, hoyISO, isoLocal } from '../lib/format'
+import { errorLegible } from '../lib/format'
 
 type Vista = 'importante' | 'transcripcion'
 
@@ -242,7 +243,7 @@ export function GrabacionPage() {
       )}
       {g.estado === 'error' && (
         <div className="mb-5 space-y-3">
-          <ErrorBox mensaje={g.error ?? 'Algo falló al procesar.'} />
+          <ErrorBox mensaje={errorLegible(g.error) || 'Algo falló al procesar.'} />
           <Button variant="secundario" onClick={procesar} disabled={ocupado}>
             <RotateCw className="size-4" /> Reintentar
           </Button>

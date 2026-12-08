@@ -4,6 +4,7 @@ import Anthropic from 'npm:@anthropic-ai/sdk@1.8.0'
 import type { SupabaseClient } from 'npm:@supabase/supabase-js@2'
 import { Hub, ZONA } from '../asistente/datos.ts'
 import { ejecutar, HERRAMIENTAS, HERRAMIENTAS_WEB } from '../asistente/herramientas.ts'
+import { textoError } from '../asistente/errores.ts'
 
 export const MODELO = 'claude-sonnet-5-5'
 export const MODELO_RAPIDO = 'claude-haiku-5-5'
@@ -72,7 +73,7 @@ export async function terminarInforme(ctx: Contexto, id: string, informe: Inform
 export async function fallarInforme(ctx: Contexto, id: string, e: unknown) {
   await ctx.db
     .from('agentes_informes')
-    .update({ estado: 'error', error: e instanceof Error ? e.message : String(e) })
+    .update({ estado: 'error', error: textoError(e) })
     .eq('id', id)
 }
 

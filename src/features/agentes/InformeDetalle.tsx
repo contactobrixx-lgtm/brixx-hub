@@ -10,6 +10,7 @@ import { Spinner } from '../../components/ui/Spinner'
 import { DESCRIPCION } from './catalogo'
 import { colgado, linkWhatsApp } from './useAgentes'
 import { ContenidoVista } from './ContenidoVista'
+import { errorLegible } from '../../lib/format'
 
 function Copiar({ texto }: { texto: string }) {
   const [hecho, setHecho] = useState(false)
@@ -130,7 +131,7 @@ export function InformeDetalle({ informe, onCerrar, onBorrar }: Props) {
             el informe queda guardado.
           </div>
         )}
-        {informe.estado === 'error' && <ErrorBox mensaje={`No pudo terminar: ${informe.error ?? 'error desconocido'}`} />}
+        {informe.estado === 'error' && <ErrorBox mensaje={`No pudo terminar: ${errorLegible(informe.error) || 'error desconocido'}`} />}
 
         {informe.resumen && <p className="text-[17px] leading-snug font-semibold">{informe.resumen}</p>}
 
