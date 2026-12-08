@@ -9,10 +9,14 @@ interface Props {
   titulo: string
   children: ReactNode
   pie?: ReactNode
+  /** Línea chica debajo del título (por ejemplo, de qué se trata la empresa) */
+  subtitulo?: ReactNode
+  /** Arriba a la derecha, antes de cerrar (por ejemplo, la etapa) */
+  extra?: ReactNode
 }
 
 /** Editor en hoja lateral (derecha en escritorio, pantalla completa en celular). */
-export function Modal({ abierto, onCerrar, titulo, children, pie }: Props) {
+export function Modal({ abierto, onCerrar, titulo, children, pie, subtitulo, extra }: Props) {
   useEffect(() => {
     if (!abierto) return
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onCerrar()
@@ -37,10 +41,16 @@ export function Modal({ abierto, onCerrar, titulo, children, pie }: Props) {
         className="absolute inset-y-0 right-0 flex w-full flex-col border-l border-borde bg-fondo pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] shadow-2xl animate-hoja sm:w-[min(660px,100%)]"
       >
         <header className="flex items-center justify-between gap-3 border-b border-borde px-4 py-[18px] sm:px-6">
-          <h2 className="text-[22px] font-bold">{titulo}</h2>
-          <Button variant="fantasma" size="icono" onClick={onCerrar} aria-label="Cerrar">
-            <X className="size-5" />
-          </Button>
+          <div className="min-w-0">
+            <h2 className="text-[22px] leading-tight font-bold">{titulo}</h2>
+            {subtitulo && <p className="mt-1 text-sm text-tenue">{subtitulo}</p>}
+          </div>
+          <div className="flex shrink-0 items-center gap-2">
+            {extra}
+            <Button variant="fantasma" size="icono" onClick={onCerrar} aria-label="Cerrar">
+              <X className="size-5" />
+            </Button>
+          </div>
         </header>
         <div className="flex-1 overflow-y-auto px-4 py-6 sm:px-6">{children}</div>
         {pie && (

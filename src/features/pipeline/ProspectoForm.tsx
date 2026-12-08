@@ -7,6 +7,7 @@ import { Field, Input, Select, Textarea } from '../../components/ui/Field'
 import { ErrorBox } from '../../components/ui/ErrorBox'
 import { ETAPA_LABEL, vacioANull } from '../../lib/format'
 import { cn } from '../../components/ui/cn'
+import { ESTILO_ETAPA } from './etapas'
 
 interface Props {
   abierto: boolean
@@ -137,6 +138,12 @@ function FormInterno({
       abierto
       onCerrar={onCerrar}
       titulo={p ? p.empresa || p.nombre : 'Nuevo prospecto'}
+      subtitulo={rubro.trim() || undefined}
+      extra={
+        <span className={cn('rounded-md px-[9px] py-[3px] text-xs font-semibold whitespace-nowrap', ESTILO_ETAPA[etapa].fondo, ESTILO_ETAPA[etapa].texto)}>
+          {ETAPA_LABEL[etapa]}
+        </span>
+      }
       pie={
         <>
           {p && (
