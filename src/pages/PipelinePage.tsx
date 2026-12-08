@@ -16,6 +16,9 @@ import { PantallaCarga } from '../components/ui/Spinner'
 import { ETAPA_LABEL, formatMonto } from '../lib/format'
 
 
+/** Solo las etapas de clientes que ya pagan muestran el total; en el resto, el precio está en cada tarjeta */
+const CON_TOTAL: Etapa[] = ['implementacion', 'mantenimiento']
+
 function sumar(lista: Prospecto[]) {
   const suma: Partial<Record<Moneda, number>> = {}
   const mes: Partial<Record<Moneda, number>> = {}
@@ -76,7 +79,7 @@ export function PipelinePage() {
       <div className="px-4 pt-6 md:px-10 md:pt-8">
         <PageHeader
           titulo="Pipeline"
-          subtitulo={`${abiertos.length} prospectos en curso${sumar(abiertos) ? ` · ${sumar(abiertos)}` : ''}${
+          subtitulo={`${abiertos.length} prospectos en curso${
             tasa != null ? ` · tasa de cierre ${tasa}%` : ''
           }. Arrastrá las tarjetas entre etapas.${perdidos ? ` Los perdidos (${perdidos}) están en Clientes.` : ''}`}
           acciones={
@@ -96,7 +99,7 @@ export function PipelinePage() {
                 <strong className={cn('tabular block font-display text-[26px] leading-tight font-bold', est.texto)}>
                   {items.length}
                 </strong>
-                <span className="tabular block truncate text-xs text-tenue">{sumar(items) || '\u00a0'}</span>
+                <span className="tabular block truncate text-xs text-tenue">{(CON_TOTAL.includes(etapa) && sumar(items)) || '\u00a0'}</span>
               </div>
             )
           })}

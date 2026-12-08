@@ -3,7 +3,7 @@
 import { ahoraAR, empezarInforme, marcarCorrida, MODELO_RAPIDO, nombreCliente, pensarJSON, terminarInforme, totales, type Contexto, type Fila } from './comun.ts'
 
 // Cliente ganado = aceptó la propuesta (demo) en adelante
-const GANADAS = ['demo', 'implementacion', 'mantenimiento']
+const GANADAS = ['implementacion', 'mantenimiento']
 /** Días de gracia: el abono del mes se reclama a partir de este día */
 const DIA_ABONO = 5
 

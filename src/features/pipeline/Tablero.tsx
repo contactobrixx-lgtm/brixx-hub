@@ -149,7 +149,8 @@ interface ColumnaProps {
 
 function Columna({ etapa, items, miembros, onAbrir, onNuevo }: ColumnaProps) {
   const { setNodeRef, isOver } = useDroppable({ id: COL + etapa })
-  const montos = totales(items)
+  // Totales solo en implementación y mantenimiento; en contacto, propuesta y demo el precio va en cada tarjeta
+  const montos = etapa === 'implementacion' || etapa === 'mantenimiento' ? totales(items) : ''
 
   return (
     <section

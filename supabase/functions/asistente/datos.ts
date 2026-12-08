@@ -4,8 +4,8 @@ import type { SupabaseClient } from 'npm:@supabase/supabase-js@2'
 import { perfilInstagram, textoPerfil, usuarioInstagram, type PerfilInstagram } from './meta.ts'
 
 export const ZONA = 'America/Argentina/Buenos_Aires'
-// Cliente ganado = aceptó la propuesta (demo) en adelante
-const GANADAS = ['demo', 'implementacion', 'mantenimiento']
+// Cliente ganado = aceptó la propuesta (implementación) en adelante (0043)
+const GANADAS = ['implementacion', 'mantenimiento']
 const MAX_TRANSCRIPCION = 60_000 // caracteres (~15k tokens)
 
 /** Minúsculas y sin acentos, para comparar palabras. */
