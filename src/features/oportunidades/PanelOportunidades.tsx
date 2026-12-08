@@ -4,6 +4,7 @@ import { cn } from '../../components/ui/cn'
 import type { Oportunidad } from '../../types/db'
 import type { Oportunidades } from './useOportunidades'
 import { errorLegible } from '../../lib/format'
+import { ConEnlaces } from '../../components/ui/ConEnlaces'
 
 /** Potencial de 1 a 5 en puntitos */
 export function Puntaje({ valor, className }: { valor: number; className?: string }) {
@@ -142,8 +143,8 @@ export function PanelOportunidades({ o, onVerMapa }: { o: Oportunidades; onVerMa
         </>
       ) : null}
 
-      {o.error && <p className="text-sm text-peligro">{o.error}</p>}
-      {a?.estado === 'error' && !o.enCurso && <p className="text-sm text-peligro">{/credito de Claude|crédito de Claude|credit balance/i.test(a.error ?? '') ? errorLegible(a.error) : `El último análisis falló: ${errorLegible(a.error) || 'sin detalle'}. Probá de nuevo.`}</p>}
+      {o.error && <p className="text-sm text-peligro"><ConEnlaces texto={o.error} /></p>}
+      {a?.estado === 'error' && !o.enCurso && <p className="text-sm text-peligro"><ConEnlaces texto={/crédito de Claude|credit balance/i.test(a.error ?? '') ? errorLegible(a.error) : `El último análisis falló: ${errorLegible(a.error) || 'sin detalle'}. Probá de nuevo.`} /></p>}
       {a && (a.estado === 'trabajando' || a.estado === 'buscando') && !o.enCurso && <p className="text-sm text-aviso">El último análisis se cortó. Probá de nuevo.</p>}
 
       {a?.estado === 'lista' && a.resumen && !nuevo && <p className="text-sm text-suave">{a.resumen}</p>}
