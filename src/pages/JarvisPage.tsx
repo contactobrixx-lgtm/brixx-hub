@@ -78,16 +78,6 @@ const NOMBRE_CORTO: Record<string, string> = {
   ventas: 'Ventas',
 }
 
-/** "hace 5 min", "hace 3 h", "hace 2 d" (o "en espera" si nunca corrió) */
-function hace(iso: string | null): string {
-  if (!iso) return 'en espera'
-  const min = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 60_000))
-  if (min < 1) return 'recién'
-  if (min < 60) return `hace ${min} min`
-  if (min < 48 * 60) return `hace ${Math.round(min / 60)} h`
-  return `hace ${Math.round(min / 1440)} d`
-}
-
 function Panel({ titulo, children, className, extra }: { titulo: string; children: ReactNode; className?: string; extra?: ReactNode }) {
   return (
     <section className={cn('relative rounded-2xl border border-acento/25 bg-superficie/80 p-4 shadow-[inset_0_1px_0_0_var(--color-acento-tenue)] backdrop-blur', className)}>
@@ -377,18 +367,16 @@ export function JarvisPage() {
   const pendientesGrab = (d.pendientes ?? []).length
 
   // Los agentes prendidos orbitan en la red, conectados al núcleo (los que trabajan ahora, primero y en turquesa)
-  const minuto = Math.floor(ahora.getTime() / 60_000)
   const nodosRed = useMemo<NodoRed[]>(() => {
-    void minuto // se recalcula cada minuto (para "hace 5 min"), no cada segundo
     const nodos: NodoRed[] = agentesActivos.activos
       .filter((c) => NOMBRE_CORTO[c.agente])
       .map((c) => {
         const activo = agentesActivos.trabajando.has(c.agente)
-        return { etiqueta: NOMBRE_CORTO[c.agente], valor: activo ? 'trabajando' : hace(c.ultima_corrida), activo }
+        return { etiqueta: activo ? 'Trabajando' : 'Agente', valor: NOMBRE_CORTO[c.agente], activo }
       })
-    if (oportunidades.enCurso) nodos.push({ etiqueta: 'Oportunidades', valor: 'analizando', activo: true })
+    if (oportunidades.enCurso) nodos.push({ etiqueta: 'Trabajando', valor: 'Oportunidades', activo: true })
     return nodos.sort((a, b) => Number(!!b.activo) - Number(!!a.activo))
-  }, [agentesActivos, oportunidades.enCurso, minuto])
+  }, [agentesActivos, oportunidades.enCurso])
   // La luz del tag "Estado": verde si Claude y la transcripción están conectados, amarilla si falta algo
   const sistemaOk = config == null ? null : Boolean(config.funcion && config.anthropic && config.assemblyai && voz.disponible)
   const saludo = ahora.getHours() < 12 ? 'Buen día' : ahora.getHours() < 20 ? 'Buenas tardes' : 'Buenas noches'
@@ -1026,7 +1014,7 @@ export function JarvisPage() {
             hablando={voz.hablando}
             aviso={mapa}
             clave={claveMapa.clave}
-            agenda={agendaHoy}
+            analizando={oportunidades.enCurso}
             proxima={proximaReunion}
             metricas={[
               { label: 'Cobrado', valor: formatUSD(d.cobrado ?? 0) },

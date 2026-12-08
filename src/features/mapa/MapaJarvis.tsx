@@ -30,7 +30,10 @@ export interface ItemAgenda {
 interface Props {
   aviso: AvisoMapa & { version: number }
   clave: string | null
-  agenda: ItemAgenda[]
+  /** (ya no se muestra: el panel del mapa lista las oportunidades) */
+  agenda?: ItemAgenda[]
+  /** Se están analizando oportunidades ahora */
+  analizando?: boolean
   proxima: { titulo: string; inicio: Date } | null
   metricas: MetricaMapa[]
   /** Lo que está diciendo Jarvis (subtítulos) o lo que se escucha */
@@ -329,7 +332,7 @@ function CabeceraOportunidad({ op, otras, onOtra }: { op: Oportunidad; otras: Op
 export default function MapaJarvis({
   aviso,
   clave,
-  agenda,
+  analizando = false,
   frase,
   respuesta,
   consultando,
@@ -864,7 +867,7 @@ export default function MapaJarvis({
         </div>
       )}
 
-      {/* Resultados (compu: a la derecha; celular: abajo, plegable) o la agenda */}
+      {/* Resultados (compu: a la derecha; celular: abajo, plegable) o las oportunidades potenciales */}
       {!conGlobo && (
         <div
           ref={panelRef}
@@ -946,45 +949,35 @@ export default function MapaJarvis({
             </>
           ) : (
             <>
-              {oportunidades.some((o) => o.busqueda_id) && onOportunidad && (
-                <div className="flex max-h-[55%] shrink-0 flex-col border-b border-acento/20">
-                  <div className="flex items-center gap-2 px-4 pt-3 pb-2 font-mono text-[10px] font-bold tracking-[0.25em] text-turquesa uppercase">
-                    <Lightbulb className="size-3.5" /> Oportunidades potenciales
-                  </div>
-                  <ul className="overflow-y-auto px-2 pb-2">
-                    {oportunidades
-                      .filter((o) => o.busqueda_id)
-                      .map((o) => (
-                        <li key={o.id}>
-                          <button onClick={() => onOportunidad(o)} className="my-0.5 flex w-full cursor-pointer items-center gap-3 rounded-xl px-2.5 py-2 text-left hover:bg-elevada/60">
-                            <span className="min-w-0 flex-1">
-                              <span className="block truncate text-sm font-semibold">{o.titulo}</span>
-                              <span className="flex items-center gap-2 text-xs text-suave">
-                                <Puntaje valor={o.puntaje} />
-                                <span className="truncate">
-                                  {sinProvincia(o.zona)} · {negocios[o.busqueda_id!] ?? 0} negocios
-                                </span>
-                              </span>
-                            </span>
-                            <ChevronRight className="size-4 shrink-0 text-tenue" />
-                          </button>
-                        </li>
-                      ))}
-                  </ul>
-                </div>
-              )}
-              <div className="px-4 pt-3 pb-2">
-                <div className="font-mono text-[10px] font-bold tracking-[0.25em] text-acento-claro uppercase">Hoy</div>
-                <div className="mt-0.5 font-semibold">{agenda.length ? `${agenda.length} ${agenda.length === 1 ? 'cosa' : 'cosas'} en la agenda` : 'Agenda libre'}</div>
+              <div className="flex items-center gap-2 px-4 pt-3 pb-2 font-mono text-[10px] font-bold tracking-[0.25em] text-turquesa uppercase">
+                <Lightbulb className="size-3.5" /> Oportunidades potenciales
               </div>
-              <ul className="flex-1 overflow-y-auto border-t border-acento/20 p-3 text-sm">
-                {agenda.map((a, i) => (
-                  <li key={i} className="flex gap-3 py-1.5">
-                    <span className="tabular w-11 shrink-0 font-mono font-semibold text-acento-claro">{a.hora}</span>
-                    <span className="min-w-0 flex-1 text-suave">{a.texto}</span>
+              <ul className="flex-1 overflow-y-auto border-t border-acento/20 px-2 py-1">
+                {oportunidades
+                  .filter((o) => o.busqueda_id)
+                  .map((o) => (
+                    <li key={o.id}>
+                      <button onClick={() => onOportunidad?.(o)} className="my-0.5 flex w-full cursor-pointer items-center gap-3 rounded-xl px-2.5 py-2 text-left hover:bg-elevada/60">
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate text-sm font-semibold">{o.titulo}</span>
+                          <span className="flex items-center gap-2 text-xs text-suave">
+                            <Puntaje valor={o.puntaje} />
+                            <span className="truncate">
+                              {sinProvincia(o.zona)} · {negocios[o.busqueda_id!] ?? 0} negocios
+                              {o.contactados?.length ? <span className="text-turquesa"> · {o.contactados.length} contactados</span> : null}
+                            </span>
+                          </span>
+                        </span>
+                        <ChevronRight className="size-4 shrink-0 text-tenue" />
+                      </button>
+                    </li>
+                  ))}
+                {!oportunidades.some((o) => o.busqueda_id) && (
+                  <li className="px-2.5 py-3 text-sm text-suave">
+                    {analizando ? 'Jarvis está analizando oportunidades en Tucumán…' : 'Todavía no hay oportunidades. Analizalas desde el panel "Oportunidades potenciales" de Jarvis.'}
                   </li>
-                ))}
-                <li className="pt-2 text-xs leading-relaxed text-tenue">Tocá la esfera y pedile: "buscame hamburgueserías en Yerba Buena".</li>
+                )}
+                <li className="px-2.5 pt-1 pb-2 text-xs leading-relaxed text-tenue">Tocá una para ver sus negocios, o tocá la esfera y pedile: "buscame hamburgueserías en Yerba Buena".</li>
               </ul>
             </>
           )}
