@@ -41,11 +41,11 @@ import { PanelOportunidades } from '../features/oportunidades/PanelOportunidades
 import { useMisiones } from '../features/asistente/useMisiones'
 import { useDemo } from '../features/asistente/useDemo'
 import { EscenaDemo } from '../features/asistente/EscenaDemo'
-import { useInformesRecientes } from '../features/agentes/useAgentes'
+import { useAgentesActivos, useInformesRecientes } from '../features/agentes/useAgentes'
 import { DESCRIPCION } from '../features/agentes/catalogo'
 import { ESTADO_DEMO, METRICAS_DEMO, pideDemo, type TipoDemo } from '../features/asistente/demo'
 import { PanelPantalla, type DestinoPantalla } from '../features/asistente/PanelPantalla'
-import { ETAPAS_ABIERTAS, type AvisoMapa } from '../types/db'
+import type { AvisoMapa } from '../types/db'
 import { MapaForm } from '../features/mapa/MapaForm'
 import { useClaveMapa } from '../features/mapa/useMapa'
 // El mapa (MapLibre) pesa: se carga recién cuando se abre
@@ -67,6 +67,26 @@ const COMANDOS = [
 ]
 
 const CLAVE_VOZ = 'brixx-asistente-voz'
+
+/** Cómo se llama cada agente en la red */
+const NOMBRE_CORTO: Record<string, string> = {
+  preparador: 'Preparador',
+  cobranzas: 'Cobranzas',
+  postventa: 'Postventa',
+  monitor: 'Monitor',
+  financiero: 'Financiero',
+  ventas: 'Ventas',
+}
+
+/** "hace 5 min", "hace 3 h", "hace 2 d" (o "en espera" si nunca corrió) */
+function hace(iso: string | null): string {
+  if (!iso) return 'en espera'
+  const min = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 60_000))
+  if (min < 1) return 'recién'
+  if (min < 60) return `hace ${min} min`
+  if (min < 48 * 60) return `hace ${Math.round(min / 60)} h`
+  return `hace ${Math.round(min / 1440)} d`
+}
 
 function Panel({ titulo, children, className, extra }: { titulo: string; children: ReactNode; className?: string; extra?: ReactNode }) {
   return (
@@ -105,6 +125,7 @@ export function JarvisPage() {
   const { mensajes, pensando, consultando, acciones, tiempos, preguntar, resolverAccion } = useAsistente()
   const memoria = useMemoria()
   const informes = useInformesRecientes(4)
+  const agentesActivos = useAgentesActivos()
   const personalidad = usePersonalidad()
   const [editandoPersonalidad, setEditandoPersonalidad] = useState(false)
   const configVoz = useConfigVoz()
@@ -355,18 +376,19 @@ export function JarvisPage() {
   const ultimaPregunta = [...mensajes].reverse().find((m) => m.rol === 'usuario')
   const pendientesGrab = (d.pendientes ?? []).length
 
-  // Datos del hub que orbitan en la red
+  // Los agentes prendidos orbitan en la red, conectados al núcleo (los que trabajan ahora, primero y en turquesa)
+  const minuto = Math.floor(ahora.getTime() / 60_000)
   const nodosRed = useMemo<NodoRed[]>(() => {
-    const abiertos = (d.prospectos ?? []).filter((p) => ETAPAS_ABIERTAS.includes(p.etapa)).length
-    return [
-      { etiqueta: 'Hoy', valor: `${agendaHoy.length} ${agendaHoy.length === 1 ? 'tarea' : 'tareas'}` },
-      { etiqueta: 'Clientes activos', valor: String(d.activos ?? 0) },
-      { etiqueta: 'Pipeline', valor: `${abiertos} abiertos` },
-      { etiqueta: 'Recurrente', valor: formatUSD(d.mrr ?? 0) },
-      { etiqueta: 'Pendientes', valor: String(pendientesGrab) },
-      { etiqueta: 'Oportunidades', valor: oportunidades.enCurso ? 'analizando' : String(oportunidades.visibles.length) },
-    ]
-  }, [agendaHoy.length, d.prospectos, d.activos, d.mrr, pendientesGrab, oportunidades.enCurso, oportunidades.visibles.length])
+    void minuto // se recalcula cada minuto (para "hace 5 min"), no cada segundo
+    const nodos: NodoRed[] = agentesActivos.activos
+      .filter((c) => NOMBRE_CORTO[c.agente])
+      .map((c) => {
+        const activo = agentesActivos.trabajando.has(c.agente)
+        return { etiqueta: NOMBRE_CORTO[c.agente], valor: activo ? 'trabajando' : hace(c.ultima_corrida), activo }
+      })
+    if (oportunidades.enCurso) nodos.push({ etiqueta: 'Oportunidades', valor: 'analizando', activo: true })
+    return nodos.sort((a, b) => Number(!!b.activo) - Number(!!a.activo))
+  }, [agentesActivos, oportunidades.enCurso, minuto])
   // La luz del tag "Estado": verde si Claude y la transcripción están conectados, amarilla si falta algo
   const sistemaOk = config == null ? null : Boolean(config.funcion && config.anthropic && config.assemblyai && voz.disponible)
   const saludo = ahora.getHours() < 12 ? 'Buen día' : ahora.getHours() < 20 ? 'Buenas tardes' : 'Buenas noches'
@@ -460,7 +482,7 @@ export function JarvisPage() {
             >
               <RedNeural
                 estado={estadoNucleo}
-                nodos={modoTele || agentesRed.length ? [] : nodosRed}
+                nodos={agentesRed.length ? [] : nodosRed}
                 agentes={agentesRed}
                 nivel={voz.nivel}
                 intenso={modoTele}
@@ -480,8 +502,8 @@ export function JarvisPage() {
                 </button>
 
                 {/* Tags: estado del sistema y personalidad (con la voz) */}
-                {!modoTele && (
-                  <div className="absolute top-3 left-3 z-10 flex flex-wrap gap-2">
+                {!demo.activo && (
+                  <div className={cn('absolute z-20 flex flex-wrap gap-2', modoTele ? 'top-3 left-1/2 -translate-x-1/2 md:top-6' : 'top-3 left-3')}>
                     <div className="relative">
                       <button
                         onClick={() => setViendoEstado((v) => !v)}
@@ -493,7 +515,7 @@ export function JarvisPage() {
                         Estado
                       </button>
                       {viendoEstado && (
-                        <div className="absolute top-12 left-0 w-[min(280px,calc(100vw-3rem))] rounded-xl border border-acento/30 bg-superficie/95 p-2 shadow-[0_0_40px_-12px_var(--color-acento)] backdrop-blur animate-aparecer">
+                        <div className={cn('absolute top-12 w-[min(280px,calc(100vw-3rem))] rounded-xl border border-acento/30 bg-superficie/95 p-2 shadow-[0_0_40px_-12px_var(--color-acento)] backdrop-blur animate-aparecer', modoTele ? 'left-1/2 -translate-x-1/2' : 'left-0')}>
                           <div className="flex items-center justify-between px-1.5 pt-0.5 pb-2">
                             <span className="text-[11px] font-bold tracking-[0.2em] text-acento-claro uppercase">Estado del sistema</span>
                             <button onClick={() => setViendoEstado(false)} className="cursor-pointer text-tenue hover:text-texto" aria-label="Cerrar">
@@ -580,10 +602,10 @@ export function JarvisPage() {
                     <button
                       onClick={entrarTele}
                       className="inline-flex min-h-10 min-w-10 cursor-pointer items-center justify-center gap-2 rounded-[11px] border border-acento/30 bg-fondo/60 px-2.5 text-sm font-semibold text-acento-claro backdrop-blur hover:text-white sm:px-3"
-                      title="Modo tele: la red a pantalla completa con los paneles encima"
-                      aria-label="Modo tele"
+                      title="Ampliar: la red a pantalla completa con los paneles encima"
+                      aria-label="Ampliar a pantalla completa"
                     >
-                      <Maximize2 className="size-4" /> <span className="hidden sm:inline">Modo tele</span>
+                      <Maximize2 className="size-4" />
                     </button>
                   </div>
                 )}
@@ -1047,6 +1069,7 @@ export function JarvisPage() {
       )}
       <MapaForm abierto={configurandoMapa} clave={claveMapa.clave} onCerrar={() => setConfigurandoMapa(false)} onGuardar={claveMapa.guardar} />
       <PersonalidadForm
+        encima={modoTele}
         abierto={editandoPersonalidad}
         texto={personalidad.texto}
         onCerrar={() => setEditandoPersonalidad(false)}

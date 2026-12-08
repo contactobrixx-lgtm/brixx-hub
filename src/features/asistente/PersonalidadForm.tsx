@@ -16,6 +16,8 @@ interface Props {
   texto: string
   onCerrar: () => void
   onGuardar: (texto: string) => Promise<void>
+  /** Por encima del modo tele (pantalla completa) */
+  encima?: boolean
   /** La voz va dentro de la personalidad (si la base ya tiene los campos) */
   voz?: {
     valor: ConfigVoz
@@ -30,7 +32,7 @@ export function PersonalidadForm(props: Props) {
   return <FormInterno {...props} />
 }
 
-function FormInterno({ texto: inicial, onCerrar, onGuardar, voz }: Props) {
+function FormInterno({ texto: inicial, onCerrar, onGuardar, voz, encima }: Props) {
   const [texto, setTexto] = useState(inicial)
   const [configVoz, setConfigVoz] = useState<ConfigVoz | null>(voz ? { ...voz.valor, modelo: voz.valor.modelo || 'eleven_flash_v2_5' } : null)
   const vozCambio = !!voz && !!configVoz && (configVoz.vozId !== voz.valor.vozId || configVoz.modelo !== (voz.valor.modelo || 'eleven_flash_v2_5') || configVoz.energia !== voz.valor.energia)
@@ -54,6 +56,7 @@ function FormInterno({ texto: inicial, onCerrar, onGuardar, voz }: Props) {
   return (
     <Modal
       abierto
+      encima={encima}
       onCerrar={onCerrar}
       titulo="Personalidad de Jarvis"
       pie={

@@ -113,6 +113,30 @@ export function useInformesRecientes(limite = 4) {
   return informes
 }
 
+/**
+ * Los agentes prendidos y cuáles están trabajando ahora (informe "trabajando" de los últimos 10 min), para la red de
+ * Jarvis. Se relee cada 30 s.
+ */
+export function useAgentesActivos() {
+  const [activos, setActivos] = useState<AgenteConfig[]>([])
+  const [trabajando, setTrabajando] = useState<Set<string>>(new Set())
+  const leer = useCallback(async () => {
+    const desde = new Date(Date.now() - 10 * 60_000).toISOString()
+    const [c, i] = await Promise.all([
+      supabase.from('agentes_config').select('agente, activo, hora, ultima_corrida, ultimo_estado').eq('activo', true),
+      supabase.from('agentes_informes').select('agente').eq('estado', 'trabajando').gte('created_at', desde),
+    ])
+    if (!c.error && c.data) setActivos(c.data as AgenteConfig[])
+    if (!i.error && i.data) setTrabajando(new Set(i.data.map((x) => x.agente as string)))
+  }, [])
+  useEffect(() => {
+    leer()
+    const t = setInterval(() => !document.hidden && leer(), 30_000)
+    return () => clearInterval(t)
+  }, [leer])
+  return { activos, trabajando }
+}
+
 /** Link de WhatsApp con el mensaje escrito (lo manda el socio, no el hub). */
 export function linkWhatsApp(telefono: string | null, texto: string) {
   const numero = (telefono ?? '').replace(/\D/g, '')
