@@ -14,6 +14,7 @@ import { IntervencionForm } from '../features/grabaciones/IntervencionForm'
 import { ESTADO_GRABACION, lineaDeAnalisis, ORIGEN_GRABACION } from '../features/grabaciones/estados'
 import { actualizarSintesis, dominio, useHistoriaClientes, usuarioInstagram } from '../features/clientes/useClientes'
 import { LinksCliente } from '../features/clientes/LinksCliente'
+import { Entregables } from '../features/clientes/Entregables'
 import { InstagramCliente } from '../features/clientes/InstagramCliente'
 import { AgentesCliente } from '../features/agentes/AgentesCliente'
 import { VideosCliente } from '../features/videos/VideosCliente'
@@ -330,9 +331,8 @@ export function ClientePage() {
         </div>
       )}
 
-      {/* Entregables: todo lo que le armamos al cliente, a todo el ancho. Un subcontenedor por tipo
-          (cada bloque trae su propia caja; acá se la pasa a una caja interna, más oscura y con menos aire):
-          hasta 3 por línea en la compu, 2 en tablet y 1 en el celular, deslizando hacia el costado. */}
+      {/* Entregables: todo lo que le armamos al cliente, a todo el ancho. Un bloque por tipo, repartidos en
+          columnas sin huecos (3 en la compu, 2 en tablet; en el celular, deslizando) y arrastrables (Entregables.tsx). */}
       <section aria-labelledby="titulo-entregables" className="mb-4 rounded-2xl border border-borde bg-superficie p-3 sm:p-4">
         <div className="mb-3 flex items-center gap-2 px-1">
           <PackageCheck className="size-5 text-acento-texto" />
@@ -341,12 +341,18 @@ export function ClientePage() {
           </h2>
           <span className="ml-auto text-xs text-tenue md:hidden">Deslizá para ver más →</span>
         </div>
-        <div className="flex snap-x snap-mandatory gap-3 overflow-x-auto pb-1 md:grid md:grid-cols-2 md:items-start md:overflow-visible md:pb-0 lg:grid-cols-3 [&>section]:min-w-0 [&>section]:shrink-0 [&>section]:basis-full [&>section]:snap-start [&>section]:rounded-xl [&>section]:border-borde [&>section]:bg-fondo [&>section]:p-3.5 [&>section_h2]:text-base">
-          <PropuestasCliente prospectoId={p.id} nombre={p.empresa || p.nombre} />
-          <FichasCliente p={p} />
-          <AgentesCliente p={p} />
-          <VideosCliente prospectoId={p.id} compacto puedeGenerar={historia.some((g) => g.analisis)} />
-        </div>
+        <Entregables
+          bloques={[
+            { id: 'propuestas', titulo: 'Propuestas', contenido: <PropuestasCliente prospectoId={p.id} nombre={p.empresa || p.nombre} /> },
+            { id: 'fichas', titulo: 'Demos y sistemas', contenido: <FichasCliente p={p} /> },
+            { id: 'agentes', titulo: 'Agentes', contenido: <AgentesCliente p={p} /> },
+            {
+              id: 'videos',
+              titulo: 'Videos',
+              contenido: <VideosCliente prospectoId={p.id} compacto puedeGenerar={historia.some((g) => g.analisis)} />,
+            },
+          ]}
+        />
       </section>
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_340px]">
