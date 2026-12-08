@@ -1,18 +1,21 @@
-import { Circle, CircleCheck, Presentation } from 'lucide-react'
+import { Circle, CircleCheck } from 'lucide-react'
 import type { Miembro, Prospecto } from '../../types/db'
 import { formatFecha, formatMonto, hoyISO, iniciales } from '../../lib/format'
 import { cn } from '../../components/ui/cn'
 import { ESTILO_ETAPA } from './etapas'
+import { LinksTarjeta } from './LinksTarjeta'
+import type { LinkCliente } from './useLinksPipeline'
 
 interface Props {
   prospecto: Prospecto
   miembros: Miembro[]
-  tieneDemo: boolean
+  /** Propuestas, demos, fichas y videos del cliente (ícono de links) */
+  links?: LinkCliente[]
   arrastrando?: boolean
   overlay?: boolean
 }
 
-export function ProspectoCard({ prospecto: p, miembros, tieneDemo, arrastrando, overlay }: Props) {
+export function ProspectoCard({ prospecto: p, miembros, links = [], arrastrando, overlay }: Props) {
   const responsable = miembros.find((m) => m.email.toLowerCase() === p.responsable?.toLowerCase())
   const abierto = p.etapa !== 'perdido'
   const hecha = !!p.proxima_accion_hecha
@@ -51,7 +54,7 @@ export function ProspectoCard({ prospecto: p, miembros, tieneDemo, arrastrando, 
         )}
       </div>
 
-      {(p.valor_estimado != null || p.servicio || tieneDemo) && (
+      {(p.valor_estimado != null || p.servicio || links.length > 0) && (
         <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px]">
           {p.valor_estimado != null && (
             <span className="tabular font-semibold text-texto">
@@ -62,7 +65,11 @@ export function ProspectoCard({ prospecto: p, miembros, tieneDemo, arrastrando, 
             </span>
           )}
           {p.servicio && <span className="min-w-0 max-w-full truncate text-suave">{p.servicio}</span>}
-          {tieneDemo && <Presentation className="size-3.5 text-acento-texto" aria-label="Tiene demo vinculada" />}
+          {links.length > 0 && !overlay && (
+            <span className="ml-auto shrink-0">
+              <LinksTarjeta links={links} />
+            </span>
+          )}
         </div>
       )}
 

@@ -59,6 +59,8 @@ export interface Prospecto {
   moneda_mensual?: Moneda | null
   /** Qué se le vende (servicio o producto), al lado del precio en la tarjeta. Lo completa la propuesta si está vacío. 0045 */
   servicio?: string | null
+  /** Qué incluye el mantenimiento (al lado de valor_mensual). Lo completa la propuesta si está vacío. 0046 */
+  mantenimiento?: string | null
   responsable: string | null
   proxima_accion: string | null
   fecha_proxima_accion: string | null

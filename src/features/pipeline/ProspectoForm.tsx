@@ -64,6 +64,9 @@ function FormInterno({
   const [valor, setValor] = useState(p?.valor_estimado != null ? String(p.valor_estimado) : '')
   const [moneda, setMoneda] = useState<Moneda>(p?.moneda ?? 'ARS')
   const [servicio, setServicio] = useState(p?.servicio ?? '')
+  const [mantenimiento, setMantenimiento] = useState(p?.mantenimiento ?? '')
+  const [valorMensual, setValorMensual] = useState(p?.valor_mensual != null ? String(p.valor_mensual) : '')
+  const [monedaMensual, setMonedaMensual] = useState<Moneda>(p?.moneda_mensual ?? 'USD')
   const [responsable, setResponsable] = useState(p?.responsable ?? emailActual)
   const [proximaAccion, setProximaAccion] = useState(p?.proxima_accion ?? '')
   const [fecha, setFecha] = useState(p?.fecha_proxima_accion ?? '')
@@ -82,6 +85,8 @@ function FormInterno({
     if (!nombre.trim()) return setError('El nombre de contacto es obligatorio.')
     const valorNum = valor.trim() ? Number(valor.replace(/\./g, '').replace(',', '.')) : null
     if (valorNum != null && Number.isNaN(valorNum)) return setError('El valor estimado tiene que ser un número.')
+    const mensualNum = valorMensual.trim() ? Number(valorMensual.replace(/\./g, '').replace(',', '.')) : null
+    if (mensualNum != null && Number.isNaN(mensualNum)) return setError('El valor del mantenimiento tiene que ser un número.')
 
     setGuardando(true)
     try {
@@ -97,6 +102,9 @@ function FormInterno({
           moneda,
           // Solo si la base ya tiene la columna (0045) o se cargó algo
           ...(p && 'servicio' in p) || servicio.trim() ? { servicio: vacioANull(servicio) } : {},
+          ...(p && 'mantenimiento' in p) || mantenimiento.trim() ? { mantenimiento: vacioANull(mantenimiento) } : {},
+          valor_mensual: mensualNum || null,
+          moneda_mensual: mensualNum ? monedaMensual : null,
           responsable: vacioANull(responsable),
           proxima_accion: vacioANull(proximaAccion),
           fecha_proxima_accion: fecha || null,
@@ -226,7 +234,10 @@ function FormInterno({
               ))}
             </Select>
           </Field>
-          <Field label="Valor estimado">
+          <Field label="Servicio / producto">
+            <Input value={servicio} onChange={(e) => setServicio(e.target.value)} placeholder="Carta digital, bot de WhatsApp…" />
+          </Field>
+          <Field label="Valor">
             <div className="flex gap-2">
               <Input value={valor} onChange={(e) => setValor(e.target.value)} inputMode="decimal" placeholder="0" />
               <div className="w-24 shrink-0">
@@ -237,8 +248,19 @@ function FormInterno({
               </div>
             </div>
           </Field>
-          <Field label="Servicio / producto">
-            <Input value={servicio} onChange={(e) => setServicio(e.target.value)} placeholder="Carta digital, bot de WhatsApp…" />
+          <Field label="Mantenimiento">
+            <Input value={mantenimiento} onChange={(e) => setMantenimiento(e.target.value)} placeholder="Hosting, soporte y mejoras" />
+          </Field>
+          <Field label="Valor por mes">
+            <div className="flex gap-2">
+              <Input value={valorMensual} onChange={(e) => setValorMensual(e.target.value)} inputMode="decimal" placeholder="0" />
+              <div className="w-24 shrink-0">
+                <Select value={monedaMensual} onChange={(e) => setMonedaMensual(e.target.value as Moneda)} aria-label="Moneda del mantenimiento">
+                  <option value="ARS">ARS</option>
+                  <option value="USD">USD</option>
+                </Select>
+              </div>
+            </div>
           </Field>
           <Field label="Demo mostrada">
             <Select value={demoId} onChange={(e) => setDemoId(e.target.value)}>
@@ -258,10 +280,9 @@ function FormInterno({
               if (v.trim() !== (p?.proxima_accion ?? '').trim()) setHecha(false)
             }}
             onHecha={setHecha}
+            fecha={fecha}
+            onFecha={setFecha}
           />
-          <Field label="Fecha">
-            <Input type="date" value={fecha} onChange={(e) => setFecha(e.target.value)} />
-          </Field>
           {etapa === 'perdido' && (
             <Field label="Motivo de pérdida" className="sm:col-span-2">
               <Input value={motivo} onChange={(e) => setMotivo(e.target.value)} placeholder="Precio, timing, eligió otro…" />
@@ -288,11 +309,15 @@ function ProximaAccion({
   hecha,
   onCambiar,
   onHecha,
+  fecha,
+  onFecha,
 }: {
   valor: string
   hecha: boolean
   onCambiar: (v: string) => void
   onHecha: (v: boolean) => void
+  fecha: string
+  onFecha: (v: string) => void
 }) {
   const campo = useRef<HTMLTextAreaElement>(null)
   useLayoutEffect(() => {
@@ -340,6 +365,14 @@ function ProximaAccion({
             'min-h-11 w-full resize-none overflow-hidden bg-transparent py-2.5 pr-3 text-[15px] leading-snug placeholder:text-tenue/70 focus:outline-none',
             hecha ? 'text-tenue line-through' : 'text-texto',
           )}
+        />
+        <input
+          type="date"
+          value={fecha}
+          onChange={(e) => onFecha(e.target.value)}
+          aria-label="Fecha de la próxima acción"
+          title="Fecha de la próxima acción"
+          className="mt-[7px] mr-2 h-8 shrink-0 rounded-md bg-transparent px-1.5 text-[13px] text-suave [color-scheme:dark] hover:bg-elevada focus:outline-none focus-visible:ring-2 focus-visible:ring-acento"
         />
       </div>
     </div>
