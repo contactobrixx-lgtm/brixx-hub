@@ -57,6 +57,8 @@ export interface Prospecto {
   /** Mantenimiento mensual de la propuesta vigente (lo sincroniza la base desde la cotización). 0042 */
   valor_mensual?: number | null
   moneda_mensual?: Moneda | null
+  /** Qué se le vende (servicio o producto), al lado del precio en la tarjeta. Lo completa la propuesta si está vacío. 0045 */
+  servicio?: string | null
   responsable: string | null
   proxima_accion: string | null
   fecha_proxima_accion: string | null

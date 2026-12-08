@@ -31,7 +31,10 @@ export function ProspectoCard({ prospecto: p, miembros, tieneDemo, arrastrando, 
       <div className="flex items-start gap-2">
         <div className="min-w-0 flex-1">
           <div className="truncate text-[15px] font-semibold">{p.empresa || p.nombre}</div>
-          {p.empresa && <div className="truncate text-[13px] text-tenue">{p.nombre}</div>}
+          {/* Debajo: el contacto o, si no hay empresa aparte, de qué se trata */}
+          {(p.empresa ? p.nombre : p.industria || p.rubro) && (
+            <div className="truncate text-[13px] text-tenue">{p.empresa ? p.nombre : p.industria || p.rubro}</div>
+          )}
         </div>
         {responsable && (
           <div
@@ -48,7 +51,7 @@ export function ProspectoCard({ prospecto: p, miembros, tieneDemo, arrastrando, 
         )}
       </div>
 
-      {(p.valor_estimado != null || p.rubro || tieneDemo) && (
+      {(p.valor_estimado != null || p.servicio || tieneDemo) && (
         <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px]">
           {p.valor_estimado != null && (
             <span className="tabular font-semibold text-texto">
@@ -58,7 +61,7 @@ export function ProspectoCard({ prospecto: p, miembros, tieneDemo, arrastrando, 
               )}
             </span>
           )}
-          {p.rubro && <span className="text-tenue">{p.rubro}</span>}
+          {p.servicio && <span className="min-w-0 max-w-full truncate text-suave">{p.servicio}</span>}
           {tieneDemo && <Presentation className="size-3.5 text-acento-texto" aria-label="Tiene demo vinculada" />}
         </div>
       )}
