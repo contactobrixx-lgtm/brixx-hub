@@ -330,7 +330,7 @@ export function JarvisPage() {
       .filter((x) => isoLocal(new Date(x.inicio)) === hoy)
       .map((x) => ({ hora: formatHora(new Date(x.inicio)), texto: x.titulo, tipo: 'reunion' as const }))
     const a = d.prospectos
-      .filter((p) => p.etapa !== 'perdido' && p.fecha_proxima_accion === hoy && p.proxima_accion)
+      .filter((p) => p.etapa !== 'perdido' && !p.proxima_accion_hecha && p.fecha_proxima_accion === hoy && p.proxima_accion)
       .map((p) => ({ hora: 'Hoy', texto: `${p.empresa || p.nombre}: ${p.proxima_accion}`, tipo: 'accion' as const }))
     return [...r, ...a]
   }, [reuniones, d.prospectos, hoy])

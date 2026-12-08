@@ -149,7 +149,7 @@ export class Hub {
       .order('inicio')
       .limit(60)
     const acciones = (await this.prospectos()).filter(
-      (p) => p.etapa !== 'perdido' && p.fecha_proxima_accion && (p.fecha_proxima_accion as string) >= desde && (p.fecha_proxima_accion as string) <= hasta,
+      (p) => p.etapa !== 'perdido' && !p.proxima_accion_hecha && p.fecha_proxima_accion && (p.fecha_proxima_accion as string) >= desde && (p.fecha_proxima_accion as string) <= hasta,
     )
     const lineasR = await Promise.all(
       (reuniones ?? []).map(
@@ -296,7 +296,7 @@ export class Hub {
     return filas
       .map(
         (p) =>
-          `- ${p.empresa ? `${p.empresa} (contacto: ${p.nombre})` : p.nombre} | etapa: ${p.etapa}${p.rubro ? ` | rubro: ${p.rubro}` : ''}${p.valor_estimado != null ? ` | valor: ${p.moneda} ${p.valor_estimado}` : ''}${p.fecha_cierre ? ` | cliente desde ${p.fecha_cierre}` : ''}${p.proxima_accion ? ` | próxima acción: ${p.proxima_accion}${p.fecha_proxima_accion ? ` (${p.fecha_proxima_accion}${(p.fecha_proxima_accion as string) < hoy ? ', VENCIDA' : ''})` : ''}` : ''}${p.responsable ? ` | responsable: ${p.responsable}` : ''}${p.telefono ? ` | tel: ${p.telefono}` : ''}${p.motivo_perdida ? ` | motivo de pérdida: ${p.motivo_perdida}` : ''}${p.notas ? ` | notas: ${corto(p.notas as string, 300)}` : ''}${carpeta(p)}`,
+          `- ${p.empresa ? `${p.empresa} (contacto: ${p.nombre})` : p.nombre} | etapa: ${p.etapa}${p.rubro ? ` | rubro: ${p.rubro}` : ''}${p.valor_estimado != null ? ` | valor: ${p.moneda} ${p.valor_estimado}` : ''}${p.fecha_cierre ? ` | cliente desde ${p.fecha_cierre}` : ''}${p.proxima_accion ? ` | próxima acción: ${p.proxima_accion}${p.proxima_accion_hecha ? ' (YA HECHA)' : p.fecha_proxima_accion ? ` (${p.fecha_proxima_accion}${(p.fecha_proxima_accion as string) < hoy ? ', VENCIDA' : ''})` : ''}` : ''}${p.responsable ? ` | responsable: ${p.responsable}` : ''}${p.telefono ? ` | tel: ${p.telefono}` : ''}${p.motivo_perdida ? ` | motivo de pérdida: ${p.motivo_perdida}` : ''}${p.notas ? ` | notas: ${corto(p.notas as string, 300)}` : ''}${carpeta(p)}`,
       )
       .join('\n')
   }
@@ -586,8 +586,8 @@ export class Hub {
       this.db.from('cotizaciones').select('numero, prospecto_id, fecha, valida_hasta').eq('estado', 'enviada'),
       this.db.from('grabaciones').select('titulo, estado').in('estado', ['pendiente', 'error']).limit(10),
     ])
-    const vencidas = prospectos.filter((p) => p.etapa !== 'perdido' && p.fecha_proxima_accion && (p.fecha_proxima_accion as string) < hoy)
-    const deHoy = prospectos.filter((p) => p.etapa !== 'perdido' && p.fecha_proxima_accion === hoy)
+    const vencidas = prospectos.filter((p) => p.etapa !== 'perdido' && !p.proxima_accion_hecha && p.fecha_proxima_accion && (p.fecha_proxima_accion as string) < hoy)
+    const deHoy = prospectos.filter((p) => p.etapa !== 'perdido' && !p.proxima_accion_hecha && p.fecha_proxima_accion === hoy)
     const sinRespuesta = (enviadas ?? []).filter((c) => (c.fecha as string) <= hace7 || (c.valida_hasta && (c.valida_hasta as string) < hoy))
     const n = async (id: unknown) => (await this.nombreDe(id)) ?? 'sin cliente'
     const out = [

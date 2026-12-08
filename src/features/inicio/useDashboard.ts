@@ -102,7 +102,7 @@ export function useDashboard(periodo: Periodo) {
     const hoy = hoyISO()
     const pendientes: Pendiente[] = []
     const porId = new Map(prospectos.map((p) => [p.id, p]))
-    const vencidas = prospectos.filter((p) => p.etapa !== 'perdido' && p.fecha_proxima_accion && p.fecha_proxima_accion < hoy)
+    const vencidas = prospectos.filter((p) => p.etapa !== 'perdido' && !p.proxima_accion_hecha && p.fecha_proxima_accion && p.fecha_proxima_accion < hoy)
     for (const p of vencidas.slice(0, 4)) {
       pendientes.push({ tono: 'peligro', titulo: `${p.empresa || p.nombre}: ${p.proxima_accion || 'acción vencida'}`, detalle: 'Próxima acción vencida', ir: '/pipeline' })
     }
