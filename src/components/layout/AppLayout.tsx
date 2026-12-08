@@ -16,6 +16,7 @@ import {
   MoreHorizontal,
   Plug,
   Wallet,
+  Wrench,
   X,
   type LucideIcon,
 } from 'lucide-react'
@@ -48,6 +49,7 @@ const ESTUDIO: Item[] = [
 const PROYECTOS: Item[] = [
   { to: '/sistemas', label: 'Sistemas', icono: LayoutGrid },
   { to: '/demos', label: 'Demos web', icono: MonitorSmartphone },
+  { to: '/herramientas', label: 'Herramientas', icono: Wrench },
 ]
 
 /**
@@ -55,7 +57,7 @@ const PROYECTOS: Item[] = [
  * (las primeras cuatro se ven al abrir; el resto aparece deslizando hacia la izquierda).
  * "Más" queda fijo a la derecha, solo con la cuenta.
  */
-const MOVIL = ['/jarvis', '/inicio', '/grabaciones', '/pipeline', '/clientes', '/calendario', '/propuestas', '/finanzas', '/agentes', '/sistemas', '/demos']
+const MOVIL = ['/jarvis', '/inicio', '/grabaciones', '/pipeline', '/clientes', '/calendario', '/propuestas', '/finanzas', '/agentes', '/sistemas', '/demos', '/herramientas']
 const TODAS = [...ESTUDIO, ...PROYECTOS]
 const BARRA_MOVIL = MOVIL.map((to) => TODAS.find((i) => i.to === to)).filter((i): i is Item => !!i)
 

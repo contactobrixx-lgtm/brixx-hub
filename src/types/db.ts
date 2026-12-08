@@ -835,3 +835,37 @@ export interface DemoArmada {
   created_at: string
   updated_at: string
 }
+
+// ---------------------------------------------------------------------------
+// Herramientas (0041): productos de brixx que se venden por suscripción
+// ---------------------------------------------------------------------------
+export type EstadoHerramienta = 'idea' | 'en_desarrollo' | 'beta' | 'lista' | 'pausada'
+export type CobroHerramienta = 'suscripcion' | 'unico' | 'mixto'
+export type EstadoFuncion = 'hecho' | 'en_curso' | 'pendiente'
+export interface FuncionHerramienta {
+  titulo: string
+  detalle: string
+  estado: EstadoFuncion
+}
+export interface Herramienta {
+  id: string
+  nombre: string
+  /** Para quién es */
+  publico: string | null
+  /** Qué hace, en una línea */
+  resumen: string | null
+  /** Qué le resuelve al cliente y por qué paga todos los meses */
+  problema: string | null
+  funciones: FuncionHerramienta[]
+  estado: EstadoHerramienta
+  cobro: CobroHerramienta
+  /** Servicio del catálogo con los precios */
+  servicio_id: string | null
+  /** Demo o app */
+  url: string | null
+  notas: string | null
+  orden: number
+  created_at: string
+  updated_at: string
+}
+export type HerramientaInput = Omit<Herramienta, 'id' | 'created_at' | 'updated_at'>
