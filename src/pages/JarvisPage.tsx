@@ -9,7 +9,6 @@ import {
   EarOff,
   Globe2,
   Info,
-  Presentation,
   Mic,
   OctagonAlert,
   Send,
@@ -200,7 +199,6 @@ export function JarvisPage() {
   }
 
   const [activado, setActivado] = useState(false)
-  const [eligiendoDemo, setEligiendoDemo] = useState(false)
   const [texto, setTexto] = useState('')
   const [ahora, setAhora] = useState(new Date())
   const [vozActiva, setVozActiva] = useState(() => {
@@ -236,7 +234,6 @@ export function JarvisPage() {
   }
 
   const iniciarDemo = (tipo: TipoDemo) => {
-    setEligiendoDemo(false)
     voz.destrabar()
     setActivado(true)
     setTexto('')
@@ -563,30 +560,6 @@ export function JarvisPage() {
                     >
                       <Globe2 className="size-4" /> <span className="hidden sm:inline">Mapa</span>
                     </button>
-                    <div className="relative">
-                      <button
-                        onClick={() => setEligiendoDemo((v) => !v)}
-                        className="inline-flex min-h-10 min-w-10 cursor-pointer items-center justify-center gap-2 rounded-[11px] border border-acento/30 bg-fondo/60 px-2.5 text-sm font-semibold text-acento-claro backdrop-blur hover:text-white sm:px-3"
-                        title="Modo demo: el hub con datos inventados, para mostrarlo o aprender a usarlo"
-                        aria-expanded={eligiendoDemo}
-                        aria-label="Demo"
-                      >
-                        <Presentation className="size-4" /> <span className="hidden sm:inline">Demo</span>
-                      </button>
-                      {eligiendoDemo && (
-                        <div className="absolute top-12 right-0 flex w-64 flex-col gap-1 rounded-xl border border-acento/30 bg-superficie/95 p-1.5 shadow-[0_0_40px_-12px_var(--color-acento)] backdrop-blur animate-aparecer">
-                          {[
-                            { tipo: 'actuada' as const, titulo: 'En acción', detalle: 'Jarvis te cuenta su día: qué hizo, qué hay hoy y qué preparó.' },
-                            { tipo: 'tutorial' as const, titulo: 'Explicada', detalle: 'Recorre cada pantalla y explica cómo usarla.' },
-                          ].map((o) => (
-                            <button key={o.tipo} onClick={() => iniciarDemo(o.tipo)} className="cursor-pointer rounded-lg px-3 py-2 text-left hover:bg-elevada">
-                              <span className="block text-sm font-semibold">{o.titulo}</span>
-                              <span className="block text-xs text-tenue">{o.detalle}</span>
-                            </button>
-                          ))}
-                        </div>
-                      )}
-                    </div>
                     <button
                       onClick={entrarTele}
                       className="inline-flex min-h-10 min-w-10 cursor-pointer items-center justify-center gap-2 rounded-[11px] border border-acento/30 bg-fondo/60 px-2.5 text-sm font-semibold text-acento-claro backdrop-blur hover:text-white sm:px-3"
