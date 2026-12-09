@@ -1,13 +1,13 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { AlertTriangle, Clapperboard, Copy, ExternalLink, FolderDown, ImagePlus, Loader2, RotateCcw, Sparkles, X } from 'lucide-react'
 import { Modal } from '../../components/ui/Modal'
 import { Button } from '../../components/ui/Button'
 import { Field, Input, Textarea } from '../../components/ui/Field'
 import { Segmentado } from '../../components/ui/Badge'
-import type { DemoArmada, MaterialDemo, PlantillaDemo } from '../../types/db'
+import type { DemoArmada, MaterialDemo, PlantillaDemo, ProveedoresVideo, ProveedorVideo, VideoDemo } from '../../types/db'
 import { demoColgada, linkDemo, linkRevision, urlDemos, type useDemosCliente } from './useDemos'
 
-type Acciones = Pick<ReturnType<typeof useDemosCliente>, 'subirMaterial' | 'rehacer' | 'importarDrive' | 'pedirVideo' | 'quitarArchivo' | 'restaurar'>
+type Acciones = Pick<ReturnType<typeof useDemosCliente>, 'subirMaterial' | 'rehacer' | 'importarDrive' | 'pedirVideo' | 'elegirVideo' | 'proveedoresVideo' | 'quitarArchivo' | 'restaurar'>
 
 /** Variantes del servicio de landings premium (en sincronía con PLANTILLAS de la función) */
 const PLANTILLAS: { valor: PlantillaDemo; label: string; ayuda: string }[] = [
@@ -22,9 +22,34 @@ const MAX_MATERIAL = 20
 /**
  * Material del cliente para una demo armada: fotos reales, bocetos, planos, mockups o referencias de estilo.
  * "Mejorar la demo" se la manda a Claude, que la mira y rehace la demo (colores, textos, portada y galería).
- * Cada foto guardada puede pedir un video 3D con IA (Runway); sin la clave, la demo igual mueve las fotos con
- * el efecto "cine" (en código, gratis).
+ * Cada foto guardada puede pedir un video 3D con IA: Runway o Higgsfield, el que tenga clave y crédito; si los dos
+ * tienen, se elige uno o se piden los dos para comparar y quedarse con el mejor. Sin claves, la demo igual mueve las
+ * fotos con el efecto "cine" (en código, gratis).
  */
+
+const NOMBRE_PROVEEDOR: Record<ProveedorVideo, string> = { runway: 'Runway', higgsfield: 'Higgsfield' }
+const proveedorDe = (v: VideoDemo): ProveedorVideo => v.proveedor ?? 'runway'
+
+/** Cómo está cada proveedor de videos 3D, en pocas palabras */
+function EstadoProveedores({ p }: { p: ProveedoresVideo }) {
+  const texto = (k: ProveedorVideo) => {
+    const x = p[k]
+    if (!x.configurado) return 'sin clave'
+    if (!x.disponible) return 'sin crédito'
+    return x.creditos != null ? `${x.creditos.toLocaleString('es-AR')} créditos` : 'disponible'
+  }
+  return (
+    <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-tenue">
+      <span className="font-semibold text-suave">Videos 3D con IA:</span>
+      {(['runway', 'higgsfield'] as ProveedorVideo[]).map((k) => (
+        <span key={k} className="inline-flex items-center gap-1.5">
+          <span className={`size-1.5 rounded-full ${p[k].disponible ? 'bg-ok' : p[k].configurado ? 'bg-aviso' : 'bg-borde-fuerte'}`} />
+          {NOMBRE_PROVEEDOR[k]} · {texto(k)}
+        </span>
+      ))}
+    </p>
+  )
+}
 export function MaterialDemoForm({ demo, acciones, onCerrar }: { demo: DemoArmada; acciones: Acciones; onCerrar: () => void }) {
   const [lista, setLista] = useState<MaterialDemo[]>(demo.material)
   const [instrucciones, setInstrucciones] = useState('')
@@ -38,7 +63,15 @@ export function MaterialDemoForm({ demo, acciones, onCerrar }: { demo: DemoArmad
   const [pidiendo, setPidiendo] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [aviso, setAviso] = useState<string | null>(null)
+  const [prov, setProv] = useState<ProveedoresVideo | null>(null)
+  /** Foto cuyo menú de proveedor está abierto (cuando los dos tienen crédito) */
+  const [eligiendo, setEligiendo] = useState<string | null>(null)
   const archivos = useRef<HTMLInputElement>(null)
+  const { proveedoresVideo } = acciones
+  useEffect(() => {
+    proveedoresVideo().then(setProv).catch(() => null)
+  }, [proveedoresVideo])
+  const ambos = !!prov?.runway.disponible && !!prov?.higgsfield.disponible
 
   const guardadas = new Set(demo.material.map((m) => m.path))
   const nuevas = lista.filter((m) => !guardadas.has(m.path))
@@ -136,22 +169,41 @@ export function MaterialDemoForm({ demo, acciones, onCerrar }: { demo: DemoArmad
     }
   }
 
-  const video = async (m: MaterialDemo) => {
+  const video = async (m: MaterialDemo, proveedor?: ProveedorVideo | 'ambos') => {
     setPidiendo(m.path)
+    setEligiendo(null)
     setError(null)
     setAviso(null)
     try {
-      await acciones.pedirVideo(demo.id, m.path, '')
-      setAviso('Video pedido: tarda unos minutos. Cuando esté, aparece en la portada y en la galería de la demo.')
+      const avisos = await acciones.pedirVideo(demo.id, m.path, '', proveedor)
+      setAviso(
+        [
+          proveedor === 'ambos'
+            ? 'Pedí el video en Runway y en Higgsfield: tardan unos minutos. Cuando estén, mirá los dos y quedate con el mejor.'
+            : 'Video pedido: tarda unos minutos. Cuando esté, aparece en la portada y en la galería de la demo.',
+          ...avisos,
+        ].join(' '),
+      )
+      proveedoresVideo().then(setProv).catch(() => null)
     } catch (e) {
       const texto = e instanceof Error ? e.message : 'No se pudo pedir el video.'
       setError(
-        /runway/i.test(texto)
-          ? 'Para videos 3D con IA falta cargar la clave de Runway (RUNWAY_API_KEY) en los secrets de Supabase. Mientras tanto, la demo mueve las fotos con el efecto cine.'
+        /Falta cargar la clave/i.test(texto)
+          ? 'Para videos 3D con IA falta cargar la clave de Runway (RUNWAY_API_KEY) o de Higgsfield (HIGGSFIELD_API_KEY) en los secrets de Supabase. Mientras tanto, la demo mueve las fotos con el efecto cine.'
           : texto,
       )
     } finally {
       setPidiendo(null)
+    }
+  }
+
+  const elegir = async (v: VideoDemo) => {
+    setError(null)
+    try {
+      await acciones.elegirVideo(demo.id, v.id)
+      setAviso(`Listo: la demo usa el video de ${NOMBRE_PROVEEDOR[proveedorDe(v)]}.`)
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'No se pudo elegir el video.')
     }
   }
 
@@ -208,11 +260,15 @@ export function MaterialDemoForm({ demo, acciones, onCerrar }: { demo: DemoArmad
           </p>
         )}
 
+        {prov && <EstadoProveedores p={prov} />}
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
           {lista.map((m) => {
             const vids = demo.videos.filter((v) => v.imagen === m.path)
+            // La última comparación sin elegir (Runway y Higgsfield a la vez)
+            const ultimoGrupo = [...vids].reverse().find((v) => v.grupo)?.grupo
+            const comparacion = ultimoGrupo && !vids.some((v) => v.grupo === ultimoGrupo && v.elegido) ? vids.filter((v) => v.grupo === ultimoGrupo) : []
             const generando = vids.some((v) => v.estado === 'generando')
-            const listo = vids.find((v) => v.estado === 'listo')
+            const listo = [...vids].reverse().find((v) => v.estado === 'listo' && (!v.grupo || v.elegido))
             const fallo = vids.length > 0 && vids.every((v) => v.estado === 'error') ? vids[vids.length - 1] : null
             return (
               <figure key={m.path} className="group relative m-0 min-w-0 overflow-hidden rounded-xl border border-borde bg-elevada">
@@ -233,6 +289,33 @@ export function MaterialDemoForm({ demo, acciones, onCerrar }: { demo: DemoArmad
                   <span className="truncate text-tenue">{m.nombre || 'Imagen'}</span>
                   {!guardadas.has(m.path) ? (
                     <span className="text-tenue">Nueva · se usa al mejorar la demo</span>
+                  ) : comparacion.length > 1 ? (
+                    <span className="flex flex-col gap-1">
+                      <span className="text-tenue">Compará y quedate con el mejor:</span>
+                      {comparacion.map((v) => (
+                        <span key={v.id} className="flex min-w-0 items-center justify-between gap-1.5">
+                          <span className="min-w-0 truncate font-semibold">{NOMBRE_PROVEEDOR[proveedorDe(v)]}</span>
+                          {v.estado === 'generando' ? (
+                            <span className="flex items-center gap-1 text-tenue">
+                              <Loader2 className="size-3 animate-spin" /> haciendo…
+                            </span>
+                          ) : v.estado === 'error' ? (
+                            <span className="text-peligro" title={v.error}>
+                              no salió
+                            </span>
+                          ) : (
+                            <span className="flex shrink-0 items-center gap-2">
+                              <a href={urlDemos(v.path!)} target="_blank" rel="noreferrer" className="text-acento-texto hover:underline">
+                                ver
+                              </a>
+                              <button type="button" onClick={() => elegir(v)} className="cursor-pointer font-semibold text-ok hover:underline">
+                                usar este
+                              </button>
+                            </span>
+                          )}
+                        </span>
+                      ))}
+                    </span>
                   ) : generando ? (
                     <span className="flex items-center gap-1 text-tenue">
                       <Loader2 className="size-3 animate-spin" /> Haciendo video 3D…
@@ -241,12 +324,25 @@ export function MaterialDemoForm({ demo, acciones, onCerrar }: { demo: DemoArmad
                     <span className="text-tenue">Se ve en movimiento</span>
                   ) : listo ? (
                     <a href={urlDemos(listo.path!)} target="_blank" rel="noreferrer" className="font-semibold text-ok">
-                      Video 3D listo · ver
+                      Video 3D listo{listo.proveedor ? ` (${NOMBRE_PROVEEDOR[listo.proveedor]})` : ''} · ver
                     </a>
+                  ) : eligiendo === m.path ? (
+                    <span className="flex flex-col items-start gap-1">
+                      <button type="button" onClick={() => video(m, 'ambos')} className="cursor-pointer font-semibold text-acento-texto hover:underline">
+                        Comparar los dos
+                      </button>
+                      <span className="flex gap-2">
+                        {(['runway', 'higgsfield'] as ProveedorVideo[]).map((k) => (
+                          <button key={k} type="button" onClick={() => video(m, k)} className="cursor-pointer text-suave hover:text-texto hover:underline">
+                            Solo {NOMBRE_PROVEEDOR[k]}
+                          </button>
+                        ))}
+                      </span>
+                    </span>
                   ) : (
                     <button
                       type="button"
-                      onClick={() => video(m)}
+                      onClick={() => (ambos ? setEligiendo(m.path) : video(m))}
                       disabled={pidiendo !== null}
                       className="flex cursor-pointer items-center gap-1 text-left font-semibold text-acento-texto hover:underline disabled:opacity-50"
                       title={fallo?.error ?? 'Video corto con movimiento de cámara hecho con IA a partir de esta foto'}

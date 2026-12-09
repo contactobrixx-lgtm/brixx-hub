@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { FunctionsHttpError } from '@supabase/supabase-js'
 import { supabase } from '../../lib/supabase'
-import type { ContenidoDemo, DemoArmada, MaterialDemo, PlantillaDemo, RevisionDemo, VideoDemo } from '../../types/db'
+import type { ContenidoDemo, DemoArmada, MaterialDemo, PlantillaDemo, ProveedoresVideo, ProveedorVideo, RevisionDemo, VideoDemo } from '../../types/db'
 import { prepararArchivo, tipoVideo } from './archivos'
 
 /** Una demo que sigue "armando" después de 6 minutos se cortó (la función tiene tope de tiempo) */
@@ -102,11 +102,24 @@ export function useDemosCliente(prospectoId: string | undefined) {
   const importarDrive = async (demoId: string, url: string) =>
     (await agentes({ accion: 'importar_drive', id: demoId, url })) as unknown as { material: MaterialDemo[]; avisos: string[] }
 
-  /** Video 3D de una foto con IA (Runway). Tira error legible si falta la clave. */
-  const pedirVideo = async (demoId: string, path: string, indicacion: string) => {
-    await agentes({ accion: 'video_demo', id: demoId, path, indicacion })
+  /**
+   * Video 3D de una foto con IA: Runway, Higgsfield o los dos para comparar (sin proveedor, el que tenga crédito).
+   * Devuelve los avisos (por ejemplo, "Runway no tiene crédito: lo hice con Higgsfield"). Tira error legible si falta la clave.
+   */
+  const pedirVideo = async (demoId: string, path: string, indicacion: string, proveedor?: ProveedorVideo | 'ambos') => {
+    const r = (await agentes({ accion: 'video_demo', id: demoId, path, indicacion, proveedor })) as { avisos?: string[] }
+    await recargar()
+    return r.avisos ?? []
+  }
+
+  /** De dos videos comparados, se queda con ese (el otro se borra) */
+  const elegirVideo = async (demoId: string, videoId: string) => {
+    await agentes({ accion: 'elegir_video_demo', id: demoId, video_id: videoId })
     await recargar()
   }
+
+  /** Clave y créditos de Runway y Higgsfield */
+  const proveedoresVideo = async () => ((await agentes({ accion: 'proveedores_video' })) as { proveedores: ProveedoresVideo }).proveedores
 
   /** Borra archivos del material (los de referencia del sitio quedan) */
   const quitarArchivo = async (...paths: (string | null | undefined)[]) => {
@@ -129,7 +142,7 @@ export function useDemosCliente(prospectoId: string | undefined) {
     await recargar()
   }
 
-  return { demos, armar, subirMaterial, rehacer, importarDrive, pedirVideo, quitarArchivo, restaurar, borrar, recargar }
+  return { demos, armar, subirMaterial, rehacer, importarDrive, pedirVideo, elegirVideo, proveedoresVideo, quitarArchivo, restaurar, borrar, recargar }
 }
 
 export interface DemoPublica {
