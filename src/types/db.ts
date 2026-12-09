@@ -847,15 +847,34 @@ export interface MaterialDemo {
   ancho?: number | null
   alto?: number | null
 }
-/** Video 3D hecho con IA (Runway) a partir de una imagen del material */
+/** Proveedor de videos 3D: Runway o Higgsfield (los viejos, sin proveedor, son de Runway) */
+export type ProveedorVideo = 'runway' | 'higgsfield'
+/** Clave y créditos de cada proveedor de videos 3D (`creditos` null = no lo informa) */
+export type ProveedoresVideo = Record<ProveedorVideo, { configurado: boolean; creditos: number | null; disponible: boolean }>
+/** Video 3D hecho con IA a partir de una imagen del material */
 export interface VideoDemo {
   id: string
   imagen: string
   estado: 'generando' | 'listo' | 'error'
   tarea?: string
+  proveedor?: ProveedorVideo
+  /** Pedidos juntos en los dos proveedores para comparar: comparten grupo hasta que el socio elige uno */
+  grupo?: string
+  elegido?: boolean
   path?: string
   error?: string
   creado?: string
+}
+
+/** Los videos que se muestran: de cada comparación, el elegido o (mientras no se elige) el primero listo */
+export function videosVisibles(videos: VideoDemo[]): VideoDemo[] {
+  return videos.filter((v) => {
+    if (!v.grupo) return true
+    const grupo = videos.filter((x) => x.grupo === v.grupo)
+    const elegido = grupo.find((x) => x.elegido)
+    if (elegido) return elegido.id === v.id
+    return grupo.find((x) => x.estado === 'listo')?.id === v.id
+  })
 }
 /** Un cambio pedido sobre la demo (por el socio o por el cliente desde su link de revisión) */
 export interface RevisionDemo {

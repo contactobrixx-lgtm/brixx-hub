@@ -1,5 +1,5 @@
 import { Fragment, lazy, Suspense, useEffect, useMemo, useState, type CSSProperties } from 'react'
-import type { ContenidoDemo, EstiloDemo, MaterialDemo, VideoDemo } from '../../types/db'
+import { videosVisibles, type ContenidoDemo, type EstiloDemo, type MaterialDemo, type VideoDemo } from '../../types/db'
 import { urlDemos } from './useDemos'
 import { Medio, plata, Titulo } from './piezas'
 import { Avance, Obras, Unidades } from './Inmuebles'
@@ -13,7 +13,9 @@ const MapaDemo = lazy(() => import('./MapaDemo'))
  * portada con fondo dibujado según el rubro, mapa, reservas con pago de mentira, catálogo, pasos,
  * preguntas y contacto. Todo en el idioma y con los colores de la demo. Lo usa /d/:token.
  */
-export function DemoArmada({ c, material = [], videos = [] }: { c: ContenidoDemo; material?: MaterialDemo[]; videos?: VideoDemo[] }) {
+export function DemoArmada({ c, material = [], videos: todos = [] }: { c: ContenidoDemo; material?: MaterialDemo[]; videos?: VideoDemo[] }) {
+  // De dos videos comparados (Runway y Higgsfield) se ve uno solo: el elegido o, mientras tanto, el primero listo
+  const videos = videosVisibles(todos)
   const estilo = {
     '--d-primario': c.paleta.primario,
     '--d-acento': c.paleta.acento,

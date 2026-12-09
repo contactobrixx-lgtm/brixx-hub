@@ -1,10 +1,13 @@
 // Video 3D a partir de una foto con Runway (image-to-video). Opcional: sin el secret RUNWAY_API_KEY no se ofrece
 // y las demos usan el efecto de cámara en código (gratis). Cada video se paga en la cuenta de Runway.
-// Para cambiar de proveedor, reemplazar solo este archivo manteniendo las mismas funciones.
+// Convive con Higgsfield (higgsfield.ts): video3d.ts elige según la clave y los créditos de cada uno.
 
 const API = 'https://api.dev.runwayml.com/v1'
 const VERSION = '2024-11-06'
 const MODELO = Deno.env.get('RUNWAY_MODELO') ?? 'gen4_turbo'
+
+/** Error de "sin crédito" de Runway */
+export class SinCreditoRunway extends Error {}
 
 export const runwayConfigurado = () => Boolean(Deno.env.get('RUNWAY_API_KEY'))
 
@@ -23,6 +26,21 @@ export function proporcion(ancho?: number | null, alto?: number | null): string 
   return '1280:720'
 }
 
+/** Créditos que le quedan a la cuenta de Runway (null si no se pudo saber) */
+export async function creditosRunway(): Promise<number | null> {
+  try {
+    const r = await fetch(`${API}/organization`, { headers: headers(), signal: AbortSignal.timeout(8000) })
+    if (!r.ok) return null
+    const j = await r.json()
+    return typeof j.creditBalance === 'number' ? j.creditBalance : null
+  } catch {
+    return null
+  }
+}
+
+/** Créditos que gasta un video (gen4_turbo: 5 por segundo; los otros modelos, 12) */
+export const costoRunway = (segundos = 5) => segundos * (/turbo/i.test(MODELO) ? 5 : 12)
+
 /** Pide el video. Devuelve el id de la tarea en Runway. */
 export async function pedirVideo(o: { imagenUrl: string; indicacion: string; ratio: string; segundos?: 5 | 10 }): Promise<string> {
   const r = await fetch(`${API}/image_to_video`, {
@@ -32,7 +50,9 @@ export async function pedirVideo(o: { imagenUrl: string; indicacion: string; rat
     signal: AbortSignal.timeout(20_000),
   })
   const j = await r.json().catch(() => ({}))
-  if (!r.ok || !j.id) throw new Error(`Runway no tomó el pedido (${r.status}): ${j.error ?? j.message ?? 'sin detalle'}`)
+  const detalle = String(j.error ?? j.message ?? 'sin detalle')
+  if (!r.ok && (r.status === 402 || /credit|balance|insufficient/i.test(detalle))) throw new SinCreditoRunway(`Runway no tiene crédito (${r.status}): ${detalle}`)
+  if (!r.ok || !j.id) throw new Error(`Runway no tomó el pedido (${r.status}): ${detalle}`)
   return String(j.id)
 }
 
