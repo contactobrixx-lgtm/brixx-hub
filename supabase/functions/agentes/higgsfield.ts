@@ -1,5 +1,7 @@
 // Video 3D a partir de una foto con Higgsfield (image-to-video). Opcional: sin el secret HIGGSFIELD_API_KEY no se ofrece.
-// La clave va como "KEY_ID:KEY_SECRET" (las dos partes que da Higgsfield al crearla). Se paga por uso en la cuenta de Higgsfield.
+// La clave es la que copia "Copy API key" en cloud.higgsfield.ai (el SDK oficial la toma como "KEY_ID:KEY_SECRET"); va tal cual en
+// "Authorization: Key …". Se paga por uso con el saldo de la API (aparte de la suscripción de la web). El SDK trata el 403 como
+// "sin crédito", igual que el 402.
 // Modelo por defecto: Kling 3.0 Standard (secret opcional HIGGSFIELD_MODELO con la ruta del modelo, p. ej.
 // "kling-video/v3.0-turbo/image-to-video"). Mismas funciones que runway.ts.
 
@@ -8,9 +10,9 @@ import type { EstadoVideo } from './runway.ts'
 const API = 'https://api.higgsfield.ai'
 const MODELO = (Deno.env.get('HIGGSFIELD_MODELO') ?? 'kling-video/v3.0/std/image-to-video').replace(/^\/+/, '')
 
-export const higgsfieldConfigurado = () => Boolean(Deno.env.get('HIGGSFIELD_API_KEY')?.includes(':'))
+export const higgsfieldConfigurado = () => Boolean(Deno.env.get('HIGGSFIELD_API_KEY')?.trim())
 
-const headers = () => ({ Authorization: `Key ${Deno.env.get('HIGGSFIELD_API_KEY')}`, 'content-type': 'application/json' })
+const headers = () => ({ Authorization: `Key ${Deno.env.get('HIGGSFIELD_API_KEY')?.trim()}`, 'content-type': 'application/json' })
 
 /** Error de "sin crédito" de Higgsfield */
 export class SinCredito extends Error {}
@@ -25,7 +27,7 @@ export async function pedirVideoHiggsfield(o: { imagenUrl: string; indicacion: s
   })
   const j = await r.json().catch(() => ({}))
   const detalle = String(j.detail ?? j.message ?? j.error ?? 'sin detalle')
-  if (r.status === 402 || /credit|balance|insufficient|saldo/i.test(r.ok ? '' : detalle))
+  if (r.status === 402 || r.status === 403 || /credit|balance|insufficient|saldo/i.test(r.ok ? '' : detalle))
     throw new SinCredito(`Higgsfield no tiene crédito (${r.status}): ${detalle}`)
   if (!r.ok || !j.request_id) throw new Error(`Higgsfield no tomó el pedido (${r.status}): ${detalle}`)
   return String(j.request_id)
