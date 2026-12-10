@@ -4,7 +4,18 @@ import { Modal } from '../../components/ui/Modal'
 import { Button } from '../../components/ui/Button'
 import { Field, Input, Textarea } from '../../components/ui/Field'
 import { Segmentado } from '../../components/ui/Badge'
-import type { DemoArmada, MaterialDemo, PlantillaDemo, ProveedoresVideo, ProveedorVideo, VideoDemo } from '../../types/db'
+import {
+  NOMBRE_PROVEEDOR_VIDEO as NOMBRE_PROVEEDOR,
+  PROVEEDORES_VIDEO,
+  proveedoresDisponibles,
+  textoComparar,
+  type DemoArmada,
+  type MaterialDemo,
+  type PlantillaDemo,
+  type ProveedoresVideo,
+  type ProveedorVideo,
+  type VideoDemo,
+} from '../../types/db'
 import { demoColgada, linkDemo, linkRevision, urlDemos, type useDemosCliente } from './useDemos'
 
 type Acciones = Pick<ReturnType<typeof useDemosCliente>, 'subirMaterial' | 'rehacer' | 'importarDrive' | 'pedirVideo' | 'elegirVideo' | 'proveedoresVideo' | 'quitarArchivo' | 'restaurar'>
@@ -22,28 +33,27 @@ const MAX_MATERIAL = 20
 /**
  * Material del cliente para una demo armada: fotos reales, bocetos, planos, mockups o referencias de estilo.
  * "Mejorar la demo" se la manda a Claude, que la mira y rehace la demo (colores, textos, portada y galería).
- * Cada foto guardada puede pedir un video 3D con IA: Runway o Higgsfield, el que tenga clave y crédito; si los dos
- * tienen, se elige uno o se piden los dos para comparar y quedarse con el mejor. Sin claves, la demo igual mueve las
+ * Cada foto guardada puede pedir un video 3D con IA: Runway, Higgsfield o Hailuo, el que tenga clave y crédito; si
+ * hay más de uno, se elige uno o se piden todos para comparar y quedarse con el mejor. Sin claves, la demo igual mueve las
  * fotos con el efecto "cine" (en código, gratis).
  */
 
-const NOMBRE_PROVEEDOR: Record<ProveedorVideo, string> = { runway: 'Runway', higgsfield: 'Higgsfield' }
 const proveedorDe = (v: VideoDemo): ProveedorVideo => v.proveedor ?? 'runway'
 
 /** Cómo está cada proveedor de videos 3D, en pocas palabras */
 function EstadoProveedores({ p }: { p: ProveedoresVideo }) {
   const texto = (k: ProveedorVideo) => {
     const x = p[k]
-    if (!x.configurado) return 'sin clave'
+    if (!x?.configurado) return 'sin clave'
     if (!x.disponible) return 'sin crédito'
     return x.creditos != null ? `${x.creditos.toLocaleString('es-AR')} créditos` : 'disponible'
   }
   return (
     <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-tenue">
       <span className="font-semibold text-suave">Videos 3D con IA:</span>
-      {(['runway', 'higgsfield'] as ProveedorVideo[]).map((k) => (
+      {PROVEEDORES_VIDEO.map((k) => (
         <span key={k} className="inline-flex items-center gap-1.5">
-          <span className={`size-1.5 rounded-full ${p[k].disponible ? 'bg-ok' : p[k].configurado ? 'bg-aviso' : 'bg-borde-fuerte'}`} />
+          <span className={`size-1.5 rounded-full ${p[k]?.disponible ? 'bg-ok' : p[k]?.configurado ? 'bg-aviso' : 'bg-borde-fuerte'}`} />
           {NOMBRE_PROVEEDOR[k]} · {texto(k)}
         </span>
       ))}
@@ -71,7 +81,7 @@ export function MaterialDemoForm({ demo, acciones, onCerrar }: { demo: DemoArmad
   useEffect(() => {
     proveedoresVideo().then(setProv).catch(() => null)
   }, [proveedoresVideo])
-  const ambos = !!prov?.runway.disponible && !!prov?.higgsfield.disponible
+  const disponibles = proveedoresDisponibles(prov)
 
   const guardadas = new Set(demo.material.map((m) => m.path))
   const nuevas = lista.filter((m) => !guardadas.has(m.path))
@@ -179,7 +189,7 @@ export function MaterialDemoForm({ demo, acciones, onCerrar }: { demo: DemoArmad
       setAviso(
         [
           proveedor === 'ambos'
-            ? 'Pedí el video en Runway y en Higgsfield: tardan unos minutos. Cuando estén, mirá los dos y quedate con el mejor.'
+            ? `Pedí el video en ${disponibles.map((k) => NOMBRE_PROVEEDOR[k]).join(', ').replace(/, ([^,]*)$/, ' y $1')}: tardan unos minutos. Cuando estén, miralos y quedate con el mejor.`
             : 'Video pedido: tarda unos minutos. Cuando esté, aparece en la portada y en la galería de la demo.',
           ...avisos,
         ].join(' '),
@@ -189,7 +199,7 @@ export function MaterialDemoForm({ demo, acciones, onCerrar }: { demo: DemoArmad
       const texto = e instanceof Error ? e.message : 'No se pudo pedir el video.'
       setError(
         /Falta cargar la clave/i.test(texto)
-          ? 'Para videos 3D con IA falta cargar la clave de Runway (RUNWAY_API_KEY) o de Higgsfield (HIGGSFIELD_API_KEY) en los secrets de Supabase. Mientras tanto, la demo mueve las fotos con el efecto cine.'
+          ? 'Para videos 3D con IA falta cargar la clave de Runway (RUNWAY_API_KEY), de Higgsfield (HIGGSFIELD_API_KEY) o de Hailuo (MINIMAX_API_KEY) en los secrets de Supabase. Mientras tanto, la demo mueve las fotos con el efecto cine.'
           : texto,
       )
     } finally {
@@ -264,7 +274,7 @@ export function MaterialDemoForm({ demo, acciones, onCerrar }: { demo: DemoArmad
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
           {lista.map((m) => {
             const vids = demo.videos.filter((v) => v.imagen === m.path)
-            // La última comparación sin elegir (Runway y Higgsfield a la vez)
+            // La última comparación sin elegir (varios proveedores a la vez)
             const ultimoGrupo = [...vids].reverse().find((v) => v.grupo)?.grupo
             const comparacion = ultimoGrupo && !vids.some((v) => v.grupo === ultimoGrupo && v.elegido) ? vids.filter((v) => v.grupo === ultimoGrupo) : []
             const generando = vids.some((v) => v.estado === 'generando')
@@ -329,10 +339,10 @@ export function MaterialDemoForm({ demo, acciones, onCerrar }: { demo: DemoArmad
                   ) : eligiendo === m.path ? (
                     <span className="flex flex-col items-start gap-1">
                       <button type="button" onClick={() => video(m, 'ambos')} className="cursor-pointer font-semibold text-acento-texto hover:underline">
-                        Comparar los dos
+                        {textoComparar(disponibles.length)}
                       </button>
-                      <span className="flex gap-2">
-                        {(['runway', 'higgsfield'] as ProveedorVideo[]).map((k) => (
+                      <span className="flex flex-wrap gap-x-2">
+                        {disponibles.map((k) => (
                           <button key={k} type="button" onClick={() => video(m, k)} className="cursor-pointer text-suave hover:text-texto hover:underline">
                             Solo {NOMBRE_PROVEEDOR[k]}
                           </button>
@@ -342,7 +352,7 @@ export function MaterialDemoForm({ demo, acciones, onCerrar }: { demo: DemoArmad
                   ) : (
                     <button
                       type="button"
-                      onClick={() => (ambos ? setEligiendo(m.path) : video(m))}
+                      onClick={() => (disponibles.length > 1 ? setEligiendo(m.path) : video(m))}
                       disabled={pidiendo !== null}
                       className="flex cursor-pointer items-center gap-1 text-left font-semibold text-acento-texto hover:underline disabled:opacity-50"
                       title={fallo?.error ?? 'Video corto con movimiento de cámara hecho con IA a partir de esta foto'}

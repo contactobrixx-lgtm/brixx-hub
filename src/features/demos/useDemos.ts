@@ -103,7 +103,7 @@ export function useDemosCliente(prospectoId: string | undefined) {
     (await agentes({ accion: 'importar_drive', id: demoId, url })) as unknown as { material: MaterialDemo[]; avisos: string[] }
 
   /**
-   * Video 3D de una foto con IA: Runway, Higgsfield o los dos para comparar (sin proveedor, el que tenga crédito).
+   * Video 3D de una foto con IA: Runway, Higgsfield, Hailuo o todos los disponibles para comparar ('ambos') (sin proveedor, el que tenga crédito).
    * Devuelve los avisos (por ejemplo, "Runway no tiene crédito: lo hice con Higgsfield"). Tira error legible si falta la clave.
    */
   const pedirVideo = async (demoId: string, path: string, indicacion: string, proveedor?: ProveedorVideo | 'ambos') => {
@@ -118,7 +118,7 @@ export function useDemosCliente(prospectoId: string | undefined) {
     await recargar()
   }
 
-  /** Clave y créditos de Runway y Higgsfield */
+  /** Clave y créditos de Runway, Higgsfield y Hailuo */
   const proveedoresVideo = useCallback(async () => ((await agentes({ accion: 'proveedores_video' })) as { proveedores: ProveedoresVideo }).proveedores, [])
 
   /** Borra archivos del material (los de referencia del sitio quedan) */
