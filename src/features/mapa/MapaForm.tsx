@@ -9,6 +9,8 @@ interface Props {
   clave: string | null
   onCerrar: () => void
   onGuardar: (clave: string) => Promise<void>
+  /** Por encima del mapa a pantalla completa */
+  encima?: boolean
 }
 
 /** La clave de MapTiler para la imagen satelital, el relieve y los edificios del mapa de Jarvis. */
@@ -17,7 +19,7 @@ export function MapaForm(props: Props) {
   return <FormInterno {...props} />
 }
 
-function FormInterno({ clave: inicial, onCerrar, onGuardar }: Props) {
+function FormInterno({ clave: inicial, onCerrar, onGuardar, encima }: Props) {
   const [clave, setClave] = useState(inicial ?? '')
   const [guardando, setGuardando] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -38,6 +40,7 @@ function FormInterno({ clave: inicial, onCerrar, onGuardar }: Props) {
   return (
     <Modal
       abierto
+      encima={encima}
       onCerrar={onCerrar}
       titulo="Mapa de Jarvis"
       pie={
@@ -64,7 +67,7 @@ function FormInterno({ clave: inicial, onCerrar, onGuardar }: Props) {
             En <b>Account → API keys</b>, abrí la clave que viene creada (o tocá <b>New key</b> y ponele "brixx hub").
           </li>
           <li>
-            En <b>Allowed HTTP origins</b> agregá <code className="text-acento-texto">brixx-hub.vercel.app</code>, así nadie más la puede usar.
+            En <b>Allowed HTTP origins</b> agregá <code className="text-acento-texto">brixx-hub.vercel.app</code>, así nadie más la puede usar. Para probar en una preview, sumá también su dirección (un renglón por cada una).
           </li>
           <li>Copiá la clave y pegala acá.</li>
         </ol>
