@@ -1,18 +1,20 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { Box, Image as ImagenIcono, MessageCircle, Play, X } from 'lucide-react'
 import type { CartaPublica, PlatoPublico } from '../../types/db'
-import { precioCarta, urlCartas } from './useCartas'
+import { palabras, precioCarta, urlCartas } from './useCartas'
 import { Visor3D } from './Visor3D'
 import './carta.css'
 
 type Vista = 'foto' | 'video' | '3d'
 
 /**
- * La carta 3D tal como la ve el cliente del bar (link /c/:token, QR de la mesa).
- * Diseño propio (oscuro, con la paleta de la carta), no el del hub: es lo que se le muestra al bar.
+ * La carta 3D tal como la ve el cliente del bar o de la tienda (link /c/:token, QR de la mesa o del producto).
+ * Diseño propio (oscuro, con la paleta de la carta), no el del hub: es lo que se le muestra al bar o a la tienda.
+ * Con `inicial` (el ?p= del link de un producto) abre ese producto directo.
  */
-export function CartaVista({ c, ejemplo }: { c: CartaPublica; ejemplo?: boolean }) {
-  const [abierto, setAbierto] = useState<PlatoPublico | null>(null)
+export function CartaVista({ c, ejemplo, inicial }: { c: CartaPublica; ejemplo?: boolean; inicial?: string | null }) {
+  const [abierto, setAbierto] = useState<PlatoPublico | null>(() => c.platos.find((p) => p.id === inicial) ?? null)
+  const w = palabras(c.tipo)
   const categorias = useMemo(() => [...new Set(c.platos.map((p) => p.categoria))], [c.platos])
   const [activa, setActiva] = useState<string | null>(null)
   const [fondo, superficie, acento, texto] = c.paleta
@@ -31,12 +33,12 @@ export function CartaVista({ c, ejemplo }: { c: CartaPublica; ejemplo?: boolean 
   return (
     <div className="carta3d" style={estilo}>
       <header className="carta3d-cabecera">
-        <p className="carta3d-etiqueta">Carta</p>
+        <p className="carta3d-etiqueta">{w.Carta}</p>
         <h1 className="carta3d-titulo">{c.titulo}</h1>
         {c.subtitulo && <p className="carta3d-sub">{c.subtitulo}</p>}
         {c.platos.some((p) => p.modelo) && (
           <p className="carta3d-pista">
-            <Box className="size-4" /> Tocá un plato para verlo en 3D y sobre tu mesa
+            <Box className="size-4" /> Tocá un {w.uno} para verlo en 3D y {w.donde}
           </p>
         )}
       </header>
@@ -67,7 +69,7 @@ export function CartaVista({ c, ejemplo }: { c: CartaPublica; ejemplo?: boolean 
       </main>
 
       <footer className="carta3d-pie">
-        {ejemplo ? 'Carta de ejemplo · imágenes generadas con IA' : 'Imágenes generadas con IA'} · hecha por brixx
+        {ejemplo ? `${w.Carta} de ejemplo · imágenes generadas con IA` : 'Imágenes generadas con IA'} · hecha por brixx
       </footer>
 
       {abierto && <Detalle p={abierto} c={c} onCerrar={() => setAbierto(null)} />}
@@ -118,6 +120,7 @@ function VideoEnVista({ src, poster }: { src: string; poster?: string }) {
 function Detalle({ p, c, onCerrar }: { p: PlatoPublico; c: CartaPublica; onCerrar: () => void }) {
   const vistas: Vista[] = [p.modelo ? '3d' : null, p.video ? 'video' : null, p.foto ? 'foto' : null].filter((x): x is Vista => !!x)
   const [vista, setVista] = useState<Vista | null>(vistas[0] ?? null)
+  const w = palabras(c.tipo)
 
   useEffect(() => {
     const esc = (e: KeyboardEvent) => e.key === 'Escape' && onCerrar()
@@ -131,8 +134,8 @@ function Detalle({ p, c, onCerrar }: { p: PlatoPublico; c: CartaPublica; onCerra
   }, [onCerrar])
 
   const pedir = c.whatsapp
-    ? `https://wa.me/${c.whatsapp}?text=${encodeURIComponent(`Hola! Quiero pedir: ${p.nombre}`)}`
-    : `https://wa.me/?text=${encodeURIComponent(`Hola! Vi la carta de ${c.titulo} y quiero pedir: ${p.nombre}`)}`
+    ? `https://wa.me/${c.whatsapp}?text=${encodeURIComponent(`Hola! ${w.quiero}: ${p.nombre}`)}`
+    : `https://wa.me/?text=${encodeURIComponent(`Hola! Vi ${c.tipo === 'tienda' ? 'la tienda' : 'la carta'} de ${c.titulo}. ${w.quiero}: ${p.nombre}`)}`
 
   return (
     <div className="carta3d-velo" onClick={onCerrar}>
@@ -142,7 +145,15 @@ function Detalle({ p, c, onCerrar }: { p: PlatoPublico; c: CartaPublica; onCerra
         </button>
         <div className="carta3d-escenario">
           {vista === '3d' && p.modelo ? (
-            <Visor3D src={urlCartas(p.modelo)} ios={p.modelo_ios ? urlCartas(p.modelo_ios) : null} poster={p.foto ? urlCartas(p.foto) : null} alt={p.nombre} textoAR="Ver en tu mesa" />
+            <Visor3D
+              src={urlCartas(p.modelo)}
+              ios={p.modelo_ios ? urlCartas(p.modelo_ios) : null}
+              poster={p.foto ? urlCartas(p.foto) : null}
+              alt={p.nombre}
+              textoAR={w.verAR}
+              medida={c.tipo === 'tienda' ? p.medida : null}
+              textoSinAR={`Para verlo ${w.donde}, abrí ${c.tipo === 'tienda' ? 'la tienda' : 'la carta'} en Safari o Chrome`}
+            />
           ) : vista === 'video' && p.video ? (
             <video src={urlCartas(p.video)} poster={p.foto ? urlCartas(p.foto) : undefined} autoPlay muted loop playsInline />
           ) : p.foto ? (
@@ -168,8 +179,9 @@ function Detalle({ p, c, onCerrar }: { p: PlatoPublico; c: CartaPublica; onCerra
             <span className="carta3d-precio grande">{precioCarta(p.precio, c.moneda)}</span>
           </div>
           {p.descripcion && <p className="carta3d-desc">{p.descripcion}</p>}
+          {c.tipo === 'tienda' && p.medida && p.modelo && <p className="carta3d-medida">En 3D a tamaño real: {p.medida.toLocaleString('es-AR')} cm de largo</p>}
           <a className="carta3d-pedir" href={pedir} target="_blank" rel="noreferrer">
-            <MessageCircle className="size-5" /> Pedir por WhatsApp
+            <MessageCircle className="size-5" /> {w.pedir}
           </a>
         </div>
       </div>

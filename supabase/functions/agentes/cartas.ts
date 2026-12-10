@@ -7,6 +7,8 @@
 // 3. Video girando alrededor del plato: los mismos proveedores de video 3D de las demos (video3d.ts).
 // 4. Modelo 3D (.glb) para girarlo con el dedo y verlo en la mesa con realidad aumentada: Meshy (MESHY_API_KEY) o
 //    Tripo (TRIPO_API_KEY), a partir de la foto.
+// Tienda 3D (tipo "tienda", 0052): lo mismo para e-commerce: productos en vez de platos, foto de producto, "Ver en tu
+// casa" y la medida real de cada producto (medida, en cm) para la realidad aumentada.
 // Los proveedores devuelven links que vencen: todo lo listo se copia al bucket. Nada de esto le escribe a nadie.
 
 import type { SupabaseClient } from 'npm:@supabase/supabase-js@2'
@@ -38,6 +40,8 @@ export interface Plato {
   nombre: string
   descripcion: string
   precio: number | null
+  /** Tiendas: el lado más largo del producto en cm (para verlo a tamaño real) */
+  medida?: number | null
   indicacion: string
   foto?: Pieza | null
   video?: Pieza | null
@@ -52,12 +56,14 @@ const T = { type: 'string' } as const
 const objeto = (properties: Record<string, unknown>) => ({ type: 'object', properties, required: Object.keys(properties), additionalProperties: false })
 const lista = (items: unknown) => ({ type: 'array', items })
 
+export type TipoCarta = 'bar' | 'tienda'
+
 const ESQUEMA_CARTA = objeto({
   titulo: T,
   subtitulo: T,
   moneda: { type: 'string', enum: ['ARS', 'USD', 'EUR'] },
   paleta: objeto({ fondo: T, superficie: T, acento: T, texto: T }),
-  platos: lista(objeto({ categoria: T, nombre: T, descripcion: T, precio: { type: 'number' }, indicacion: T })),
+  platos: lista(objeto({ categoria: T, nombre: T, descripcion: T, precio: { type: 'number' }, medida: { type: 'number' }, indicacion: T })),
 })
 
 interface CartaClaude {
@@ -65,7 +71,7 @@ interface CartaClaude {
   subtitulo: string
   moneda: 'ARS' | 'USD' | 'EUR'
   paleta: { fondo: string; superficie: string; acento: string; texto: string }
-  platos: { categoria: string; nombre: string; descripcion: string; precio: number; indicacion: string }[]
+  platos: { categoria: string; nombre: string; descripcion: string; precio: number; medida: number; indicacion: string }[]
 }
 
 const SISTEMA_CARTA = `Armás cartas digitales para bares y restaurantes de Argentina: una carta que se ve en el celular (por QR en la mesa o desde Instagram) con cada plato en foto de estudio, video girando y 3D.
@@ -79,7 +85,38 @@ Escribís:
   - categoria corta ("Burgers", "Para compartir", "Postres", "Tragos").
   - descripcion: 1 línea apetitosa y concreta (ingredientes reales, sin exagerar ni repetir el nombre), en español rioplatense.
   - precio: número sin separadores. Si no lo dieron, sugerí uno realista para ese tipo de lugar en Tucumán, Argentina, en la moneda elegida.
+  - medida: 0 (no se usa en las cartas de bares).
   - indicacion: la foto del plato EN INGLÉS para un modelo de imágenes: professional food photography of <plato con sus ingredientes visibles>, served on <vajilla acorde al lugar>, centered, whole dish visible with some space around it, three-quarter view from 45 degrees, soft studio lighting, dark seamless background, shallow depth of field, appetizing, photorealistic, no text, no hands, no people. Para tragos o bebidas, el vaso entero con hielo o espuma según corresponda.`
+
+const SISTEMA_TIENDA = `Armás tiendas 3D para e-commerce de Argentina: un catálogo que se ve en el celular (desde la web, Instagram o un QR al lado del producto en el local) con cada producto en foto de estudio, video girando y 3D para verlo en tu casa a tamaño real.
+
+Escribís:
+- titulo: el nombre de la tienda tal cual (o uno creíble si es una demo sin nombre).
+- subtitulo: una línea corta con lo que vende ("Zapatillas de running originales").
+- moneda: ARS salvo que el pedido diga otra.
+- paleta: 4 colores hex que vayan con la marca, elegante y oscura (fondo muy oscuro, superficie un poco más clara, un acento que destaque para precios y botones, texto claro).
+- platos (son los productos): los que pasó el socio, con sus precios si los dio (respetalos tal cual). Si no pasó productos o pasó pocos, completá con productos típicos y creíbles del rubro hasta 6–10 en 2–4 categorías. Nunca más de ${MAX_PLATOS}.
+  - categoria corta ("Running", "Urbanas", "Living", "Iluminación").
+  - descripcion: 1 línea concreta que ayude a comprar (material, uso, detalle que lo distingue), en español rioplatense, sin exagerar ni repetir el nombre.
+  - precio: número sin separadores. Si no lo dieron, sugerí uno realista en Argentina, en la moneda elegida.
+  - medida: el lado más largo del producto real en centímetros (una zapatilla 28, una taza 12, una lámpara de mesa 45, una silla 85). Si el socio la dio, respetala.
+  - indicacion: la foto del producto EN INGLÉS para un modelo de imágenes: professional e-commerce product photography of <producto con color, material y detalles>, the whole product visible and centered with space around it, three-quarter view, soft studio lighting, seamless light grey background, sharp focus, photorealistic, no text, no logos added, no hands, no people.`
+
+const SISTEMA: Record<TipoCarta, string> = { bar: SISTEMA_CARTA, tienda: SISTEMA_TIENDA }
+
+/** La indicación de la foto de un plato o producto nuevo que no la trae */
+function indicacionSimple(tipo: TipoCarta, nombre: string, descripcion: string) {
+  const que = `${sinTildes(nombre)}${descripcion ? ` (${sinTildes(descripcion)})` : ''}`
+  return tipo === 'tienda'
+    ? `Professional e-commerce product photography of ${que}, the whole product visible and centered with space around it, three-quarter view, soft studio lighting, seamless light grey background, sharp focus, photorealistic, no text, no hands, no people.`
+    : `Professional food photography of ${que}, centered, whole dish visible with some space around it, three-quarter view from 45 degrees, soft studio lighting, dark seamless background, shallow depth of field, appetizing, photorealistic, no text, no hands, no people.`
+}
+
+/** Medida en cm: entre 1 y 400, si no null */
+const medidaValida = (x: unknown) => {
+  const n = Number(x)
+  return Number.isFinite(n) && n >= 1 && n <= 400 ? Math.round(n * 10) / 10 : null
+}
 
 const sinTildes = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '')
 const nuevoId = () => crypto.randomUUID().slice(0, 8)
@@ -260,9 +297,15 @@ async function copiar(db: SupabaseClient, url: string, path: string, tipo: strin
 }
 
 /** La indicación del video: la cámara gira alrededor del plato */
-const INDICACION_VIDEO =
-  'The camera slowly orbits around the dish in a smooth half circle, turntable motion, the food stays perfectly still and centered, ' +
-  'subtle steam or condensation, soft studio lighting, dark background, professional food commercial, no hands, no people, no text.'
+const INDICACION_VIDEO: Record<TipoCarta, string> = {
+  bar:
+    'The camera slowly orbits around the dish in a smooth half circle, turntable motion, the food stays perfectly still and centered, ' +
+    'subtle steam or condensation, soft studio lighting, dark background, professional food commercial, no hands, no people, no text.',
+  tienda:
+    'The camera slowly orbits around the product in a smooth half circle, turntable motion, the product stays perfectly still and centered, ' +
+    'soft studio lighting, clean background, professional product commercial, no hands, no people, no text.',
+}
+const tipoDe = (x: unknown): TipoCarta => (x === 'tienda' ? 'tienda' : 'bar')
 
 // ---------------------------------------------------------------------------------------------------------------
 // Armar la carta con Claude
@@ -282,9 +325,10 @@ export async function armarCarta(ctx: Contexto, id: string, o: { fotos: boolean 
         cliente = `<carpeta_del_cliente>\nNombre: ${nombreCliente(p)}\nRubro: ${p.rubro ?? ''} ${p.industria ?? ''}\nInstagram: ${p.instagram ?? ''}\nWeb: ${p.web ?? ''}\nSituación: ${String(s.situacion ?? '').slice(0, 1200)}\nNotas: ${String(p.notas ?? '').slice(0, 1200)}\n</carpeta_del_cliente>`
       }
     }
+    const tipo = tipoDe(c.tipo)
     const r = await pensarJSON<CartaClaude>(ctx, {
-      sistema: SISTEMA_CARTA,
-      pedido: `Lugar: ${c.nombre}\n${cliente}\n<pedido_del_socio>\n${c.pedido || 'Una carta de demo típica del rubro.'}\n</pedido_del_socio>`,
+      sistema: SISTEMA[tipo],
+      pedido: `${tipo === 'tienda' ? 'Tienda' : 'Lugar'}: ${c.nombre}\n${cliente}\n<pedido_del_socio>\n${c.pedido || (tipo === 'tienda' ? 'Un catálogo de demo típico del rubro.' : 'Una carta de demo típica del rubro.')}\n</pedido_del_socio>`,
       esquema: ESQUEMA_CARTA,
       maxTokens: 8000,
     })
@@ -294,6 +338,7 @@ export async function armarCarta(ctx: Contexto, id: string, o: { fotos: boolean 
       nombre: p.nombre.trim().slice(0, 80),
       descripcion: p.descripcion.trim().slice(0, 240),
       precio: Number.isFinite(p.precio) && p.precio > 0 ? Math.round(p.precio) : null,
+      medida: tipo === 'tienda' ? medidaValida(p.medida) : null,
       indicacion: p.indicacion.trim().slice(0, 1200),
       foto: null,
       video: null,
@@ -309,14 +354,14 @@ export async function armarCarta(ctx: Contexto, id: string, o: { fotos: boolean 
         .from('fichas')
         .insert({
           seccion: 'demo',
-          nombre: `Carta 3D · ${titulo}`,
+          nombre: `${tipo === 'tienda' ? 'Tienda 3D' : 'Carta 3D'} · ${titulo}`,
           cliente: p ? nombreCliente(p) : null,
-          categoria: 'Carta 3D',
-          descripcion: `${r.subtitulo}. Carta digital con ${platos.length} platos en foto, video y 3D.`.slice(0, 500),
+          categoria: tipo === 'tienda' ? 'Tienda 3D' : 'Carta 3D',
+          descripcion: `${r.subtitulo}. ${tipo === 'tienda' ? `Tienda 3D con ${platos.length} productos` : `Carta digital con ${platos.length} platos`} en foto, video y 3D.`.slice(0, 500),
           url: `/c/${c.token_publico}`,
           modo_apertura: 'iframe',
           estado: 'en_desarrollo',
-          etiquetas: ['carta', '3d', 'gastronomía'],
+          etiquetas: tipo === 'tienda' ? ['tienda', '3d', 'e-commerce'] : ['carta', '3d', 'gastronomía'],
         })
         .select('id')
         .maybeSingle()
@@ -378,7 +423,8 @@ export async function pedirFoto(db: SupabaseClient, id: string, platoId: string,
 export async function pedirVideoPlato(db: SupabaseClient, id: string, platoId: string, pedido?: Proveedor): Promise<{ platos: Plato[]; avisos: string[] }> {
   const p = await leerPlato(db, id, platoId)
   if (p.foto?.estado !== 'listo' || !p.foto.path) throw new Error('Primero hace falta la foto del plato.')
-  const r = await pedirVideos(pedido, { imagenUrl: urlCartas(p.foto.path), indicacion: INDICACION_VIDEO, ratio: '960:960' })
+  const { data: c } = await db.from('cartas').select('tipo').eq('id', id).single()
+  const r = await pedirVideos(pedido, { imagenUrl: urlCartas(p.foto.path), indicacion: INDICACION_VIDEO[tipoDe(c?.tipo)], ratio: '960:960' })
   const t = r.tareas[0]
   const platos = await cambiarPlato(db, id, platoId, () => ({ video: { estado: 'generando', tarea: t.tarea, proveedor: t.proveedor, creado: new Date().toISOString() } }))
   return { platos, avisos: r.avisos }
@@ -472,7 +518,8 @@ export async function actualizarCarta(db: SupabaseClient, id: string): Promise<P
 
 /** Editar los textos de los platos: los que vienen con id se actualizan, los nuevos se agregan y los que faltan se borran. */
 export async function editarPlatos(db: SupabaseClient, id: string, lista: Partial<Plato>[]): Promise<Plato[]> {
-  const { data: c } = await db.from('cartas').select('platos').eq('id', id).single()
+  const { data: c } = await db.from('cartas').select('platos, tipo').eq('id', id).single()
+  const tipo = tipoDe(c?.tipo)
   const viejos = new Map(((c?.platos ?? []) as Plato[]).map((p) => [p.id, p]))
   const platos: Plato[] = lista.slice(0, MAX_PLATOS).flatMap((x) => {
     const nombre = String(x.nombre ?? '').trim().slice(0, 80)
@@ -488,11 +535,9 @@ export async function editarPlatos(db: SupabaseClient, id: string, lista: Partia
         nombre,
         descripcion,
         precio,
+        medida: medidaValida(x.medida),
         // Un plato nuevo o renombrado sin indicación propia: se arma una simple a partir del nombre
-        indicacion:
-          base && base.nombre === nombre && base.indicacion
-            ? base.indicacion
-            : `Professional food photography of ${sinTildes(nombre)}${descripcion ? ` (${sinTildes(descripcion)})` : ''}, centered, whole dish visible with some space around it, three-quarter view from 45 degrees, soft studio lighting, dark seamless background, shallow depth of field, appetizing, photorealistic, no text, no hands, no people.`,
+        indicacion: base && base.nombre === nombre && base.indicacion ? base.indicacion : indicacionSimple(tipo, nombre, descripcion),
       },
     ]
   })

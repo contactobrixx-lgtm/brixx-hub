@@ -351,6 +351,11 @@
   color: var(--c-tenue);
   line-height: 1.5;
 }
+.carta3d-medida {
+  margin: 8px 0 0;
+  font-size: 13px;
+  color: var(--c-acento);
+}
 .carta3d-pedir {
   display: flex;
   align-items: center;
