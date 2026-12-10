@@ -29,7 +29,7 @@
 //   Carta 3D para bares (cartas.ts): { accion: "armar_carta", nombre, pedido?, prospecto_id?, moneda?, whatsapp?, fotos? } → { ok, id }
 //   (Claude escribe la carta y, con fotos, larga la foto de cada plato); "foto_plato" / "video_plato" / "modelo_plato" {id, plato_id};
 //   "carta_estado" {id} (consulta lo que está en camino y guarda lo listo); "editar_platos" {id, platos}; "foto_real_plato"
-//   {id, plato_id, path}; "proveedores_carta" → qué hay para fotos, videos y modelos 3D
+//   {id, plato_id, path}; "modelo_real_plato" {id, plato_id, path (.glb), path_ios? (.usdz)}; "proveedores_carta" → qué hay para fotos, videos y modelos 3D
 //   { accion: "demo_propiedad", busqueda_id, indice } → de una propiedad que encontró Jarvis en el mapa: carpeta de la
 //                                                  inmobiliaria + demo inmobiliaria con las fotos del aviso
 // armar_demo y rehacer_demo aceptan además plantilla (general | arquitectura | inmobiliaria) y drive (links de Drive).
@@ -64,7 +64,7 @@ import { consultarEn, NOMBRE, pedirVideos, PROVEEDORES, proveedores, type Provee
 import { textoError } from '../asistente/errores.ts'
 import { carpetaInmobiliaria, copiarFotos, pedidoPropiedad } from './propiedad.ts'
 import type { Lugar } from '../asistente/lugares.ts'
-import { actualizarCarta, armarCarta, editarPlatos, fotoReal, pedirFoto, pedirModeloPlato, pedirVideoPlato, proveedoresCarta, type Plato } from './cartas.ts'
+import { actualizarCarta, armarCarta, editarPlatos, fotoReal, modeloReal, pedirFoto, pedirModeloPlato, pedirVideoPlato, proveedoresCarta, type Plato } from './cartas.ts'
 
 declare const EdgeRuntime: { waitUntil(p: Promise<unknown>): void } | undefined
 
@@ -421,6 +421,8 @@ Deno.serve(async (req) => {
             return json({ platos: await pedirModeloPlato(admin, id, plato) })
           case 'foto_real_plato':
             return json({ platos: await fotoReal(admin, id, plato, String(b.path ?? '')) })
+          case 'modelo_real_plato':
+            return json({ platos: await modeloReal(admin, id, plato, String(b.path ?? ''), typeof b.path_ios === 'string' && b.path_ios ? b.path_ios : null) })
           case 'editar_platos':
             return json({ platos: await editarPlatos(admin, id, Array.isArray(b.platos) ? (b.platos as Partial<Plato>[]) : []) })
         }
