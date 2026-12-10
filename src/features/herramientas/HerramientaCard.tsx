@@ -23,6 +23,17 @@ export function HerramientaCard({ h, servicio, onEditar }: { h: Herramienta; ser
           </div>
           <h2 className="text-xl font-bold">{h.nombre}</h2>
         </div>
+        {h.url && (
+          <a
+            href={h.url}
+            target="_blank"
+            rel="noreferrer"
+            className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-[11px] bg-acento px-3 text-sm font-semibold text-white hover:opacity-90"
+            title="Abrir la demo en una pestaña nueva"
+          >
+            <ExternalLink className="size-4" /> Demo
+          </a>
+        )}
         <Button variant="fantasma" size="icono" onClick={onEditar} aria-label={`Editar ${h.nombre}`} title="Editar">
           <Pencil className="size-4" />
         </Button>
@@ -66,16 +77,6 @@ export function HerramientaCard({ h, servicio, onEditar }: { h: Herramienta; ser
         </div>
       )}
 
-      {h.url && (
-        <a
-          href={h.url}
-          target="_blank"
-          rel="noreferrer"
-          className="inline-flex min-w-0 max-w-full items-center gap-1.5 self-start text-sm font-semibold text-acento-texto hover:underline"
-        >
-          <ExternalLink className="size-4 shrink-0" /> <span className="truncate">Abrir demo</span>
-        </a>
-      )}
     </article>
   )
 }
