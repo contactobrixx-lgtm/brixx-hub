@@ -13,6 +13,7 @@ import { CAPA_EDIFICIOS_3D, estiloMapa, INTENSIDAD, texturaGlobo } from './estil
 import { EsferaJarvis, GloboApertura, type EstadoEsfera } from './Apertura'
 import './mapa.css'
 import { ConEnlaces } from '../../components/ui/ConEnlaces'
+import { PropiedadFicha } from './PropiedadFicha'
 
 setWorkerUrl(urlWorker)
 
@@ -159,7 +160,7 @@ function Contacto({ l, sumando, onSumar }: { l: LugarBusqueda; sumando: boolean;
           disabled={sumando}
           className="mt-3 flex min-h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-[11px] border border-acento-claro/60 text-sm font-semibold text-acento-claro hover:bg-acento-tenue disabled:opacity-50"
         >
-          {sumando ? <Loader2 className="size-4 animate-spin" /> : <Plus className="size-4" />} {sumando ? 'Sumando…' : 'Sumar al pipeline'}
+          {sumando ? <Loader2 className="size-4 animate-spin" /> : <Plus className="size-4" />} {sumando ? 'Sumando…' : l.propiedad ? 'Sumar la inmobiliaria al pipeline' : 'Sumar al pipeline'}
         </button>
       )}
     </>
@@ -167,7 +168,23 @@ function Contacto({ l, sumando, onSumar }: { l: LugarBusqueda; sumando: boolean;
 }
 
 /** Ficha del comercio elegido */
-function Ficha({ l, i, sumando, onSumar, onVolver, oportunidad }: { l: LugarBusqueda; i: number; sumando: boolean; onSumar: () => void; onVolver?: () => void; oportunidad?: ConOportunidad }) {
+function Ficha({
+  l,
+  i,
+  sumando,
+  onSumar,
+  onVolver,
+  oportunidad,
+  onArmarDemo,
+}: {
+  l: LugarBusqueda
+  i: number
+  sumando: boolean
+  onSumar: () => void
+  onVolver?: () => void
+  oportunidad?: ConOportunidad
+  onArmarDemo: () => Promise<unknown>
+}) {
   return (
     <div className="flex flex-col gap-2">
       {onVolver && (
@@ -195,6 +212,7 @@ function Ficha({ l, i, sumando, onSumar, onVolver, oportunidad }: { l: LugarBusq
       {l.horario && <p className="text-xs leading-relaxed whitespace-pre-line text-tenue">{l.horario.replaceAll(' · ', '\n')}</p>}
       {l.nota && <p className="text-xs text-aviso">{l.nota}</p>}
       {l.lat == null && <p className="text-xs text-tenue">Sin ubicación en el mapa.</p>}
+      {l.propiedad && <PropiedadFicha key={`${l.propiedad.url}:${l.prospecto_id ?? ''}`} l={l} onArmar={onArmarDemo} />}
       {oportunidad?.op.mensaje && <MensajeCalentar key={`${oportunidad.op.id}:${l.nombre}`} l={l} {...oportunidad} />}
       <Contacto l={l} sumando={sumando} onSumar={onSumar} />
     </div>
@@ -381,7 +399,7 @@ export default function MapaJarvis({
   const [teclado, setTeclado] = useState(false)
   const [listaAbierta, setListaAbierta] = useState(true)
   const [altoBarra, setAltoBarra] = useState(150)
-  const { busqueda, sumarAlPipeline } = useBusqueda(aviso.busqueda_id, aviso.version)
+  const { busqueda, sumarAlPipeline, armarDemoPropiedad } = useBusqueda(aviso.busqueda_id, aviso.version)
   const lugares = useMemo(() => busqueda?.lugares ?? [], [busqueda])
   // La oportunidad abierta (si se entró desde "Ver en el mapa"), solo mientras se ve su búsqueda
   const op = aviso.oportunidad_id ? (oportunidades.find((o) => o.id === aviso.oportunidad_id && o.busqueda_id === aviso.busqueda_id) ?? null) : null
@@ -768,7 +786,8 @@ export default function MapaJarvis({
     setErrorSumar(null)
     try {
       const r = await sumarAlPipeline(i)
-      const t = r.yaEstaba ? `${l.nombre} ya estaba en el pipeline: lo marqué.` : `Sumé ${l.nombre} al pipeline.`
+      const quien = l.propiedad?.inmobiliaria ?? l.nombre
+      const t = r.yaEstaba ? `${quien} ya estaba en el pipeline: lo marqué.` : `Sumé ${quien} al pipeline.`
       setMensaje(t)
       onDecir?.(t)
     } catch (e) {
@@ -776,6 +795,15 @@ export default function MapaJarvis({
     } finally {
       setSumando(null)
     }
+  }
+
+  /** Demo inmobiliaria de una propiedad: Jarvis lo dice cuando la función la tomó */
+  const armarDemo = async (i: number) => {
+    const l = lugares[i]
+    await armarDemoPropiedad(i)
+    const t = `Estoy armando la demo de ${l?.nombre ?? 'la propiedad'} con sus fotos; en uno o dos minutos está.`
+    setMensaje(t)
+    onDecir?.(t)
   }
 
   const mandar = (e: FormEvent) => {
@@ -864,7 +892,7 @@ export default function MapaJarvis({
       {/* Ficha del elegido (compu: a la izquierda; en el celular va en el panel de abajo) */}
       {!conGlobo && elegido && activo != null && (
         <div ref={fichaRef} className="panel-vidrio absolute top-28 left-6 hidden max-h-[calc(100%-15rem)] w-[300px] overflow-y-auto p-4 md:block">
-          <Ficha l={elegido} i={activo} sumando={sumando === activo} onSumar={() => sumar(activo)} oportunidad={conOp} />
+          <Ficha l={elegido} i={activo} sumando={sumando === activo} onSumar={() => sumar(activo)} oportunidad={conOp} onArmarDemo={() => armarDemo(activo)} />
         </div>
       )}
 
@@ -899,7 +927,15 @@ export default function MapaJarvis({
               {/* En el celular, el elegido se ve acá (con vuelta a la lista) */}
               {elegido && activo != null && (
                 <div className="min-h-0 flex-1 overflow-y-auto border-t border-acento/20 px-4 py-3 md:hidden">
-                  <Ficha l={elegido} i={activo} sumando={sumando === activo} onSumar={() => sumar(activo)} onVolver={() => setActivo(null)} oportunidad={conOp} />
+                  <Ficha
+                    l={elegido}
+                    i={activo}
+                    sumando={sumando === activo}
+                    onSumar={() => sumar(activo)}
+                    onVolver={() => setActivo(null)}
+                    oportunidad={conOp}
+                    onArmarDemo={() => armarDemo(activo)}
+                  />
                 </div>
               )}
               {grupo && (
@@ -925,7 +961,12 @@ export default function MapaJarvis({
                       <span className="min-w-0 flex-1">
                         <span className="block truncate text-sm font-semibold">{l.nombre}</span>
                         <span className="flex items-center gap-1 text-xs text-suave">
-                          {l.rating != null ? (
+                          {l.propiedad ? (
+                            <span className="truncate">
+                              {l.propiedad.precio && <span className="font-semibold text-acento-claro">{l.propiedad.precio} · </span>}
+                              <span className="text-tenue">{l.propiedad.inmobiliaria}</span>
+                            </span>
+                          ) : l.rating != null ? (
                             <>
                               <Star className="size-3 fill-current text-aviso" /> {l.rating.toFixed(1).replace('.', ',')}
                             </>

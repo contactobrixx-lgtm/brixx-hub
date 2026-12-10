@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { FunctionsHttpError } from '@supabase/supabase-js'
 import { supabase } from '../../lib/supabase'
 import type { BusquedaJarvis, LugarBusqueda } from '../../types/db'
 
@@ -36,24 +37,27 @@ export function useBusqueda(id: string | null | undefined, version = 0) {
     const l = busqueda.lugares[indice]
     if (!l) throw new Error('No encontré ese lugar.')
     if (l.prospecto_id) return { id: l.prospecto_id, yaEstaba: true }
+    // Una propiedad se suma como su inmobiliaria (la carpeta es de quien la publica)
+    const p = l.propiedad
+    const nombre = p?.inmobiliaria ?? l.nombre
     // ¿Ya está? (mismo nombre, sin importar mayúsculas)
-    const exacto = l.nombre.replace(/[%_\\]/g, (c) => `\\${c}`)
+    const exacto = nombre.replace(/[%_\\]/g, (c) => `\\${c}`)
     const { data: previo } = await supabase.from('prospectos').select('id').or(`empresa.ilike.${JSON.stringify(exacto)},nombre.ilike.${JSON.stringify(exacto)}`).limit(1).maybeSingle()
     let id = (previo?.id as string | undefined) ?? null
     const yaEstaba = !!id
     if (!id) {
-      const detalle = [l.direccion && `Dirección: ${l.direccion}`, l.rating != null && `Google: ${l.rating} (${l.resenas ?? 0} reseñas)`, l.maps && `Google Maps: ${l.maps}`, l.horario && `Horario: ${l.horario}`, l.nota]
+      const detalle = [p && `Aviso: ${p.titulo}${p.precio ? ` — ${p.precio}` : ''}\n${p.url}`, !p && l.direccion && `Dirección: ${l.direccion}`, l.rating != null && `Google: ${l.rating} (${l.resenas ?? 0} reseñas)`, l.maps && `Google Maps: ${l.maps}`, l.horario && `Horario: ${l.horario}`, l.nota]
         .filter(Boolean)
         .join('\n')
       const { data, error } = await supabase
         .from('prospectos')
         .insert({
-          nombre: l.nombre,
-          empresa: l.nombre,
-          rubro: busqueda.rubro,
+          nombre,
+          empresa: nombre,
+          rubro: p ? 'Inmobiliaria' : busqueda.rubro,
           telefono: l.telefono ?? null,
           instagram: l.instagram ?? null,
-          web: l.web && !l.instagram ? l.web : null,
+          web: l.web && (p || !l.instagram) ? l.web : null,
           etapa: 'contacto',
           notas: `Encontrado por Jarvis buscando ${busqueda.rubro} en ${busqueda.zona}.${detalle ? `\n${detalle}` : ''}`,
         })
@@ -62,14 +66,30 @@ export function useBusqueda(id: string | null | undefined, version = 0) {
       if (error) throw new Error(error.message)
       id = data.id as string
     }
-    const lugares: LugarBusqueda[] = busqueda.lugares.map((x, i) => (i === indice ? { ...x, prospecto_id: id } : x))
+    const mismo = (x: LugarBusqueda, i: number) => i === indice || (!!p && x.propiedad?.inmobiliaria === p.inmobiliaria)
+    const lugares: LugarBusqueda[] = busqueda.lugares.map((x, i) => (mismo(x, i) ? { ...x, prospecto_id: id } : x))
     const { error: e2 } = await supabase.from('jarvis_busquedas').update({ lugares }).eq('id', busqueda.id)
     if (e2) console.warn('No se pudo marcar en la búsqueda:', e2.message) // el prospecto ya quedó creado
     setBusqueda({ ...busqueda, lugares })
     return { id, yaEstaba }
   }
 
-  return { busqueda, error, recargar, sumarAlPipeline }
+  /**
+   * Arma la demo inmobiliaria de una propiedad (agentes "demo_propiedad"): crea la carpeta de la inmobiliaria si hace
+   * falta, copia las fotos del aviso y Claude arma la landing en segundo plano (uno o dos minutos).
+   */
+  const armarDemoPropiedad = async (indice: number): Promise<{ id: string; prospecto_id: string }> => {
+    if (!busqueda) throw new Error('No hay búsqueda abierta.')
+    const { data, error } = await supabase.functions.invoke('agentes', { body: { accion: 'demo_propiedad', busqueda_id: busqueda.id, indice } })
+    if (error) {
+      const cuerpo = error instanceof FunctionsHttpError ? await error.context.json().catch(() => null) : null
+      throw new Error(cuerpo?.error ?? error.message)
+    }
+    await recargar()
+    return data as { id: string; prospecto_id: string }
+  }
+
+  return { busqueda, error, recargar, sumarAlPipeline, armarDemoPropiedad }
 }
 
 /** La clave pública de MapTiler (ajustes.mapa_clave). Sin clave, el mapa va sin satélite. */

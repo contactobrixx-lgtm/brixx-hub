@@ -499,6 +499,22 @@ export interface LugarBusqueda {
   osm?: string
   /** Si ya se sumó al pipeline */
   prospecto_id?: string | null
+  /** Aviso de una inmobiliaria ("buscame casas en venta…"): el contacto del lugar es el de la inmobiliaria */
+  propiedad?: PropiedadBusqueda
+}
+
+export interface PropiedadBusqueda {
+  titulo: string
+  precio: string | null
+  /** El aviso en la web de la inmobiliaria */
+  url: string
+  fotos: string[]
+  direccion: string | null
+  inmobiliaria: string
+  /** Sin dirección en el aviso: el punto del mapa es el de la inmobiliaria */
+  aproximada: boolean
+  /** La demo armada con esta propiedad */
+  demo_id?: string | null
 }
 
 /** "Buscame hamburgueserías en Yerba Buena": lo que encontró Jarvis (lo escribe la función asistente). */
