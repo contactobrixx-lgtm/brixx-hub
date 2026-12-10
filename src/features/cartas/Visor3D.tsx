@@ -15,7 +15,10 @@ const MAXIMO = 0.6
 const PLATO = 0.28
 const ESCALAS = new Map<string, number>()
 
-type ModelViewer = HTMLElement & { getDimensions?: () => { x: number; y: number; z: number } }
+type ModelViewer = HTMLElement & { getDimensions?: () => { x: number; y: number; z: number }; canActivateAR?: boolean }
+
+/** Celular o tablet (donde tendría sentido la realidad aumentada) */
+const tactil = () => typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)').matches
 
 export function Visor3D({ src, ios, poster, alt, textoAR }: { src: string; ios?: string | null; poster?: string | null; alt: string; textoAR: string }) {
   const [listo, setListo] = useState(false)
@@ -29,10 +32,15 @@ export function Visor3D({ src, ios, poster, alt, textoAR }: { src: string; ios?:
     }
   }, [])
 
-  // Primera carga sin escala: mide el modelo (en metros) y decide
+  // En un celular que no deja usar la realidad aumentada (navegador de Instagram o WhatsApp), se avisa
+  const [sinAR, setSinAR] = useState(false)
+
+  // Al cargar: ¿se puede ver en la mesa? Y, en la primera carga sin escala, mide el modelo (en metros) y decide
   const medir = useCallback(
     (el: ModelViewer | null) => {
-      if (!el || escala != null) return
+      if (!el) return
+      el.addEventListener('load', () => setSinAR(tactil() && el.canActivateAR === false), { once: true })
+      if (escala != null) return
       el.addEventListener(
         'load',
         () => {
@@ -51,7 +59,7 @@ export function Visor3D({ src, ios, poster, alt, textoAR }: { src: string; ios?:
 
   if (!listo) return <div className="carta3d-visor carta3d-cargando">Cargando 3D…</div>
   const achicado = escala != null && escala < 1
-  return createElement(
+  const visor = createElement(
     'model-viewer',
     {
       // Cambia de elemento cuando cambia la escala, así `scale` está puesto antes de cargar el modelo
@@ -68,7 +76,8 @@ export function Visor3D({ src, ios, poster, alt, textoAR }: { src: string; ios?:
       'auto-rotate-delay': '0',
       'rotation-per-second': '24deg',
       'interaction-prompt': 'none',
-      ar: '',
+      // Booleano de verdad: React 19 asigna la propiedad y `ar = ''` la deja apagada
+      ar: true,
       'ar-modes': 'webxr scene-viewer quick-look',
       'ar-scale': 'fixed',
       'shadow-intensity': '1',
@@ -78,5 +87,12 @@ export function Visor3D({ src, ios, poster, alt, textoAR }: { src: string; ios?:
       'touch-action': 'pan-y',
     },
     createElement('button', { slot: 'ar-button', className: 'carta3d-ar' }, textoAR),
+  )
+  if (!sinAR) return visor
+  return (
+    <>
+      {visor}
+      <p className="carta3d-sin-ar">Para verlo en tu mesa, abrí la carta en Safari o Chrome</p>
+    </>
   )
 }
