@@ -2,9 +2,10 @@
 // que se perdió: por servicio, por rubro, por precio y por tiempo, los motivos de pérdida y las objeciones
 // que se repiten en reuniones e intervenciones. Los números se calculan acá; Claude saca las conclusiones.
 import { ahoraAR, empezarInforme, marcarCorrida, nombreCliente, pensarJSON, terminarInforme, totales, type Contexto, type Fila } from './comun.ts'
+import { textoError } from '../asistente/errores.ts'
 
 // Cliente ganado = aceptó la propuesta (demo) en adelante
-const GANADAS = ['demo', 'implementacion', 'mantenimiento']
+const GANADAS = ['implementacion', 'mantenimiento']
 
 const usd = (n: number) => `US$ ${Math.round(n).toLocaleString('es-AR')}`
 const pct = (a: number, b: number) => (b ? `${Math.round((a / b) * 100)}%` : '—')
@@ -14,7 +15,7 @@ async function datosDeVentas(ctx: Contexto): Promise<{ texto: string; decididas:
   const [prospectos, tc, { data: cots }, { data: grabs }] = await Promise.all([
     ctx.hub.prospectos(),
     ctx.hub.tipoCambio(),
-    ctx.db.from('cotizaciones').select('id, prospecto_id, estado, fecha, moneda, descuento_pct, cotizacion_items(descripcion, cantidad, precio_implementacion, precio_mensual, opcional)'),
+    ctx.db.from('cotizaciones').select('id, prospecto_id, estado, fecha, moneda, descuento_pct, precio_acordado, moneda_acordado, cotizacion_items(descripcion, cantidad, precio_implementacion, precio_mensual, opcional)'),
     ctx.db.from('grabaciones').select('prospecto_id, analisis, created_at').eq('estado', 'lista').order('created_at', { ascending: false }).limit(60),
   ])
   const aUSD = (m: number, moneda: unknown) => (moneda === 'USD' ? m : tc ? m / tc : 0)
@@ -45,7 +46,7 @@ async function datosDeVentas(ctx: Contexto): Promise<{ texto: string; decididas:
     rubro.set(r, x)
   }
   // Precio: ticket promedio ganado vs perdido
-  const ticket = (lista: Fila[]) => (lista.length ? lista.reduce((t, c) => t + aUSD(totales(c).impl, c.moneda), 0) / lista.length : 0)
+  const ticket = (lista: Fila[]) => (lista.length ? lista.reduce((t, c) => t + aUSD(totales(c).impl, totales(c).monedaImpl), 0) / lista.length : 0)
   const ganadas = decididas.filter((c) => c.estado === 'aceptada')
   const perdidas = decididas.filter((c) => c.estado === 'rechazada')
   const conDescuento = decididas.filter((c) => Number(c.descuento_pct) > 0)
@@ -108,7 +109,7 @@ resumen: 1 o 2 oraciones para decir en voz alta.`,
     await marcarCorrida(ctx, 'ventas', r.resumen)
     return r.resumen
   } catch (e) {
-    await ctx.db.from('agentes_informes').update({ estado: 'error', titulo: 'Aprendizaje de ventas', error: e instanceof Error ? e.message : String(e) }).eq('id', id)
+    await ctx.db.from('agentes_informes').update({ estado: 'error', titulo: 'Aprendizaje de ventas', error: textoError(e) }).eq('id', id)
     await marcarCorrida(ctx, 'ventas', 'Con error.')
     throw e
   }

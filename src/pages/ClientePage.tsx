@@ -14,10 +14,14 @@ import { IntervencionForm } from '../features/grabaciones/IntervencionForm'
 import { ESTADO_GRABACION, lineaDeAnalisis, ORIGEN_GRABACION } from '../features/grabaciones/estados'
 import { actualizarSintesis, dominio, useHistoriaClientes, usuarioInstagram } from '../features/clientes/useClientes'
 import { LinksCliente } from '../features/clientes/LinksCliente'
+import { Entregables } from '../features/clientes/Entregables'
 import { InstagramCliente } from '../features/clientes/InstagramCliente'
 import { AgentesCliente } from '../features/agentes/AgentesCliente'
 import { VideosCliente } from '../features/videos/VideosCliente'
 import { PropuestasCliente } from '../features/cotizador/PropuestasCliente'
+import { useDemosCliente } from '../features/demos/useDemos'
+import { BotonDemo } from '../features/demos/BotonDemo'
+import { MaterialDemoForm } from '../features/demos/MaterialDemoForm'
 import { Badge } from '../components/ui/Badge'
 import { Button } from '../components/ui/Button'
 import { ErrorBox } from '../components/ui/ErrorBox'
@@ -55,6 +59,9 @@ export function ClientePage() {
   const { crearIntervencion } = useGrabaciones()
   const miembros = useMiembros()
   const demos = useDemosParaSelector()
+  const armadas = useDemosCliente(id)
+  const [materialDe, setMaterialDe] = useState<string | null>(null)
+  const demoMaterial = armadas.demos.find((d) => d.id === materialDe)
 
   const [editando, setEditando] = useState(false)
   const [intervencion, setIntervencion] = useState(false)
@@ -177,7 +184,14 @@ export function ClientePage() {
               />
               <Dato label="Rubro" valor={p.rubro} />
               <Dato label="Industria" valor={p.industria} />
-              <Dato label="Valor" valor={p.valor_estimado != null ? formatMonto(Number(p.valor_estimado), p.moneda) : null} />
+              <Dato
+                label="Valor"
+                valor={
+                  p.valor_estimado != null
+                    ? `${formatMonto(Number(p.valor_estimado), p.moneda)}${p.valor_mensual ? ` + ${formatMonto(Number(p.valor_mensual), p.moneda_mensual ?? p.moneda)}/mes` : ''}`
+                    : null
+                }
+              />
               <Dato label="Próxima" valor={p.proxima_accion ? `${p.proxima_accion}${p.fecha_proxima_accion ? ` · ${formatFecha(p.fecha_proxima_accion)}` : ''}` : null} />
             </div>
           )}
@@ -202,9 +216,130 @@ export function ClientePage() {
         </div>
       )}
 
-      {/* Entregables: todo lo que le armamos al cliente, a todo el ancho. Un subcontenedor por tipo
-          (cada bloque trae su propia caja; acá se la pasa a una caja interna, más oscura y con menos aire):
-          hasta 3 por línea en la compu, 2 en tablet y 1 en el celular, deslizando hacia el costado. */}
+      {/* Lo primero de la carpeta: qué quiere el cliente y qué le proponemos (lado a lado en la compu) */}
+      <div className="mb-4 flex flex-col gap-4">
+        {procesando && (
+          <div className="flex items-center gap-3 rounded-2xl border border-borde bg-superficie p-4">
+            <Spinner />
+            <p className="text-sm text-suave">Hay una intervención analizándose. Cuando termine, se actualiza este resumen.</p>
+          </div>
+        )}
+        {s ? (
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+            <Bloque
+              titulo="Objetivos del cliente"
+              acciones={
+                <Button size="sm" variant="fantasma" onClick={rearmar} disabled={actualizando} title="Volver a armar con todo lo del cliente">
+                  <RefreshCw className={`size-4 ${actualizando ? 'animate-spin' : ''}`} /> {actualizando ? 'Actualizando…' : 'Actualizar'}
+                </Button>
+              }
+            >
+              <p className="mb-3 text-sm text-tenue">{s.situacion}</p>
+              <ul className="flex flex-col gap-1.5">
+                {s.objetivos.map((o, i) => (
+                  <li key={i} className="flex gap-2 leading-snug">
+                    <span className="mt-[9px] size-1.5 shrink-0 rounded-full bg-acento-texto" aria-hidden />
+                    {o}
+                  </li>
+                ))}
+              </ul>
+            </Bloque>
+            <Bloque titulo="Soluciones que le proponemos">
+              <ul className="flex flex-col gap-2.5">
+                {s.soluciones.map((x, i) => {
+                  const cat = x.servicio_id ? porId.get(x.servicio_id) : undefined
+                  return (
+                    <li key={i} className="rounded-xl bg-elevada p-3.5">
+                      <p className="leading-snug">{x.solucion}</p>
+                      <div className="mt-2 flex flex-wrap items-center gap-2 text-sm">
+                        <Badge tono={cat ? 'acento' : 'neutro'}>{cat?.nombre ?? x.servicio}</Badge>
+                        {cat && precioServicio(cat) && <span className="text-tenue">{precioServicio(cat)}</span>}
+                        <span className="ml-auto">
+                          <BotonDemo
+                            demo={armadas.demos.find((d) => d.solucion === x.solucion)}
+                            onMaterial={() => setMaterialDe(armadas.demos.find((d) => d.solucion === x.solucion)?.id ?? null)}
+                            onArmar={() =>
+                              armadas.armar(x.solucion, cat?.nombre ?? x.servicio ?? null).catch((e) => {
+                                setMensaje({ tipo: 'error', texto: e instanceof Error ? e.message : 'No se pudo armar la demo.' })
+                              })
+                            }
+                          />
+                        </span>
+                      </div>
+                    </li>
+                  )
+                })}
+              </ul>
+            </Bloque>
+          </div>
+        ) : (
+          <section className="rounded-2xl border border-dashed border-borde-fuerte px-6 py-8 text-center">
+            <p className="font-semibold">Todavía no hay objetivos ni soluciones</p>
+            <p className="mx-auto mt-1 max-w-md text-sm text-tenue">
+              Cargá una intervención (un audio, el chat o tus notas) y Claude arma los objetivos del cliente y las soluciones que le
+              podemos proponer.
+            </p>
+            <div className="mt-4 flex flex-wrap justify-center gap-2">
+              <Button onClick={() => setIntervencion(true)}>
+                <Sparkles className="size-4" /> Nueva intervención
+              </Button>
+              {historia.some((g) => g.analisis) && (
+                <Button variant="secundario" onClick={rearmar} disabled={actualizando}>
+                  <RefreshCw className={`size-4 ${actualizando ? 'animate-spin' : ''}`} /> Armar con lo que hay
+                </Button>
+              )}
+            </div>
+          </section>
+        )}
+      </div>
+
+      {/* Lo que sigue: Hacé ahora a la izquierda y Falta saber a la derecha en la compu, arriba de los entregables */}
+      {s && (s.hacer_ahora.length > 0 || s.falta_saber.length > 0) && (
+        <div className={`mb-4 grid grid-cols-1 items-start gap-4 ${s.hacer_ahora.length > 0 && s.falta_saber.length > 0 ? 'lg:grid-cols-2' : ''}`}>
+        {s.hacer_ahora.length > 0 && (
+          <Bloque titulo="Hacé ahora">
+            <ul className="flex flex-col gap-2">
+              {s.hacer_ahora.map((h, i) => (
+                <li key={i} className="flex flex-col gap-1.5 rounded-xl bg-elevada p-3 sm:flex-row sm:items-center sm:gap-2">
+                  <span className="min-w-0 leading-snug sm:flex-1">
+                    {h.accion}
+                    {h.fecha && <span className="text-tenue"> · {formatFecha(h.fecha)}</span>}
+                  </span>
+                  {/* En el celular los botones van abajo del texto (al lado lo dejaban en una columnita) */}
+                  <span className="-ml-2 flex shrink-0 flex-wrap gap-1 sm:ml-0">
+                  <Button size="sm" variant="fantasma" onClick={() => aPipeline(h.accion, h.fecha)}>
+                    <ListChecks className="size-4" /> Al pipeline
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="fantasma"
+                    onClick={() =>
+                      navigate(`/calendario?${new URLSearchParams({ agendar: '1', titulo: h.accion, fecha: h.fecha ?? hoyISO(), prospecto: p.id })}`)
+                    }
+                  >
+                    <CalendarPlus className="size-4" /> Agendar
+                  </Button>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </Bloque>
+        )}
+
+        {s.falta_saber.length > 0 && (
+          <Bloque titulo="Falta saber">
+            <ul className="flex flex-col gap-1.5 text-suave">
+              {s.falta_saber.map((f, i) => (
+                <li key={i}>· {f}</li>
+              ))}
+            </ul>
+          </Bloque>
+        )}
+        </div>
+      )}
+
+      {/* Entregables: todo lo que le armamos al cliente, a todo el ancho. Un bloque por tipo, repartidos en
+          columnas sin huecos (3 en la compu, 2 en tablet; en el celular, deslizando) y arrastrables (Entregables.tsx). */}
       <section aria-labelledby="titulo-entregables" className="mb-4 rounded-2xl border border-borde bg-superficie p-3 sm:p-4">
         <div className="mb-3 flex items-center gap-2 px-1">
           <PackageCheck className="size-5 text-acento-texto" />
@@ -213,121 +348,22 @@ export function ClientePage() {
           </h2>
           <span className="ml-auto text-xs text-tenue md:hidden">Deslizá para ver más →</span>
         </div>
-        <div className="flex snap-x snap-mandatory gap-3 overflow-x-auto pb-1 md:grid md:grid-cols-2 md:overflow-visible md:pb-0 lg:grid-cols-3 [&>section]:min-w-0 [&>section]:shrink-0 [&>section]:basis-full [&>section]:snap-start [&>section]:rounded-xl [&>section]:border-borde [&>section]:bg-fondo [&>section]:p-3.5 [&>section_h2]:text-base">
-          <PropuestasCliente prospectoId={p.id} nombre={p.empresa || p.nombre} />
-          <FichasCliente p={p} />
-          <AgentesCliente p={p} />
-          <VideosCliente prospectoId={p.id} compacto puedeGenerar={historia.some((g) => g.analisis)} />
-        </div>
+        <Entregables
+          bloques={[
+            { id: 'propuestas', titulo: 'Propuestas', contenido: <PropuestasCliente prospectoId={p.id} nombre={p.empresa || p.nombre} /> },
+            { id: 'fichas', titulo: 'Demos y sistemas', contenido: <FichasCliente p={p} /> },
+            { id: 'agentes', titulo: 'Agentes', contenido: <AgentesCliente p={p} /> },
+            {
+              id: 'videos',
+              titulo: 'Videos',
+              contenido: <VideosCliente prospectoId={p.id} compacto puedeGenerar={historia.some((g) => g.analisis)} />,
+            },
+          ]}
+        />
       </section>
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_340px]">
         <div className="flex flex-col gap-4">
-          {procesando && (
-            <div className="flex items-center gap-3 rounded-2xl border border-borde bg-superficie p-4">
-              <Spinner />
-              <p className="text-sm text-suave">Hay una intervención analizándose. Cuando termine, se actualiza este resumen.</p>
-            </div>
-          )}
-
-          {s ? (
-            <>
-              <Bloque
-                titulo="Objetivos del cliente"
-                acciones={
-                  <Button size="sm" variant="fantasma" onClick={rearmar} disabled={actualizando} title="Volver a armar con todo lo del cliente">
-                    <RefreshCw className={`size-4 ${actualizando ? 'animate-spin' : ''}`} /> {actualizando ? 'Actualizando…' : 'Actualizar'}
-                  </Button>
-                }
-              >
-                <p className="mb-3 text-sm text-tenue">{s.situacion}</p>
-                <ul className="flex flex-col gap-1.5">
-                  {s.objetivos.map((o, i) => (
-                    <li key={i} className="flex gap-2 leading-snug">
-                      <span className="mt-[9px] size-1.5 shrink-0 rounded-full bg-acento-texto" aria-hidden />
-                      {o}
-                    </li>
-                  ))}
-                </ul>
-              </Bloque>
-
-              <Bloque titulo="Soluciones que le proponemos">
-                <ul className="flex flex-col gap-2.5">
-                  {s.soluciones.map((x, i) => {
-                    const cat = x.servicio_id ? porId.get(x.servicio_id) : undefined
-                    return (
-                      <li key={i} className="rounded-xl bg-elevada p-3.5">
-                        <p className="leading-snug">{x.solucion}</p>
-                        <div className="mt-2 flex flex-wrap items-center gap-2 text-sm">
-                          <Badge tono={cat ? 'acento' : 'neutro'}>{cat?.nombre ?? x.servicio}</Badge>
-                          {cat && precioServicio(cat) && <span className="text-tenue">{precioServicio(cat)}</span>}
-                        </div>
-                      </li>
-                    )
-                  })}
-                </ul>
-              </Bloque>
-
-              {s.hacer_ahora.length > 0 && (
-                <Bloque titulo="Hacé ahora">
-                  <ul className="flex flex-col gap-2">
-                    {s.hacer_ahora.map((h, i) => (
-                      <li key={i} className="flex flex-col gap-1.5 rounded-xl bg-elevada p-3 sm:flex-row sm:items-center sm:gap-2">
-                        <span className="min-w-0 leading-snug sm:flex-1">
-                          {h.accion}
-                          {h.fecha && <span className="text-tenue"> · {formatFecha(h.fecha)}</span>}
-                        </span>
-                        {/* En el celular los botones van abajo del texto (al lado lo dejaban en una columnita) */}
-                        <span className="-ml-2 flex shrink-0 flex-wrap gap-1 sm:ml-0">
-                        <Button size="sm" variant="fantasma" onClick={() => aPipeline(h.accion, h.fecha)}>
-                          <ListChecks className="size-4" /> Al pipeline
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="fantasma"
-                          onClick={() =>
-                            navigate(`/calendario?${new URLSearchParams({ agendar: '1', titulo: h.accion, fecha: h.fecha ?? hoyISO(), prospecto: p.id })}`)
-                          }
-                        >
-                          <CalendarPlus className="size-4" /> Agendar
-                        </Button>
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
-                </Bloque>
-              )}
-
-              {s.falta_saber.length > 0 && (
-                <Bloque titulo="Falta saber">
-                  <ul className="flex flex-col gap-1.5 text-suave">
-                    {s.falta_saber.map((f, i) => (
-                      <li key={i}>· {f}</li>
-                    ))}
-                  </ul>
-                </Bloque>
-              )}
-            </>
-          ) : (
-            <section className="rounded-2xl border border-dashed border-borde-fuerte px-6 py-8 text-center">
-              <p className="font-semibold">Todavía no hay objetivos ni soluciones</p>
-              <p className="mx-auto mt-1 max-w-md text-sm text-tenue">
-                Cargá una intervención (un audio, el chat o tus notas) y Claude arma los objetivos del cliente y las soluciones que le
-                podemos proponer.
-              </p>
-              <div className="mt-4 flex flex-wrap justify-center gap-2">
-                <Button onClick={() => setIntervencion(true)}>
-                  <Sparkles className="size-4" /> Nueva intervención
-                </Button>
-                {historia.some((g) => g.analisis) && (
-                  <Button variant="secundario" onClick={rearmar} disabled={actualizando}>
-                    <RefreshCw className={`size-4 ${actualizando ? 'animate-spin' : ''}`} /> Armar con lo que hay
-                  </Button>
-                )}
-              </div>
-            </section>
-          )}
-
           <Bloque titulo="Intervenciones">
             {historia.length === 0 ? (
               <p className="text-sm text-tenue">Todavía no hay audios, chats ni reuniones de este cliente.</p>
@@ -398,6 +434,7 @@ export function ClientePage() {
           navigate(`/grabaciones/${gid}`)
         }}
       />
+      {demoMaterial && <MaterialDemoForm key={demoMaterial.id} demo={demoMaterial} acciones={armadas} onCerrar={() => setMaterialDe(null)} />}
     </div>
   )
 }

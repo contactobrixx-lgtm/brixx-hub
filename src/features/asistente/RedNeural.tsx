@@ -5,11 +5,13 @@ import type { EstadoNucleo } from './Nucleo'
 export interface NodoRed {
   etiqueta: string
   valor: string
+  /** Trabajando ahora: brilla en turquesa y le llegan más pulsos */
+  activo?: boolean
 }
 
 interface Props {
   estado: EstadoNucleo
-  /** Datos del hub que orbitan alrededor del núcleo (clientes, pipeline, hoy…) */
+  /** Los agentes prendidos, conectados al núcleo con filamentos (los que trabajan, primero) */
   nodos: NodoRed[]
   className?: string
   /** Volumen de la voz de Jarvis ahora (0 a 1): la red "explota" a su ritmo. Sin esto, se simula. */
@@ -20,6 +22,8 @@ interface Props {
   agentes?: { nombre: string; estado: string; progreso: number }[]
   /** Lo que va encima de la red (botón del núcleo, estado, etc.) */
   children?: ReactNode
+  /** Píxeles de abajo que tapa otra cosa (la barra para hablar): la red se centra en el resto */
+  abajo?: number
 }
 
 // ---------------------------------------------------------------------------
@@ -80,7 +84,7 @@ interface Onda {
  * orbitando conectados por pulsos de luz. Reacciona al estado (reposo, escuchando, pensando, hablando).
  * Canvas 2D, sin librerías. En el celular usa menos partículas; se pausa con la pestaña oculta.
  */
-export function RedNeural({ estado, nodos, className, nivel: nivelVoz, intenso = false, agentes = [], children }: Props) {
+export function RedNeural({ estado, nodos, className, nivel: nivelVoz, intenso = false, agentes = [], children, abajo = 0 }: Props) {
   const lienzo = useRef<HTMLCanvasElement>(null)
   const estadoRef = useRef(estado)
   const nodosRef = useRef(nodos)
@@ -88,6 +92,8 @@ export function RedNeural({ estado, nodos, className, nivel: nivelVoz, intenso =
   const intensoRef = useRef(intenso)
   const agentesRef = useRef(agentes)
   agentesRef.current = agentes
+  const abajoRef = useRef(abajo)
+  abajoRef.current = abajo
   estadoRef.current = estado
   nodosRef.current = nodos
   nivelRef.current = nivelVoz
@@ -186,11 +192,14 @@ export function RedNeural({ estado, nodos, className, nivel: nivelVoz, intenso =
     let raf = 0
 
     const geometria = () => {
-      const lado = Math.min(w, h)
+      // Alto útil: sin lo que tapa la barra de abajo
+      const hu = Math.max(200, h - abajoRef.current)
+      const lado = Math.min(w, hu)
       return {
         cx: w / 2,
-        cy: h * 0.47,
-        alto: Math.min(h * 0.7, lado * 1.1),
+        cy: hu * 0.47,
+        hu,
+        alto: Math.min(hu * 0.7, lado * 1.1),
         ancho: lado * (movil ? 0.17 : 0.14),
       }
     }
@@ -200,7 +209,8 @@ export function RedNeural({ estado, nodos, className, nivel: nivelVoz, intenso =
       const a = (i / total) * Math.PI * 2 - Math.PI / 2 + t * 0.03 + 0.4
       // Que las etiquetas entren: se deja lugar a los costados para el texto
       const rx = Math.min(w / 2 - (movil ? 78 : 120), g.alto * (movil ? 0.62 : 0.95))
-      const ry = Math.min(h / 2 - 48, g.alto * 0.62)
+      // Abajo de los botones y tags de arriba
+      const ry = Math.min(g.hu / 2 - 74, g.alto * 0.62)
       return { x: g.cx + Math.cos(a) * rx, y: g.cy + Math.sin(a) * ry, a }
     }
 
@@ -254,7 +264,7 @@ export function RedNeural({ estado, nodos, className, nivel: nivelVoz, intenso =
       ctx.globalCompositeOperation = 'lighter'
 
       // --- Filamentos y datos
-      const lista = nodosRef.current.slice(0, movil ? 4 : 6)
+      const lista = nodosRef.current.slice(0, movil ? 4 : 8)
       const posiciones = lista.map((_, i) => posicionNodo(i, lista.length, g))
       posiciones.forEach((p, i) => {
         const c = controlCurva(p.x, p.y, g, i)
@@ -270,7 +280,10 @@ export function RedNeural({ estado, nodos, className, nivel: nivelVoz, intenso =
       acumuladoPulsos += dt * nivel.pulsos * Math.max(1, lista.length / 2)
       while (acumuladoPulsos > 1 && lista.length) {
         acumuladoPulsos -= 1
-        pulsos.push({ nodo: (Math.random() * lista.length) | 0, t: 0, vel: 0.35 + Math.random() * 0.5, haciaNucleo: estadoRef.current === 'pensando' || (escuchando && Math.random() < 0.7) })
+        // Los que trabajan reciben más pulsos
+        const ocupados = lista.map((n, i) => (n.activo ? i : -1)).filter((i) => i >= 0)
+        const nodo = ocupados.length && Math.random() < 0.6 ? ocupados[(Math.random() * ocupados.length) | 0] : (Math.random() * lista.length) | 0
+        pulsos.push({ nodo, t: 0, vel: 0.35 + Math.random() * 0.5, haciaNucleo: estadoRef.current === 'pensando' || (escuchando && Math.random() < 0.7) })
       }
       pulsos = pulsos.filter((pu) => (pu.t += dt * pu.vel) < 1 && pu.nodo < posiciones.length)
       for (const pu of pulsos) {
@@ -423,12 +436,14 @@ export function RedNeural({ estado, nodos, className, nivel: nivelVoz, intenso =
       ctx.globalCompositeOperation = 'source-over'
       posiciones.forEach((p, i) => {
         const nodo = lista[i]
-        const latido = 0.6 + 0.4 * Math.sin(t * 2 + i)
-        const brillo = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, 14)
-        brillo.addColorStop(0, rgba(claro, 0.5 * latido))
-        brillo.addColorStop(1, rgba(claro, 0))
+        const latido = nodo.activo ? 0.55 + 0.45 * Math.sin(t * 6 + i) : 0.6 + 0.4 * Math.sin(t * 2 + i)
+        const colNodo = nodo.activo ? turquesa : claro
+        const radio = nodo.activo ? 22 : 14
+        const brillo = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, radio)
+        brillo.addColorStop(0, rgba(colNodo, (nodo.activo ? 0.75 : 0.5) * latido))
+        brillo.addColorStop(1, rgba(colNodo, 0))
         ctx.fillStyle = brillo
-        ctx.fillRect(p.x - 14, p.y - 14, 28, 28)
+        ctx.fillRect(p.x - radio, p.y - radio, radio * 2, radio * 2)
         ctx.fillStyle = rgba(blanco, 0.95)
         ctx.beginPath()
         ctx.arc(p.x, p.y, 2.6, 0, Math.PI * 2)
@@ -445,7 +460,7 @@ export function RedNeural({ estado, nodos, className, nivel: nivelVoz, intenso =
         ctx.fillStyle = rgba(claro, 0.75)
         ctx.fillText(nodo.etiqueta.toUpperCase(), tx, p.y - 3)
         ctx.font = `700 ${movil ? 13 : 15}px Figtree, system-ui, sans-serif`
-        ctx.fillStyle = rgba(blanco, 0.95)
+        ctx.fillStyle = nodo.activo ? rgba(turquesa, 0.95) : rgba(blanco, 0.95)
         ctx.fillText(nodo.valor, tx, p.y + (movil ? 12 : 14))
       })
 

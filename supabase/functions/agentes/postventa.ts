@@ -2,9 +2,10 @@
 // hace cuánto no hablamos, qué dice su carpeta) y marca riesgos y oportunidades de venderle algo más,
 // con un mensaje sugerido. No manda nada ni cambia datos.
 import { ahoraAR, empezarInforme, marcarCorrida, nombreCliente, pensarJSON, terminarInforme, totales, type Contexto, type Fila } from './comun.ts'
+import { textoError } from '../asistente/errores.ts'
 
 // Cliente ganado = aceptó la propuesta (demo) en adelante
-const GANADAS = ['demo', 'implementacion', 'mantenimiento']
+const GANADAS = ['implementacion', 'mantenimiento']
 
 const ESQUEMA = {
   type: 'object',
@@ -44,7 +45,7 @@ export async function correrPostventa(ctx: Contexto, manual: boolean): Promise<s
 
   const ids = clientes.map((p) => p.id as string)
   const [{ data: cots }, { data: cobros }, { data: grabs }, { data: reus }, { data: servicios }] = await Promise.all([
-    ctx.db.from('cotizaciones').select('prospecto_id, moneda, descuento_pct, cotizacion_items(descripcion, cantidad, precio_implementacion, precio_mensual, opcional)').eq('estado', 'aceptada').in('prospecto_id', ids),
+    ctx.db.from('cotizaciones').select('prospecto_id, moneda, descuento_pct, precio_acordado, moneda_acordado, cotizacion_items(descripcion, cantidad, precio_implementacion, precio_mensual, opcional)').eq('estado', 'aceptada').in('prospecto_id', ids),
     ctx.db.from('cobros').select('prospecto_id, concepto, fecha').in('prospecto_id', ids).order('fecha', { ascending: false }),
     ctx.db.from('grabaciones').select('prospecto_id, created_at').in('prospecto_id', ids).order('created_at', { ascending: false }),
     ctx.db.from('reuniones').select('prospecto_id, inicio').in('prospecto_id', ids).lte('inicio', new Date().toISOString()).order('inicio', { ascending: false }),
@@ -100,7 +101,7 @@ resumen: 1 o 2 oraciones para los socios con lo más importante (quién está en
     await marcarCorrida(ctx, 'postventa', r.resumen)
     return r.resumen
   } catch (e) {
-    await ctx.db.from('agentes_informes').update({ estado: 'error', titulo: 'Postventa', error: e instanceof Error ? e.message : String(e) }).eq('id', id)
+    await ctx.db.from('agentes_informes').update({ estado: 'error', titulo: 'Postventa', error: textoError(e) }).eq('id', id)
     await marcarCorrida(ctx, 'postventa', 'Con error.')
     throw e
   }

@@ -4,6 +4,7 @@ import { AppLayout } from './components/layout/AppLayout'
 import { LoginPage } from './pages/LoginPage'
 import { NuevaClavePage } from './pages/NuevaClavePage'
 import { FichasPage } from './pages/FichasPage'
+import { HerramientasPage } from './pages/HerramientasPage'
 import { VisorPage } from './pages/VisorPage'
 import { ClientesPage } from './pages/ClientesPage'
 import { ClientePage } from './pages/ClientePage'
@@ -21,6 +22,8 @@ import { JarvisPage } from './pages/JarvisPage'
 import { AgentesPage } from './pages/AgentesPage'
 import { CampanaImprimiblePage } from './pages/CampanaImprimiblePage'
 import { PropuestaPublicaPage } from './pages/PropuestaPublicaPage'
+import { DemoPublicaPage } from './pages/DemoPublicaPage'
+import { RevisionDemoPage } from './pages/RevisionDemoPage'
 import { supabaseConfigurado } from './lib/supabase'
 
 export default function App() {
@@ -44,6 +47,8 @@ export default function App() {
       <Route path="/login" element={<LoginPage />} />
       {/* Propuesta para el cliente: pública, con su link (sin iniciar sesión) */}
       <Route path="/p/:token" element={<PropuestaPublicaPage />} />
+      <Route path="/d/:token" element={<DemoPublicaPage />} />
+      <Route path="/r/:clave" element={<RevisionDemoPage />} />
       <Route
         path="/nueva-clave"
         element={
@@ -95,6 +100,7 @@ export default function App() {
         <Route path="/finanzas" element={<FinanzasPage />} />
         <Route path="/sistemas" element={<FichasPage seccion="sistema" />} />
         <Route path="/demos" element={<FichasPage seccion="demo" />} />
+        <Route path="/herramientas" element={<HerramientasPage />} />
         <Route path="/pipeline" element={<PipelinePage />} />
         <Route path="/clientes" element={<ClientesPage />} />
         <Route path="/clientes/:id" element={<ClientePage />} />

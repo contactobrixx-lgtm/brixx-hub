@@ -4,6 +4,7 @@ import { ETAPAS_TABLERO, ETAPAS_ABIERTAS, ETAPAS_GANADAS, type Etapa, type Moned
 import { useMiembros, useProspectos } from '../features/pipeline/useProspectos'
 import { useDemosParaSelector } from '../features/fichas/useFichas'
 import { Tablero } from '../features/pipeline/Tablero'
+import { useLinksPipeline } from '../features/pipeline/useLinksPipeline'
 import { ProspectoForm } from '../features/pipeline/ProspectoForm'
 import { useAuth } from '../auth/AuthProvider'
 import { PageHeader } from '../components/layout/PageHeader'
@@ -16,11 +17,22 @@ import { PantallaCarga } from '../components/ui/Spinner'
 import { ETAPA_LABEL, formatMonto } from '../lib/format'
 
 
+/** Solo las etapas de clientes que ya pagan muestran el total; en el resto, el precio está en cada tarjeta */
+const CON_TOTAL: Etapa[] = ['implementacion', 'mantenimiento']
+
 function sumar(lista: Prospecto[]) {
   const suma: Partial<Record<Moneda, number>> = {}
-  for (const p of lista) if (p.valor_estimado != null) suma[p.moneda] = (suma[p.moneda] ?? 0) + Number(p.valor_estimado)
-  const partes = Object.entries(suma).map(([m, v]) => formatMonto(v, m as Moneda))
-  return partes.join(' · ')
+  const mes: Partial<Record<Moneda, number>> = {}
+  for (const p of lista) {
+    if (p.valor_estimado != null) suma[p.moneda] = (suma[p.moneda] ?? 0) + Number(p.valor_estimado)
+    if (p.valor_mensual) mes[p.moneda_mensual ?? p.moneda] = (mes[p.moneda_mensual ?? p.moneda] ?? 0) + Number(p.valor_mensual)
+  }
+  return [
+    Object.entries(suma).map(([m, v]) => formatMonto(v, m as Moneda)).join(' · '),
+    ...Object.entries(mes).map(([m, v]) => `+ ${formatMonto(v, m as Moneda)}/mes`),
+  ]
+    .filter(Boolean)
+    .join(' ')
 }
 
 export function PipelinePage() {
@@ -28,6 +40,7 @@ export function PipelinePage() {
   const { prospectos, cargando, error, guardar, eliminar, mover, ordenAlFinal } = useProspectos()
   const miembros = useMiembros()
   const demos = useDemosParaSelector()
+  const links = useLinksPipeline(prospectos)
 
   const [responsable, setResponsable] = useState('')
   const [formAbierto, setFormAbierto] = useState(false)
@@ -68,7 +81,7 @@ export function PipelinePage() {
       <div className="px-4 pt-6 md:px-10 md:pt-8">
         <PageHeader
           titulo="Pipeline"
-          subtitulo={`${abiertos.length} prospectos en curso${sumar(abiertos) ? ` · ${sumar(abiertos)}` : ''}${
+          subtitulo={`${abiertos.length} prospectos en curso${
             tasa != null ? ` · tasa de cierre ${tasa}%` : ''
           }. Arrastrá las tarjetas entre etapas.${perdidos ? ` Los perdidos (${perdidos}) están en Clientes.` : ''}`}
           acciones={
@@ -88,7 +101,7 @@ export function PipelinePage() {
                 <strong className={cn('tabular block font-display text-[26px] leading-tight font-bold', est.texto)}>
                   {items.length}
                 </strong>
-                <span className="tabular block truncate text-xs text-tenue">{sumar(items) || '\u00a0'}</span>
+                <span className="tabular block truncate text-xs text-tenue">{(CON_TOTAL.includes(etapa) && sumar(items)) || '\u00a0'}</span>
               </div>
             )
           })}
@@ -116,6 +129,7 @@ export function PipelinePage() {
         <Tablero
           prospectos={visibles}
           miembros={miembros}
+          links={links}
           onMover={onMover}
           onAbrir={(p) => {
             setEditando(p)

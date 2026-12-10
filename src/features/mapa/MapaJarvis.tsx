@@ -3,13 +3,17 @@ import { LngLatBounds, Map as MapaGL, Marker, setWorkerUrl, type ErrorEvent, typ
 // MapLibre 6 lee las teselas en un worker aparte: Vite lo publica como archivo y acá se le dice dónde está
 import urlWorker from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url'
 import { Link } from 'react-router-dom'
-import { ArrowLeft, AtSign, Check, ChevronDown, ChevronRight, ChevronUp, Crosshair, Globe2, Keyboard, Loader2, MapPin, MessageCircle, Phone, Plus, Send, Settings, Star, X } from 'lucide-react'
-import type { AvisoMapa, LugarBusqueda } from '../../types/db'
+import { ArrowLeft, AtSign, Check, ChevronDown, ChevronRight, ChevronUp, Copy, Crosshair, Globe2, Keyboard, Lightbulb, Loader2, MapPin, MessageCircle, Phone, Plus, Save, Send, Settings, Star, X } from 'lucide-react'
+import type { AvisoMapa, ContactoOportunidad, LugarBusqueda, Oportunidad } from '../../types/db'
+import { mensajePara } from '../oportunidades/useOportunidades'
+import { Puntaje } from '../oportunidades/PanelOportunidades'
 import { cn } from '../../components/ui/cn'
 import { CENTRO_BASE, linkInstagram, useBusqueda, whatsapp } from './useMapa'
 import { CAPA_EDIFICIOS_3D, estiloMapa, INTENSIDAD, texturaGlobo } from './estilo'
 import { EsferaJarvis, GloboApertura, type EstadoEsfera } from './Apertura'
 import './mapa.css'
+import { ConEnlaces } from '../../components/ui/ConEnlaces'
+import { PropiedadFicha } from './PropiedadFicha'
 
 setWorkerUrl(urlWorker)
 
@@ -28,7 +32,10 @@ export interface ItemAgenda {
 interface Props {
   aviso: AvisoMapa & { version: number }
   clave: string | null
-  agenda: ItemAgenda[]
+  /** (ya no se muestra: el panel del mapa lista las oportunidades) */
+  agenda?: ItemAgenda[]
+  /** Se están analizando oportunidades ahora */
+  analizando?: boolean
   proxima: { titulo: string; inicio: Date } | null
   metricas: MetricaMapa[]
   /** Lo que está diciendo Jarvis (subtítulos) o lo que se escucha */
@@ -49,6 +56,24 @@ interface Props {
   onDecir?: (texto: string) => void
   onCerrar: () => void
   onConfigurar: () => void
+  /** La hoja de configuración está abierta encima del mapa: Esc la cierra a ella, no al mapa */
+  configurando?: boolean
+  /** Oportunidades potenciales (Tucumán): se listan en el mapa y cada una abre sus negocios */
+  oportunidades?: Oportunidad[]
+  /** busqueda_id → cantidad de negocios */
+  negocios?: Record<string, number>
+  onOportunidad?: (o: Oportunidad) => void
+  /** Se le escribió a un negocio desde el mensaje para calentar */
+  onContactado?: (o: Oportunidad, nombre: string, via: ContactoOportunidad['via']) => void
+  /** Guardar el mensaje base de la oportunidad ({negocio} donde va el nombre) */
+  onGuardarMensaje?: (o: Oportunidad, mensaje: string) => Promise<void>
+}
+
+/** Lo que hace falta para el mensaje para calentar en la ficha de cada negocio */
+interface ConOportunidad {
+  op: Oportunidad
+  onContactado?: Props['onContactado']
+  onGuardarMensaje?: Props['onGuardarMensaje']
 }
 
 const FUENTE = 'lugares'
@@ -137,7 +162,7 @@ function Contacto({ l, sumando, onSumar }: { l: LugarBusqueda; sumando: boolean;
           disabled={sumando}
           className="mt-3 flex min-h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-[11px] border border-acento-claro/60 text-sm font-semibold text-acento-claro hover:bg-acento-tenue disabled:opacity-50"
         >
-          {sumando ? <Loader2 className="size-4 animate-spin" /> : <Plus className="size-4" />} {sumando ? 'Sumando…' : 'Sumar al pipeline'}
+          {sumando ? <Loader2 className="size-4 animate-spin" /> : <Plus className="size-4" />} {sumando ? 'Sumando…' : l.propiedad ? 'Sumar la inmobiliaria al pipeline' : 'Sumar al pipeline'}
         </button>
       )}
     </>
@@ -145,7 +170,23 @@ function Contacto({ l, sumando, onSumar }: { l: LugarBusqueda; sumando: boolean;
 }
 
 /** Ficha del comercio elegido */
-function Ficha({ l, i, sumando, onSumar, onVolver }: { l: LugarBusqueda; i: number; sumando: boolean; onSumar: () => void; onVolver?: () => void }) {
+function Ficha({
+  l,
+  i,
+  sumando,
+  onSumar,
+  onVolver,
+  oportunidad,
+  onArmarDemo,
+}: {
+  l: LugarBusqueda
+  i: number
+  sumando: boolean
+  onSumar: () => void
+  onVolver?: () => void
+  oportunidad?: ConOportunidad
+  onArmarDemo: () => Promise<unknown>
+}) {
   return (
     <div className="flex flex-col gap-2">
       {onVolver && (
@@ -173,7 +214,133 @@ function Ficha({ l, i, sumando, onSumar, onVolver }: { l: LugarBusqueda; i: numb
       {l.horario && <p className="text-xs leading-relaxed whitespace-pre-line text-tenue">{l.horario.replaceAll(' · ', '\n')}</p>}
       {l.nota && <p className="text-xs text-aviso">{l.nota}</p>}
       {l.lat == null && <p className="text-xs text-tenue">Sin ubicación en el mapa.</p>}
+      {l.propiedad && <PropiedadFicha key={`${l.propiedad.url}:${l.prospecto_id ?? ''}`} l={l} onArmar={onArmarDemo} />}
+      {oportunidad?.op.mensaje && <MensajeCalentar key={`${oportunidad.op.id}:${l.nombre}`} l={l} {...oportunidad} />}
       <Contacto l={l} sumando={sumando} onSumar={onSumar} />
+    </div>
+  )
+}
+
+/**
+ * Mensaje para calentar a un negocio de una oportunidad: el de la oportunidad con su nombre, editable. Se manda por
+ * WhatsApp (con el texto ya escrito) o se copia para Instagram; queda anotado como contactado. Nunca se manda solo.
+ */
+function MensajeCalentar({ l, op, onContactado, onGuardarMensaje }: { l: LugarBusqueda } & ConOportunidad) {
+  const inicial = mensajePara(op, l.nombre)
+  const [texto, setTexto] = useState(inicial)
+  const [copiado, setCopiado] = useState(false)
+  const [guardando, setGuardando] = useState(false)
+  const [guardado, setGuardado] = useState(false)
+  const wa = l.telefono ? whatsapp(l.telefono) : null
+  const hecho = op.contactados?.find((c) => c.nombre === l.nombre)
+  const chip = 'inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-lg px-2.5 text-xs font-semibold'
+
+  const copiar = async () => {
+    try {
+      await navigator.clipboard.writeText(texto)
+      setCopiado(true)
+      setTimeout(() => setCopiado(false), 2000)
+      return true
+    } catch {
+      return false
+    }
+  }
+  const guardarBase = async () => {
+    if (!onGuardarMensaje) return
+    setGuardando(true)
+    try {
+      // El nombre de este negocio vuelve a ser {negocio}, así sirve para los demás
+      await onGuardarMensaje(op, l.nombre ? texto.replaceAll(l.nombre, '{negocio}') : texto)
+      setGuardado(true)
+    } finally {
+      setGuardando(false)
+    }
+  }
+
+  return (
+    <div className="mt-1 rounded-xl border border-turquesa/40 bg-turquesa-tenue/30 p-3">
+      <div className="mb-1.5 flex items-center justify-between gap-2">
+        <span className="font-mono text-[10px] font-bold tracking-[0.2em] text-turquesa uppercase">Mensaje para calentar</span>
+        {hecho && (
+          <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-ok" title={hecho.por ? `Por ${hecho.por}` : undefined}>
+            <Check className="size-3" /> {new Date(hecho.fecha).toLocaleDateString('es-AR', { day: 'numeric', month: 'numeric' })}
+          </span>
+        )}
+      </div>
+      <textarea
+        value={texto}
+        onChange={(e) => {
+          setTexto(e.target.value)
+          setGuardado(false)
+        }}
+        rows={6}
+        aria-label={`Mensaje para ${l.nombre}`}
+        className="w-full resize-y rounded-lg border border-borde bg-fondo/80 px-2.5 py-2 text-[13px] leading-relaxed text-texto focus:border-turquesa focus:outline-none"
+      />
+      <div className="mt-2 flex flex-wrap gap-1.5">
+        {wa && (
+          <a
+            href={`${wa}?text=${encodeURIComponent(texto)}`}
+            target="_blank"
+            rel="noreferrer"
+            onClick={() => onContactado?.(op, l.nombre, 'whatsapp')}
+            className={cn(chip, 'bg-ok-tenue text-ok hover:brightness-125')}
+          >
+            <MessageCircle className="size-3.5" /> Enviar por WhatsApp
+          </a>
+        )}
+        {l.instagram && (
+          <a
+            href={linkInstagram(l.instagram)}
+            target="_blank"
+            rel="noreferrer"
+            onClick={() => {
+              copiar()
+              onContactado?.(op, l.nombre, 'instagram')
+            }}
+            title="Copia el mensaje y abre su Instagram para pegarlo en un mensaje directo"
+            className={cn(chip, 'bg-violeta-tenue text-violeta hover:brightness-125')}
+          >
+            <AtSign className="size-3.5" /> Copiar y abrir Instagram
+          </a>
+        )}
+        <button
+          onClick={async () => {
+            if (await copiar()) onContactado?.(op, l.nombre, 'copiado')
+          }}
+          className={cn(chip, 'bg-elevada text-suave hover:text-white')}
+        >
+          {copiado ? <Check className="size-3.5" /> : <Copy className="size-3.5" />} {copiado ? 'Copiado' : 'Copiar'}
+        </button>
+        {texto !== inicial && onGuardarMensaje && (
+          <button onClick={guardarBase} disabled={guardando || guardado} className={cn(chip, 'bg-elevada text-acento-texto hover:text-white disabled:opacity-60')} title="Usar este texto para todos los negocios de esta oportunidad">
+            {guardando ? <Loader2 className="size-3.5 animate-spin" /> : guardado ? <Check className="size-3.5" /> : <Save className="size-3.5" />} {guardado ? 'Guardado' : 'Usar para todos'}
+          </button>
+        )}
+      </div>
+      {!wa && !l.instagram && <p className="mt-1.5 text-[11px] text-tenue">Sin WhatsApp ni Instagram: copialo y mandalo por donde lo encuentres.</p>}
+    </div>
+  )
+}
+
+/** La oportunidad abierta, arriba de la lista de negocios */
+function CabeceraOportunidad({ op, otras, onOtra }: { op: Oportunidad; otras: Oportunidad[]; onOtra?: (o: Oportunidad) => void }) {
+  return (
+    <div className="shrink-0 border-b border-acento/20 px-4 pt-3 pb-2.5">
+      <div className="flex items-center gap-2 font-mono text-[10px] font-bold tracking-[0.2em] text-turquesa uppercase">
+        <Lightbulb className="size-3.5" /> Oportunidad <Puntaje valor={op.puntaje} className="ml-auto" />
+      </div>
+      <div className="mt-1 text-sm leading-snug font-semibold">{op.titulo}</div>
+      {op.servicio && <div className="mt-0.5 truncate text-xs text-acento-claro">Ofrecerles: {op.servicio}</div>}
+      {otras.length > 0 && onOtra && (
+        <div className="-mx-1 mt-2 flex gap-1.5 overflow-x-auto px-1 pb-0.5">
+          {otras.map((o) => (
+            <button key={o.id} onClick={() => onOtra(o)} title={o.titulo} className="max-w-[11rem] shrink-0 cursor-pointer truncate rounded-full border border-acento/30 px-2.5 py-1 text-[11px] text-suave hover:border-acento hover:text-white">
+              {o.rubro}
+            </button>
+          ))}
+        </div>
+      )}
     </div>
   )
 }
@@ -186,7 +353,7 @@ function Ficha({ l, i, sumando, onSumar, onVolver }: { l: LugarBusqueda; i: numb
 export default function MapaJarvis({
   aviso,
   clave,
-  agenda,
+  analizando = false,
   frase,
   respuesta,
   consultando,
@@ -199,6 +366,12 @@ export default function MapaJarvis({
   onDecir,
   onCerrar,
   onConfigurar,
+  configurando = false,
+  oportunidades = [],
+  negocios = {},
+  onOportunidad,
+  onContactado,
+  onGuardarMensaje,
 }: Props) {
   const contenedor = useRef<HTMLDivElement>(null)
   const mapa = useRef<MapaGL | null>(null)
@@ -229,8 +402,12 @@ export default function MapaJarvis({
   const [teclado, setTeclado] = useState(false)
   const [listaAbierta, setListaAbierta] = useState(true)
   const [altoBarra, setAltoBarra] = useState(150)
-  const { busqueda, sumarAlPipeline } = useBusqueda(aviso.busqueda_id, aviso.version)
+  const { busqueda, sumarAlPipeline, armarDemoPropiedad } = useBusqueda(aviso.busqueda_id, aviso.version)
   const lugares = useMemo(() => busqueda?.lugares ?? [], [busqueda])
+  // La oportunidad abierta (si se entró desde "Ver en el mapa"), solo mientras se ve su búsqueda
+  const op = aviso.oportunidad_id ? (oportunidades.find((o) => o.id === aviso.oportunidad_id && o.busqueda_id === aviso.busqueda_id) ?? null) : null
+  const conOp: ConOportunidad | undefined = op ? { op, onContactado, onGuardarMensaje } : undefined
+  const contactadoA = (nombre: string) => !!op?.contactados?.some((c) => c.nombre === nombre)
   const activoRef = useRef(activo)
   activoRef.current = activo
 
@@ -593,10 +770,11 @@ export default function MapaJarvis({
   }, [elegidoEnPipeline])
 
   useEffect(() => {
+    if (configurando) return
     const tecla = (e: KeyboardEvent) => e.key === 'Escape' && (activoRef.current != null ? setActivo(null) : onCerrar())
     window.addEventListener('keydown', tecla)
     return () => window.removeEventListener('keydown', tecla)
-  }, [onCerrar])
+  }, [onCerrar, configurando])
 
   const recentrar = () => {
     setActivo(null)
@@ -612,7 +790,8 @@ export default function MapaJarvis({
     setErrorSumar(null)
     try {
       const r = await sumarAlPipeline(i)
-      const t = r.yaEstaba ? `${l.nombre} ya estaba en el pipeline: lo marqué.` : `Sumé ${l.nombre} al pipeline.`
+      const quien = l.propiedad?.inmobiliaria ?? l.nombre
+      const t = r.yaEstaba ? `${quien} ya estaba en el pipeline: lo marqué.` : `Sumé ${quien} al pipeline.`
       setMensaje(t)
       onDecir?.(t)
     } catch (e) {
@@ -620,6 +799,15 @@ export default function MapaJarvis({
     } finally {
       setSumando(null)
     }
+  }
+
+  /** Demo inmobiliaria de una propiedad: Jarvis lo dice cuando la función la tomó */
+  const armarDemo = async (i: number) => {
+    const l = lugares[i]
+    await armarDemoPropiedad(i)
+    const t = `Estoy armando la demo de ${l?.nombre ?? 'la propiedad'} con sus fotos; en uno o dos minutos está.`
+    setMensaje(t)
+    onDecir?.(t)
   }
 
   const mandar = (e: FormEvent) => {
@@ -708,11 +896,11 @@ export default function MapaJarvis({
       {/* Ficha del elegido (compu: a la izquierda; en el celular va en el panel de abajo) */}
       {!conGlobo && elegido && activo != null && (
         <div ref={fichaRef} className="panel-vidrio absolute top-28 left-6 hidden max-h-[calc(100%-15rem)] w-[300px] overflow-y-auto p-4 md:block">
-          <Ficha l={elegido} i={activo} sumando={sumando === activo} onSumar={() => sumar(activo)} />
+          <Ficha l={elegido} i={activo} sumando={sumando === activo} onSumar={() => sumar(activo)} oportunidad={conOp} onArmarDemo={() => armarDemo(activo)} />
         </div>
       )}
 
-      {/* Resultados (compu: a la derecha; celular: abajo, plegable) o la agenda */}
+      {/* Resultados (compu: a la derecha; celular: abajo, plegable) o las oportunidades potenciales */}
       {!conGlobo && (
         <div
           ref={panelRef}
@@ -724,6 +912,7 @@ export default function MapaJarvis({
         >
           {busqueda ? (
             <>
+              {op && listaAbierta && <CabeceraOportunidad op={op} otras={oportunidades.filter((o) => o.id !== op.id && o.busqueda_id)} onOtra={onOportunidad} />}
               <button
                 onClick={() => setListaAbierta((v) => !v)}
                 className="relative shrink-0 cursor-pointer px-4 pt-3 pb-2 text-left md:cursor-default"
@@ -742,7 +931,15 @@ export default function MapaJarvis({
               {/* En el celular, el elegido se ve acá (con vuelta a la lista) */}
               {elegido && activo != null && (
                 <div className="min-h-0 flex-1 overflow-y-auto border-t border-acento/20 px-4 py-3 md:hidden">
-                  <Ficha l={elegido} i={activo} sumando={sumando === activo} onSumar={() => sumar(activo)} onVolver={() => setActivo(null)} />
+                  <Ficha
+                    l={elegido}
+                    i={activo}
+                    sumando={sumando === activo}
+                    onSumar={() => sumar(activo)}
+                    onVolver={() => setActivo(null)}
+                    oportunidad={conOp}
+                    onArmarDemo={() => armarDemo(activo)}
+                  />
                 </div>
               )}
               {grupo && (
@@ -768,7 +965,12 @@ export default function MapaJarvis({
                       <span className="min-w-0 flex-1">
                         <span className="block truncate text-sm font-semibold">{l.nombre}</span>
                         <span className="flex items-center gap-1 text-xs text-suave">
-                          {l.rating != null ? (
+                          {l.propiedad ? (
+                            <span className="truncate">
+                              {l.propiedad.precio && <span className="font-semibold text-acento-claro">{l.propiedad.precio} · </span>}
+                              <span className="text-tenue">{l.propiedad.inmobiliaria}</span>
+                            </span>
+                          ) : l.rating != null ? (
                             <>
                               <Star className="size-3 fill-current text-aviso" /> {l.rating.toFixed(1).replace('.', ',')}
                             </>
@@ -776,6 +978,7 @@ export default function MapaJarvis({
                             <span className="truncate text-tenue">{l.direccion ?? 'Sin dirección'}</span>
                           )}
                           {l.prospecto_id && <span className="ml-1 text-ok">· En el pipeline</span>}
+                          {!l.prospecto_id && contactadoA(l.nombre) && <span className="ml-1 text-turquesa">· Contactado</span>}
                           {l.lat == null && <span className="ml-1 text-tenue">· sin ubicación</span>}
                         </span>
                       </span>
@@ -792,18 +995,35 @@ export default function MapaJarvis({
             </>
           ) : (
             <>
-              <div className="px-4 pt-3 pb-2">
-                <div className="font-mono text-[10px] font-bold tracking-[0.25em] text-acento-claro uppercase">Hoy</div>
-                <div className="mt-0.5 font-semibold">{agenda.length ? `${agenda.length} ${agenda.length === 1 ? 'cosa' : 'cosas'} en la agenda` : 'Agenda libre'}</div>
+              <div className="flex items-center gap-2 px-4 pt-3 pb-2 font-mono text-[10px] font-bold tracking-[0.25em] text-turquesa uppercase">
+                <Lightbulb className="size-3.5" /> Oportunidades potenciales
               </div>
-              <ul className="flex-1 overflow-y-auto border-t border-acento/20 p-3 text-sm">
-                {agenda.map((a, i) => (
-                  <li key={i} className="flex gap-3 py-1.5">
-                    <span className="tabular w-11 shrink-0 font-mono font-semibold text-acento-claro">{a.hora}</span>
-                    <span className="min-w-0 flex-1 text-suave">{a.texto}</span>
+              <ul className="flex-1 overflow-y-auto border-t border-acento/20 px-2 py-1">
+                {oportunidades
+                  .filter((o) => o.busqueda_id)
+                  .map((o) => (
+                    <li key={o.id}>
+                      <button onClick={() => onOportunidad?.(o)} className="my-0.5 flex w-full cursor-pointer items-center gap-3 rounded-xl px-2.5 py-2 text-left hover:bg-elevada/60">
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate text-sm font-semibold">{o.titulo}</span>
+                          <span className="flex items-center gap-2 text-xs text-suave">
+                            <Puntaje valor={o.puntaje} />
+                            <span className="truncate">
+                              {sinProvincia(o.zona)} · {negocios[o.busqueda_id!] ?? 0} negocios
+                              {o.contactados?.length ? <span className="text-turquesa"> · {o.contactados.length} contactados</span> : null}
+                            </span>
+                          </span>
+                        </span>
+                        <ChevronRight className="size-4 shrink-0 text-tenue" />
+                      </button>
+                    </li>
+                  ))}
+                {!oportunidades.some((o) => o.busqueda_id) && (
+                  <li className="px-2.5 py-3 text-sm text-suave">
+                    {analizando ? 'Jarvis está analizando oportunidades…' : 'Todavía no hay oportunidades. Analizalas desde el panel "Oportunidades potenciales" de Jarvis.'}
                   </li>
-                ))}
-                <li className="pt-2 text-xs leading-relaxed text-tenue">Tocá la esfera y pedile: "buscame hamburgueserías en Yerba Buena".</li>
+                )}
+                <li className="px-2.5 pt-1 pb-2 text-xs leading-relaxed text-tenue">Tocá una para ver sus negocios, o tocá la esfera y pedile: "buscame hamburgueserías en Yerba Buena".</li>
               </ul>
             </>
           )}
@@ -814,7 +1034,7 @@ export default function MapaJarvis({
       <div ref={barraRef} className="absolute inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] flex flex-col items-center gap-2 md:bottom-5">
         {!conGlobo && linea?.texto && (
           <p aria-live="polite" className={cn('max-w-[640px] rounded-lg bg-fondo/75 px-3 py-1.5 text-center text-sm leading-snug', linea.error ? 'text-peligro' : 'text-suave')}>
-            <span className="line-clamp-2">{linea.texto}</span>
+            <span className="line-clamp-2"><ConEnlaces texto={linea.texto} /></span>
           </p>
         )}
         {teclado && !conGlobo && (

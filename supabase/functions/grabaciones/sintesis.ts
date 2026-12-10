@@ -90,7 +90,7 @@ export async function armarMaterial(db: SupabaseClient, prospectoId: string): Pr
     db.from('reuniones').select('id, titulo, inicio, notas').eq('prospecto_id', prospectoId).order('inicio'),
     db
       .from('cotizaciones')
-      .select('numero, titulo, estado, fecha, descuento_pct, moneda, cotizacion_items(descripcion, cantidad, precio_implementacion, precio_mensual, opcional)')
+      .select('numero, titulo, estado, fecha, descuento_pct, precio_acordado, moneda_acordado, moneda, cotizacion_items(descripcion, cantidad, precio_implementacion, precio_mensual, opcional)')
       .eq('prospecto_id', prospectoId)
       .order('fecha'),
     db.from('servicios').select('id, nombre, descripcion, precio_implementacion, precio_mensual').eq('activo', true).order('orden'),
@@ -143,7 +143,8 @@ export async function armarMaterial(db: SupabaseClient, prospectoId: string): Pr
     const items = ((c.cotizacion_items ?? []) as Item[]).filter((i) => !i.opcional) // los opcionales no suman
     const impl = items.reduce((t, i) => t + Number(i.precio_implementacion) * Number(i.cantidad), 0) * (1 - Number(c.descuento_pct ?? 0) / 100)
     const mes = items.reduce((t, i) => t + Number(i.precio_mensual) * Number(i.cantidad), 0)
-    return `- #${c.numero} "${c.titulo}" (${c.estado}, ${c.fecha}): ${items.map((i) => i.descripcion).join('; ')} — implementación ${c.moneda} ${Math.round(impl)}, abono ${c.moneda} ${Math.round(mes)}/mes`
+    const acordado = c.precio_acordado != null ? ` (precio acordado: ${c.moneda_acordado ?? c.moneda} ${Math.round(Number(c.precio_acordado))})` : ''
+    return `- #${c.numero} "${c.titulo}" (${c.estado}, ${c.fecha}): ${items.map((i) => i.descripcion).join('; ')} — implementación ${c.moneda} ${Math.round(impl)}${acordado}, abono ${c.moneda} ${Math.round(mes)}/mes`
   })
 
   const material = `<hoy>${hoyAR()}</hoy>

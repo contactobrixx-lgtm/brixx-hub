@@ -64,7 +64,7 @@ export function PropuestasCliente({ prospectoId, nombre }: { prospectoId: string
                   <Badge tono={TONO_ESTADO_COTIZACION[c.estado]}>{ESTADO_COTIZACION_LABEL[c.estado]}</Badge>
                 </div>
                 <p className="tabular mt-1.5 text-sm">
-                  <b className="font-semibold">{formatMonto(t.implementacion, c.moneda)}</b>
+                  <b className="font-semibold">{formatMonto(t.implementacion, t.monedaImplementacion)}</b>
                   {t.mensual > 0 && <span className="text-tenue"> + {formatMonto(t.mensual, c.moneda)}/mes</span>}
                 </p>
                 <div className="-ml-2 mt-1.5 flex flex-wrap gap-1">

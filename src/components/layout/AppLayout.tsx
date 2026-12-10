@@ -16,12 +16,14 @@ import {
   MoreHorizontal,
   Plug,
   Wallet,
+  Wrench,
   X,
   type LucideIcon,
 } from 'lucide-react'
 import { useAuth } from '../../auth/AuthProvider'
 import { cn } from '../ui/cn'
 import { Logo } from './Logo'
+import { MenuLateral } from './MenuLateral'
 import { Asistente } from '../../features/asistente/Asistente'
 import { iniciales } from '../../lib/format'
 import { avisarAgentes } from '../../features/agentes/useAgentes'
@@ -48,6 +50,7 @@ const ESTUDIO: Item[] = [
 const PROYECTOS: Item[] = [
   { to: '/sistemas', label: 'Sistemas', icono: LayoutGrid },
   { to: '/demos', label: 'Demos web', icono: MonitorSmartphone },
+  { to: '/herramientas', label: 'Herramientas', icono: Wrench },
 ]
 
 /**
@@ -55,7 +58,7 @@ const PROYECTOS: Item[] = [
  * (las primeras cuatro se ven al abrir; el resto aparece deslizando hacia la izquierda).
  * "Más" queda fijo a la derecha, solo con la cuenta.
  */
-const MOVIL = ['/jarvis', '/inicio', '/grabaciones', '/pipeline', '/clientes', '/calendario', '/propuestas', '/finanzas', '/agentes', '/sistemas', '/demos']
+const MOVIL = ['/jarvis', '/inicio', '/grabaciones', '/pipeline', '/clientes', '/calendario', '/propuestas', '/finanzas', '/agentes', '/sistemas', '/demos', '/herramientas']
 const TODAS = [...ESTUDIO, ...PROYECTOS]
 const BARRA_MOVIL = MOVIL.map((to) => TODAS.find((i) => i.to === to)).filter((i): i is Item => !!i)
 
@@ -119,15 +122,7 @@ export function AppLayout() {
       {/* Sidebar escritorio */}
       <aside className="hidden w-[232px] shrink-0 flex-col gap-7 overflow-y-auto border-r border-borde px-4 py-6 md:flex">
         <Logo className="px-2" />
-        <nav className="flex flex-col gap-1">
-          {ESTUDIO.map((i) => (
-            <LinkNav key={i.to} item={i} />
-          ))}
-          <span className="mt-5 mb-1 px-3 text-xs font-semibold text-tenue">Proyectos</span>
-          {PROYECTOS.map((i) => (
-            <LinkNav key={i.to} item={i} />
-          ))}
-        </nav>
+        <MenuLateral estudio={ESTUDIO} proyectos={PROYECTOS} />
         <div className="mt-auto px-2 text-xs text-tenue">
           <div className="flex items-center gap-2.5">
             <div className="grid size-8 shrink-0 place-items-center rounded-full bg-acento-tenue text-xs font-semibold text-acento-texto">

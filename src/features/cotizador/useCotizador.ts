@@ -3,7 +3,6 @@ import { FunctionsHttpError } from '@supabase/supabase-js'
 import { supabase } from '../../lib/supabase'
 import { useTabla } from '../../lib/useTabla'
 import { ETAPAS_ABIERTAS, type Cotizacion, type CotizacionInput, type CotizacionItemInput, type Servicio, type ServicioInput } from '../../types/db'
-import { totalesCotizacion } from '../finanzas/calculos'
 
 export function useServicios() {
   return useTabla<Servicio, ServicioInput>('servicios', { orden: [{ columna: 'orden' }, { columna: 'nombre' }] })
@@ -32,16 +31,11 @@ export function useCotizaciones() {
       if (ins.error) throw new Error(ins.error.message)
     }
 
-    // Aceptada → el prospecto pasa a "demo" (se diseñan las demos) con el valor de la cotización
+    // Aceptada → el prospecto pasa a "implementacion" (0043: las demos van antes de la propuesta). Los valores del pipeline los copia la base
+    // desde la propuesta vigente cada vez que cambia (0042).
     if (input.estado === 'aceptada' && input.prospecto_id) {
-      const { implementacion } = totalesCotizacion({
-        descuento_pct: input.descuento_pct,
-        cotizacion_items: items.map((it) => ({ ...it, id: '', cotizacion_id: cotId })),
-      })
       const { data: p } = await supabase.from('prospectos').select('etapa').eq('id', input.prospecto_id).single()
-      const cambios: Record<string, unknown> = { valor_estimado: implementacion, moneda: input.moneda }
-      if (p && ETAPAS_ABIERTAS.includes(p.etapa)) cambios.etapa = 'demo'
-      await supabase.from('prospectos').update(cambios).eq('id', input.prospecto_id)
+      if (p && ETAPAS_ABIERTAS.includes(p.etapa)) await supabase.from('prospectos').update({ etapa: 'implementacion' }).eq('id', input.prospecto_id)
     }
 
     await tabla.recargar()

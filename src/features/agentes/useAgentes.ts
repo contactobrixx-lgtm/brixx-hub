@@ -2,13 +2,14 @@ import { useCallback, useEffect, useState } from 'react'
 import { FunctionsHttpError } from '@supabase/supabase-js'
 import { supabase } from '../../lib/supabase'
 import type { AgenteConfig, IdAgente, InformeAgente } from '../../types/db'
+import { errorLegible } from '../../lib/format'
 
-async function llamar(body: Record<string, unknown>) {
+export async function llamar(body: Record<string, unknown>) {
   const { data, error } = await supabase.functions.invoke('agentes', { body })
   if (error) {
     if (error instanceof FunctionsHttpError) {
       const cuerpo = await error.context.json().catch(() => null)
-      if (cuerpo?.error) throw new Error(cuerpo.error)
+      if (cuerpo?.error) throw new Error(errorLegible(cuerpo.error))
       if (error.context.status === 404) throw new Error('La función de agentes todavía no está publicada.')
       throw new Error(`La función respondió ${error.context.status}.`)
     }
@@ -111,6 +112,30 @@ export function useInformesRecientes(limite = 4) {
       .then(({ data, error }) => !error && data && setInformes(data as InformeAgente[]))
   }, [limite])
   return informes
+}
+
+/**
+ * Los agentes prendidos y cuáles están trabajando ahora (informe "trabajando" de los últimos 10 min), para la red de
+ * Jarvis. Se relee cada 30 s.
+ */
+export function useAgentesActivos() {
+  const [activos, setActivos] = useState<AgenteConfig[]>([])
+  const [trabajando, setTrabajando] = useState<Set<string>>(new Set())
+  const leer = useCallback(async () => {
+    const desde = new Date(Date.now() - 10 * 60_000).toISOString()
+    const [c, i] = await Promise.all([
+      supabase.from('agentes_config').select('agente, activo, hora, ultima_corrida, ultimo_estado').eq('activo', true),
+      supabase.from('agentes_informes').select('agente').eq('estado', 'trabajando').gte('created_at', desde),
+    ])
+    if (!c.error && c.data) setActivos(c.data as AgenteConfig[])
+    if (!i.error && i.data) setTrabajando(new Set(i.data.map((x) => x.agente as string)))
+  }, [])
+  useEffect(() => {
+    leer()
+    const t = setInterval(() => !document.hidden && leer(), 30_000)
+    return () => clearInterval(t)
+  }, [leer])
+  return { activos, trabajando }
 }
 
 /** Link de WhatsApp con el mensaje escrito (lo manda el socio, no el hub). */

@@ -147,3 +147,17 @@ export function formatDuracion(segundos: number): string {
   const ss = String(s % 60).padStart(2, '0')
   return h ? `${h}:${String(m).padStart(2, '0')}:${ss}` : `${m}:${ss}`
 }
+
+/**
+ * Error guardado por las funciones, legible: los de Anthropic (sin crédito, sobrecarga, clave) dicen qué hacer.
+ * Las funciones ya los guardan traducidos (`asistente/errores.ts`); esto cubre los que quedaron de antes.
+ */
+export function errorLegible(texto: string | null | undefined): string {
+  const t = texto ?? ''
+  if (/credit balance|purchase credits|plans\s*&\s*billing/i.test(t))
+    return 'Se terminó el crédito de Claude (la cuenta de Anthropic). Cargalo en console.anthropic.com → Plans & Billing y volvé a probar.'
+  if (/overloaded_error/i.test(t)) return 'Claude (Anthropic) está sobrecargado en este momento. Probá de nuevo en unos minutos.'
+  if (/rate_limit_error/i.test(t)) return 'Claude (Anthropic) está con mucho tráfico. Probá de nuevo en un minuto.'
+  if (/authentication_error|invalid x-api-key/i.test(t)) return 'La clave de Anthropic no es válida. Revisá el secret ANTHROPIC_API_KEY en Supabase.'
+  return t
+}

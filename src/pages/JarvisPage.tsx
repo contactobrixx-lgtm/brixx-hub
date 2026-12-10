@@ -9,13 +9,13 @@ import {
   EarOff,
   Globe2,
   Info,
-  Presentation,
   Mic,
   OctagonAlert,
   Send,
   Square,
   Volume2,
   VolumeX,
+  Sparkles,
   Zap,
   Maximize2,
   Minimize2,
@@ -27,23 +27,24 @@ import { useMemoria } from '../features/asistente/useMemoria'
 import { usePersonalidad } from '../features/asistente/usePersonalidad'
 import { TarjetaAccion } from '../features/asistente/TarjetaAccion'
 import { PersonalidadForm } from '../features/asistente/PersonalidadForm'
-import { VozForm } from '../features/asistente/VozForm'
-import { ENERGIAS_VOZ, useConfigVoz } from '../features/asistente/useConfigVoz'
+import { useConfigVoz } from '../features/asistente/useConfigVoz'
 import { useVoz } from '../features/asistente/useVoz'
 import { useReconocimientoVoz } from '../features/asistente/useReconocimientoVoz'
 import { useManosLibres } from '../features/asistente/useManosLibres'
 import { Onda, type EstadoNucleo } from '../features/asistente/Nucleo'
 import { RedNeural, type NodoRed } from '../features/asistente/RedNeural'
 import { HudTele } from '../features/asistente/HudTele'
-import { ListaAgentes, PanelMision, RegistroMision, ResultadoMision } from '../features/asistente/PanelMision'
+import { ListaAgentes, RegistroMision, ResultadoMision } from '../features/asistente/PanelMision'
+import { useOportunidades } from '../features/oportunidades/useOportunidades'
+import { PanelOportunidades, RegionEditable } from '../features/oportunidades/PanelOportunidades'
 import { useMisiones } from '../features/asistente/useMisiones'
 import { useDemo } from '../features/asistente/useDemo'
 import { EscenaDemo } from '../features/asistente/EscenaDemo'
-import { useInformesRecientes } from '../features/agentes/useAgentes'
+import { useAgentesActivos, useInformesRecientes } from '../features/agentes/useAgentes'
 import { DESCRIPCION } from '../features/agentes/catalogo'
 import { ESTADO_DEMO, METRICAS_DEMO, pideDemo, type TipoDemo } from '../features/asistente/demo'
 import { PanelPantalla, type DestinoPantalla } from '../features/asistente/PanelPantalla'
-import { ETAPAS_ABIERTAS, type AvisoMapa } from '../types/db'
+import type { AvisoMapa } from '../types/db'
 import { MapaForm } from '../features/mapa/MapaForm'
 import { useClaveMapa } from '../features/mapa/useMapa'
 // El mapa (MapLibre) pesa: se carga recién cuando se abre
@@ -54,6 +55,7 @@ import { useConfigGrabaciones } from '../features/grabaciones/useGrabaciones'
 import { Input } from '../components/ui/Field'
 import { cn } from '../components/ui/cn'
 import { formatHora, formatUSD, hoyISO, isoLocal } from '../lib/format'
+import { ConEnlaces } from '../components/ui/ConEnlaces'
 
 const COMANDOS = [
   { label: 'Briefing del día', pregunta: 'Dame el briefing de hoy: qué tengo que hacer y qué es lo más importante.' },
@@ -65,6 +67,16 @@ const COMANDOS = [
 ]
 
 const CLAVE_VOZ = 'brixx-asistente-voz'
+
+/** Cómo se llama cada agente en la red */
+const NOMBRE_CORTO: Record<string, string> = {
+  preparador: 'Preparador',
+  cobranzas: 'Cobranzas',
+  postventa: 'Postventa',
+  monitor: 'Monitor',
+  financiero: 'Financiero',
+  ventas: 'Ventas',
+}
 
 function Panel({ titulo, children, className, extra }: { titulo: string; children: ReactNode; className?: string; extra?: ReactNode }) {
   return (
@@ -100,13 +112,15 @@ export function JarvisPage() {
   const { filas: reuniones, recargar: recargarReuniones } = useReuniones()
   const config = useConfigGrabaciones()
   const voz = useVoz()
-  const { mensajes, pensando, consultando, acciones, tiempos, preguntar, resolverAccion } = useAsistente()
+  const { mensajes, pensando, consultando, acciones, preguntar, resolverAccion } = useAsistente()
   const memoria = useMemoria()
   const informes = useInformesRecientes(4)
+  const agentesActivos = useAgentesActivos()
   const personalidad = usePersonalidad()
   const [editandoPersonalidad, setEditandoPersonalidad] = useState(false)
   const configVoz = useConfigVoz()
-  const [editandoVoz, setEditandoVoz] = useState(false)
+  const [viendoEstado, setViendoEstado] = useState(false)
+  const oportunidades = useOportunidades()
   // Modo mapa: abierto con un aviso de Jarvis (búsqueda o lugar). version cambia en cada aviso para reaccionar aunque sea el mismo.
   const [mapa, setMapa] = useState<(AvisoMapa & { version: number }) | null>(null)
   const [configurandoMapa, setConfigurandoMapa] = useState(false)
@@ -186,7 +200,6 @@ export function JarvisPage() {
   }
 
   const [activado, setActivado] = useState(false)
-  const [eligiendoDemo, setEligiendoDemo] = useState(false)
   const [texto, setTexto] = useState('')
   const [ahora, setAhora] = useState(new Date())
   const [vozActiva, setVozActiva] = useState(() => {
@@ -222,7 +235,6 @@ export function JarvisPage() {
   }
 
   const iniciarDemo = (tipo: TipoDemo) => {
-    setEligiendoDemo(false)
     voz.destrabar()
     setActivado(true)
     setTexto('')
@@ -274,6 +286,19 @@ export function JarvisPage() {
     return () => window.clearTimeout(t)
   }, [voz.hablando])
 
+  // Lo que mide la barra de abajo de la red: la red se centra en el resto
+  const barraRed = useRef<HTMLDivElement>(null)
+  const [abajoRed, setAbajoRed] = useState(0)
+  useEffect(() => {
+    const el = barraRed.current
+    if (!el) return
+    const medir = () => setAbajoRed(Math.round(el.getBoundingClientRect().height))
+    medir()
+    const ro = new ResizeObserver(medir)
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [])
+
   const activar = () => {
     voz.destrabar()
     setActivado(true)
@@ -308,7 +333,7 @@ export function JarvisPage() {
           : 'reposo'
 
   const leyenda = !activado
-    ? 'Tocá "Activar Jarvis" para empezar.'
+    ? ''
     : pensando
       ? consultando
         ? `Consultando ${consultando}…`
@@ -330,7 +355,7 @@ export function JarvisPage() {
       .filter((x) => isoLocal(new Date(x.inicio)) === hoy)
       .map((x) => ({ hora: formatHora(new Date(x.inicio)), texto: x.titulo, tipo: 'reunion' as const }))
     const a = d.prospectos
-      .filter((p) => p.etapa !== 'perdido' && p.fecha_proxima_accion === hoy && p.proxima_accion)
+      .filter((p) => p.etapa !== 'perdido' && !p.proxima_accion_hecha && p.fecha_proxima_accion === hoy && p.proxima_accion)
       .map((p) => ({ hora: 'Hoy', texto: `${p.empresa || p.nombre}: ${p.proxima_accion}`, tipo: 'accion' as const }))
     return [...r, ...a]
   }, [reuniones, d.prospectos, hoy])
@@ -352,22 +377,23 @@ export function JarvisPage() {
   const ultimaPregunta = [...mensajes].reverse().find((m) => m.rol === 'usuario')
   const pendientesGrab = (d.pendientes ?? []).length
 
-  // Datos del hub que orbitan en la red
+  // Los agentes prendidos orbitan en la red, conectados al núcleo (los que trabajan ahora, primero y en turquesa)
   const nodosRed = useMemo<NodoRed[]>(() => {
-    const abiertos = (d.prospectos ?? []).filter((p) => ETAPAS_ABIERTAS.includes(p.etapa)).length
-    return [
-      { etiqueta: 'Hoy', valor: `${agendaHoy.length} ${agendaHoy.length === 1 ? 'tarea' : 'tareas'}` },
-      { etiqueta: 'Clientes activos', valor: String(d.activos ?? 0) },
-      { etiqueta: 'Pipeline', valor: `${abiertos} abiertos` },
-      { etiqueta: 'Recurrente', valor: formatUSD(d.mrr ?? 0) },
-      { etiqueta: 'Pendientes', valor: String(pendientesGrab) },
-      { etiqueta: 'Memoria', valor: `${memoria.notas.length} notas` },
-    ]
-  }, [agendaHoy.length, d.prospectos, d.activos, d.mrr, pendientesGrab, memoria.notas.length])
+    const nodos: NodoRed[] = agentesActivos.activos
+      .filter((c) => NOMBRE_CORTO[c.agente])
+      .map((c) => {
+        const activo = agentesActivos.trabajando.has(c.agente)
+        return { etiqueta: activo ? 'Trabajando' : 'Agente', valor: NOMBRE_CORTO[c.agente], activo }
+      })
+    if (oportunidades.enCurso) nodos.push({ etiqueta: 'Trabajando', valor: 'Oportunidades', activo: true })
+    return nodos.sort((a, b) => Number(!!b.activo) - Number(!!a.activo))
+  }, [agentesActivos, oportunidades.enCurso])
+  // La luz del tag "Estado": verde si Claude y la transcripción están conectados, amarilla si falta algo
+  const sistemaOk = config == null ? null : Boolean(config.funcion && config.anthropic && config.assemblyai && voz.disponible)
   const saludo = ahora.getHours() < 12 ? 'Buen día' : ahora.getHours() < 20 ? 'Buenas tardes' : 'Buenas noches'
 
   return (
-    <div className="relative min-h-full overflow-hidden bg-fondo px-4 pt-4 pb-28 md:px-8 md:pt-5 md:pb-8 [@media(max-height:520px)]:pb-6">
+    <div className="relative min-h-full overflow-hidden bg-fondo px-4 pt-4 pb-24 md:px-8 md:pt-5 md:pb-8 [@media(max-height:520px)]:pb-6">
       {/* Fondo de grilla tenue */}
       <div
         className="pointer-events-none absolute inset-0 opacity-[0.06]"
@@ -401,33 +427,8 @@ export function JarvisPage() {
         </header>
 
         <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[260px_minmax(0,1fr)_300px]">
-          {/* Izquierda: estado */}
+          {/* Izquierda: resumen, agenda y comandos */}
           <div className="order-2 flex min-w-0 flex-col gap-4 lg:order-1">
-            <Panel titulo="Estado del sistema">
-              <div className="flex flex-col gap-1.5">
-                <FilaEstado label="Jarvis" valor={activado ? 'Activo' : 'En espera'} ok={activado ? true : null} />
-                <FilaEstado
-                  label="Escucha"
-                  valor={manos.activo ? 'Manos libres' : ptt.disponible ? 'Tocar para hablar' : 'Solo teclado'}
-                  ok={manos.activo ? true : ptt.disponible ? null : false}
-                />
-                <FilaEstado
-                  label="Voz"
-                  valor={!voz.disponible ? 'No disponible' : !vozActiva ? 'Silenciada' : voz.premium && voz.fuente !== 'dispositivo' ? 'Premium' : 'Del dispositivo'}
-                  ok={voz.disponible ? vozActiva : false}
-                />
-                <FilaEstado
-                  label="Claude"
-                  valor={config == null ? '…' : config.funcion && config.anthropic ? 'Conectado' : 'Sin clave'}
-                  ok={config == null ? null : config.funcion && config.anthropic}
-                />
-                <FilaEstado
-                  label="Transcripción"
-                  valor={config == null ? '…' : config.funcion && config.assemblyai ? 'Conectada' : 'Sin clave'}
-                  ok={config == null ? null : config.funcion && config.assemblyai}
-                />
-              </div>
-            </Panel>
             <Panel titulo="Resumen">
               <div className="grid grid-cols-2 gap-2">
                 {[
@@ -451,30 +452,67 @@ export function JarvisPage() {
                 </p>
               )}
             </Panel>
+
+            <Panel titulo="Agenda de hoy" extra={<Link to="/calendario" className="text-xs font-semibold text-acento-texto hover:underline">Calendario</Link>}>
+              {agendaHoy.length ? (
+                <ol className="relative ml-2 border-l border-acento/30">
+                  {agendaHoy.map((a, i) => (
+                    <li key={i} className="relative mb-3 ml-4 last:mb-0">
+                      <span className="absolute top-1.5 -left-[21px] size-2.5 rounded-full border-2 border-fondo bg-acento" />
+                      <span className="tabular mr-2 text-sm font-semibold text-acento-texto">{a.hora}</span>
+                      <span className="text-sm">{a.texto}</span>
+                    </li>
+                  ))}
+                </ol>
+              ) : (
+                <p className="text-sm text-tenue">Nada agendado para hoy.</p>
+              )}
+            </Panel>
+
+            <Panel titulo="Comandos rápidos">
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-2">
+                {COMANDOS.map((c) => (
+                  <button
+                    key={c.label}
+                    onClick={() => {
+                      voz.destrabar()
+                      if (!activado) setActivado(true)
+                      enviar(c.pregunta)
+                    }}
+                    disabled={pensando}
+                    className="min-h-11 cursor-pointer rounded-xl border border-acento/30 bg-acento-tenue/60 px-3 py-2 text-sm font-semibold text-acento-claro transition-colors hover:border-acento hover:bg-acento-tenue disabled:opacity-50"
+                  >
+                    {c.label}
+                  </button>
+                ))}
+              </div>
+            </Panel>
           </div>
 
-          {/* Centro: núcleo, comandos y agenda */}
+          {/* Centro: núcleo, para confirmar y oportunidades */}
           <div className="order-1 flex min-w-0 flex-col gap-4 lg:order-2">
             <section
               ref={hud}
               className={cn(
                 'overflow-hidden bg-fondo',
-                modoTele ? 'fixed inset-0 z-[70] h-dvh w-screen' : 'relative h-[clamp(300px,calc(100svh-330px),520px)] rounded-2xl border border-acento/25 sm:h-[480px] lg:h-[min(70vh,760px)] [@media(max-height:520px)]:h-[calc(100svh-70px)] [@media(max-height:520px)]:min-h-[220px]',
+                modoTele ? 'fixed inset-0 z-[70] h-dvh w-screen' : 'relative h-[clamp(460px,calc(100svh-150px),680px)] rounded-2xl border border-acento/25 sm:h-[620px] lg:h-[min(84vh,900px)] [@media(max-height:520px)]:h-[calc(100svh-40px)] [@media(max-height:520px)]:min-h-[360px]',
               )}
             >
               <RedNeural
                 estado={estadoNucleo}
-                nodos={modoTele || agentesRed.length ? [] : nodosRed}
+                nodos={agentesRed.length ? [] : nodosRed}
                 agentes={agentesRed}
                 nivel={voz.nivel}
                 intenso={modoTele}
+                abajo={modoTele && demo.activo ? 0 : abajoRed}
                 className="size-full"
               >
                 {/* El núcleo se toca para activar o para hablar */}
                 <button
                   onClick={activado ? tocarMicrofono : activar}
                   disabled={pensando}
-                  className="absolute top-[47%] left-1/2 grid aspect-square w-[min(44vw,230px)] -translate-x-1/2 -translate-y-1/2 cursor-pointer place-items-center rounded-full focus-visible:outline-2 focus-visible:outline-acento-claro disabled:cursor-wait"
+                  style={{ top: `calc((100% - ${modoTele && demo.activo ? 0 : abajoRed}px) * 0.47)` }}
+                  className="absolute left-1/2 grid aspect-square w-[min(44vw,230px)] -translate-x-1/2 -translate-y-1/2 cursor-pointer place-items-center rounded-full focus-visible:outline-2 focus-visible:outline-acento-claro disabled:cursor-wait"
                   aria-label={activado ? (ptt.escuchando ? 'Terminar y preguntar' : 'Hablar con Jarvis') : 'Activar Jarvis'}
                 >
                   <span className="pointer-events-none text-center drop-shadow-[0_0_12px_var(--color-acento)]">
@@ -482,6 +520,69 @@ export function JarvisPage() {
                     <span className="mt-0.5 block pl-[0.25em] text-[9px] font-semibold tracking-[0.25em] text-acento-claro uppercase">brixx · hub</span>
                   </span>
                 </button>
+
+                {/* Tags: estado del sistema y personalidad (con la voz) */}
+                {!demo.activo && (
+                  <div className={cn('absolute z-20 flex flex-wrap gap-2', modoTele ? 'top-3 left-1/2 -translate-x-1/2 md:top-6' : 'top-3 left-3')}>
+                    <div className="relative">
+                      <button
+                        onClick={() => setViendoEstado((v) => !v)}
+                        aria-expanded={viendoEstado}
+                        className="inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-full border border-acento/30 bg-fondo/60 px-3 text-xs font-semibold text-acento-claro backdrop-blur hover:text-white"
+                        title="Estado del sistema"
+                      >
+                        <span className={cn('size-2 rounded-full', sistemaOk === false ? 'bg-aviso' : sistemaOk ? 'bg-ok' : 'bg-tenue')} />
+                        Estado
+                      </button>
+                      {viendoEstado && (
+                        <div className={cn('absolute top-12 w-[min(280px,calc(100vw-3rem))] rounded-xl border border-acento/30 bg-superficie/95 p-2 shadow-[0_0_40px_-12px_var(--color-acento)] backdrop-blur animate-aparecer', modoTele ? 'left-1/2 -translate-x-1/2' : 'left-0')}>
+                          <div className="flex items-center justify-between px-1.5 pt-0.5 pb-2">
+                            <span className="text-[11px] font-bold tracking-[0.2em] text-acento-claro uppercase">Estado del sistema</span>
+                            <button onClick={() => setViendoEstado(false)} className="cursor-pointer text-tenue hover:text-texto" aria-label="Cerrar">
+                              <X className="size-4" />
+                            </button>
+                          </div>
+                          <div className="flex flex-col gap-1.5">
+                          <FilaEstado label="Jarvis" valor={activado ? 'Activo' : 'En espera'} ok={activado ? true : null} />
+                          <FilaEstado
+                            label="Escucha"
+                            valor={manos.activo ? 'Manos libres' : ptt.disponible ? 'Tocar para hablar' : 'Solo teclado'}
+                            ok={manos.activo ? true : ptt.disponible ? null : false}
+                          />
+                          <FilaEstado
+                            label="Voz"
+                            valor={!voz.disponible ? 'No disponible' : !vozActiva ? 'Silenciada' : voz.premium && voz.fuente !== 'dispositivo' ? 'Premium' : 'Del dispositivo'}
+                            ok={voz.disponible ? vozActiva : false}
+                          />
+                          <FilaEstado
+                            label="Claude"
+                            valor={config == null ? '…' : config.funcion && config.anthropic ? 'Conectado' : 'Sin clave'}
+                            ok={config == null ? null : config.funcion && config.anthropic}
+                          />
+                          <FilaEstado
+                            label="Transcripción"
+                            valor={config == null ? '…' : config.funcion && config.assemblyai ? 'Conectada' : 'Sin clave'}
+                            ok={config == null ? null : config.funcion && config.assemblyai}
+                          />
+                        </div>
+                        </div>
+                      )}
+                    </div>
+                    {personalidad.disponible && (
+                      <button
+                        onClick={() => {
+                          setViendoEstado(false)
+                          setEditandoPersonalidad(true)
+                        }}
+                        className="inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-full border border-acento/30 bg-fondo/60 px-3 text-xs font-semibold text-acento-claro backdrop-blur hover:text-white"
+                        title="Personalidad y voz de Jarvis"
+                        aria-label="Personalidad"
+                      >
+                        <Sparkles className="size-3.5" /> <span className="hidden sm:inline">Personalidad</span>
+                      </button>
+                    )}
+                  </div>
+                )}
 
                 {/* Modo tele (para una tele o un monitor) */}
                 {!modoTele && (
@@ -494,37 +595,13 @@ export function JarvisPage() {
                     >
                       <Globe2 className="size-4" /> <span className="hidden sm:inline">Mapa</span>
                     </button>
-                    <div className="relative">
-                      <button
-                        onClick={() => setEligiendoDemo((v) => !v)}
-                        className="inline-flex min-h-10 min-w-10 cursor-pointer items-center justify-center gap-2 rounded-[11px] border border-acento/30 bg-fondo/60 px-2.5 text-sm font-semibold text-acento-claro backdrop-blur hover:text-white sm:px-3"
-                        title="Modo demo: el hub con datos inventados, para mostrarlo o aprender a usarlo"
-                        aria-expanded={eligiendoDemo}
-                        aria-label="Demo"
-                      >
-                        <Presentation className="size-4" /> <span className="hidden sm:inline">Demo</span>
-                      </button>
-                      {eligiendoDemo && (
-                        <div className="absolute top-12 right-0 flex w-64 flex-col gap-1 rounded-xl border border-acento/30 bg-superficie/95 p-1.5 shadow-[0_0_40px_-12px_var(--color-acento)] backdrop-blur animate-aparecer">
-                          {[
-                            { tipo: 'actuada' as const, titulo: 'En acción', detalle: 'Jarvis te cuenta su día: qué hizo, qué hay hoy y qué preparó.' },
-                            { tipo: 'tutorial' as const, titulo: 'Explicada', detalle: 'Recorre cada pantalla y explica cómo usarla.' },
-                          ].map((o) => (
-                            <button key={o.tipo} onClick={() => iniciarDemo(o.tipo)} className="cursor-pointer rounded-lg px-3 py-2 text-left hover:bg-elevada">
-                              <span className="block text-sm font-semibold">{o.titulo}</span>
-                              <span className="block text-xs text-tenue">{o.detalle}</span>
-                            </button>
-                          ))}
-                        </div>
-                      )}
-                    </div>
                     <button
                       onClick={entrarTele}
                       className="inline-flex min-h-10 min-w-10 cursor-pointer items-center justify-center gap-2 rounded-[11px] border border-acento/30 bg-fondo/60 px-2.5 text-sm font-semibold text-acento-claro backdrop-blur hover:text-white sm:px-3"
-                      title="Modo tele: la red a pantalla completa con los paneles encima"
-                      aria-label="Modo tele"
+                      title="Ampliar: la red a pantalla completa con los paneles encima"
+                      aria-label="Ampliar a pantalla completa"
                     >
-                      <Maximize2 className="size-4" /> <span className="hidden sm:inline">Modo tele</span>
+                      <Maximize2 className="size-4" />
                     </button>
                   </div>
                 )}
@@ -589,6 +666,7 @@ export function JarvisPage() {
                       ) : undefined
                     }
                     derecha={demo.activo ? (demo.agentes.length ? <RegistroMision agentes={demo.agentes} /> : undefined) : misiones.activa ? <RegistroMision agentes={misiones.agentes} /> : undefined}
+                    abajo={demo.activo ? 0 : abajoRed}
                     conPanel={Boolean(pantalla) || Boolean(demo.paso?.escena) || (!demo.activo && misiones.mision?.estado === 'lista')}
                     controles={
                       demo.activo ? (
@@ -625,31 +703,6 @@ export function JarvisPage() {
                         </>
                       ) : (
                       <>
-                        {activado && ptt.disponible && (
-                          <button
-                            onClick={tocarMicrofono}
-                            disabled={pensando}
-                            className={cn(
-                              'grid size-12 cursor-pointer place-items-center rounded-full border backdrop-blur disabled:opacity-50',
-                              ptt.escuchando ? 'border-peligro bg-peligro/80 text-white' : 'border-acento/40 bg-fondo/60 text-acento-claro',
-                            )}
-                            aria-label={ptt.escuchando ? 'Terminar y preguntar' : 'Hablar'}
-                          >
-                            {ptt.escuchando ? <Square className="size-4" /> : <Mic className="size-5" />}
-                          </button>
-                        )}
-                        {activado && manos.disponible && (
-                          <button
-                            onClick={() => (manos.activo ? manos.desactivar() : manos.activar())}
-                            className={cn(
-                              'grid size-12 cursor-pointer place-items-center rounded-full border backdrop-blur',
-                              manos.activo ? 'border-ok/60 bg-ok-tenue text-ok' : 'border-acento/40 bg-fondo/60 text-acento-claro',
-                            )}
-                            aria-label={manos.activo ? 'Apagar manos libres' : 'Prender manos libres'}
-                          >
-                            {manos.activo ? <Ear className="size-5" /> : <EarOff className="size-5" />}
-                          </button>
-                        )}
                         <button
                           onClick={salirTele}
                           className="grid size-12 cursor-pointer place-items-center rounded-full border border-acento/40 bg-fondo/60 text-acento-claro backdrop-blur hover:text-white"
@@ -691,27 +744,103 @@ export function JarvisPage() {
                   />
                 )}
 
-                {/* Estado / activar */}
-                <div className="absolute inset-x-0 bottom-4 flex flex-col items-center px-4">
-                  {!activado ? (
-                    <>
-                      <button
-                        onClick={activar}
-                        className="inline-flex min-h-12 cursor-pointer items-center gap-2 rounded-full bg-acento px-6 font-semibold text-white shadow-[0_0_30px_-6px_var(--color-acento)] hover:bg-acento-fuerte"
-                      >
-                        <Zap className="size-5" /> Activar Jarvis
-                      </button>
-                      <p className="mt-2 max-w-sm text-center text-xs text-tenue">
-                        Te saluda con el briefing del día{manos.disponible ? ' y queda escuchando: decí "Jarvis" y tu pregunta.' : '. Después tocá el núcleo para hablar.'}
-                      </p>
-                    </>
-                  ) : (
+                {/* Estado + barra para hablar con Jarvis (dentro del bloque) */}
+                <div ref={barraRed} className="absolute inset-x-0 bottom-0 z-20 flex flex-col items-center gap-2 px-2 pb-2 sm:px-3 sm:pb-3">
+                  {activado && (
                     <div className={cn('items-center gap-3 rounded-full bg-fondo/50 px-3 py-1 backdrop-blur', modoTele ? 'hidden md:flex' : 'flex')}>
                       <Onda activa={estadoNucleo === 'escuchando' || estadoNucleo === 'hablando'} />
                       <span className="text-sm font-semibold tracking-[0.15em] text-acento-claro uppercase">
                         {estadoNucleo === 'reposo' ? (manos.activo ? 'Escuchando "Jarvis"' : 'Listo') : estadoNucleo}
                       </span>
                       <Onda activa={estadoNucleo === 'escuchando' || estadoNucleo === 'hablando'} />
+                    </div>
+                  )}
+                  {!(modoTele && demo.activo) && (
+                    <div className="w-full max-w-3xl rounded-2xl border border-acento/40 bg-superficie/90 p-2.5 shadow-[0_0_40px_-12px_var(--color-acento)] sm:p-3">
+                      <div className="mb-2 flex min-h-6 items-start gap-2 text-sm" aria-live="polite">
+              <span className="shrink-0 text-[10px] font-bold tracking-[0.2em] text-acento-claro uppercase">Hablá con Jarvis</span>
+              <span className={cn('min-w-0 flex-1 md:whitespace-normal', !pensando && ultima?.error ? 'whitespace-normal text-peligro' : 'truncate text-suave')}>
+                {pensando || ptt.escuchando || manos.estado === 'escuchando_pregunta' || !ultima
+                  ? leyenda
+                  : <ConEnlaces texto={`${ultimaPregunta ? `«${ultimaPregunta.texto}» — ` : ''}${ultima.texto}`} />}
+              </span>
+            </div>
+            {(manos.error || ptt.error) && <p className="mb-2 text-xs text-aviso">{manos.error ?? ptt.error}</p>}
+            <form onSubmit={enviarTexto} className="flex flex-wrap items-center gap-2 sm:flex-nowrap">
+              <button
+                type="button"
+                onClick={() => (activado ? (voz.hablando ? voz.callar() : tocarMicrofono()) : activar())}
+                disabled={activado && pensando}
+                className={cn(
+                  'grid size-11 shrink-0 cursor-pointer place-items-center rounded-full transition-transform active:scale-95 disabled:opacity-50',
+                  activado ? 'border border-acento/50 bg-acento/15 text-acento-claro' : 'animate-pulse bg-acento text-white shadow-[0_0_24px_-4px_var(--color-acento)]',
+                )}
+                aria-label={activado ? (voz.hablando ? 'Callar a Jarvis' : 'Hablarle a Jarvis') : 'Activar Jarvis'}
+                title={activado ? 'Jarvis activo: tocá para hablarle o callarlo' : 'Activar Jarvis: te saluda con el briefing del día'}
+              >
+                <Zap className="size-5" />
+              </button>
+              {ptt.disponible && (
+                <button
+                  type="button"
+                  onClick={tocarMicrofono}
+                  disabled={pensando}
+                  className={cn(
+                    'grid size-11 shrink-0 cursor-pointer place-items-center rounded-full text-white transition-transform active:scale-95 disabled:opacity-50',
+                    ptt.escuchando ? 'animate-pulse bg-peligro' : 'bg-acento hover:bg-acento-fuerte',
+                  )}
+                  aria-label={ptt.escuchando ? 'Terminar y preguntar' : 'Hablar'}
+                >
+                  {ptt.escuchando ? <Square className="size-4 fill-current" /> : <Mic className="size-5" />}
+                </button>
+              )}
+              {manos.disponible && (
+                <button
+                  type="button"
+                  onClick={() => (manos.activo ? manos.desactivar() : (voz.destrabar(), setActivado(true), manos.activar()))}
+                  className={cn(
+                    'grid size-11 shrink-0 cursor-pointer place-items-center rounded-full border transition-colors',
+                    manos.activo ? 'border-ok/50 bg-ok-tenue text-ok' : 'border-borde-fuerte text-tenue hover:text-texto',
+                  )}
+                  aria-label={manos.activo ? 'Apagar manos libres' : 'Prender manos libres'}
+                  aria-pressed={manos.activo}
+                  title={manos.activo ? 'Manos libres: prendido' : 'Manos libres: apagado'}
+                >
+                  {manos.activo ? <Ear className="size-5" /> : <EarOff className="size-5" />}
+                </button>
+              )}
+              <div className="order-first min-w-0 basis-full sm:order-none sm:flex-1 sm:basis-auto">
+                <Input value={texto} onChange={(e) => setTexto(e.target.value)} placeholder="O escribí tu pregunta…" aria-label="Pregunta" />
+              </div>
+              {voz.hablando ? (
+                <button
+                  type="button"
+                  onClick={voz.callar}
+                  className="grid size-11 shrink-0 cursor-pointer place-items-center rounded-full border border-peligro/40 bg-peligro-tenue text-peligro"
+                  aria-label="Frenar lectura"
+                >
+                  <Square className="size-4 fill-current" />
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setVozActiva((v) => !v)}
+                  className="grid size-11 shrink-0 cursor-pointer place-items-center rounded-full border border-borde-fuerte text-tenue hover:text-texto"
+                  aria-label={vozActiva ? 'Silenciar la voz' : 'Activar la voz'}
+                  aria-pressed={vozActiva}
+                >
+                  {vozActiva ? <Volume2 className="size-5" /> : <VolumeX className="size-5" />}
+                </button>
+              )}
+              <button
+                type="submit"
+                disabled={!texto.trim() || pensando}
+                className="ml-auto grid size-11 shrink-0 cursor-pointer place-items-center rounded-full bg-acento text-white disabled:opacity-40 sm:ml-0"
+                aria-label="Enviar"
+              >
+                <Send className="size-4" />
+              </button>
+            </form>
                     </div>
                   )}
                 </div>
@@ -731,55 +860,17 @@ export function JarvisPage() {
               </Panel>
             )}
 
-            <Panel titulo="Misión">
-              <PanelMision
-                mision={misiones.mision}
-                agentes={misiones.agentes}
-                activa={misiones.activa}
-                onCrear={misiones.crear}
-                onCancelar={misiones.cancelar}
-                onOcultar={misiones.ocultar}
-                onEscuchar={(t) => voz.decir(t)}
+            <Panel titulo="Oportunidades potenciales" extra={<RegionEditable o={oportunidades} />}>
+              <PanelOportunidades
+                o={oportunidades}
+                onVerMapa={(op) => op.busqueda_id && abrirMapa({ busqueda_id: op.busqueda_id, oportunidad_id: op.id, titulo: op.titulo, zona: op.zona })}
               />
             </Panel>
 
-            <Panel titulo="Comandos rápidos">
-              <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-                {COMANDOS.map((c) => (
-                  <button
-                    key={c.label}
-                    onClick={() => {
-                      voz.destrabar()
-                      if (!activado) setActivado(true)
-                      enviar(c.pregunta)
-                    }}
-                    disabled={pensando}
-                    className="min-h-11 cursor-pointer rounded-xl border border-acento/30 bg-acento-tenue/60 px-3 py-2 text-sm font-semibold text-acento-claro transition-colors hover:border-acento hover:bg-acento-tenue disabled:opacity-50"
-                  >
-                    {c.label}
-                  </button>
-                ))}
-              </div>
-            </Panel>
 
-            <Panel titulo="Agenda de hoy" extra={<Link to="/calendario" className="text-xs font-semibold text-acento-texto hover:underline">Calendario</Link>}>
-              {agendaHoy.length ? (
-                <ol className="relative ml-2 border-l border-acento/30">
-                  {agendaHoy.map((a, i) => (
-                    <li key={i} className="relative mb-3 ml-4 last:mb-0">
-                      <span className="absolute top-1.5 -left-[21px] size-2.5 rounded-full border-2 border-fondo bg-acento" />
-                      <span className="tabular mr-2 text-sm font-semibold text-acento-texto">{a.hora}</span>
-                      <span className="text-sm">{a.texto}</span>
-                    </li>
-                  ))}
-                </ol>
-              ) : (
-                <p className="text-sm text-tenue">Nada agendado para hoy.</p>
-              )}
-            </Panel>
           </div>
 
-          {/* Derecha: feed y conversación */}
+          {/* Derecha: feed y agentes */}
           <div className="order-3 flex min-w-0 flex-col gap-4">
             <Panel titulo="Feed del día" extra={<span className="rounded bg-ok-tenue px-1.5 py-0.5 text-[10px] font-bold text-ok">EN VIVO</span>}>
               {d.pendientes?.length ? (
@@ -833,188 +924,9 @@ export function JarvisPage() {
               )}
             </Panel>
 
-            <Panel
-              titulo="Personalidad"
-              extra={
-                personalidad.disponible ? (
-                  <button onClick={() => setEditandoPersonalidad(true)} className="cursor-pointer text-xs font-semibold text-acento-texto hover:underline">
-                    Editar
-                  </button>
-                ) : null
-              }
-            >
-              <p className={cn('line-clamp-4 text-sm whitespace-pre-line', personalidad.texto ? 'text-suave' : 'text-tenue')}>
-                {personalidad.texto || 'Escribí cómo querés que sea Jarvis: su tono, qué priorizar, qué evitar.'}
-              </p>
-            </Panel>
-
-            <Panel
-              titulo="Voz"
-              extra={
-                configVoz.disponible ? (
-                  <button onClick={() => setEditandoVoz(true)} className="cursor-pointer text-xs font-semibold text-acento-texto hover:underline">
-                    Cambiar
-                  </button>
-                ) : null
-              }
-            >
-              <p className="text-sm text-suave">
-                {configVoz.vozId === 'KuCuu213C5LmCbAvbEb8' ? 'Luis (español neutro)' : configVoz.vozId ? `Voz elegida (${configVoz.vozId.slice(0, 6)}…)` : 'Daniel, la de ElevenLabs por defecto (acento británico)'}
-                {' · '}
-                {configVoz.modelo === 'eleven_multilingual_v2' ? 'más natural' : 'rápida'}
-                {' · '}
-                {ENERGIAS_VOZ.find((e) => e.valor === configVoz.energia)?.label.toLowerCase()}
-              </p>
-            </Panel>
-
-            <Panel
-              titulo="Mapa"
-              extra={
-                claveMapa.disponible ? (
-                  <button onClick={() => setConfigurandoMapa(true)} className="cursor-pointer text-xs font-semibold text-acento-texto hover:underline">
-                    Configurar
-                  </button>
-                ) : null
-              }
-            >
-              <p className="text-sm text-suave">
-                {claveMapa.clave ? 'Satélite, relieve y edificios en 3D (MapTiler).' : 'Sin imagen satelital: calles y edificios en 3D.'}
-              </p>
-              <p className="mt-1 text-xs text-tenue">Pedile "buscame hamburgueserías en Yerba Buena" y te los marca con su contacto.</p>
-              <button
-                onClick={() => abrirMapa()}
-                className="mt-3 inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-[11px] border border-acento/40 px-3 text-sm font-semibold text-acento-claro hover:bg-acento-tenue"
-              >
-                <Globe2 className="size-4" /> Abrir el mapa
-              </button>
-            </Panel>
-
-            <Panel titulo="Memoria">
-              {memoria.notas.length ? (
-                <ul className="flex max-h-56 flex-col gap-1.5 overflow-y-auto pr-1">
-                  {memoria.notas.map((n) => (
-                    <li key={n.id} className="group flex items-start gap-2 text-sm text-suave">
-                      <span className="mt-[7px] size-1.5 shrink-0 rounded-full bg-acento-texto" aria-hidden />
-                      <span className="min-w-0 flex-1">{n.contenido}</span>
-                      <button
-                        onClick={() => memoria.borrar(n.id)}
-                        className="cursor-pointer text-tenue opacity-60 hover:text-peligro hover:opacity-100"
-                        aria-label={`Olvidar: ${n.contenido}`}
-                        title="Olvidar"
-                      >
-                        <X className="size-3.5" />
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <p className="text-sm text-tenue">Decile "Jarvis, recordá que…" y lo va a tener presente siempre.</p>
-              )}
-            </Panel>
-
-            <Panel titulo="Conversación">
-              {mensajes.length ? (
-                <div className="flex max-h-72 flex-col gap-2 overflow-y-auto pr-1">
-                  {mensajes.filter((m) => !(m.enCurso && !m.texto)).slice(-8).map((m) => (
-                    <div key={m.id} className={cn('text-sm', m.rol === 'usuario' ? 'text-acento-claro' : m.error ? 'text-peligro' : 'text-suave')}>
-                      <span className="mr-1.5 text-[10px] font-bold tracking-wider uppercase opacity-70">{m.rol === 'usuario' ? 'Vos' : 'Jarvis'}</span>
-                      {m.texto}
-                      {m.rol === 'asistente' && !m.error && !m.enCurso && voz.disponible && (
-                        <button onClick={() => voz.decir(m.voz ?? m.texto)} className="ml-1.5 cursor-pointer align-middle text-tenue hover:text-texto" aria-label="Escuchar de nuevo">
-                          <Volume2 className="inline size-3.5" />
-                        </button>
-                      )}
-                    </div>
-                  ))}
-                </div>
-              ) : (
-                <p className="text-sm text-tenue">Todavía no hablaron.</p>
-              )}
-              {tiempos && (
-                <p className="mt-2 border-t border-borde pt-2 text-[11px] text-tenue" title={tiempos.servidor ? JSON.stringify(tiempos.servidor) : undefined}>
-                  Última respuesta: {tiempos.primeraPalabra != null ? `empezó a los ${(tiempos.primeraPalabra / 1000).toFixed(1)} s · ` : ''}
-                  completa a los {(tiempos.total / 1000).toFixed(1)} s
-                  {tiempos.modelo ? ` · ${tiempos.modelo.includes('haiku') ? 'modelo rápido' : 'modelo de análisis'}` : ''}
-                </p>
-              )}
-            </Panel>
           </div>
         </div>
 
-        {/* Barra "Hablá con Jarvis" */}
-        <section className="fixed inset-x-0 bottom-[calc(4.25rem+env(safe-area-inset-bottom))] z-30 px-3 md:static md:mt-4 md:px-0 [@media(max-height:520px)]:static [@media(max-height:520px)]:mt-3 [@media(max-height:520px)]:px-0">
-          <div className="mx-auto max-w-[1400px] rounded-2xl border border-acento/40 bg-superficie/95 p-3 shadow-[0_0_40px_-12px_var(--color-acento)] backdrop-blur md:p-4">
-            <div className="mb-2 flex min-h-6 items-start gap-2 text-sm" aria-live="polite">
-              <span className="shrink-0 text-[10px] font-bold tracking-[0.2em] text-acento-claro uppercase">Hablá con Jarvis</span>
-              <span className={cn('min-w-0 flex-1 md:whitespace-normal', !pensando && ultima?.error ? 'whitespace-normal text-peligro' : 'truncate text-suave')}>
-                {pensando || ptt.escuchando || manos.estado === 'escuchando_pregunta' || !ultima
-                  ? leyenda
-                  : `${ultimaPregunta ? `«${ultimaPregunta.texto}» — ` : ''}${ultima.texto}`}
-              </span>
-            </div>
-            {(manos.error || ptt.error) && <p className="mb-2 text-xs text-aviso">{manos.error ?? ptt.error}</p>}
-            <form onSubmit={enviarTexto} className="flex items-center gap-2">
-              {ptt.disponible && (
-                <button
-                  type="button"
-                  onClick={tocarMicrofono}
-                  disabled={pensando}
-                  className={cn(
-                    'grid size-11 shrink-0 cursor-pointer place-items-center rounded-full text-white transition-transform active:scale-95 disabled:opacity-50',
-                    ptt.escuchando ? 'animate-pulse bg-peligro' : 'bg-acento hover:bg-acento-fuerte',
-                  )}
-                  aria-label={ptt.escuchando ? 'Terminar y preguntar' : 'Hablar'}
-                >
-                  {ptt.escuchando ? <Square className="size-4 fill-current" /> : <Mic className="size-5" />}
-                </button>
-              )}
-              {manos.disponible && (
-                <button
-                  type="button"
-                  onClick={() => (manos.activo ? manos.desactivar() : (voz.destrabar(), setActivado(true), manos.activar()))}
-                  className={cn(
-                    'grid size-11 shrink-0 cursor-pointer place-items-center rounded-full border transition-colors',
-                    manos.activo ? 'border-ok/50 bg-ok-tenue text-ok' : 'border-borde-fuerte text-tenue hover:text-texto',
-                  )}
-                  aria-label={manos.activo ? 'Apagar manos libres' : 'Prender manos libres'}
-                  aria-pressed={manos.activo}
-                  title={manos.activo ? 'Manos libres: prendido' : 'Manos libres: apagado'}
-                >
-                  {manos.activo ? <Ear className="size-5" /> : <EarOff className="size-5" />}
-                </button>
-              )}
-              <Input value={texto} onChange={(e) => setTexto(e.target.value)} placeholder="O escribí tu pregunta…" aria-label="Pregunta" />
-              {voz.hablando ? (
-                <button
-                  type="button"
-                  onClick={voz.callar}
-                  className="grid size-11 shrink-0 cursor-pointer place-items-center rounded-full border border-peligro/40 bg-peligro-tenue text-peligro"
-                  aria-label="Frenar lectura"
-                >
-                  <Square className="size-4 fill-current" />
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => setVozActiva((v) => !v)}
-                  className="grid size-11 shrink-0 cursor-pointer place-items-center rounded-full border border-borde-fuerte text-tenue hover:text-texto"
-                  aria-label={vozActiva ? 'Silenciar la voz' : 'Activar la voz'}
-                  aria-pressed={vozActiva}
-                >
-                  {vozActiva ? <Volume2 className="size-5" /> : <VolumeX className="size-5" />}
-                </button>
-              )}
-              <button
-                type="submit"
-                disabled={!texto.trim() || pensando}
-                className="grid size-11 shrink-0 cursor-pointer place-items-center rounded-full bg-acento text-white disabled:opacity-40"
-                aria-label="Enviar"
-              >
-                <Send className="size-4" />
-              </button>
-            </form>
-          </div>
-        </section>
       </div>
       {mapa && (
         <Suspense fallback={<div className="fixed inset-0 z-[75] grid place-items-center bg-fondo text-sm text-acento-claro">Cargando el mapa…</div>}>
@@ -1022,7 +934,7 @@ export function JarvisPage() {
             hablando={voz.hablando}
             aviso={mapa}
             clave={claveMapa.clave}
-            agenda={agendaHoy}
+            analizando={oportunidades.enCurso}
             proxima={proximaReunion}
             metricas={[
               { label: 'Cobrado', valor: formatUSD(d.cobrado ?? 0) },
@@ -1055,24 +967,31 @@ export function JarvisPage() {
             }}
             onCerrar={() => setMapa(null)}
             onConfigurar={() => setConfigurandoMapa(true)}
+            configurando={configurandoMapa}
+            oportunidades={oportunidades.visibles}
+            negocios={oportunidades.negocios}
+            onOportunidad={(op) => op.busqueda_id && abrirMapa({ busqueda_id: op.busqueda_id, oportunidad_id: op.id, titulo: op.titulo, zona: op.zona })}
+            onContactado={(op, nombre, via) => oportunidades.contactado(op, nombre, via)}
+            onGuardarMensaje={oportunidades.guardarMensaje}
           />
         </Suspense>
       )}
-      <MapaForm abierto={configurandoMapa} clave={claveMapa.clave} onCerrar={() => setConfigurandoMapa(false)} onGuardar={claveMapa.guardar} />
-      <VozForm
-        abierto={editandoVoz}
-        vozId={configVoz.vozId}
-        modelo={configVoz.modelo}
-        energia={configVoz.energia}
-        onCerrar={() => setEditandoVoz(false)}
-        onGuardar={configVoz.guardar}
-        onProbar={configVoz.probar}
-      />
+      <MapaForm encima={mapa != null} abierto={configurandoMapa} clave={claveMapa.clave} onCerrar={() => setConfigurandoMapa(false)} onGuardar={claveMapa.guardar} />
       <PersonalidadForm
+        encima={modoTele}
         abierto={editandoPersonalidad}
         texto={personalidad.texto}
         onCerrar={() => setEditandoPersonalidad(false)}
         onGuardar={personalidad.guardar}
+        voz={
+          configVoz.disponible
+            ? {
+                valor: { vozId: configVoz.vozId, modelo: configVoz.modelo, energia: configVoz.energia },
+                onGuardar: configVoz.guardar,
+                onProbar: configVoz.probar,
+              }
+            : undefined
+        }
       />
     </div>
   )

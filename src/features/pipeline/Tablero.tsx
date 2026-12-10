@@ -20,6 +20,7 @@ import { ETAPAS_TABLERO, type Etapa, type Miembro, type Moneda, type Prospecto }
 import { ETAPA_LABEL, formatMonto } from '../../lib/format'
 import { cn } from '../../components/ui/cn'
 import { ProspectoCard } from './ProspectoCard'
+import type { LinkCliente } from './useLinksPipeline'
 import { ESTILO_ETAPA } from './etapas'
 
 
@@ -29,6 +30,8 @@ const CARD = 'card:'
 interface Props {
   prospectos: Prospecto[]
   miembros: Miembro[]
+  /** Links y archivos de cada cliente (por id) */
+  links: Map<string, LinkCliente[]>
   onMover: (id: string, etapa: Etapa, orden: number) => void
   onAbrir: (p: Prospecto) => void
   onNuevo: (etapa: Etapa) => void
@@ -40,7 +43,7 @@ const colisiones: CollisionDetection = (args) => {
   return bajoPuntero.length > 0 ? bajoPuntero : rectIntersection(args)
 }
 
-export function Tablero({ prospectos, miembros, onMover, onAbrir, onNuevo }: Props) {
+export function Tablero({ prospectos, miembros, links, onMover, onAbrir, onNuevo }: Props) {
   const [activo, setActivo] = useState<Prospecto | null>(null)
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
@@ -109,6 +112,7 @@ export function Tablero({ prospectos, miembros, onMover, onAbrir, onNuevo }: Pro
             etapa={etapa}
             items={porEtapa(etapa)}
             miembros={miembros}
+            links={links}
             onAbrir={onAbrir}
             onNuevo={() => onNuevo(etapa)}
           />
@@ -116,7 +120,7 @@ export function Tablero({ prospectos, miembros, onMover, onAbrir, onNuevo }: Pro
       </div>
       <DragOverlay dropAnimation={{ duration: 180, easing: 'ease-out' }}>
         {activo && (
-          <ProspectoCard prospecto={activo} miembros={miembros} tieneDemo={!!activo.ficha_demo_id} overlay />
+          <ProspectoCard prospecto={activo} miembros={miembros} overlay />
         )}
       </DragOverlay>
     </DndContext>
@@ -125,21 +129,33 @@ export function Tablero({ prospectos, miembros, onMover, onAbrir, onNuevo }: Pro
 
 function totales(items: Prospecto[]) {
   const suma: Partial<Record<Moneda, number>> = {}
-  for (const p of items) if (p.valor_estimado != null) suma[p.moneda] = (suma[p.moneda] ?? 0) + Number(p.valor_estimado)
-  return Object.entries(suma).map(([m, v]) => formatMonto(v, m as Moneda))
+  const mes: Partial<Record<Moneda, number>> = {}
+  for (const p of items) {
+    if (p.valor_estimado != null) suma[p.moneda] = (suma[p.moneda] ?? 0) + Number(p.valor_estimado)
+    if (p.valor_mensual) mes[p.moneda_mensual ?? p.moneda] = (mes[p.moneda_mensual ?? p.moneda] ?? 0) + Number(p.valor_mensual)
+  }
+  // Implementación y mantenimiento por separado (cada uno en su moneda)
+  return [
+    Object.entries(suma).map(([m, v]) => formatMonto(v, m as Moneda)).join(' · '),
+    ...Object.entries(mes).map(([m, v]) => `+ ${formatMonto(v, m as Moneda)}/mes`),
+  ]
+    .filter(Boolean)
+    .join(' ')
 }
 
 interface ColumnaProps {
   etapa: Etapa
   items: Prospecto[]
   miembros: Miembro[]
+  links: Map<string, LinkCliente[]>
   onAbrir: (p: Prospecto) => void
   onNuevo: () => void
 }
 
-function Columna({ etapa, items, miembros, onAbrir, onNuevo }: ColumnaProps) {
+function Columna({ etapa, items, miembros, links, onAbrir, onNuevo }: ColumnaProps) {
   const { setNodeRef, isOver } = useDroppable({ id: COL + etapa })
-  const montos = totales(items)
+  // Totales solo en implementación y mantenimiento; en contacto, propuesta y demo el precio va en cada tarjeta
+  const montos = etapa === 'implementacion' || etapa === 'mantenimiento' ? totales(items) : ''
 
   return (
     <section
@@ -160,14 +176,14 @@ function Columna({ etapa, items, miembros, onAbrir, onNuevo }: ColumnaProps) {
           <Plus className="size-4" />
         </button>
       </header>
-      <div className="tabular min-h-5 px-4 pb-3 text-[13px] text-tenue">{montos.join(' · ')}</div>
+      <div className="tabular min-h-5 px-4 pb-3 text-[13px] text-tenue">{montos}</div>
       <div ref={setNodeRef} className="flex min-h-24 flex-1 flex-col gap-2 overflow-y-auto px-3 pb-3">
         {items.map((p) => (
           <TarjetaArrastrable
             key={p.id}
             prospecto={p}
             miembros={miembros}
-            tieneDemo={!!p.ficha_demo_id}
+            links={links.get(p.id)}
             onAbrir={() => onAbrir(p)}
           />
         ))}
@@ -179,12 +195,12 @@ function Columna({ etapa, items, miembros, onAbrir, onNuevo }: ColumnaProps) {
 function TarjetaArrastrable({
   prospecto,
   miembros,
-  tieneDemo,
+  links,
   onAbrir,
 }: {
   prospecto: Prospecto
   miembros: Miembro[]
-  tieneDemo: boolean
+  links?: LinkCliente[]
   onAbrir: () => void
 }) {
   const drag = useDraggable({ id: prospecto.id })
@@ -208,7 +224,7 @@ function TarjetaArrastrable({
         drop.isOver && !drag.isDragging && 'ring-1 ring-acento',
       )}
     >
-      <ProspectoCard prospecto={prospecto} miembros={miembros} tieneDemo={tieneDemo} arrastrando={drag.isDragging} />
+      <ProspectoCard prospecto={prospecto} miembros={miembros} links={links} arrastrando={drag.isDragging} />
     </div>
   )
 }

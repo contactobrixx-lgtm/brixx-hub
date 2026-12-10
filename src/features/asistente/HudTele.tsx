@@ -45,13 +45,15 @@ interface Props {
   derecha?: ReactNode
   /** Hay un panel abierto a la derecha (pantalla o resultado): los subtítulos van al costado libre */
   conPanel?: boolean
+  /** Píxeles que ocupa abajo la barra para hablar: los subtítulos, las acciones y los controles van encima */
+  abajo?: number
 }
 
 /**
  * Los paneles del modo tele, flotando sobre la red (como un HUD): números del mes a la izquierda,
  * estado del estudio a la derecha, reloj arriba y subtítulos abajo. En el celular se compactan.
  */
-export function HudTele({ hora, fecha, saludo, metricas, filas, subtitulo, controles, confirmar, izquierda, derecha, conPanel = false }: Props) {
+export function HudTele({ hora, fecha, saludo, metricas, filas, subtitulo, controles, confirmar, izquierda, derecha, conPanel = false, abajo = 0 }: Props) {
   return (
     <div className="pointer-events-none absolute inset-0 z-10 p-3 md:p-6">
       {/* Arriba izquierda: título y números del mes */}
@@ -110,10 +112,20 @@ export function HudTele({ hora, fecha, saludo, metricas, filas, subtitulo, contr
       </div>
 
       {/* Abajo izquierda: para confirmar */}
-      {confirmar && <div className="pointer-events-auto absolute bottom-24 left-3 w-[min(92%,360px)] md:bottom-6 md:left-6">{confirmar}</div>}
+      {confirmar && (
+        <div
+          className={cn('pointer-events-auto absolute left-3 w-[min(92%,360px)] md:left-6', !abajo && 'bottom-24 md:bottom-6')}
+          style={abajo ? { bottom: abajo + 12 } : undefined}
+        >
+          {confirmar}
+        </div>
+      )}
 
       {/* Abajo: subtítulos */}
-      <div className={cn('absolute inset-x-3 bottom-14 flex justify-center md:bottom-16', conPanel && 'md:right-[calc(min(52%,920px)+2.5rem)] md:left-6 md:bottom-24')}>
+      <div
+        className={cn('absolute inset-x-3 flex justify-center', !abajo && 'bottom-14 md:bottom-16', conPanel && 'md:right-[calc(min(52%,920px)+2.5rem)] md:left-6', conPanel && !abajo && 'md:bottom-24')}
+        style={abajo ? { bottom: abajo + 64 } : undefined}
+      >
         {subtitulo && (
           <p
             className={cn(
@@ -127,7 +139,12 @@ export function HudTele({ hora, fecha, saludo, metricas, filas, subtitulo, contr
       </div>
 
       {/* Abajo derecha: controles */}
-      <div className="pointer-events-auto absolute right-3 bottom-3 flex gap-2 md:right-6 md:bottom-6">{controles}</div>
+      <div
+        className={cn('pointer-events-auto absolute right-3 flex gap-2 md:right-6', !abajo && 'bottom-3 md:bottom-6')}
+        style={abajo ? { bottom: abajo + 12 } : undefined}
+      >
+        {controles}
+      </div>
     </div>
   )
 }

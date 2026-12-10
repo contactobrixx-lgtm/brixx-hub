@@ -2,10 +2,11 @@
 // últimos 6 meses, margen, cuánto se va en IA, ingreso recurrente, por cobrar, de qué clientes depende el
 // ingreso y la proyección del mes. Los números se calculan acá; Claude solo los interpreta.
 import { ahoraAR, empezarInforme, marcarCorrida, nombreCliente, pensarJSON, terminarInforme, totales, type Contexto, type Fila } from './comun.ts'
+import { textoError } from '../asistente/errores.ts'
 
 const ACTIVOS = ['implementacion', 'mantenimiento']
 // Cliente ganado = aceptó la propuesta (demo) en adelante
-const GANADAS = ['demo', 'implementacion', 'mantenimiento']
+const GANADAS = ['implementacion', 'mantenimiento']
 
 /** "AAAA-MM" de los últimos n meses (el actual al final) */
 function meses(n: number, hoy: string): string[] {
@@ -37,7 +38,7 @@ async function numeros(ctx: Contexto): Promise<{ texto: string; claves: Fila }> 
     ctx.hub.tipoCambio(),
     ctx.db.from('cobros').select('fecha, monto, moneda, concepto, prospecto_id').gte('fecha', `${ult[0]}-01`),
     ctx.db.from('costos').select('nombre, categoria, monto, moneda, frecuencia, desde, hasta'),
-    ctx.db.from('cotizaciones').select('prospecto_id, moneda, descuento_pct, cotizacion_items(cantidad, precio_implementacion, precio_mensual, opcional)').eq('estado', 'aceptada'),
+    ctx.db.from('cotizaciones').select('prospecto_id, moneda, descuento_pct, precio_acordado, moneda_acordado, cotizacion_items(cantidad, precio_implementacion, precio_mensual, opcional)').eq('estado', 'aceptada'),
   ])
   const aUSD = (m: number, moneda: unknown) => (moneda === 'USD' ? Number(m) : tc ? Number(m) / tc : 0)
   const sinTC = !tc && [...(cobros ?? []), ...(costos ?? [])].some((x) => x.moneda === 'ARS')
@@ -66,7 +67,7 @@ async function numeros(ctx: Contexto): Promise<{ texto: string; claves: Fila }> 
   const cobradoImpl = new Map<unknown, number>()
   for (const c of todosCobros ?? []) if (c.concepto !== 'abono') cobradoImpl.set(c.prospecto_id, (cobradoImpl.get(c.prospecto_id) ?? 0) + aUSD(c.monto as number, c.moneda))
   const implPorCliente = new Map<unknown, number>()
-  for (const c of aceptadas ?? []) if (GANADAS.includes(String(porId.get(c.prospecto_id as string)?.etapa))) implPorCliente.set(c.prospecto_id, (implPorCliente.get(c.prospecto_id) ?? 0) + aUSD(totales(c).impl, c.moneda))
+  for (const c of aceptadas ?? []) if (GANADAS.includes(String(porId.get(c.prospecto_id as string)?.etapa))) implPorCliente.set(c.prospecto_id, (implPorCliente.get(c.prospecto_id) ?? 0) + aUSD(totales(c).impl, totales(c).monedaImpl))
   let porCobrar = 0
   for (const [id, impl] of implPorCliente) porCobrar += Math.max(0, impl - (cobradoImpl.get(id) ?? 0))
 
@@ -129,7 +130,7 @@ resumen: 1 o 2 oraciones para decir en voz alta.`,
     await marcarCorrida(ctx, 'financiero', r.resumen)
     return r.resumen
   } catch (e) {
-    await ctx.db.from('agentes_informes').update({ estado: 'error', titulo: 'Análisis financiero', error: e instanceof Error ? e.message : String(e) }).eq('id', id)
+    await ctx.db.from('agentes_informes').update({ estado: 'error', titulo: 'Análisis financiero', error: textoError(e) }).eq('id', id)
     await marcarCorrida(ctx, 'financiero', 'Con error.')
     throw e
   }

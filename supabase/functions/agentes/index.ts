@@ -12,6 +12,25 @@
 //   { accion: "continuar_contenido", id }     → segundo paso de Competencia y contenido (se llama sola)
 //   { accion: "continuar_meta", id }           → segundo paso de la campaña de Meta Ads (se llama sola)
 //   { accion: "estado" }                       → agentes, última corrida y si el programador está andando
+//   { accion: "armar_demo", prospecto_id, solucion, servicio? } → Claude arma el contenido de una demo para esa solución
+//                                              (en segundo plano; queda en demos_armadas y como ficha en Demos web) → { ok, id }
+//   { accion: "rehacer_demo", id, material?, instrucciones? } → la rehace mirando el material del cliente (fotos, bocetos…)
+//   { accion: "video_demo", id, path, indicacion?, proveedor? } → video 3D de una foto con Runway, Higgsfield y/o Hailuo (el que
+//                                                 tenga clave y crédito; proveedor = runway | higgsfield | minimax | ambos = todos para comparar) → { ok, videos, avisos }
+//   { accion: "videos_demo", id }               → cómo van los videos 3D; los listos se guardan en el bucket → { videos, proveedores }
+//   { accion: "proveedores_video" }             → clave y créditos de Runway, Higgsfield y Hailuo → { proveedores }
+//   { accion: "elegir_video_demo", id, video_id } → de dos videos comparados, se queda con ese y borra el otro → { videos }
+//   { accion: "restaurar_demo", id, revision_id } → vuelve al contenido de antes de ese cambio
+//   { accion: "importar_drive", id, url }      → copia las fotos y videos de un link de Google Drive al bucket de la demo
+//                                                (no la rehace: el hub los suma a la lista) → { material, avisos }
+//   { accion: "oportunidades", region?, enfoque? } → oportunidades potenciales de la región (Tucumán por defecto): rubros,
+//                                                zona, qué ofrecerles, mensaje para calentar y sus negocios en el mapa → { ok, id }
+//   { accion: "continuar_oportunidades", id }  → segundo paso de las oportunidades (se llama sola)
+//   { accion: "demo_propiedad", busqueda_id, indice } → de una propiedad que encontró Jarvis en el mapa: carpeta de la
+//                                                  inmobiliaria + demo inmobiliaria con las fotos del aviso
+// armar_demo y rehacer_demo aceptan además plantilla (general | arquitectura | inmobiliaria) y drive (links de Drive).
+// También la llama el conector de Claude (función "conector", firmada con x-brixx-conector).
+// Sin sesión (link de revisión del cliente, validado por su token): revision_subida y revision_enviar (revision.ts)
 //
 // Programados: preparador (brief antes de cada reunión), postventa (semanal), monitor (cada hora),
 // cobranzas (diario), financiero y ventas (mensuales). A pedido, desde la carpeta del cliente: propuesta (cotización en borrador +
@@ -32,6 +51,15 @@ import { auditar } from './auditor.ts'
 import { armarMeta, empezarMeta, leerParametros } from './meta.ts'
 import { correrFinanciero } from './financiero.ts'
 import { correrVentas } from './ventas.ts'
+import { armarOportunidades, empezarOportunidades, REGION_POR_DEFECTO } from './oportunidades.ts'
+import { armarDemo, esPlantilla, MAX_MATERIAL, urlDemos, type Material } from './demo.ts'
+import { driveConfigurado, esLinkDrive, importarDrive } from './drive.ts'
+import { accionRevision, limpiarMaterial, nuevoCambio } from './revision.ts'
+import { indicacionVideo, proporcion } from './runway.ts'
+import { consultarEn, NOMBRE, pedirVideos, PROVEEDORES, proveedores, type Proveedor } from './video3d.ts'
+import { textoError } from '../asistente/errores.ts'
+import { carpetaInmobiliaria, copiarFotos, pedidoPropiedad } from './propiedad.ts'
+import type { Lugar } from '../asistente/lugares.ts'
 
 declare const EdgeRuntime: { waitUntil(p: Promise<unknown>): void } | undefined
 
@@ -54,8 +82,16 @@ const CON_IA: Agente[] = ['preparador', 'postventa', 'cobranzas', 'propuesta', '
 /** Los que trabajan sobre un cliente puntual */
 const POR_CLIENTE: Agente[] = ['propuesta', 'auditor', 'meta_ads', 'contenido']
 
-/** Quién llama: un socio (con su sesión) o el programador de la base (con el token interno) */
+async function hmac(texto: string): Promise<string> {
+  const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(SERVICE), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign'])
+  const sig = await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(texto))
+  return Array.from(new Uint8Array(sig), (b) => b.toString(16).padStart(2, '0')).join('')
+}
+
+/** Quién llama: un socio (con su sesión), el conector de Claude (firmado) o el programador de la base (con el token interno) */
 async function quien(req: Request): Promise<{ socio: string | null } | null> {
+  const conector = req.headers.get('x-brixx-conector')
+  if (conector) return conector === (await hmac('conector-agentes')) ? { socio: 'Claude (conector)' } : null
   const token = req.headers.get('x-agentes-token')
   if (token) {
     const { data } = await admin.rpc('agentes_token_valido', { t: token })
@@ -149,16 +185,35 @@ async function tic(ctx: Contexto): Promise<string[]> {
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS })
   if (req.method !== 'POST') return json({ error: 'Método no permitido' }, 405)
-  const llamador = await quien(req)
-  if (!llamador) return json({ error: 'No autorizado' }, 401)
 
-  let body: { accion?: string; agente?: string; reunion_id?: string; prospecto_id?: string; grabacion_id?: string; parametros?: Record<string, unknown>; id?: string }
+  let body: {
+    accion?: string; agente?: string; reunion_id?: string; prospecto_id?: string; grabacion_id?: string; parametros?: Record<string, unknown>; id?: string
+    solucion?: string; servicio?: string; material?: Material[]; instrucciones?: string; path?: string; indicacion?: string; revision_id?: string
+    plantilla?: string; drive?: string[]; url?: string; region?: string; enfoque?: string; proveedor?: string; video_id?: string
+    busqueda_id?: string; indice?: number
+  }
   try {
     body = await req.json()
   } catch {
     return json({ error: 'Pedido inválido' }, 400)
   }
+
+  // Link de revisión del cliente: sin sesión, lo valida el token de revisión de la demo
+  if (body.accion === 'revision_subida' || body.accion === 'revision_enviar') {
+    try {
+      const ctxCliente = nuevoContexto(admin, null)
+      return await accionRevision(admin, body as Record<string, unknown>, json, (id, drive) => enSegundoPlano(armarDemo(ctxCliente, id, { drive, de: 'cliente' })), hayClaude())
+    } catch (e) {
+      console.error('revisión', e)
+      return json({ error: e instanceof Error ? e.message : 'Error' }, 500)
+    }
+  }
+
+  const llamador = await quien(req)
+  if (!llamador) return json({ error: 'No autorizado' }, 401)
   const ctx = nuevoContexto(admin, llamador.socio)
+  const plantilla = esPlantilla(body.plantilla) ? body.plantilla : null
+  const drive = (Array.isArray(body.drive) ? body.drive : []).map((l) => String(l ?? '').trim()).filter(esLinkDrive).slice(0, 5)
 
   try {
     if (body.accion === 'tic') return json({ ok: true, corridos: await tic(ctx) })
@@ -200,7 +255,7 @@ Deno.serve(async (req) => {
         })
       } catch (e) {
         const motivo = e instanceof ErrorMeta ? e.motivo : 'meta'
-        return json({ error: e instanceof Error ? e.message : String(e), motivo }, motivo === 'no_encontrada' ? 404 : 502)
+        return json({ error: textoError(e), motivo }, motivo === 'no_encontrada' ? 404 : 502)
       }
     }
 
@@ -216,9 +271,212 @@ Deno.serve(async (req) => {
       return json({ ok: true })
     }
 
+    if (body.accion === 'armar_demo') {
+      if (!llamador.socio) return json({ error: 'Solo a pedido de un socio.' }, 403)
+      const solucion = String(body.solucion ?? '').trim().slice(0, 600)
+      if (!body.prospecto_id || !solucion) return json({ error: 'Falta el cliente o la solución.' }, 400)
+      if (!hayClaude()) return json({ error: 'Falta cargar la clave de Anthropic.', falta: 'anthropic' }, 503)
+      const { data: fila, error } = await admin
+        .from('demos_armadas')
+        .insert({
+          prospecto_id: body.prospecto_id,
+          solucion,
+          servicio: body.servicio?.slice(0, 200) || null,
+          pedido_por: llamador.socio,
+          instrucciones: body.instrucciones?.trim().slice(0, 2000) || null,
+        })
+        .select('id, token_publico, token_revision')
+        .single()
+      if (error) return json({ error: error.message }, 400)
+      enSegundoPlano(armarDemo(ctx, fila.id, { plantilla, drive }))
+      return json({ ok: true, id: fila.id, token_publico: fila.token_publico, token_revision: fila.token_revision, drive: drive.length ? driveConfigurado() : null })
+    }
+
+    if (body.accion === 'demo_propiedad') {
+      if (!llamador.socio || !body.busqueda_id || typeof body.indice !== 'number') return json({ error: 'Pedido inválido.' }, 400)
+      if (!hayClaude()) return json({ error: 'Falta cargar la clave de Anthropic.', falta: 'anthropic' }, 503)
+      const { data: b } = await admin.from('jarvis_busquedas').select('id, zona, lugares').eq('id', body.busqueda_id).maybeSingle()
+      const lugares = ((b?.lugares ?? []) as Lugar[]).slice()
+      const l = lugares[body.indice]
+      if (!b || !l?.propiedad) return json({ error: 'No encontré esa propiedad en la búsqueda.' }, 404)
+      // Ya armada: se devuelve la misma
+      if (l.propiedad.demo_id) {
+        const { data: ya } = await admin.from('demos_armadas').select('id, token_publico, prospecto_id').eq('id', l.propiedad.demo_id).maybeSingle()
+        if (ya) return json({ ok: true, id: ya.id, token_publico: ya.token_publico, prospecto_id: ya.prospecto_id, ya: true })
+      }
+      const prospectoId = await carpetaInmobiliaria(admin, l, String(b.zona), llamador.socio)
+      const { solucion, instrucciones } = pedidoPropiedad(l.propiedad)
+      const { data: fila, error } = await admin
+        .from('demos_armadas')
+        .insert({ prospecto_id: prospectoId, solucion, servicio: 'Propiedad interactiva', pedido_por: llamador.socio, instrucciones })
+        .select('id, token_publico')
+        .single()
+      if (error) return json({ error: error.message }, 400)
+      // La búsqueda recuerda la carpeta (todas las propiedades de esa inmobiliaria) y la demo de esta
+      const nuevos = lugares.map((x, i) =>
+        x.propiedad?.inmobiliaria === l.propiedad!.inmobiliaria
+          ? { ...x, prospecto_id: prospectoId, propiedad: { ...x.propiedad, ...(i === body.indice ? { demo_id: fila.id } : {}) } }
+          : x,
+      )
+      await admin.from('jarvis_busquedas').update({ lugares: nuevos }).eq('id', b.id)
+      const fotos = l.propiedad.fotos
+      enSegundoPlano(
+        (async () => {
+          const material = await copiarFotos(admin, fila.id, fotos)
+          if (material.length) await admin.from('demos_armadas').update({ material }).eq('id', fila.id)
+          await armarDemo(ctx, fila.id, { plantilla: 'inmobiliaria' })
+        })(),
+      )
+      return json({ ok: true, id: fila.id, token_publico: fila.token_publico, prospecto_id: prospectoId })
+    }
+
+    if (body.accion === 'rehacer_demo') {
+      if (!llamador.socio || !body.id) return json({ error: 'Pedido inválido.' }, 400)
+      if (!hayClaude()) return json({ error: 'Falta cargar la clave de Anthropic.', falta: 'anthropic' }, 503)
+      const { data: d } = await admin.from('demos_armadas').select('contenido, material, revisiones, versiones').eq('id', body.id).maybeSingle()
+      if (!d) return json({ error: 'No existe esa demo.' }, 404)
+      // Solo rutas de esta demo (del socio, del cliente) o material de referencia del sitio
+      const material = Array.isArray(body.material) ? limpiarMaterial(body.id, body.material).slice(0, MAX_MATERIAL) : ((d.material ?? []) as Material[])
+      const antes = new Set(((d.material ?? []) as Material[]).map((m) => m.path))
+      const { cambios } = nuevoCambio(d, {
+        autor: 'socio',
+        nombre: llamador.socio,
+        notas: body.instrucciones ?? '',
+        links: drive,
+        material: material.filter((m) => !antes.has(m.path)),
+      })
+      const { error } = await admin.from('demos_armadas').update({ ...cambios, material }).eq('id', body.id)
+      if (error) return json({ error: error.message }, 400)
+      enSegundoPlano(armarDemo(ctx, body.id, { plantilla, drive }))
+      return json({ ok: true, drive: drive.length ? driveConfigurado() : null })
+    }
+
+    if (body.accion === 'importar_drive') {
+      if (!llamador.socio || !body.id || !body.url) return json({ error: 'Pedido inválido.' }, 400)
+      if (!esLinkDrive(body.url)) return json({ error: 'Ese link no es de Google Drive.' }, 400)
+      if (!driveConfigurado()) return json({ error: 'Falta la clave de Google para leer Drive (GOOGLE_DRIVE_API_KEY en los secrets de Supabase).', falta: 'drive' }, 503)
+      const { data: d } = await admin.from('demos_armadas').select('material').eq('id', body.id).maybeSingle()
+      if (!d) return json({ error: 'No existe esa demo.' }, 404)
+      const ya = ((d.material ?? []) as Material[]).map((m) => m.path)
+      const r = await importarDrive(admin, body.id, [body.url], { prefijo: 'm-', de: 'socio', yaEstan: ya, max: Math.max(0, MAX_MATERIAL - ya.length) })
+      return json({ ok: true, ...r })
+    }
+
+    if (body.accion === 'restaurar_demo') {
+      if (!llamador.socio || !body.id || !body.revision_id) return json({ error: 'Pedido inválido.' }, 400)
+      const { data: d } = await admin.from('demos_armadas').select('contenido, estado, versiones').eq('id', body.id).maybeSingle()
+      const v = ((d?.versiones ?? []) as { revision_id: string; contenido: unknown }[]).find((x) => x.revision_id === body.revision_id)
+      if (!d || !v) return json({ error: 'Esa versión ya no está guardada.' }, 404)
+      // La de ahora también se guarda, por si se quiere volver
+      const versiones = [...(d.versiones as unknown[]), ...(d.contenido ? [{ revision_id: `restaurada-${Date.now()}`, contenido: d.contenido }] : [])].slice(-8)
+      const { error } = await admin.from('demos_armadas').update({ contenido: v.contenido, estado: 'lista', error: null, versiones }).eq('id', body.id)
+      if (error) return json({ error: error.message }, 400)
+      return json({ ok: true })
+    }
+
+    if (body.accion === 'proveedores_video') {
+      if (!llamador.socio) return json({ error: 'Pedido inválido.' }, 400)
+      return json({ proveedores: await proveedores() })
+    }
+
+    if (body.accion === 'video_demo') {
+      if (!llamador.socio || !body.id || !body.path) return json({ error: 'Pedido inválido.' }, 400)
+      const pedido = ['runway', 'higgsfield', 'minimax', 'ambos'].includes(String(body.proveedor)) ? (body.proveedor as Proveedor | 'ambos') : undefined
+      const { data: d } = await admin.from('demos_armadas').select('material, videos').eq('id', body.id).maybeSingle()
+      const m = ((d?.material ?? []) as Material[]).find((x) => x.path === body.path)
+      if (!m) return json({ error: 'Esa imagen no es de esta demo.' }, 400)
+      let r: Awaited<ReturnType<typeof pedirVideos>>
+      try {
+        r = await pedirVideos(pedido, { imagenUrl: urlDemos(m.path), indicacion: indicacionVideo(body.indicacion), ratio: proporcion(m.ancho, m.alto) })
+      } catch (e) {
+        return json({ error: textoError(e), falta: /Falta cargar la clave/.test(String(e)) ? 'video3d' : undefined }, 503)
+      }
+      // Dos a la vez = una comparación: comparten grupo y el socio elige con cuál quedarse
+      const grupo = r.tareas.length > 1 ? crypto.randomUUID() : undefined
+      const creado = new Date().toISOString()
+      const nuevos = r.tareas.map((t) => ({ id: crypto.randomUUID(), imagen: m.path, estado: 'generando', tarea: t.tarea, proveedor: t.proveedor, grupo, creado }))
+      const videos = [...((d?.videos ?? []) as Record<string, unknown>[]), ...nuevos]
+      await admin.from('demos_armadas').update({ videos }).eq('id', body.id)
+      return json({ ok: true, videos, avisos: r.avisos })
+    }
+
+    if (body.accion === 'elegir_video_demo') {
+      if (!llamador.socio || !body.id || !body.video_id) return json({ error: 'Pedido inválido.' }, 400)
+      const { data: d } = await admin.from('demos_armadas').select('videos').eq('id', body.id).maybeSingle()
+      const lista = (d?.videos ?? []) as Record<string, unknown>[]
+      const elegido = lista.find((v) => v.id === body.video_id)
+      if (!elegido || elegido.estado !== 'listo') return json({ error: 'Ese video no está listo.' }, 400)
+      const otros = elegido.grupo ? lista.filter((v) => v.grupo === elegido.grupo && v.id !== elegido.id) : []
+      const borrar = otros.map((v) => v.path).filter((x): x is string => typeof x === 'string' && !x.startsWith('/'))
+      if (borrar.length) await admin.storage.from('demos').remove(borrar)
+      const videos = lista.filter((v) => !otros.includes(v)).map((v) => (v.id === elegido.id ? { ...v, elegido: true } : v))
+      await admin.from('demos_armadas').update({ videos }).eq('id', body.id)
+      return json({ videos })
+    }
+
+    if (body.accion === 'videos_demo') {
+      if (!llamador.socio || !body.id) return json({ error: 'Pedido inválido.' }, 400)
+      const { data: d } = await admin.from('demos_armadas').select('videos').eq('id', body.id).maybeSingle()
+      const videos = ((d?.videos ?? []) as Record<string, unknown>[]).map((v) => ({ ...v }))
+      let cambio = false
+      for (const v of videos.filter((x) => x.estado === 'generando')) {
+        // Los videos viejos no tienen proveedor: eran de Runway
+        const proveedor = (PROVEEDORES.includes(v.proveedor as Proveedor) ? v.proveedor : 'runway') as Proveedor
+        let r
+        try {
+          r = await consultarEn(proveedor, String(v.tarea))
+        } catch {
+          continue // la clave no está o el proveedor no respondió: se vuelve a consultar en la próxima vuelta
+        }
+        if (r.estado === 'generando') continue
+        cambio = true
+        if (r.estado === 'error') Object.assign(v, { estado: 'error', error: r.error })
+        else {
+          // Los links de los proveedores vencen: el video se copia al bucket de la demo
+          const bajada = await fetch(r.url)
+          if (!bajada.ok) Object.assign(v, { estado: 'error', error: `No se pudo bajar el video de ${NOMBRE[proveedor]} (${bajada.status}).` })
+          else {
+            const path = `${body.id}/v-${v.id}.mp4`
+            const sube = await admin.storage.from('demos').upload(path, await bajada.blob(), { contentType: 'video/mp4', upsert: true })
+            Object.assign(v, sube.error ? { estado: 'error', error: sube.error.message } : { estado: 'listo', path })
+          }
+        }
+      }
+      if (cambio) await admin.from('demos_armadas').update({ videos }).eq('id', body.id)
+      return json({ videos })
+    }
+
     if (body.accion === 'continuar_contenido') {
       if (!llamador.socio || !body.id) return json({ error: 'Pedido inválido.' }, 400)
       enSegundoPlano(armarContenido(ctx, body.id))
+      return json({ ok: true })
+    }
+
+    if (body.accion === 'oportunidades') {
+      if (!llamador.socio) return json({ error: 'Solo a pedido de un socio.' }, 403)
+      if (!hayClaude()) return json({ error: 'Falta cargar la clave de Anthropic.', falta: 'anthropic' }, 503)
+      const auth = req.headers.get('Authorization') ?? ''
+      // El segundo paso va en otra llamada a la función (con la misma sesión del socio), por el tope de tiempo
+      const continuar = async (id: string) => {
+        const r = await fetch(`${URL_SUPABASE}/functions/v1/agentes`, {
+          method: 'POST',
+          headers: { Authorization: auth, apikey: ANON, 'content-type': 'application/json' },
+          body: JSON.stringify({ accion: 'continuar_oportunidades', id }),
+        })
+        if (!r.ok) throw new Error(`No arrancó el segundo paso (${r.status}).`)
+      }
+      const p = await empezarOportunidades(
+        ctx,
+        { region: String(body.region ?? '').trim().slice(0, 80) || REGION_POR_DEFECTO, enfoque: String(body.enfoque ?? '').trim().slice(0, 300) || null },
+        continuar,
+      )
+      enSegundoPlano(p.trabajo)
+      return json({ ok: true, id: p.id })
+    }
+
+    if (body.accion === 'continuar_oportunidades') {
+      if (!llamador.socio || !body.id) return json({ error: 'Pedido inválido.' }, 400)
+      enSegundoPlano(armarOportunidades(ctx, body.id))
       return json({ ok: true })
     }
 
@@ -298,6 +556,6 @@ Deno.serve(async (req) => {
     return json({ error: 'Acción desconocida' }, 400)
   } catch (e) {
     console.error(e)
-    return json({ error: e instanceof Error ? e.message : String(e) }, 500)
+    return json({ error: textoError(e) }, 500)
   }
 })

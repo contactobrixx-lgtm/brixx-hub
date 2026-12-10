@@ -3,7 +3,7 @@
 import { ahoraAR, empezarInforme, marcarCorrida, MODELO_RAPIDO, nombreCliente, pensarJSON, terminarInforme, totales, type Contexto, type Fila } from './comun.ts'
 
 // Cliente ganado = aceptó la propuesta (demo) en adelante
-const GANADAS = ['demo', 'implementacion', 'mantenimiento']
+const GANADAS = ['implementacion', 'mantenimiento']
 /** Días de gracia: el abono del mes se reclama a partir de este día */
 const DIA_ABONO = 5
 
@@ -45,7 +45,7 @@ async function pendientes(ctx: Contexto): Promise<Pendiente[]> {
   const [prospectos, tc, { data: aceptadas }, { data: cobros }] = await Promise.all([
     ctx.hub.prospectos(),
     ctx.hub.tipoCambio(),
-    ctx.db.from('cotizaciones').select('prospecto_id, moneda, descuento_pct, cotizacion_items(cantidad, precio_implementacion, precio_mensual, opcional)').eq('estado', 'aceptada'),
+    ctx.db.from('cotizaciones').select('prospecto_id, moneda, descuento_pct, precio_acordado, moneda_acordado, cotizacion_items(cantidad, precio_implementacion, precio_mensual, opcional)').eq('estado', 'aceptada'),
     ctx.db.from('cobros').select('prospecto_id, monto, moneda, concepto, fecha'),
   ])
   // Pasa un monto a la moneda de la cotización (con el tipo de cambio de ajustes)
@@ -54,21 +54,23 @@ async function pendientes(ctx: Contexto): Promise<Pendiente[]> {
   for (const p of prospectos.filter((x) => GANADAS.includes(x.etapa as string))) {
     const suyas = (aceptadas ?? []).filter((c) => c.prospecto_id === p.id)
     if (!suyas.length) continue
-    const moneda = String(suyas[0].moneda ?? 'USD')
+    // La implementación puede haberse cerrado en otra moneda (precio acordado); el abono va en la de la cotización
+    const moneda = totales(suyas[0]).monedaImpl
+    const monedaAbono = String(suyas[0].moneda ?? 'USD')
     const base = { prospecto_id: String(p.id), cliente: nombreCliente(p), contacto: String(p.nombre ?? ''), telefono: (p.telefono as string) || null, moneda }
     const suyosCobros = (cobros ?? []).filter((c) => c.prospecto_id === p.id)
 
     // Saldo de implementación
-    const impl = suyas.reduce((t, c) => t + totales(c).impl, 0)
+    const impl = suyas.reduce((t, c) => t + enMoneda(totales(c).impl, totales(c).monedaImpl, moneda), 0)
     const cobrado = suyosCobros.filter((c) => c.concepto !== 'abono').reduce((t, c) => t + enMoneda(c.monto as number, c.moneda, moneda), 0)
     const saldo = impl - cobrado
     if (saldo > 1) lista.push({ ...base, tipo: 'saldo', monto: saldo, detalle: `Saldo de implementación: ${monto(saldo, moneda)} de ${monto(impl, moneda)}` })
 
     // Abono del mes (solo clientes en mantenimiento, después de los días de gracia)
-    const abono = suyas.reduce((t, c) => t + totales(c).mes, 0)
+    const abono = suyas.reduce((t, c) => t + enMoneda(totales(c).mes, c.moneda, monedaAbono), 0)
     if (p.etapa === 'mantenimiento' && abono > 0 && dia >= DIA_ABONO) {
       const pago = suyosCobros.some((c) => c.concepto === 'abono' && String(c.fecha).startsWith(mes))
-      if (!pago) lista.push({ ...base, tipo: 'abono', monto: abono, detalle: `Abono de este mes sin cobrar: ${monto(abono, moneda)}` })
+      if (!pago) lista.push({ ...base, moneda: monedaAbono, tipo: 'abono', monto: abono, detalle: `Abono de este mes sin cobrar: ${monto(abono, monedaAbono)}` })
     }
   }
   return lista

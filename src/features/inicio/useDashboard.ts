@@ -79,7 +79,7 @@ export function useDashboard(periodo: Periodo) {
     const porCobrarCliente = new Map<string, number>()
     for (const q of aceptadas) {
       if (!q.prospecto_id) continue
-      porCobrarCliente.set(q.prospecto_id, (porCobrarCliente.get(q.prospecto_id) ?? 0) + usd(totalesCotizacion(q).implementacion, q.moneda))
+      porCobrarCliente.set(q.prospecto_id, (porCobrarCliente.get(q.prospecto_id) ?? 0) + usd(totalesCotizacion(q).implementacion, totalesCotizacion(q).monedaImplementacion))
     }
     for (const c of cobros.filas) {
       if (c.concepto === 'abono' || !c.prospecto_id || !porCobrarCliente.has(c.prospecto_id)) continue
@@ -102,7 +102,7 @@ export function useDashboard(periodo: Periodo) {
     const hoy = hoyISO()
     const pendientes: Pendiente[] = []
     const porId = new Map(prospectos.map((p) => [p.id, p]))
-    const vencidas = prospectos.filter((p) => p.etapa !== 'perdido' && p.fecha_proxima_accion && p.fecha_proxima_accion < hoy)
+    const vencidas = prospectos.filter((p) => p.etapa !== 'perdido' && !p.proxima_accion_hecha && p.fecha_proxima_accion && p.fecha_proxima_accion < hoy)
     for (const p of vencidas.slice(0, 4)) {
       pendientes.push({ tono: 'peligro', titulo: `${p.empresa || p.nombre}: ${p.proxima_accion || 'acción vencida'}`, detalle: 'Próxima acción vencida', ir: '/pipeline' })
     }

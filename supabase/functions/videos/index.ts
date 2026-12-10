@@ -22,6 +22,7 @@ import { armarMaterial } from '../grabaciones/sintesis.ts'
 import { armarGuion, corregirGuion, type Enfoque, type Guion, type ImagenReferencia } from './guion.ts'
 import { estimar, vozConfigurada, vozDeEscenas } from './voz.ts'
 import { cabecerasInternas, firmaInterna } from './auto.ts'
+import { textoError } from '../asistente/errores.ts'
 
 declare const EdgeRuntime: { waitUntil(p: Promise<unknown>): void } | undefined
 
@@ -138,7 +139,7 @@ async function armar(id: string, cabeceras: Record<string, string> | null = null
     })
     await guardar(id, { audios, con_voz: true, estado: 'listo', error: null })
   } catch (e) {
-    const mensaje = e instanceof Error ? e.message : String(e)
+    const mensaje = textoError(e)
     console.error('Video', id, mensaje)
     await guardar(id, { estado: 'error', error: mensaje }).catch(() => {})
   }
@@ -309,6 +310,6 @@ Deno.serve(async (req) => {
         return json({ error: 'Acción desconocida' }, 400)
     }
   } catch (e) {
-    return json({ error: e instanceof Error ? e.message : String(e) }, 500)
+    return json({ error: textoError(e) }, 500)
   }
 })

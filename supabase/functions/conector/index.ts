@@ -12,11 +12,16 @@
 //   cargar_intervencion · texto + links → el mismo análisis que "Nueva intervención" del hub (crea la carpeta si no existe)
 //   estado_intervencion · el resultado del análisis
 //   completar_cliente   · completa datos vacíos y agrega una nota (nunca pisa lo cargado)
+//   armar_landing       · landing premium para un cliente (general, arquitectura o inmobiliaria), con material de Drive
+//   estado_landing      · cómo va, sus links (público y de revisión del cliente) y los cambios que pidió el cliente
+//   mejorar_landing     · la rehace con un pedido y/o más material de Drive
+// Las landings las arma la función "agentes" (la misma de "Armar demo" en la carpeta), llamada con una firma interna.
 // Todo queda en las tablas del hub, así que Jarvis lo ve igual que lo cargado a mano.
 //
 // Pedido del hub (POST JSON, con la sesión del socio):  { accion: "enlace" } → { url }
 import { createClient } from 'npm:@supabase/supabase-js@2'
 import { Hub, normalizar, ZONA } from '../asistente/datos.ts'
+import { textoError } from '../asistente/errores.ts'
 
 const URL_SUPABASE = Deno.env.get('SUPABASE_URL')!
 const ANON = Deno.env.get('SUPABASE_ANON_KEY')!
@@ -65,6 +70,18 @@ const corto = (s: unknown, n: number) => {
 }
 const linkCarpeta = (id: string) => `${HUB_URL}/clientes/${id}`
 const nombreDe = (p: Fila) => (p.empresa ? `${p.empresa} (contacto: ${p.nombre})` : String(p.nombre))
+
+const PLANTILLA = {
+  type: 'string',
+  enum: ['general', 'arquitectura', 'inmobiliaria'],
+  description:
+    'Variante: arquitectura (estudios y arquitectos: obras, proceso, primera reunión), inmobiliaria (desarrolladoras, inmobiliarias, real estate: unidades con disponibilidad y plan de pago, avance de obra, visitas) o general. Si no la pasás, sale del rubro del cliente.',
+}
+const DRIVE = {
+  type: 'array',
+  items: { type: 'string' },
+  description: 'Links de Google Drive (carpeta o archivo, compartidos como "Cualquier persona con el enlace") con fotos, renders, planos o videos del cliente. Se copian a la landing.',
+}
 
 const HERRAMIENTAS = [
   {
@@ -122,7 +139,117 @@ const HERRAMIENTAS = [
       required: ['id'],
     },
   },
+  {
+    name: 'armar_landing',
+    description:
+      'Arma una landing interactiva premium para un cliente del hub (servicio de brixx): Claude escribe el contenido en el idioma de sus clientes y el hub la dibuja con diseño de alta gama (portada con fotos o videos, secciones, mapa, reservas o visitas, y para inmobiliarias unidades con disponibilidad, plan de pago y avance de obra). Tarda 1 a 2 minutos: después consultá estado_landing. Devuelve el link público y el link de revisión para mandarle al cliente (ahí deja cambios y sube su material, y la landing se actualiza sola).',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        prospecto_id: { type: 'string', description: 'Id de la carpeta (de buscar_cliente).' },
+        que_mostrar: { type: 'string', description: 'Qué tiene que mostrar la landing: el proyecto, el emprendimiento, el estudio o la solución (1 a 3 oraciones).' },
+        plantilla: PLANTILLA,
+        drive: DRIVE,
+        indicaciones: { type: 'string', description: 'Pedidos puntuales: datos reales (unidades, precios, m², entrega, ubicación), tono, idioma, qué destacar.' },
+      },
+      required: ['prospecto_id', 'que_mostrar'],
+    },
+  },
+  {
+    name: 'estado_landing',
+    description: 'Estado de una landing armada con armar_landing (o desde el hub), sus links y los cambios que pidió el cliente desde su link de revisión.',
+    inputSchema: { type: 'object', properties: { id: { type: 'string', description: 'Id que devolvió armar_landing (o que muestra leer_cliente).' } }, required: ['id'] },
+  },
+  {
+    name: 'mejorar_landing',
+    description: 'Rehace una landing con un pedido (qué cambiar) y/o más material de Google Drive. Mantiene lo que no se pide cambiar; la versión anterior queda guardada en el hub para volver atrás.',
+    inputSchema: {
+      type: 'object',
+      properties: { id: { type: 'string' }, pedido: { type: 'string', description: 'Qué cambiar.' }, drive: DRIVE, plantilla: PLANTILLA },
+      required: ['id'],
+    },
+  },
 ]
+
+// ---------------------------------------------------------------------------
+// Landings (las arma la función "agentes")
+
+async function agentes(body: Record<string, unknown>): Promise<Record<string, unknown>> {
+  const r = await fetch(`${URL_SUPABASE}/functions/v1/agentes`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', Authorization: `Bearer ${ANON}`, apikey: ANON, 'x-brixx-conector': await hmac('conector-agentes') },
+    body: JSON.stringify(body),
+  })
+  const datos = (await r.json().catch(() => ({}))) as Record<string, unknown>
+  if (!r.ok) throw new Error(String(datos.error ?? `La función de landings respondió ${r.status}.`))
+  return datos
+}
+
+const links = (d: Fila) => `Landing: ${HUB_URL}/d/${d.token_publico}\nLink de revisión para el cliente: ${HUB_URL}/r/${d.token_revision}`
+const avisoDrive = (drive: unknown) =>
+  drive === false ? '\nOjo: falta la clave de Google para leer Drive (GOOGLE_DRIVE_API_KEY en Supabase): los links quedaron anotados pero no se importó el material.' : ''
+
+async function armarLanding(a: Record<string, unknown>): Promise<string> {
+  const id = String(a.prospecto_id ?? '')
+  if (!UUID.test(id)) return 'prospecto_id inválido: buscalo con buscar_cliente (si es nuevo, cargalo antes con cargar_intervencion).'
+  const solucion = corto(a.que_mostrar, 600)
+  if (!solucion) return 'Falta que_mostrar.'
+  const r = await agentes({
+    accion: 'armar_demo',
+    prospecto_id: id,
+    solucion,
+    servicio: 'Landing premium',
+    plantilla: a.plantilla,
+    drive: Array.isArray(a.drive) ? a.drive : [],
+    instrucciones: a.indicaciones ? `Lo pide un socio de brixx desde Claude:\n${corto(a.indicaciones, 2000)}` : null,
+  })
+  return `Armando la landing (id: ${r.id}). Tarda 1 a 2 minutos: consultá estado_landing.\n${links(r)}${avisoDrive(r.drive)}`
+}
+
+async function estadoLanding(id: string): Promise<string> {
+  if (!UUID.test(id)) return 'Id inválido.'
+  const { data: d } = await admin
+    .from('demos_armadas')
+    .select('id, titulo, estado, error, token_publico, token_revision, material, contenido, revisiones, updated_at, prospecto_id')
+    .eq('id', id)
+    .maybeSingle()
+  if (!d) return 'No existe esa landing.'
+  const colgada = d.estado === 'armando' && Date.now() - new Date(d.updated_at).getTime() > 6 * 60_000
+  const estado =
+    d.estado === 'lista'
+      ? 'Lista.'
+      : d.estado === 'error' || colgada
+        ? `No salió: ${d.error ?? 'se cortó'}. Probá mejorar_landing para reintentar.`
+        : 'Armándose (volvé a consultar en unos segundos; mientras, el link muestra la versión anterior si había).'
+  const c = (d.contenido ?? {}) as { plantilla?: string; idioma?: string; unidades?: { items?: unknown[] } | null }
+  const revs = ((d.revisiones ?? []) as { autor: string; nombre?: string; fecha: string; notas: string; avisos?: string[] }[]).slice(-5)
+  return [
+    `${d.titulo ?? 'Landing'} · ${estado}`,
+    c.plantilla ? `Variante: ${c.plantilla}${c.idioma ? ` · idioma: ${c.idioma}` : ''}${c.unidades?.items?.length ? ` · ${c.unidades.items.length} unidades` : ''}` : '',
+    `Material: ${((d.material ?? []) as unknown[]).length} archivo(s).`,
+    links(d),
+    d.prospecto_id ? `Carpeta: ${linkCarpeta(d.prospecto_id)}` : '',
+    revs.length ? 'Últimos cambios pedidos:' : '',
+    ...revs.map(
+      (r) =>
+        `- ${r.fecha.slice(0, 10)} · ${r.autor === 'cliente' ? `cliente${r.nombre ? ` (${r.nombre})` : ''}` : (r.nombre ?? 'socio')}: ${corto(r.notas || '(solo material)', 300)}${r.avisos?.length ? ` · avisos: ${r.avisos.join(' ')}` : ''}`,
+    ),
+  ]
+    .filter(Boolean)
+    .join('\n')
+}
+
+async function mejorarLanding(a: Record<string, unknown>): Promise<string> {
+  const id = String(a.id ?? '')
+  if (!UUID.test(id)) return 'Id inválido.'
+  const drive = Array.isArray(a.drive) ? a.drive : []
+  const pedido = String(a.pedido ?? '').trim()
+  if (!pedido && !drive.length && !a.plantilla) return 'Decime qué cambiar o pasá material de Drive.'
+  const { data: d } = await admin.from('demos_armadas').select('token_publico, token_revision').eq('id', id).maybeSingle()
+  if (!d) return 'No existe esa landing.'
+  const r = await agentes({ accion: 'rehacer_demo', id, instrucciones: pedido, drive, plantilla: a.plantilla })
+  return `Rehaciendo la landing (1 a 2 minutos; mientras, el link muestra la versión anterior). Consultá estado_landing.\n${links(d)}${avisoDrive(r.drive)}`
+}
 
 async function buscarCliente(texto: string): Promise<string> {
   const q = normalizar(String(texto ?? '')).replace(/^@/, '').replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '').trim()
@@ -169,6 +296,12 @@ async function leerCliente(id: string): Promise<string> {
     .eq('prospecto_id', id)
     .order('created_at', { ascending: false })
     .limit(6)
+  const { data: ls } = await admin
+    .from('demos_armadas')
+    .select('id, titulo, estado, token_publico, updated_at')
+    .eq('prospecto_id', id)
+    .order('created_at', { ascending: false })
+    .limit(5)
   const lineas = [
     `${nombreDe(p)} · etapa: ${p.etapa} · carpeta: ${linkCarpeta(id)}`,
     ...['rubro', 'industria', 'telefono', 'email', 'instagram', 'web', 'responsable', 'proxima_accion', 'fecha_proxima_accion'].map((k) =>
@@ -185,6 +318,8 @@ async function leerCliente(id: string): Promise<string> {
       (g) =>
         `- ${String(g.created_at).slice(0, 10)} · ${g.titulo} (${g.origen}, ${g.estado})${(g.analisis as Fila | null)?.en_una_linea ? ` · ${(g.analisis as Fila).en_una_linea}` : ''}`,
     ),
+    ls?.length ? 'landings y demos (id para estado_landing / mejorar_landing):' : '',
+    ...(ls ?? []).map((l) => `- id: ${l.id} · ${l.titulo ?? 'Landing'} (${l.estado}) · ${HUB_URL}/d/${l.token_publico}`),
   ]
   return lineas.filter(Boolean).join('\n')
 }
@@ -303,6 +438,12 @@ async function llamar(nombre: string, a: Record<string, unknown>): Promise<strin
       return await estadoIntervencion(String(a.id ?? ''))
     case 'completar_cliente':
       return await completarCliente(a)
+    case 'armar_landing':
+      return await armarLanding(a)
+    case 'estado_landing':
+      return await estadoLanding(String(a.id ?? ''))
+    case 'mejorar_landing':
+      return await mejorarLanding(a)
     default:
       throw new Error(`Herramienta desconocida: ${nombre}`)
   }
@@ -322,9 +463,9 @@ async function rpc(m: Rpc): Promise<Record<string, unknown> | null> {
       return ok({
         protocolVersion: typeof m.params?.protocolVersion === 'string' ? m.params.protocolVersion : '2025-06-18',
         capabilities: { tools: { listChanged: false } },
-        serverInfo: { name: 'brixx-hub', version: '1.0.0' },
+        serverInfo: { name: 'brixx-hub', version: '1.1.0' },
         instructions:
-          'Hub de gestión de brixx (agencia de soluciones digitales e IA). Para un cliente nuevo o una actualización: buscar_cliente primero; si no existe, cargar_intervencion sin prospecto_id (crea la carpeta); si existe, con su prospecto_id. Después estado_intervencion para traer el análisis. completar_cliente solo completa datos vacíos.',
+          'Hub de gestión de brixx (agencia de soluciones digitales e IA). Para un cliente nuevo o una actualización: buscar_cliente primero; si no existe, cargar_intervencion sin prospecto_id (crea la carpeta); si existe, con su prospecto_id. Después estado_intervencion para traer el análisis. completar_cliente solo completa datos vacíos. Landings premium (servicio de brixx, por ejemplo para arquitectos e inmobiliarias): armar_landing con el prospecto_id y, si hay, links de Google Drive con el material; estado_landing para ver cómo va y pasarle al socio el link de revisión para el cliente; mejorar_landing para cambios.',
       })
     case 'ping':
       return ok({})
@@ -337,7 +478,7 @@ async function rpc(m: Rpc): Promise<Record<string, unknown> | null> {
         const texto = await llamar(nombre, (m.params?.arguments ?? {}) as Record<string, unknown>)
         return ok({ content: [{ type: 'text', text: texto }] })
       } catch (e) {
-        return ok({ content: [{ type: 'text', text: e instanceof Error ? e.message : String(e) }], isError: true })
+        return ok({ content: [{ type: 'text', text: textoError(e) }], isError: true })
       }
     }
     default:

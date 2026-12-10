@@ -70,6 +70,11 @@ export const HERRAMIENTAS: Anthropic.Beta.BetaTool[] = [
     hasta: fecha,
   }),
   herramienta('metas', 'Metas por mes y trimestre con el avance real (clientes nuevos e ingreso recurrente).', {}),
+  herramienta(
+    'oportunidades',
+    'Oportunidades potenciales del último análisis por región (Tucumán): rubros o nichos, zona, qué ofrecerles, por qué, cuántos negocios hay en el mapa y a cuántos ya se les escribió. Para abrirlas en el mapa, el socio toca "Ver en el mapa" en el panel.',
+    {},
+  ),
   herramienta('catalogo_servicios', 'Servicios del estudio con precios de implementación y abono.', {}),
   herramienta('sistemas_y_demos', 'Sistemas entregados y demos web del estudio (fichas con su URL).', {
     texto: opcional({ type: 'string' }),
@@ -125,7 +130,7 @@ export const HERRAMIENTAS_ACCIONES: Anthropic.Beta.BetaTool[] = [
     accion: { type: 'string', description: 'Qué hay que hacer, empezando con un verbo ("Mandarle la cotización").' },
     fecha: opcional(fecha),
   }),
-  herramienta('mover_etapa', `Prepara el cambio de etapa de un cliente en el pipeline. Flujo: contacto → propuesta (se le mandó) → demo (aceptó la propuesta y se diseñan las demos) → implementacion → mantenimiento; perdido si se cayó.${PREPARA}`, {
+  herramienta('mover_etapa', `Prepara el cambio de etapa de un cliente en el pipeline. Flujo: contacto → demo (le mostramos demos para entusiasmarlo) → propuesta (se la mandamos) → implementacion (aceptó la propuesta) → mantenimiento; perdido si se cayó.${PREPARA}`, {
     cliente,
     etapa: { type: 'string', enum: [...ETAPAS] },
     motivo_perdida: opcional({ type: 'string', description: 'Solo si pasa a perdido.' }),
@@ -184,6 +189,15 @@ export const HERRAMIENTAS_MAPA: Anthropic.Beta.BetaTool[] = [
     },
   ),
   herramienta(
+    'buscar_propiedades',
+    'Busca propiedades publicadas (casas, departamentos, terrenos) en las webs de las inmobiliarias de una zona, con precio, link y fotos, y las marca en el mapa. Para "buscame casas en venta en Yerba Buena", "qué propiedades hay publicadas en…", "buscá propiedades para armar una demo". Desde la ficha de cada una el socio arma la demo con sus fotos.',
+    {
+      zona: { type: 'string', description: 'Barrio y ciudad (ej. "Yerba Buena, Tucumán"). Si no la dijo, "San Miguel de Tucumán".' },
+      tipo: opcional({ type: 'string', description: 'casas, departamentos, terrenos o locales, si lo dijo.' }),
+      operacion: opcional({ type: 'string', description: 'venta o alquiler, si lo dijo.' }),
+    },
+  ),
+  herramienta(
     'completar_busqueda',
     'Suma o completa lugares de una búsqueda con lo que encontraste en la web (teléfono, Instagram, web, dirección). Los nuevos con dirección se ubican solos en el mapa.',
     {
@@ -234,12 +248,14 @@ export const NOMBRE_CONSULTA: Record<string, string> = {
   cotizacion_borrador: 'cotizador',
   confirmar_accion: 'acción',
   mostrar_pantalla: 'pantallas',
+  oportunidades: 'oportunidades',
   lanzar_mision: 'misión',
   leer_mision: 'misión',
   leer_informes: 'informes de los agentes',
   cancelar_accion: 'acción',
   buscar_negocios: 'mapa · OpenStreetMap',
   completar_busqueda: 'mapa',
+  buscar_propiedades: 'webs de inmobiliarias',
   mostrar_mapa: 'mapa',
   web_search: 'búsqueda web',
   web_fetch: 'lectura web',
@@ -267,9 +283,10 @@ async function ejecutarCrudo(
   lanzarMision?: (pedido: string) => Promise<string>,
   lugares?: Lugares,
 ): Promise<string> {
-  if (nombre === 'buscar_negocios' || nombre === 'completar_busqueda' || nombre === 'mostrar_mapa') {
+  if (nombre === 'buscar_negocios' || nombre === 'completar_busqueda' || nombre === 'mostrar_mapa' || nombre === 'buscar_propiedades') {
     if (!lugares) throw new Error('Desde acá no se puede usar el mapa.')
     if (nombre === 'mostrar_mapa') return lugares.mostrar(s(e.lugar))
+    if (nombre === 'buscar_propiedades') return lugares.buscarPropiedades(String(e.zona ?? ''), s(e.tipo), s(e.operacion))
     if (nombre === 'buscar_negocios')
       return lugares.buscar(String(e.rubro ?? ''), String(e.zona ?? ''), Array.isArray(e.palabras) ? e.palabras.map(String) : [])
     return lugares.completar(String(e.busqueda_id ?? ''), Array.isArray(e.lugares) ? (e.lugares as Record<string, string | null>[]).map((l) => ({ ...l, nombre: String(l.nombre ?? '') })) : [])
@@ -329,6 +346,8 @@ async function ejecutarCrudo(
       return hub.metas()
     case 'catalogo_servicios':
       return hub.catalogo()
+    case 'oportunidades':
+      return hub.oportunidades()
     case 'sistemas_y_demos':
       return hub.fichas(s(e.texto))
     default:

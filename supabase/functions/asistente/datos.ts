@@ -4,8 +4,8 @@ import type { SupabaseClient } from 'npm:@supabase/supabase-js@2'
 import { perfilInstagram, textoPerfil, usuarioInstagram, type PerfilInstagram } from './meta.ts'
 
 export const ZONA = 'America/Argentina/Buenos_Aires'
-// Cliente ganado = aceptó la propuesta (demo) en adelante
-const GANADAS = ['demo', 'implementacion', 'mantenimiento']
+// Cliente ganado = aceptó la propuesta (implementación) en adelante (0043)
+const GANADAS = ['implementacion', 'mantenimiento']
 const MAX_TRANSCRIPCION = 60_000 // caracteres (~15k tokens)
 
 /** Minúsculas y sin acentos, para comparar palabras. */
@@ -149,7 +149,7 @@ export class Hub {
       .order('inicio')
       .limit(60)
     const acciones = (await this.prospectos()).filter(
-      (p) => p.etapa !== 'perdido' && p.fecha_proxima_accion && (p.fecha_proxima_accion as string) >= desde && (p.fecha_proxima_accion as string) <= hasta,
+      (p) => p.etapa !== 'perdido' && !p.proxima_accion_hecha && p.fecha_proxima_accion && (p.fecha_proxima_accion as string) >= desde && (p.fecha_proxima_accion as string) <= hasta,
     )
     const lineasR = await Promise.all(
       (reuniones ?? []).map(
@@ -296,7 +296,7 @@ export class Hub {
     return filas
       .map(
         (p) =>
-          `- ${p.empresa ? `${p.empresa} (contacto: ${p.nombre})` : p.nombre} | etapa: ${p.etapa}${p.rubro ? ` | rubro: ${p.rubro}` : ''}${p.valor_estimado != null ? ` | valor: ${p.moneda} ${p.valor_estimado}` : ''}${p.fecha_cierre ? ` | cliente desde ${p.fecha_cierre}` : ''}${p.proxima_accion ? ` | próxima acción: ${p.proxima_accion}${p.fecha_proxima_accion ? ` (${p.fecha_proxima_accion}${(p.fecha_proxima_accion as string) < hoy ? ', VENCIDA' : ''})` : ''}` : ''}${p.responsable ? ` | responsable: ${p.responsable}` : ''}${p.telefono ? ` | tel: ${p.telefono}` : ''}${p.motivo_perdida ? ` | motivo de pérdida: ${p.motivo_perdida}` : ''}${p.notas ? ` | notas: ${corto(p.notas as string, 300)}` : ''}${carpeta(p)}`,
+          `- ${p.empresa ? `${p.empresa} (contacto: ${p.nombre})` : p.nombre} | etapa: ${p.etapa}${p.rubro ? ` | rubro: ${p.rubro}` : ''}${p.valor_estimado != null ? ` | valor: ${p.moneda} ${p.valor_estimado}` : ''}${p.fecha_cierre ? ` | cliente desde ${p.fecha_cierre}` : ''}${p.proxima_accion ? ` | próxima acción: ${p.proxima_accion}${p.proxima_accion_hecha ? ' (YA HECHA)' : p.fecha_proxima_accion ? ` (${p.fecha_proxima_accion}${(p.fecha_proxima_accion as string) < hoy ? ', VENCIDA' : ''})` : ''}` : ''}${p.responsable ? ` | responsable: ${p.responsable}` : ''}${p.telefono ? ` | tel: ${p.telefono}` : ''}${p.motivo_perdida ? ` | motivo de pérdida: ${p.motivo_perdida}` : ''}${p.notas ? ` | notas: ${corto(p.notas as string, 300)}` : ''}${carpeta(p)}`,
       )
       .join('\n')
   }
@@ -308,13 +308,15 @@ export class Hub {
     const items = todos.filter((i) => !i.opcional)
     const impl = items.reduce((t, i) => t + Number(i.cantidad) * Number(i.precio_implementacion), 0) * (1 - Number(c.descuento_pct ?? 0) / 100)
     const mes = items.reduce((t, i) => t + Number(i.cantidad) * Number(i.precio_mensual), 0)
-    return { impl: Math.round(impl), mes, items }
+    // Precio acordado (0042): reemplaza a la implementación de lista y puede ir en otra moneda
+    if (c.precio_acordado != null) return { impl: Math.round(Number(c.precio_acordado)), mes, items, monedaImpl: String(c.moneda_acordado ?? c.moneda), lista: Math.round(impl) }
+    return { impl: Math.round(impl), mes, items, monedaImpl: String(c.moneda), lista: null as number | null }
   }
 
   async cotizaciones(o: { cliente?: string; estado?: string }): Promise<string> {
     let q = this.db
       .from('cotizaciones')
-      .select('id, numero, prospecto_id, titulo, estado, fecha, valida_hasta, moneda, descuento_pct, notas, cotizacion_items(descripcion, cantidad, precio_implementacion, precio_mensual, opcional)')
+      .select('id, numero, prospecto_id, titulo, estado, fecha, valida_hasta, moneda, descuento_pct, precio_acordado, moneda_acordado, notas, cotizacion_items(descripcion, cantidad, precio_implementacion, precio_mensual, opcional)')
       .order('fecha', { ascending: false })
       .limit(40)
     if (o.estado) q = q.eq('estado', o.estado)
@@ -328,7 +330,7 @@ export class Hub {
     const lineas = await Promise.all(
       data.map(async (c) => {
         const t = this.totales(c)
-        return `- COT-${String(c.numero).padStart(4, '0')} | ${(await this.nombreDe(c.prospecto_id)) ?? 'sin cliente'} | ${c.titulo ?? ''} | ${c.estado} | ${c.fecha}${c.valida_hasta ? ` (válida hasta ${c.valida_hasta})` : ''} | implementación ${c.moneda} ${t.impl}${t.mes ? ` + ${c.moneda} ${t.mes}/mes` : ''} | ítems: ${t.items.map((i) => corto(i.descripcion, 60)).join('; ')}`
+        return `- COT-${String(c.numero).padStart(4, '0')} | ${(await this.nombreDe(c.prospecto_id)) ?? 'sin cliente'} | ${c.titulo ?? ''} | ${c.estado} | ${c.fecha}${c.valida_hasta ? ` (válida hasta ${c.valida_hasta})` : ''} | implementación ${t.monedaImpl} ${t.impl}${t.lista != null ? ` (precio acordado; de lista ${c.moneda} ${t.lista})` : ''}${t.mes ? ` + ${c.moneda} ${t.mes}/mes` : ''} | ítems: ${t.items.map((i) => corto(i.descripcion, 60)).join('; ')}`
       }),
     )
     return lineas.join('\n')
@@ -371,7 +373,7 @@ export class Hub {
     const hoy = hoyAR()
     const [{ data: metas }, { data: aceptadas }] = await Promise.all([
       this.db.from('metas').select('tipo, periodo, clientes_nuevos, ingreso_recurrente').order('periodo'),
-      this.db.from('cotizaciones').select('prospecto_id, moneda, descuento_pct, cotizacion_items(cantidad, precio_implementacion, precio_mensual, opcional)').eq('estado', 'aceptada'),
+      this.db.from('cotizaciones').select('prospecto_id, moneda, descuento_pct, precio_acordado, moneda_acordado, cotizacion_items(cantidad, precio_implementacion, precio_mensual, opcional)').eq('estado', 'aceptada'),
     ])
     const prospectos = await this.prospectos()
     const activos = new Set(prospectos.filter((p) => ['implementacion', 'mantenimiento'].includes(p.etapa as string)).map((p) => p.id))
@@ -397,6 +399,26 @@ export class Hub {
       return `- ${m.tipo} del ${m.periodo} al ${hasta}${vigente}: meta ${m.clientes_nuevos ?? '—'} clientes nuevos (van ${nuevos.length}${nuevos.length ? `: ${nuevos.map((p) => p.empresa || p.nombre).join(', ')}` : ''}), meta de ingreso recurrente USD ${m.ingreso_recurrente ?? '—'}/mes`
     })
     return `Hoy es ${hoy}. Ingreso recurrente actual: USD ${Math.round(mrr)}/mes.\nMetas:\n${lineas.join('\n') || '(no hay metas cargadas)'}`
+  }
+
+  // ------------------------------------------------------- oportunidades potenciales
+  async oportunidades(): Promise<string> {
+    const { data: a } = await this.db.from('oportunidades_analisis').select('id, region, enfoque, estado, resumen, error, created_at').order('created_at', { ascending: false }).limit(1).maybeSingle()
+    if (!a) return 'Todavía no se analizaron oportunidades. Se arrancan desde el panel "Oportunidades potenciales" de /jarvis (botón Analizar).'
+    if (a.estado === 'trabajando' || a.estado === 'buscando') return `Hay un análisis de oportunidades en ${a.region} trabajando (${a.estado === 'buscando' ? 'buscando los negocios en el mapa' : 'investigando'}).`
+    if (a.estado === 'error') return `El último análisis de oportunidades en ${a.region} falló: ${a.error ?? 'sin detalle'}.`
+    const { data: ops } = await this.db.from('oportunidades').select('titulo, rubro, zona, servicio, por_que, puntaje, contactados, descartada, busqueda_id').eq('analisis_id', a.id).order('orden')
+    const { data: bs } = await this.db.from('jarvis_busquedas').select('id, lugares').in('id', (ops ?? []).map((o) => o.busqueda_id).filter(Boolean) as string[])
+    const cuantos = new Map((bs ?? []).map((b) => [b.id as string, ((b.lugares as unknown[]) ?? []).length]))
+    return [
+      `Oportunidades potenciales en ${a.region} (${fechaHoraAR(a.created_at as string)}${a.enfoque ? `, enfoque: ${a.enfoque}` : ''}): ${a.resumen ?? ''}`,
+      ...(ops ?? [])
+        .filter((o) => !o.descartada)
+        .map(
+          (o) =>
+            `- ${o.titulo} [${o.puntaje}/5] · ${o.rubro} en ${o.zona} · ofrecer: ${o.servicio ?? 'a definir'} · ${o.busqueda_id ? `${cuantos.get(o.busqueda_id as string) ?? 0} negocios en el mapa` : 'sin negocios en el mapa'}, ${((o.contactados as unknown[]) ?? []).length} contactados. ${corto(String(o.por_que ?? ''), 220)}`,
+        ),
+    ].join('\n')
   }
 
   // ------------------------------------------------------- catálogo y fichas
@@ -548,7 +570,7 @@ export class Hub {
       this.prospectos(),
       this.tipoCambio(),
       this.db.from('cobros').select('monto, moneda').gte('fecha', inicioMes).lte('fecha', hoy),
-      this.db.from('cotizaciones').select('prospecto_id, moneda, descuento_pct, cotizacion_items(cantidad, precio_implementacion, precio_mensual, opcional)').eq('estado', 'aceptada'),
+      this.db.from('cotizaciones').select('prospecto_id, moneda, descuento_pct, precio_acordado, moneda_acordado, cotizacion_items(cantidad, precio_implementacion, precio_mensual, opcional)').eq('estado', 'aceptada'),
       this.db.from('metas').select('clientes_nuevos, ingreso_recurrente').eq('tipo', 'mes').eq('periodo', inicioMes).maybeSingle(),
       this.db.from('cobros').select('prospecto_id, monto, moneda, concepto'),
     ])
@@ -563,7 +585,7 @@ export class Hub {
     const cobradoPorCliente = new Map<unknown, number>()
     for (const c of cobrosTodos ?? []) if (c.concepto !== 'abono') cobradoPorCliente.set(c.prospecto_id, (cobradoPorCliente.get(c.prospecto_id) ?? 0) + usd(c.monto as number, c.moneda))
     const implPorCliente = new Map<unknown, number>()
-    for (const c of aceptadas ?? []) implPorCliente.set(c.prospecto_id, (implPorCliente.get(c.prospecto_id) ?? 0) + usd(this.totales(c).impl, c.moneda))
+    for (const c of aceptadas ?? []) implPorCliente.set(c.prospecto_id, (implPorCliente.get(c.prospecto_id) ?? 0) + usd(this.totales(c).impl, this.totales(c).monedaImpl))
     let porCobrar = 0
     for (const [id, impl] of implPorCliente) porCobrar += Math.max(0, impl - (cobradoPorCliente.get(id) ?? 0))
     return [
@@ -584,8 +606,8 @@ export class Hub {
       this.db.from('cotizaciones').select('numero, prospecto_id, fecha, valida_hasta').eq('estado', 'enviada'),
       this.db.from('grabaciones').select('titulo, estado').in('estado', ['pendiente', 'error']).limit(10),
     ])
-    const vencidas = prospectos.filter((p) => p.etapa !== 'perdido' && p.fecha_proxima_accion && (p.fecha_proxima_accion as string) < hoy)
-    const deHoy = prospectos.filter((p) => p.etapa !== 'perdido' && p.fecha_proxima_accion === hoy)
+    const vencidas = prospectos.filter((p) => p.etapa !== 'perdido' && !p.proxima_accion_hecha && p.fecha_proxima_accion && (p.fecha_proxima_accion as string) < hoy)
+    const deHoy = prospectos.filter((p) => p.etapa !== 'perdido' && !p.proxima_accion_hecha && p.fecha_proxima_accion === hoy)
     const sinRespuesta = (enviadas ?? []).filter((c) => (c.fecha as string) <= hace7 || (c.valida_hasta && (c.valida_hasta as string) < hoy))
     const n = async (id: unknown) => (await this.nombreDe(id)) ?? 'sin cliente'
     const out = [

@@ -1,21 +1,27 @@
-import { CalendarClock, Presentation } from 'lucide-react'
+import { Circle, CircleCheck } from 'lucide-react'
 import type { Miembro, Prospecto } from '../../types/db'
-import { formatFecha, formatMonto, hoyISO, iniciales } from '../../lib/format'
+import { formatFecha, formatMonto, hoyISO } from '../../lib/format'
 import { cn } from '../../components/ui/cn'
+import { ESTILO_ETAPA } from './etapas'
+import { CirculoEntregables, LinksTarjeta } from './LinksTarjeta'
+import type { LinkCliente } from './useLinksPipeline'
 
 interface Props {
   prospecto: Prospecto
   miembros: Miembro[]
-  tieneDemo: boolean
+  /** Propuestas, demos, fichas y videos del cliente (ícono de links) */
+  links?: LinkCliente[]
   arrastrando?: boolean
   overlay?: boolean
 }
 
-export function ProspectoCard({ prospecto: p, miembros, tieneDemo, arrastrando, overlay }: Props) {
+export function ProspectoCard({ prospecto: p, miembros, links = [], arrastrando, overlay }: Props) {
   const responsable = miembros.find((m) => m.email.toLowerCase() === p.responsable?.toLowerCase())
   const abierto = p.etapa !== 'perdido'
-  const vencida = abierto && !!p.fecha_proxima_accion && p.fecha_proxima_accion < hoyISO()
-  const esHoy = abierto && p.fecha_proxima_accion === hoyISO()
+  const hecha = !!p.proxima_accion_hecha
+  const vencida = abierto && !hecha && !!p.fecha_proxima_accion && p.fecha_proxima_accion < hoyISO()
+  const esHoy = abierto && !hecha && p.fecha_proxima_accion === hoyISO()
+  const colores = cn(p.etapa === 'contacto' ? 'bg-superficie' : ESTILO_ETAPA[p.etapa].fondo, ESTILO_ETAPA[p.etapa].texto)
 
   return (
     <div
@@ -29,25 +35,30 @@ export function ProspectoCard({ prospecto: p, miembros, tieneDemo, arrastrando, 
       <div className="flex items-start gap-2">
         <div className="min-w-0 flex-1">
           <div className="truncate text-[15px] font-semibold">{p.empresa || p.nombre}</div>
-          {p.empresa && <div className="truncate text-[13px] text-tenue">{p.nombre}</div>}
+          {/* Debajo: el contacto o, si no hay empresa aparte, de qué se trata */}
+          {(p.empresa ? p.nombre : p.industria || p.rubro) && (
+            <div className="truncate text-[13px] text-tenue">{p.empresa ? p.nombre : p.industria || p.rubro}</div>
+          )}
         </div>
-        {responsable && (
-          <div
-            className="grid size-7 shrink-0 place-items-center rounded-full bg-acento-tenue text-[11px] font-semibold text-acento-texto"
-            title={responsable.nombre}
-          >
-            {iniciales(responsable.nombre)}
-          </div>
+        {/* Entregables (propuesta, demo, sistema, video) con el color de la etapa: cambia solo al moverla de columna */}
+        {links.length > 0 && !overlay ? (
+          <LinksTarjeta links={links} colores={colores} titulo={`Entregables${responsable ? ` · ${responsable.nombre}` : ''}`} />
+        ) : (
+          <CirculoEntregables colores={colores} cantidad={links.length} titulo={links.length ? 'Entregables' : 'Sin entregables todavía'} />
         )}
       </div>
 
-      {(p.valor_estimado != null || p.rubro || tieneDemo) && (
+      {(p.valor_estimado != null || p.servicio) && (
         <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px]">
           {p.valor_estimado != null && (
-            <span className="tabular font-semibold text-texto">{formatMonto(p.valor_estimado, p.moneda)}</span>
+            <span className="tabular font-semibold text-texto">
+              {formatMonto(p.valor_estimado, p.moneda)}
+              {p.valor_mensual != null && p.valor_mensual > 0 && (
+                <span className="font-normal text-tenue"> + {formatMonto(p.valor_mensual, p.moneda_mensual ?? p.moneda)}/mes</span>
+              )}
+            </span>
           )}
-          {p.rubro && <span className="text-tenue">{p.rubro}</span>}
-          {tieneDemo && <Presentation className="size-3.5 text-acento-texto" aria-label="Tiene demo vinculada" />}
+          {p.servicio && <span className="min-w-0 max-w-full truncate text-suave">{p.servicio}</span>}
         </div>
       )}
 
@@ -55,11 +66,21 @@ export function ProspectoCard({ prospecto: p, miembros, tieneDemo, arrastrando, 
         <div
           className={cn(
             'mt-2.5 flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium',
-            vencida ? 'bg-peligro-tenue text-peligro' : esHoy ? 'bg-aviso-tenue text-aviso' : 'bg-superficie text-suave',
+            hecha
+              ? 'bg-superficie text-tenue'
+              : vencida
+                ? 'bg-peligro-tenue text-peligro'
+                : esHoy
+                  ? 'bg-aviso-tenue text-aviso'
+                  : 'bg-superficie text-suave ring-1 ring-acento/60 ring-inset',
           )}
         >
-          <CalendarClock className="size-3 shrink-0" />
-          <span className="truncate">{p.proxima_accion}</span>
+          {hecha ? (
+            <CircleCheck className="size-3.5 shrink-0 text-ok" aria-label="Hecha" />
+          ) : (
+            <Circle className="size-3.5 shrink-0" aria-label="Pendiente" />
+          )}
+          <span className={cn('truncate', hecha && 'line-through')}>{p.proxima_accion}</span>
           {p.fecha_proxima_accion && (
             <span className="ml-auto shrink-0">{esHoy ? 'hoy' : formatFecha(p.fecha_proxima_accion)}</span>
           )}

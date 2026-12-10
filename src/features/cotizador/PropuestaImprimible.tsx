@@ -103,8 +103,15 @@ export function PropuestaImprimible({ c, videoHub }: { c: ConCliente; /** El vid
       : null
   const t = totalesCotizacion(c)
   const items = [...c.cotizacion_items].sort((a, b) => (a.etapa ?? 99) - (b.etapa ?? 99) || Number(!!a.opcional) - Number(!!b.opcional) || a.orden - b.orden)
-  const plata = (n: number) => (n ? `${c.moneda} ${Math.round(n).toLocaleString('es-AR')}` : 'A definir')
+  const plataEn = (n: number, moneda: string) => (n ? `${moneda} ${Math.round(n).toLocaleString('es-AR')}` : 'A definir')
+  const plata = (n: number) => plataEn(n, c.moneda)
+  // Implementación: la de lista o, si se cerró distinto, el precio acordado (puede ir en otra moneda)
+  const implementacion = plataEn(t.implementacion, t.monedaImplementacion)
+  const factorAcordado = t.acordado != null && t.subtotal > 0 ? t.acordado / t.subtotal : null
   const deItem = (it: CotizacionItem) => Number(it.cantidad) * Number(it.precio_implementacion)
+  const mensualDe = (it: CotizacionItem) => Number(it.cantidad) * Number(it.precio_mensual)
+  // Ítem que es solo mantenimiento (sin implementación): se muestra como abono, no como "A definir"
+  const soloMensual = (it: CotizacionItem) => !deItem(it) && mensualDe(it) > 0
   const etapaDe = (it: CotizacionItem) => (it.etapa ? etapas[it.etapa - 1] : undefined)
   const pago = p.pago || (etapas.length > 1 ? '50% al aprobar cada etapa y 50% a la entrega.' : '50% al aprobar y 50% a la entrega.')
   const financiacion =
@@ -285,9 +292,11 @@ export function PropuestaImprimible({ c, videoHub }: { c: ConCliente; /** El vid
                     <h3 className="mt-1 text-[12.5pt] leading-tight font-bold">{nombreServicio(it)}</h3>
                   </div>
                   <div className="precio">
-                    <div className="ojo">Inversión</div>
-                    <div className="font-display text-[12pt] font-bold whitespace-nowrap">{plata(deItem(it))}</div>
-                    {Number(it.precio_mensual) > 0 && (
+                    <div className="ojo">{soloMensual(it) ? 'Mensual' : 'Inversión'}</div>
+                    <div className="font-display text-[12pt] font-bold whitespace-nowrap">
+                      {soloMensual(it) ? `${plata(mensualDe(it))}/mes` : plata(deItem(it))}
+                    </div>
+                    {!soloMensual(it) && Number(it.precio_mensual) > 0 && (
                       <div className="text-[7pt] whitespace-nowrap text-tinta-suave">+ {plata(Number(it.cantidad) * Number(it.precio_mensual))}/mes</div>
                     )}
                   </div>
@@ -320,8 +329,10 @@ export function PropuestaImprimible({ c, videoHub }: { c: ConCliente; /** El vid
             </div>
           </div>
           <div className="text-right">
-            <div className="font-display text-[22pt] leading-none font-bold">{plata(t.implementacion)}</div>
-            {t.mensual > 0 && <div className="apagado mt-1 text-[8pt]">+ {plata(t.mensual)} / mes de mantenimiento</div>}
+            {t.acordado != null && <div className="apagado mb-1 text-[8pt] line-through">{plata(t.lista)}</div>}
+            <div className="font-display text-[22pt] leading-none font-bold">{implementacion}</div>
+            <div className="apagado mt-1 text-[8pt]">{t.acordado != null ? 'implementación, precio acordado' : 'de implementación'}</div>
+            {t.mensual > 0 && <div className="apagado mt-0.5 text-[8pt]">+ {plata(t.mensual)} / mes de mantenimiento</div>}
           </div>
         </div>
         <Pie n={++hoja} />
@@ -380,7 +391,8 @@ export function PropuestaImprimible({ c, videoHub }: { c: ConCliente; /** El vid
               </tr>
             </thead>
             <tbody>
-              {items.map((it, k) => (
+              {/* Implementación: los ítems que son solo mantenimiento van en su fila de abajo */}
+              {items.filter((it) => !soloMensual(it)).map((it, k) => (
                 <tr key={it.id} className={`border-t border-linea ${it.opcional ? 'text-tinta-suave' : ''}`}>
                   <td>
                     <span className="mr-3 text-[8pt] font-bold text-acento">{it.opcional ? 'OP' : dos(k + 1)}</span>
@@ -397,10 +409,24 @@ export function PropuestaImprimible({ c, videoHub }: { c: ConCliente; /** El vid
                   <td className="text-right whitespace-nowrap">− {plata(t.descuento)}</td>
                 </tr>
               )}
+              {t.acordado != null && (
+                <tr className="border-t border-linea text-tinta-suave">
+                  <td>Precio de lista</td>
+                  <td className="text-right whitespace-nowrap line-through">{plata(t.lista)}</td>
+                </tr>
+              )}
               <tr className="bg-noche text-papel">
-                <td className="font-semibold">Total · {etapas.length ? `${etapas.length} etapas` : 'pago único'}</td>
-                <td className="text-right font-display text-[14pt] font-bold whitespace-nowrap">{plata(t.implementacion)}</td>
+                <td className="font-semibold">
+                  Implementación · {t.acordado != null ? 'precio acordado' : etapas.length ? `${etapas.length} etapas` : 'pago único'}
+                </td>
+                <td className="text-right font-display text-[14pt] font-bold whitespace-nowrap">{implementacion}</td>
               </tr>
+              {t.mensual > 0 && (
+                <tr className="border-t border-linea">
+                  <td className="font-semibold">Mantenimiento mensual</td>
+                  <td className="text-right font-semibold whitespace-nowrap">{plata(t.mensual)} / mes</td>
+                </tr>
+              )}
             </tbody>
           </table>
         </div>
@@ -418,7 +444,11 @@ export function PropuestaImprimible({ c, videoHub }: { c: ConCliente; /** El vid
                   <div key={n} className="rounded-[3mm] bg-papel px-3.5 py-2.5">
                     <div className="text-[7pt] font-bold tracking-[0.15em] text-tinta-suave uppercase">Etapa {n + 1}</div>
                     <div className="mt-0.5 text-[8.5pt] leading-snug font-semibold">{e.titulo}</div>
-                    {total > 0 && <div className="mt-1 text-[8pt] text-tinta-suave">2 pagos de {plata(total / 2)}</div>}
+                    {total > 0 && (
+                      <div className="mt-1 text-[8pt] text-tinta-suave">
+                        2 pagos de {factorAcordado != null ? plataEn((total * factorAcordado) / 2, t.monedaImplementacion) : plata(total / 2)}
+                      </div>
+                    )}
                   </div>
                 )
               })}

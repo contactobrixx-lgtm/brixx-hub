@@ -28,19 +28,19 @@ export interface Ficha {
 export type FichaInput = Omit<Ficha, 'id' | 'created_at' | 'updated_at' | 'en_linea' | 'chequeo_at' | 'chequeo_detalle'>
 
 /**
- * Flujo de 5 etapas (0035): contacto → propuesta → demo (la propuesta se aceptó y se diseñan las demos)
- * → implementacion → mantenimiento. "perdido" no es una columna del tablero: se marca desde la ficha.
+ * Flujo de 5 etapas (0043): contacto → demo (le mostramos demos para entusiasmarlo) → propuesta (se la mandamos)
+ * → implementacion (la aceptó) → mantenimiento. "perdido" no es una columna del tablero: se marca desde la ficha.
  */
-export const ETAPAS = ['contacto', 'propuesta', 'demo', 'implementacion', 'mantenimiento', 'perdido'] as const
+export const ETAPAS = ['contacto', 'demo', 'propuesta', 'implementacion', 'mantenimiento', 'perdido'] as const
 export type Etapa = (typeof ETAPAS)[number]
 export type Moneda = 'ARS' | 'USD'
 
 /** Las 5 columnas del tablero del pipeline (sin "perdido"). */
-export const ETAPAS_TABLERO: readonly Etapa[] = ['contacto', 'propuesta', 'demo', 'implementacion', 'mantenimiento']
+export const ETAPAS_TABLERO: readonly Etapa[] = ['contacto', 'demo', 'propuesta', 'implementacion', 'mantenimiento']
 /** Etapas antes de que acepten la propuesta (pipeline abierto). */
-export const ETAPAS_ABIERTAS: readonly Etapa[] = ['contacto', 'propuesta']
-/** Etapas de un cliente ganado: desde que aceptó la propuesta (demo) en adelante. */
-export const ETAPAS_GANADAS: readonly Etapa[] = ['demo', 'implementacion', 'mantenimiento']
+export const ETAPAS_ABIERTAS: readonly Etapa[] = ['contacto', 'demo', 'propuesta']
+/** Etapas de un cliente ganado: desde que aceptó la propuesta (implementación) en adelante. */
+export const ETAPAS_GANADAS: readonly Etapa[] = ['implementacion', 'mantenimiento']
 /** Clientes activos (pagan o están en curso). */
 export const ETAPAS_ACTIVAS: readonly Etapa[] = ['implementacion', 'mantenimiento']
 
@@ -54,9 +54,18 @@ export interface Prospecto {
   etapa: Etapa
   valor_estimado: number | null
   moneda: Moneda
+  /** Mantenimiento mensual de la propuesta vigente (lo sincroniza la base desde la cotización). 0042 */
+  valor_mensual?: number | null
+  moneda_mensual?: Moneda | null
+  /** Qué se le vende (servicio o producto), al lado del precio en la tarjeta. Lo completa la propuesta si está vacío. 0045 */
+  servicio?: string | null
+  /** Qué incluye el mantenimiento (al lado de valor_mensual). Lo completa la propuesta si está vacío. 0046 */
+  mantenimiento?: string | null
   responsable: string | null
   proxima_accion: string | null
   fecha_proxima_accion: string | null
+  /** La próxima acción ya se hizo (círculo / tilde). Vuelve a false sola si cambia el texto. 0044 */
+  proxima_accion_hecha?: boolean
   ficha_demo_id: string | null
   motivo_perdida: string | null
   notas: string | null
@@ -190,6 +199,9 @@ export interface Cotizacion {
   token_publico?: string | null
   /** Video del hub (MP4 guardado) que va en la propuesta. Sin video_id ni video_url, va el último guardado del cliente. 0032 */
   video_id?: string | null
+  /** Implementación que finalmente se cobra (reemplaza a ítems − descuento); puede ir en otra moneda. 0042 */
+  precio_acordado?: number | null
+  moneda_acordado?: Moneda | null
   created_at: string
   updated_at: string
   cotizacion_items: CotizacionItem[]
@@ -487,6 +499,22 @@ export interface LugarBusqueda {
   osm?: string
   /** Si ya se sumó al pipeline */
   prospecto_id?: string | null
+  /** Aviso de una inmobiliaria ("buscame casas en venta…"): el contacto del lugar es el de la inmobiliaria */
+  propiedad?: PropiedadBusqueda
+}
+
+export interface PropiedadBusqueda {
+  titulo: string
+  precio: string | null
+  /** El aviso en la web de la inmobiliaria */
+  url: string
+  fotos: string[]
+  direccion: string | null
+  inmobiliaria: string
+  /** Sin dirección en el aviso: el punto del mapa es el de la inmobiliaria */
+  aproximada: boolean
+  /** La demo armada con esta propiedad */
+  demo_id?: string | null
 }
 
 /** "Buscame hamburgueserías en Yerba Buena": lo que encontró Jarvis (lo escribe la función asistente). */
@@ -509,6 +537,52 @@ export interface AvisoMapa {
   previo?: boolean
   /** Dónde se busca ("Yerba Buena"), para el globo de apertura */
   zona?: string
+  /** Si se abrió desde una oportunidad potencial: su id (para el mensaje en la ficha de cada negocio) */
+  oportunidad_id?: string
+}
+
+/** Una corrida del análisis de oportunidades potenciales de una región (0048) */
+export interface AnalisisOportunidades {
+  id: string
+  region: string
+  enfoque: string | null
+  estado: 'trabajando' | 'buscando' | 'lista' | 'error'
+  resumen: string | null
+  error: string | null
+  pedido_por: string | null
+  created_at: string
+  updated_at: string
+}
+
+/** A quién ya se le escribió desde una oportunidad */
+export interface ContactoOportunidad {
+  nombre: string
+  via: 'whatsapp' | 'instagram' | 'copiado'
+  fecha: string
+  por: string | null
+}
+
+/** Una oportunidad potencial: rubro en una zona, qué ofrecerles, por qué, mensaje para calentar y sus negocios en el mapa */
+export interface Oportunidad {
+  id: string
+  analisis_id: string
+  orden: number
+  titulo: string
+  rubro: string
+  nicho: string | null
+  zona: string
+  servicio_id: string | null
+  servicio: string | null
+  por_que: string | null
+  dolor: string | null
+  propuesta: string | null
+  /** {negocio} se reemplaza por el nombre de cada negocio */
+  mensaje: string | null
+  puntaje: number
+  busqueda_id: string | null
+  contactados: ContactoOportunidad[]
+  descartada: boolean
+  created_at: string
 }
 
 // ---------------------------------------------------------------------------
@@ -676,3 +750,221 @@ export interface EstrategiaContenido {
   recomendaciones: string[]
   que_ofrecerle: string
 }
+
+// ---------------------------------------------------------------------------
+// Demos armadas por Claude (0038): el contenido sigue ESQUEMA_DEMO de supabase/functions/agentes/demo.ts
+// ---------------------------------------------------------------------------
+export type EstiloDemo = 'montana' | 'mar' | 'ciudad' | 'calido' | 'natural' | 'minimal'
+export type TextosDemo = Record<
+  | 'reservar' | 'ver_mapa' | 'elegir_dia' | 'cuanto_tiempo' | 'a_que_hora' | 'ocupado' | 'personas' | 'extras' | 'continuar'
+  | 'atras' | 'metodo_pago' | 'pagar' | 'procesando' | 'confirmado' | 'que_sigue' | 'nueva_reserva' | 'total' | 'aviso_demo'
+  | 'como_llegar' | 'abrir_maps' | 'ahora' | 'proximo' | 'pronto' | 'hora' | 'horas' | 'hasta' | 'tu_reserva' | 'por_persona'
+  | 'consultar' | 'tarjeta' | 'numero_tarjeta' | 'vencimiento' | 'telefono',
+  string
+> &
+  /** Las de inmuebles (desde las variantes arquitectura / inmobiliaria; las demos viejas no las tienen) */
+  Partial<Record<TextoInmuebles, string>>
+export type TextoInmuebles =
+  | 'disponible' | 'reservada' | 'vendida' | 'dormitorios' | 'banos' | 'superficie' | 'exterior' | 'piso' | 'ver_detalle'
+  | 'agendar_visita' | 'todas' | 'solo_disponibles' | 'plan_de_pago' | 'anticipo' | 'cuotas' | 'cuota' | 'entrega'
+/** Variantes del servicio de landings premium (la pone la función) */
+export type PlantillaDemo = 'general' | 'arquitectura' | 'inmobiliaria'
+export interface UnidadDemo {
+  nombre: string
+  tipologia: string
+  dormitorios: number
+  banos: number
+  /** m² cubiertos */
+  superficie: number
+  /** m² de balcón, patio o terraza (0 si no tiene) */
+  exterior: number
+  piso: string
+  orientacion: string
+  /** 0 = consultar */
+  precio: number
+  estado: 'disponible' | 'reservada' | 'vendida'
+  /** Imagen y plano: índices del material (-1 = sin) y su ruta (la pone la función; manda sobre el índice) */
+  indice: number
+  plano: number
+  path?: string | null
+  plano_path?: string | null
+}
+export interface LugarDemo {
+  nombre: string
+  detalle: string
+  lat: number
+  lng: number
+  estado: 'ahora' | 'proximo' | 'pronto'
+  fechas: string
+  como_llegar: string
+}
+export interface ContenidoDemo {
+  idioma: string
+  titulo: string
+  marca: { nombre: string; eslogan: string }
+  paleta: { primario: string; acento: string; fondo: string; texto: string }
+  estilo: EstiloDemo
+  hero: { titulo: string; subtitulo: string; pastillas: string[]; boton_principal: string; boton_secundario: string }
+  textos: TextosDemo
+  mapa: { titulo: string; texto: string; lugares: LugarDemo[] } | null
+  reservas: {
+    titulo: string
+    texto: string
+    duraciones: number[]
+    desde: number
+    hasta: number
+    preparacion: { etiqueta: string; explicacion: string } | null
+    precio: number
+    moneda: string
+    precio_por: 'grupo' | 'persona'
+    capacidad: number
+    extras: { nombre: string; detalle: string; precio: number; por_persona: boolean }[]
+    metodos_pago: string[]
+    despues: string[]
+    mensaje_whatsapp: string
+  } | null
+  catalogo: { titulo: string; texto: string; moneda: string; categorias: { nombre: string; items: { nombre: string; descripcion: string; precio: number | null }[] }[] } | null
+  pasos: { titulo: string; items: { titulo: string; texto: string }[] }
+  preguntas: { titulo: string; items: { pregunta: string; respuesta: string }[] }
+  contacto: { titulo: string; texto: string; boton: string }
+  /** Con material del cliente (0039): índice de la foto de la portada y las que van en la galería */
+  portada?: number | null
+  /** Banda de cifras debajo de la portada ("6 · personas", "85° · stufa a legna") */
+  numeros?: { valor: string; etiqueta: string }[]
+  /** Secciones editoriales (imagen o video + texto + puntos), alternadas: la experiencia, el proyecto, los materiales, las unidades… */
+  secciones?: { titulo: string; texto: string; puntos: { titulo: string; texto: string }[]; etiquetas: string[]; indice: number | null; path?: string | null }[]
+  /** Ruta de la foto de la portada y de cada foto de la galería (la pone la función; manda sobre el índice) */
+  portada_path?: string | null
+  galeria_titulo?: string
+  galeria?: { indice: number; titulo: string; texto: string; path?: string }[]
+  plantilla?: PlantillaDemo
+  /** Inmobiliaria: unidades con disponibilidad y plan de pago */
+  unidades?: {
+    titulo: string
+    texto: string
+    moneda: string
+    financiacion: { anticipo_pct: number; cuotas: number; texto: string }
+    items: UnidadDemo[]
+  } | null
+  /** Inmobiliaria: avance de obra */
+  avance?: { titulo: string; texto: string; entrega: string; etapas: { nombre: string; estado: 'hecho' | 'en_curso' | 'pendiente'; fecha: string; porcentaje: number }[] } | null
+  /** Arquitectura: obras del estudio */
+  obras?: { titulo: string; texto: string; items: { nombre: string; lugar: string; anio: string; tipo: string; texto: string; indice: number; path?: string | null }[] } | null
+}
+/** Una imagen del cliente subida a la demo (bucket público "demos") */
+export interface MaterialDemo {
+  /** La imagen (si es un video, su primer cuadro: es lo que mira Claude) */
+  path: string
+  /** Si el material es un video, su archivo (mp4/mov/webm) */
+  video?: string | null
+  /** Quién lo subió: el socio desde el hub o el cliente desde su link de revisión */
+  de?: 'socio' | 'cliente'
+  nombre?: string
+  ancho?: number | null
+  alto?: number | null
+}
+/** Proveedor de videos 3D: Runway, Higgsfield o Hailuo (MiniMax) (los viejos, sin proveedor, son de Runway) */
+export type ProveedorVideo = 'runway' | 'higgsfield' | 'minimax'
+export const PROVEEDORES_VIDEO: ProveedorVideo[] = ['runway', 'higgsfield', 'minimax']
+export const NOMBRE_PROVEEDOR_VIDEO: Record<ProveedorVideo, string> = { runway: 'Runway', higgsfield: 'Higgsfield', minimax: 'Hailuo' }
+/** Los proveedores con clave y crédito (tolera una función vieja que no informe alguno) */
+export const proveedoresDisponibles = (p: Partial<ProveedoresVideo> | null) => PROVEEDORES_VIDEO.filter((k) => p?.[k]?.disponible)
+/** "Comparar los dos" / "Comparar los tres" */
+export const textoComparar = (n: number) => `Comparar los ${n === 2 ? 'dos' : n === 3 ? 'tres' : n}`
+/** Clave y créditos de cada proveedor de videos 3D (`creditos` null = no lo informa) */
+export type ProveedoresVideo = Record<ProveedorVideo, { configurado: boolean; creditos: number | null; disponible: boolean }>
+/** Video 3D hecho con IA a partir de una imagen del material */
+export interface VideoDemo {
+  id: string
+  imagen: string
+  estado: 'generando' | 'listo' | 'error'
+  tarea?: string
+  proveedor?: ProveedorVideo
+  /** Pedidos juntos en varios proveedores para comparar: comparten grupo hasta que el socio elige uno */
+  grupo?: string
+  elegido?: boolean
+  path?: string
+  error?: string
+  creado?: string
+}
+
+/** Los videos que se muestran: de cada comparación, el elegido o (mientras no se elige) el primero listo */
+export function videosVisibles(videos: VideoDemo[]): VideoDemo[] {
+  return videos.filter((v) => {
+    if (!v.grupo) return true
+    const grupo = videos.filter((x) => x.grupo === v.grupo)
+    const elegido = grupo.find((x) => x.elegido)
+    if (elegido) return elegido.id === v.id
+    return grupo.find((x) => x.estado === 'listo')?.id === v.id
+  })
+}
+/** Un cambio pedido sobre la demo (por el socio o por el cliente desde su link de revisión) */
+export interface RevisionDemo {
+  id: string
+  fecha: string
+  autor: 'socio' | 'cliente'
+  nombre?: string | null
+  notas: string
+  links: string[]
+  material: string[]
+  /** Hay una versión anterior guardada para volver atrás */
+  restaurable?: boolean
+  /** Lo que no se pudo importar de Google Drive */
+  avisos?: string[]
+}
+export interface DemoArmada {
+  id: string
+  /** La variante con la que se armó (sale de contenido.plantilla) */
+  plantilla?: PlantillaDemo | null
+  prospecto_id: string
+  solucion: string
+  servicio: string | null
+  titulo: string | null
+  estado: 'armando' | 'lista' | 'error'
+  error: string | null
+  token_publico: string
+  ficha_id: string | null
+  pedido_por: string | null
+  material: MaterialDemo[]
+  videos: VideoDemo[]
+  instrucciones: string | null
+  /** Link de revisión para el cliente (/r/:token_revision): ve la demo, sube material y deja notas */
+  token_revision: string
+  revisiones: RevisionDemo[]
+  created_at: string
+  updated_at: string
+}
+
+// ---------------------------------------------------------------------------
+// Herramientas (0041): productos de brixx que se venden por suscripción
+// ---------------------------------------------------------------------------
+export type EstadoHerramienta = 'idea' | 'en_desarrollo' | 'beta' | 'lista' | 'pausada'
+export type CobroHerramienta = 'suscripcion' | 'unico' | 'mixto'
+export type EstadoFuncion = 'hecho' | 'en_curso' | 'pendiente'
+export interface FuncionHerramienta {
+  titulo: string
+  detalle: string
+  estado: EstadoFuncion
+}
+export interface Herramienta {
+  id: string
+  nombre: string
+  /** Para quién es */
+  publico: string | null
+  /** Qué hace, en una línea */
+  resumen: string | null
+  /** Qué le resuelve al cliente y por qué paga todos los meses */
+  problema: string | null
+  funciones: FuncionHerramienta[]
+  estado: EstadoHerramienta
+  cobro: CobroHerramienta
+  /** Servicio del catálogo con los precios */
+  servicio_id: string | null
+  /** Demo o app */
+  url: string | null
+  notas: string | null
+  orden: number
+  created_at: string
+  updated_at: string
+}
+export type HerramientaInput = Omit<Herramienta, 'id' | 'created_at' | 'updated_at'>

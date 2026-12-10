@@ -230,20 +230,21 @@ export function AgentesCliente({ p }: { p: Prospecto }) {
   return (
     <section className="rounded-2xl border border-borde bg-superficie p-4 sm:p-5">
       <h2 className="mb-1 text-[19px] font-bold">Agentes</h2>
-      <p className="mb-3 text-sm text-tenue">Trabajan para {cliente} en segundo plano: el resultado queda acá y en Agentes.</p>
-      <div className="flex flex-col gap-2">
+      <p className="mb-3 text-sm text-tenue">Trabajan en segundo plano; el resultado queda acá y en Agentes.</p>
+      <div className="grid grid-cols-2 gap-2">
         {DEL_CLIENTE.map((a) => {
           const Icono = a.icono
           return (
             <Button
               key={a.id}
               variant="secundario"
-              className="justify-start"
+              size="sm"
+              className="h-auto min-w-0 justify-start py-2 text-left leading-tight"
               disabled={corriendo != null}
               onClick={() => (a.id === 'meta_ads' ? setMeta(true) : a.id === 'contenido' ? setContenido(true) : correr(a.id).catch(() => {}))}
               title={a.queHace}
             >
-              {corriendo === a.id ? <Spinner className="size-4" /> : <Icono className="size-4" />} {a.correrAhora}
+              {corriendo === a.id ? <Spinner className="size-4 shrink-0" /> : <Icono className="size-4 shrink-0" />} {a.correrAhora}
             </Button>
           )
         })}

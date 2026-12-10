@@ -4,6 +4,7 @@ import Anthropic from 'npm:@anthropic-ai/sdk@1.8.0'
 import type { SupabaseClient } from 'npm:@supabase/supabase-js@2'
 import { Hub, ZONA } from '../asistente/datos.ts'
 import { ejecutar, HERRAMIENTAS, HERRAMIENTAS_WEB } from '../asistente/herramientas.ts'
+import { textoError } from '../asistente/errores.ts'
 
 export const MODELO = 'claude-sonnet-5-5'
 export const MODELO_RAPIDO = 'claude-haiku-5-5'
@@ -72,7 +73,7 @@ export async function terminarInforme(ctx: Contexto, id: string, informe: Inform
 export async function fallarInforme(ctx: Contexto, id: string, e: unknown) {
   await ctx.db
     .from('agentes_informes')
-    .update({ estado: 'error', error: e instanceof Error ? e.message : String(e) })
+    .update({ estado: 'error', error: textoError(e) })
     .eq('id', id)
 }
 
@@ -91,7 +92,8 @@ export async function marcarCorrida(ctx: Contexto, agente: string, estado: strin
 }
 
 /** Pide una respuesta JSON con esquema (sin herramientas). */
-export async function pensarJSON<T>(ctx: Contexto, o: { modelo?: string; sistema: string; pedido: string; esquema: Fila; maxTokens?: number; timeoutMs?: number }): Promise<T> {
+/** `pedido` puede llevar imágenes (bloques de contenido) además de texto, por ejemplo el material de un cliente */
+export async function pensarJSON<T>(ctx: Contexto, o: { modelo?: string; sistema: string; pedido: string | Anthropic.Beta.BetaContentBlockParam[]; esquema: Fila; maxTokens?: number; timeoutMs?: number }): Promise<T> {
   const rapido = o.modelo === MODELO_RAPIDO
   const r = await ctx.ia.beta.messages.create(
     {
@@ -175,8 +177,11 @@ export function separarResumen(texto: string): { resumen: string; contenido: str
   return { resumen: primera.slice(0, 280), contenido: texto }
 }
 
-/** Totales de una cotización (en su moneda); el descuento aplica a la implementación */
-export function totales(c: Fila): { impl: number; mes: number } {
+/**
+ * Totales de una cotización. El descuento aplica a la implementación; si hay precio acordado (0042), ese es el
+ * total de implementación y puede ir en otra moneda (monedaImpl). El abono va en la moneda de la cotización.
+ */
+export function totales(c: Fila): { impl: number; mes: number; monedaImpl: string } {
   let impl = 0
   let mes = 0
   for (const it of (c.cotizacion_items as Fila[]) ?? []) {
@@ -184,7 +189,8 @@ export function totales(c: Fila): { impl: number; mes: number } {
     impl += Number(it.cantidad) * Number(it.precio_implementacion)
     mes += Number(it.cantidad) * Number(it.precio_mensual)
   }
-  return { impl: impl * (1 - Number(c.descuento_pct ?? 0) / 100), mes }
+  if (c.precio_acordado != null) return { impl: Number(c.precio_acordado), mes, monedaImpl: String(c.moneda_acordado ?? c.moneda ?? 'USD') }
+  return { impl: impl * (1 - Number(c.descuento_pct ?? 0) / 100), mes, monedaImpl: String(c.moneda ?? 'USD') }
 }
 
 export const nombreCliente = (p: Fila | undefined | null) => (p ? String(p.empresa || p.nombre || 'Sin nombre') : 'Sin cliente')

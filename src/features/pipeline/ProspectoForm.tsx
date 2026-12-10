@@ -1,11 +1,13 @@
-import { useState, type FormEvent } from 'react'
-import { MessageCircle } from 'lucide-react'
+import { useLayoutEffect, useRef, useState, type FormEvent } from 'react'
+import { Circle, CircleCheck, MessageCircle } from 'lucide-react'
 import { ETAPAS, type Etapa, type Miembro, type Moneda, type Prospecto, type ProspectoInput } from '../../types/db'
 import { Modal } from '../../components/ui/Modal'
 import { Button } from '../../components/ui/Button'
 import { Field, Input, Select, Textarea } from '../../components/ui/Field'
 import { ErrorBox } from '../../components/ui/ErrorBox'
 import { ETAPA_LABEL, vacioANull } from '../../lib/format'
+import { cn } from '../../components/ui/cn'
+import { ESTILO_ETAPA } from './etapas'
 
 interface Props {
   abierto: boolean
@@ -61,9 +63,14 @@ function FormInterno({
   const [etapa, setEtapa] = useState<Etapa>(p?.etapa ?? etapaInicial)
   const [valor, setValor] = useState(p?.valor_estimado != null ? String(p.valor_estimado) : '')
   const [moneda, setMoneda] = useState<Moneda>(p?.moneda ?? 'ARS')
+  const [servicio, setServicio] = useState(p?.servicio ?? '')
+  const [mantenimiento, setMantenimiento] = useState(p?.mantenimiento ?? '')
+  const [valorMensual, setValorMensual] = useState(p?.valor_mensual != null ? String(p.valor_mensual) : '')
+  const [monedaMensual, setMonedaMensual] = useState<Moneda>(p?.moneda_mensual ?? 'USD')
   const [responsable, setResponsable] = useState(p?.responsable ?? emailActual)
   const [proximaAccion, setProximaAccion] = useState(p?.proxima_accion ?? '')
   const [fecha, setFecha] = useState(p?.fecha_proxima_accion ?? '')
+  const [hecha, setHecha] = useState(p?.proxima_accion_hecha ?? false)
   const [demoId, setDemoId] = useState(p?.ficha_demo_id ?? '')
   const [motivo, setMotivo] = useState(p?.motivo_perdida ?? '')
   const [notas, setNotas] = useState(p?.notas ?? '')
@@ -78,6 +85,8 @@ function FormInterno({
     if (!nombre.trim()) return setError('El nombre de contacto es obligatorio.')
     const valorNum = valor.trim() ? Number(valor.replace(/\./g, '').replace(',', '.')) : null
     if (valorNum != null && Number.isNaN(valorNum)) return setError('El valor estimado tiene que ser un número.')
+    const mensualNum = valorMensual.trim() ? Number(valorMensual.replace(/\./g, '').replace(',', '.')) : null
+    if (mensualNum != null && Number.isNaN(mensualNum)) return setError('El valor del mantenimiento tiene que ser un número.')
 
     setGuardando(true)
     try {
@@ -91,9 +100,16 @@ function FormInterno({
           etapa,
           valor_estimado: valorNum,
           moneda,
+          // Solo si la base ya tiene la columna (0045) o se cargó algo
+          ...(p && 'servicio' in p) || servicio.trim() ? { servicio: vacioANull(servicio) } : {},
+          ...(p && 'mantenimiento' in p) || mantenimiento.trim() ? { mantenimiento: vacioANull(mantenimiento) } : {},
+          valor_mensual: mensualNum || null,
+          moneda_mensual: mensualNum ? monedaMensual : null,
           responsable: vacioANull(responsable),
           proxima_accion: vacioANull(proximaAccion),
           fecha_proxima_accion: fecha || null,
+          // Solo si la base ya tiene la columna (0044) o se marcó como hecha
+          ...(p && 'proxima_accion_hecha' in p) || hecha ? { proxima_accion_hecha: hecha && !!proximaAccion.trim() } : {},
           ficha_demo_id: demoId || null,
           motivo_perdida: etapa === 'perdido' ? vacioANull(motivo) : null,
           notas: vacioANull(notas),
@@ -133,6 +149,12 @@ function FormInterno({
       abierto
       onCerrar={onCerrar}
       titulo={p ? p.empresa || p.nombre : 'Nuevo prospecto'}
+      subtitulo={rubro.trim() || undefined}
+      extra={
+        <span className={cn('rounded-md px-[9px] py-[3px] text-xs font-semibold whitespace-nowrap', ESTILO_ETAPA[etapa].fondo, ESTILO_ETAPA[etapa].texto)}>
+          {ETAPA_LABEL[etapa]}
+        </span>
+      }
       pie={
         <>
           {p && (
@@ -212,11 +234,28 @@ function FormInterno({
               ))}
             </Select>
           </Field>
-          <Field label="Valor estimado">
+          <Field label="Servicio / producto">
+            <Input value={servicio} onChange={(e) => setServicio(e.target.value)} placeholder="Carta digital, bot de WhatsApp…" />
+          </Field>
+          <Field label="Valor">
             <div className="flex gap-2">
               <Input value={valor} onChange={(e) => setValor(e.target.value)} inputMode="decimal" placeholder="0" />
               <div className="w-24 shrink-0">
                 <Select value={moneda} onChange={(e) => setMoneda(e.target.value as Moneda)} aria-label="Moneda">
+                  <option value="ARS">ARS</option>
+                  <option value="USD">USD</option>
+                </Select>
+              </div>
+            </div>
+          </Field>
+          <Field label="Mantenimiento">
+            <Input value={mantenimiento} onChange={(e) => setMantenimiento(e.target.value)} placeholder="Hosting, soporte y mejoras" />
+          </Field>
+          <Field label="Valor por mes">
+            <div className="flex gap-2">
+              <Input value={valorMensual} onChange={(e) => setValorMensual(e.target.value)} inputMode="decimal" placeholder="0" />
+              <div className="w-24 shrink-0">
+                <Select value={monedaMensual} onChange={(e) => setMonedaMensual(e.target.value as Moneda)} aria-label="Moneda del mantenimiento">
                   <option value="ARS">ARS</option>
                   <option value="USD">USD</option>
                 </Select>
@@ -233,12 +272,17 @@ function FormInterno({
               ))}
             </Select>
           </Field>
-          <Field label="Próxima acción">
-            <Input value={proximaAccion} onChange={(e) => setProximaAccion(e.target.value)} placeholder="Mandar propuesta" />
-          </Field>
-          <Field label="Fecha">
-            <Input type="date" value={fecha} onChange={(e) => setFecha(e.target.value)} />
-          </Field>
+          <ProximaAccion
+            valor={proximaAccion}
+            hecha={hecha}
+            onCambiar={(v) => {
+              setProximaAccion(v)
+              if (v.trim() !== (p?.proxima_accion ?? '').trim()) setHecha(false)
+            }}
+            onHecha={setHecha}
+            fecha={fecha}
+            onFecha={setFecha}
+          />
           {etapa === 'perdido' && (
             <Field label="Motivo de pérdida" className="sm:col-span-2">
               <Input value={motivo} onChange={(e) => setMotivo(e.target.value)} placeholder="Precio, timing, eligió otro…" />
@@ -253,5 +297,84 @@ function FormInterno({
         {error && <ErrorBox mensaje={error} />}
       </form>
     </Modal>
+  )
+}
+
+/**
+ * Próxima acción a todo el ancho, con el borde azul de la marca (se ve como lo urgente del formulario), la frase
+ * entera (el campo crece con el texto) y a la izquierda un círculo que se toca para marcarla hecha (tilde).
+ */
+function ProximaAccion({
+  valor,
+  hecha,
+  onCambiar,
+  onHecha,
+  fecha,
+  onFecha,
+}: {
+  valor: string
+  hecha: boolean
+  onCambiar: (v: string) => void
+  onHecha: (v: boolean) => void
+  fecha: string
+  onFecha: (v: string) => void
+}) {
+  const campo = useRef<HTMLTextAreaElement>(null)
+  useLayoutEffect(() => {
+    const el = campo.current
+    if (!el) return
+    el.style.height = 'auto'
+    el.style.height = `${el.scrollHeight}px`
+  }, [valor])
+  const Icono = hecha ? CircleCheck : Circle
+
+  return (
+    <div className="flex min-w-0 flex-col gap-1.5 sm:col-span-2">
+      <label htmlFor="proxima-accion" className="text-sm font-semibold">
+        Próxima acción
+      </label>
+      <div
+        className={cn(
+          'flex items-start gap-2 rounded-[10px] border bg-superficie pl-2.5 transition-colors focus-within:ring-2 focus-within:ring-acento/30',
+          hecha ? 'border-borde-fuerte' : 'border-acento',
+        )}
+      >
+        <button
+          type="button"
+          onClick={() => onHecha(!hecha)}
+          disabled={!valor.trim()}
+          aria-pressed={hecha}
+          aria-label={hecha ? 'Marcar como pendiente' : 'Marcar como hecha'}
+          title={hecha ? 'Hecha · tocá para volver a pendiente' : 'Marcar como hecha'}
+          className={cn(
+            'mt-[11px] grid size-6 shrink-0 place-items-center rounded-full transition-colors focus-visible:ring-2 focus-visible:ring-acento focus-visible:outline-none disabled:opacity-40',
+            hecha ? 'text-ok' : 'text-tenue hover:text-acento-texto',
+          )}
+        >
+          <Icono className="size-5" strokeWidth={1.6} />
+        </button>
+        <textarea
+          id="proxima-accion"
+          ref={campo}
+          rows={1}
+          value={valor}
+          onChange={(e) => onCambiar(e.target.value.replace(/\n/g, ' '))}
+          onKeyDown={(e) => e.key === 'Enter' && e.preventDefault()}
+          placeholder="Mandar propuesta"
+          className={cn(
+            'min-h-11 w-full resize-none overflow-hidden bg-transparent py-2.5 pr-3 text-[15px] leading-snug placeholder:text-tenue/70 focus:outline-none',
+            hecha ? 'text-tenue line-through' : 'text-texto',
+          )}
+        />
+        <input
+          type="date"
+          value={fecha}
+          onChange={(e) => onFecha(e.target.value)}
+          aria-label="Fecha de la próxima acción"
+          title="Fecha de la próxima acción"
+          className="mt-[7px] mr-2 h-8 shrink-0 rounded-md bg-transparent px-1.5 text-[13px] text-suave [color-scheme:dark] hover:bg-elevada focus:outline-none focus-visible:ring-2 focus-visible:ring-acento"
+        />
+      </div>
+    </div>
   )
 }
