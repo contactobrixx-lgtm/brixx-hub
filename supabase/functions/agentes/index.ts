@@ -26,6 +26,10 @@
 //   { accion: "oportunidades", region?, enfoque? } → oportunidades potenciales de la región (Tucumán por defecto): rubros,
 //                                                zona, qué ofrecerles, mensaje para calentar y sus negocios en el mapa → { ok, id }
 //   { accion: "continuar_oportunidades", id }  → segundo paso de las oportunidades (se llama sola)
+//   Carta 3D para bares (cartas.ts): { accion: "armar_carta", nombre, pedido?, prospecto_id?, moneda?, whatsapp?, fotos? } → { ok, id }
+//   (Claude escribe la carta y, con fotos, larga la foto de cada plato); "foto_plato" / "video_plato" / "modelo_plato" {id, plato_id};
+//   "carta_estado" {id} (consulta lo que está en camino y guarda lo listo); "editar_platos" {id, platos}; "foto_real_plato"
+//   {id, plato_id, path}; "proveedores_carta" → qué hay para fotos, videos y modelos 3D
 //   { accion: "demo_propiedad", busqueda_id, indice } → de una propiedad que encontró Jarvis en el mapa: carpeta de la
 //                                                  inmobiliaria + demo inmobiliaria con las fotos del aviso
 // armar_demo y rehacer_demo aceptan además plantilla (general | arquitectura | inmobiliaria) y drive (links de Drive).
@@ -60,6 +64,7 @@ import { consultarEn, NOMBRE, pedirVideos, PROVEEDORES, proveedores, type Provee
 import { textoError } from '../asistente/errores.ts'
 import { carpetaInmobiliaria, copiarFotos, pedidoPropiedad } from './propiedad.ts'
 import type { Lugar } from '../asistente/lugares.ts'
+import { actualizarCarta, armarCarta, editarPlatos, fotoReal, pedirFoto, pedirModeloPlato, pedirVideoPlato, proveedoresCarta, type Plato } from './cartas.ts'
 
 declare const EdgeRuntime: { waitUntil(p: Promise<unknown>): void } | undefined
 
@@ -372,6 +377,56 @@ Deno.serve(async (req) => {
       const { error } = await admin.from('demos_armadas').update({ contenido: v.contenido, estado: 'lista', error: null, versiones }).eq('id', body.id)
       if (error) return json({ error: error.message }, 400)
       return json({ ok: true })
+    }
+
+    if (typeof body.accion === 'string' && /_carta$|_plato$|^carta_|^editar_platos$/.test(body.accion)) {
+      if (!llamador.socio) return json({ error: 'Solo a pedido de un socio.' }, 403)
+      const b = body as Record<string, unknown>
+      const id = String(b.id ?? '')
+      const plato = String(b.plato_id ?? '')
+      try {
+        switch (b.accion) {
+          case 'proveedores_carta':
+            return json({ proveedores: await proveedoresCarta() })
+          case 'armar_carta': {
+            const nombre = String(b.nombre ?? '').trim().slice(0, 80)
+            if (!nombre) return json({ error: 'Poné el nombre del bar o restaurante.' }, 400)
+            if (!hayClaude()) return json({ error: 'Falta cargar la clave de Anthropic.', falta: 'anthropic' }, 503)
+            const moneda = ['ARS', 'USD', 'EUR'].includes(String(b.moneda)) ? String(b.moneda) : 'ARS'
+            const { data: fila, error } = await admin
+              .from('cartas')
+              .insert({
+                nombre,
+                pedido: String(b.pedido ?? '').trim().slice(0, 4000) || null,
+                prospecto_id: b.prospecto_id || null,
+                moneda,
+                whatsapp: String(b.whatsapp ?? '').replace(/[^0-9]/g, '').slice(0, 20) || null,
+                pedido_por: llamador.socio,
+              })
+              .select('id')
+              .single()
+            if (error) return json({ error: error.message }, 400)
+            enSegundoPlano(armarCarta(ctx, fila.id, { fotos: b.fotos !== false }))
+            return json({ ok: true, id: fila.id })
+          }
+          case 'carta_estado':
+            return json({ platos: await actualizarCarta(admin, id) })
+          case 'foto_plato':
+            return json({ platos: await pedirFoto(admin, id, plato, typeof b.indicacion === 'string' ? b.indicacion : undefined) })
+          case 'video_plato': {
+            const pedido = ['runway', 'higgsfield', 'minimax'].includes(String(b.proveedor)) ? (b.proveedor as Proveedor) : undefined
+            return json(await pedirVideoPlato(admin, id, plato, pedido))
+          }
+          case 'modelo_plato':
+            return json({ platos: await pedirModeloPlato(admin, id, plato) })
+          case 'foto_real_plato':
+            return json({ platos: await fotoReal(admin, id, plato, String(b.path ?? '')) })
+          case 'editar_platos':
+            return json({ platos: await editarPlatos(admin, id, Array.isArray(b.platos) ? (b.platos as Partial<Plato>[]) : []) })
+        }
+      } catch (e) {
+        return json({ error: textoError(e) }, 400)
+      }
     }
 
     if (body.accion === 'proveedores_video') {

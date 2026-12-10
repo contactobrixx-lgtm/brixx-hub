@@ -1,0 +1,180 @@
+import { useCallback, useEffect, useState } from 'react'
+import { FunctionsHttpError } from '@supabase/supabase-js'
+import { supabase } from '../../lib/supabase'
+import type { Carta, CartaPublica, MonedaCarta, PlatoCarta } from '../../types/db'
+
+/** URL pública de un archivo de la carta (bucket público "cartas") */
+export const urlCartas = (path: string) => supabase.storage.from('cartas').getPublicUrl(path).data.publicUrl
+
+/** Link público de la carta (se abre sin iniciar sesión: QR de la mesa, Instagram) */
+export const linkCarta = (c: Pick<Carta, 'token_publico'>) => `/c/${c.token_publico}`
+
+/** Una carta que sigue "armando" después de 6 minutos se cortó */
+export const cartaColgada = (c: Carta) => c.estado === 'armando' && Date.now() - new Date(c.updated_at).getTime() > 6 * 60_000
+
+export const MONEDAS: MonedaCarta[] = ['ARS', 'USD', 'EUR']
+
+export function precioCarta(precio: number | null, moneda: MonedaCarta) {
+  if (precio == null) return ''
+  const n = new Intl.NumberFormat('es-AR', { maximumFractionDigits: 0 }).format(precio)
+  return moneda === 'ARS' ? `$ ${n}` : `${moneda} ${n}`
+}
+
+export interface ProveedoresCarta {
+  fotos: string[]
+  videos: string[]
+  modelos: string[]
+}
+
+async function agentes<T = Record<string, unknown>>(body: Record<string, unknown>): Promise<T> {
+  const { data, error } = await supabase.functions.invoke('agentes', { body })
+  if (error) {
+    if (error instanceof FunctionsHttpError) {
+      const cuerpo = await error.context.json().catch(() => null)
+      throw new Error(cuerpo?.error ?? `La función respondió ${error.context.status}.`)
+    }
+    throw new Error(error.message)
+  }
+  return data as T
+}
+
+const limpiar = (c: Carta): Carta => ({ ...c, platos: c.platos ?? [], paleta: c.paleta ?? [] })
+
+/** Todas las cartas (lista de /cartas) */
+export function useCartas() {
+  const [cartas, setCartas] = useState<Carta[]>([])
+  const [cargando, setCargando] = useState(true)
+  const [error, setError] = useState<string | null>(null)
+
+  const recargar = useCallback(async () => {
+    const { data, error } = await supabase.from('cartas').select('*').order('created_at', { ascending: false })
+    if (error) setError(error.message)
+    else {
+      setCartas((data as Carta[]).map(limpiar))
+      setError(null)
+    }
+    setCargando(false)
+  }, [])
+
+  useEffect(() => {
+    recargar()
+  }, [recargar])
+
+  const armando = cartas.some((c) => c.estado === 'armando' && !cartaColgada(c))
+  useEffect(() => {
+    if (!armando) return
+    const t = setInterval(recargar, 4000)
+    return () => clearInterval(t)
+  }, [armando, recargar])
+
+  /** Claude escribe la carta y larga las fotos de los platos (tarda alrededor de un minuto) */
+  const crear = async (o: { nombre: string; pedido: string; prospecto_id: string | null; moneda: MonedaCarta; whatsapp: string; fotos: boolean }) => {
+    const r = await agentes<{ id: string }>({ accion: 'armar_carta', ...o })
+    await recargar()
+    return r.id
+  }
+
+  const eliminar = async (c: Carta) => {
+    const paths = c.platos.flatMap((p) => [p.foto?.path, p.video?.path, p.modelo?.path, p.modelo?.path_ios]).filter((x): x is string => !!x)
+    if (paths.length) await supabase.storage.from('cartas').remove(paths)
+    const { error } = await supabase.from('cartas').delete().eq('id', c.id)
+    if (error) throw new Error(error.message)
+    await recargar()
+  }
+
+  return { cartas, cargando, error, recargar, crear, eliminar }
+}
+
+const enCamino = (p: PlatoCarta) => [p.foto, p.video, p.modelo].some((x) => x?.estado === 'generando')
+
+/** Una carta con sus platos; mientras algo está en camino, le pregunta a la función cada 6 s (ella guarda lo listo) */
+export function useCarta(id: string | undefined) {
+  const [carta, setCarta] = useState<Carta | null>(null)
+  const [cargando, setCargando] = useState(true)
+  const [proveedores, setProveedores] = useState<ProveedoresCarta | null>(null)
+
+  const recargar = useCallback(async () => {
+    if (!id) return
+    const { data } = await supabase.from('cartas').select('*').eq('id', id).maybeSingle()
+    setCarta(data ? limpiar(data as Carta) : null)
+    setCargando(false)
+  }, [id])
+
+  useEffect(() => {
+    recargar()
+    agentes<{ proveedores: ProveedoresCarta }>({ accion: 'proveedores_carta' })
+      .then((r) => setProveedores(r.proveedores))
+      .catch(() => setProveedores({ fotos: [], videos: [], modelos: [] }))
+  }, [recargar])
+
+  const armando = carta?.estado === 'armando' && !cartaColgada(carta)
+  const generando = !!carta?.platos.some(enCamino)
+  useEffect(() => {
+    if (!armando && !generando) return
+    const t = setInterval(async () => {
+      if (generando && id) await agentes({ accion: 'carta_estado', id }).catch(() => null)
+      recargar()
+    }, armando ? 4000 : 6000)
+    return () => clearInterval(t)
+  }, [armando, generando, id, recargar])
+
+  const conPlatos = (platos: PlatoCarta[]) => setCarta((c) => (c ? { ...c, platos } : c))
+
+  const accion = async (accion: string, platoId: string, extra: Record<string, unknown> = {}) => {
+    const r = await agentes<{ platos: PlatoCarta[]; avisos?: string[] }>({ accion, id, plato_id: platoId, ...extra })
+    if (r.platos) conPlatos(r.platos)
+    return r.avisos ?? []
+  }
+
+  return {
+    carta,
+    cargando,
+    proveedores,
+    recargar,
+    foto: (platoId: string, indicacion?: string) => accion('foto_plato', platoId, indicacion ? { indicacion } : {}),
+    video: (platoId: string) => accion('video_plato', platoId),
+    modelo: (platoId: string) => accion('modelo_plato', platoId),
+    /** Sube una foto propia del plato (por ejemplo, la que hizo ChatGPT o la que sacó el bar) */
+    subirFoto: async (platoId: string, archivo: File) => {
+      const imagen = await aJpeg(archivo)
+      const path = `${id}/real-${platoId}-${Date.now().toString(36)}.jpg`
+      const { error } = await supabase.storage.from('cartas').upload(path, imagen, { contentType: 'image/jpeg' })
+      if (error) throw new Error(error.message)
+      await accion('foto_real_plato', platoId, { path })
+    },
+    editarPlatos: async (platos: Partial<PlatoCarta>[]) => {
+      const r = await agentes<{ platos: PlatoCarta[] }>({ accion: 'editar_platos', id, platos })
+      conPlatos(r.platos)
+    },
+    editarDatos: async (datos: Partial<Pick<Carta, 'titulo' | 'subtitulo' | 'moneda' | 'whatsapp'>>) => {
+      const { error } = await supabase.from('cartas').update(datos).eq('id', id!)
+      if (error) throw new Error(error.message)
+      setCarta((c) => (c ? { ...c, ...datos } : c))
+    },
+  }
+}
+
+/** Achica la foto a JPEG de hasta 1600 px (los proveedores la leen mejor y pesa poco) */
+async function aJpeg(archivo: File): Promise<Blob> {
+  const img = await createImageBitmap(archivo)
+  const escala = Math.min(1, 1600 / Math.max(img.width, img.height))
+  const lienzo = document.createElement('canvas')
+  lienzo.width = Math.round(img.width * escala)
+  lienzo.height = Math.round(img.height * escala)
+  lienzo.getContext('2d')!.drawImage(img, 0, 0, lienzo.width, lienzo.height)
+  return new Promise((ok, mal) => lienzo.toBlob((b) => (b ? ok(b) : mal(new Error('No se pudo leer la foto.'))), 'image/jpeg', 0.88))
+}
+
+/** La carta pública (/c/:token), sin sesión */
+export function useCartaPublica(token: string | undefined) {
+  const [carta, setCarta] = useState<CartaPublica | null>(null)
+  const [cargando, setCargando] = useState(true)
+  useEffect(() => {
+    if (!token) return
+    supabase.rpc('carta_publica', { t: token }).then(({ data }) => {
+      setCarta((data as CartaPublica | null) ?? null)
+      setCargando(false)
+    })
+  }, [token])
+  return { carta, cargando }
+}

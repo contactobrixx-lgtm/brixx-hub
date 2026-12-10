@@ -18,8 +18,7 @@ import {
   Wallet,
   Wrench,
   X,
-  type LucideIcon,
-} from 'lucide-react'
+  type LucideIcon, UtensilsCrossed } from 'lucide-react'
 import { useAuth } from '../../auth/AuthProvider'
 import { cn } from '../ui/cn'
 import { Logo } from './Logo'
@@ -51,6 +50,7 @@ const PROYECTOS: Item[] = [
   { to: '/sistemas', label: 'Sistemas', icono: LayoutGrid },
   { to: '/demos', label: 'Demos web', icono: MonitorSmartphone },
   { to: '/herramientas', label: 'Herramientas', icono: Wrench },
+  { to: '/cartas', label: 'Cartas 3D', icono: UtensilsCrossed },
 ]
 
 /**
@@ -58,7 +58,7 @@ const PROYECTOS: Item[] = [
  * (las primeras cuatro se ven al abrir; el resto aparece deslizando hacia la izquierda).
  * "Más" queda fijo a la derecha, solo con la cuenta.
  */
-const MOVIL = ['/jarvis', '/inicio', '/grabaciones', '/pipeline', '/clientes', '/calendario', '/propuestas', '/finanzas', '/agentes', '/sistemas', '/demos', '/herramientas']
+const MOVIL = ['/jarvis', '/inicio', '/grabaciones', '/pipeline', '/clientes', '/calendario', '/propuestas', '/finanzas', '/agentes', '/sistemas', '/demos', '/herramientas', '/cartas']
 const TODAS = [...ESTUDIO, ...PROYECTOS]
 const BARRA_MOVIL = MOVIL.map((to) => TODAS.find((i) => i.to === to)).filter((i): i is Item => !!i)
 

@@ -24,6 +24,9 @@ import { CampanaImprimiblePage } from './pages/CampanaImprimiblePage'
 import { PropuestaPublicaPage } from './pages/PropuestaPublicaPage'
 import { DemoPublicaPage } from './pages/DemoPublicaPage'
 import { RevisionDemoPage } from './pages/RevisionDemoPage'
+import { CartasPage } from './pages/CartasPage'
+import { CartaPage } from './pages/CartaPage'
+import { CartaPublicaPage } from './pages/CartaPublicaPage'
 import { supabaseConfigurado } from './lib/supabase'
 
 export default function App() {
@@ -48,6 +51,7 @@ export default function App() {
       {/* Propuesta para el cliente: pública, con su link (sin iniciar sesión) */}
       <Route path="/p/:token" element={<PropuestaPublicaPage />} />
       <Route path="/d/:token" element={<DemoPublicaPage />} />
+      <Route path="/c/:token" element={<CartaPublicaPage />} />
       <Route path="/r/:clave" element={<RevisionDemoPage />} />
       <Route
         path="/nueva-clave"
@@ -101,6 +105,8 @@ export default function App() {
         <Route path="/sistemas" element={<FichasPage seccion="sistema" />} />
         <Route path="/demos" element={<FichasPage seccion="demo" />} />
         <Route path="/herramientas" element={<HerramientasPage />} />
+        <Route path="/cartas" element={<CartasPage />} />
+        <Route path="/cartas/:id" element={<CartaPage />} />
         <Route path="/pipeline" element={<PipelinePage />} />
         <Route path="/clientes" element={<ClientesPage />} />
         <Route path="/clientes/:id" element={<ClientePage />} />
