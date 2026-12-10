@@ -105,7 +105,7 @@ function Tarjeta({ p, moneda, onAbrir }: { p: PlatoPublico; moneda: CartaPublica
 }
 
 /** Video en loop que solo corre mientras se ve (ahorra batería y datos en el celular) */
-function VideoEnVista({ src, poster }: { src: string; poster?: string }) {
+export function VideoEnVista({ src, poster }: { src: string; poster?: string }) {
   const ref = useRef<HTMLVideoElement>(null)
   useEffect(() => {
     const v = ref.current

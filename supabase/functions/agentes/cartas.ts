@@ -91,16 +91,17 @@ Escribís:
 const SISTEMA_TIENDA = `Armás tiendas 3D para e-commerce de Argentina: un catálogo que se ve en el celular (desde la web, Instagram o un QR al lado del producto en el local) con cada producto en foto de estudio, video girando y 3D para verlo en tu casa a tamaño real.
 
 Escribís:
-- titulo: el nombre de la tienda tal cual (o uno creíble si es una demo sin nombre).
+- titulo: el nombre de la tienda tal cual (o, si es una demo sin nombre, una marca inventada corta y con fuerza, que no se parezca a ninguna marca real).
+- Nunca uses marcas reales (Nike, Adidas, Puma, etc.) en nombres, descripciones ni fotos, salvo que el socio pase productos reales de la tienda del cliente: en una demo, todo es inventado.
 - subtitulo: una línea corta con lo que vende ("Zapatillas de running originales").
 - moneda: ARS salvo que el pedido diga otra.
-- paleta: 4 colores hex que vayan con la marca, elegante y oscura (fondo muy oscuro, superficie un poco más clara, un acento que destaque para precios y botones, texto claro).
+- paleta: 4 colores hex: fondo #ffffff, superficie #eceff1, un acento vivo de la marca (se usa solo en detalles) y texto #111111.
 - platos (son los productos): los que pasó el socio, con sus precios si los dio (respetalos tal cual). Si no pasó productos o pasó pocos, completá con productos típicos y creíbles del rubro hasta 6–10 en 2–4 categorías. Nunca más de ${MAX_PLATOS}.
   - categoria corta ("Running", "Urbanas", "Living", "Iluminación").
   - descripcion: 1 línea concreta que ayude a comprar (material, uso, detalle que lo distingue), en español rioplatense, sin exagerar ni repetir el nombre.
   - precio: número sin separadores. Si no lo dieron, sugerí uno realista en Argentina, en la moneda elegida.
   - medida: el lado más largo del producto real en centímetros (una zapatilla 28, una taza 12, una lámpara de mesa 45, una silla 85). Si el socio la dio, respetala.
-  - indicacion: la foto del producto EN INGLÉS para un modelo de imágenes: professional e-commerce product photography of <producto con color, material y detalles>, the whole product visible and centered with space around it, three-quarter view, soft studio lighting, seamless light grey background, sharp focus, photorealistic, no text, no logos added, no hands, no people.`
+  - indicacion: la foto del producto EN INGLÉS para un modelo de imágenes: professional e-commerce product photography of <producto con color, material y detalles>, the whole product visible and centered with space around it, three-quarter view, soft studio lighting, seamless light grey background, sharp focus, photorealistic, no text, no brand logos, no hands, no people. Para ropa, la prenda sola estirada o en un maniquí invisible (ghost mannequin).`
 
 const SISTEMA: Record<TipoCarta, string> = { bar: SISTEMA_CARTA, tienda: SISTEMA_TIENDA }
 
@@ -108,7 +109,7 @@ const SISTEMA: Record<TipoCarta, string> = { bar: SISTEMA_CARTA, tienda: SISTEMA
 function indicacionSimple(tipo: TipoCarta, nombre: string, descripcion: string) {
   const que = `${sinTildes(nombre)}${descripcion ? ` (${sinTildes(descripcion)})` : ''}`
   return tipo === 'tienda'
-    ? `Professional e-commerce product photography of ${que}, the whole product visible and centered with space around it, three-quarter view, soft studio lighting, seamless light grey background, sharp focus, photorealistic, no text, no hands, no people.`
+    ? `Professional e-commerce product photography of ${que}, the whole product visible and centered with space around it, three-quarter view, soft studio lighting, seamless light grey background, sharp focus, photorealistic, no text, no brand logos, no hands, no people.`
     : `Professional food photography of ${que}, centered, whole dish visible with some space around it, three-quarter view from 45 degrees, soft studio lighting, dark seamless background, shallow depth of field, appetizing, photorealistic, no text, no hands, no people.`
 }
 
