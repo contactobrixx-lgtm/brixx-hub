@@ -56,6 +56,8 @@ interface Props {
   onDecir?: (texto: string) => void
   onCerrar: () => void
   onConfigurar: () => void
+  /** La hoja de configuración está abierta encima del mapa: Esc la cierra a ella, no al mapa */
+  configurando?: boolean
   /** Oportunidades potenciales (Tucumán): se listan en el mapa y cada una abre sus negocios */
   oportunidades?: Oportunidad[]
   /** busqueda_id → cantidad de negocios */
@@ -364,6 +366,7 @@ export default function MapaJarvis({
   onDecir,
   onCerrar,
   onConfigurar,
+  configurando = false,
   oportunidades = [],
   negocios = {},
   onOportunidad,
@@ -767,10 +770,11 @@ export default function MapaJarvis({
   }, [elegidoEnPipeline])
 
   useEffect(() => {
+    if (configurando) return
     const tecla = (e: KeyboardEvent) => e.key === 'Escape' && (activoRef.current != null ? setActivo(null) : onCerrar())
     window.addEventListener('keydown', tecla)
     return () => window.removeEventListener('keydown', tecla)
-  }, [onCerrar])
+  }, [onCerrar, configurando])
 
   const recentrar = () => {
     setActivo(null)

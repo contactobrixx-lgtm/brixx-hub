@@ -967,6 +967,7 @@ export function JarvisPage() {
             }}
             onCerrar={() => setMapa(null)}
             onConfigurar={() => setConfigurandoMapa(true)}
+            configurando={configurandoMapa}
             oportunidades={oportunidades.visibles}
             negocios={oportunidades.negocios}
             onOportunidad={(op) => op.busqueda_id && abrirMapa({ busqueda_id: op.busqueda_id, oportunidad_id: op.id, titulo: op.titulo, zona: op.zona })}
@@ -975,7 +976,7 @@ export function JarvisPage() {
           />
         </Suspense>
       )}
-      <MapaForm abierto={configurandoMapa} clave={claveMapa.clave} onCerrar={() => setConfigurandoMapa(false)} onGuardar={claveMapa.guardar} />
+      <MapaForm encima={mapa != null} abierto={configurandoMapa} clave={claveMapa.clave} onCerrar={() => setConfigurandoMapa(false)} onGuardar={claveMapa.guardar} />
       <PersonalidadForm
         encima={modoTele}
         abierto={editandoPersonalidad}
