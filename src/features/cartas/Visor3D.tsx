@@ -1,12 +1,26 @@
-import { createElement, useEffect, useState } from 'react'
+import { createElement, useCallback, useEffect, useState } from 'react'
 
 /**
  * Modelo 3D del plato con <model-viewer> (se carga solo cuando hace falta: trae three.js).
  * Se gira con el dedo y, en el celular, "Ver en tu mesa" lo pone sobre la mesa con realidad aumentada
  * (Android: Scene Viewer / WebXR; iPhone: Quick Look, con el .usdz si el proveedor lo dio o generado al vuelo).
+ *
+ * Tamaño real: los modelos hechos con IA (Meshy, Tripo) vienen de ~2 m de ancho. Si mide más de 60 cm se lleva
+ * a ~28 cm (un plato) con `scale`. model-viewer 4.4 falla si `scale` cambia con el modelo ya cargado, así que se
+ * mide una vez y el visor se vuelve a armar con la escala puesta desde el principio (queda recordada por URL).
+ * Con la escala cambiada no se usa el .usdz del proveedor (Quick Look no respeta `scale`): el del iPhone se
+ * genera al vuelo desde el modelo ya achicado.
  */
+const MAXIMO = 0.6
+const PLATO = 0.28
+const ESCALAS = new Map<string, number>()
+
+type ModelViewer = HTMLElement & { getDimensions?: () => { x: number; y: number; z: number } }
+
 export function Visor3D({ src, ios, poster, alt, textoAR }: { src: string; ios?: string | null; poster?: string | null; alt: string; textoAR: string }) {
   const [listo, setListo] = useState(false)
+  const [escala, setEscala] = useState<number | null>(() => ESCALAS.get(src) ?? null)
+  useEffect(() => setEscala(ESCALAS.get(src) ?? null), [src])
   useEffect(() => {
     let vivo = true
     import('@google/model-viewer').then(() => vivo && setListo(true))
@@ -14,13 +28,39 @@ export function Visor3D({ src, ios, poster, alt, textoAR }: { src: string; ios?:
       vivo = false
     }
   }, [])
+
+  // Primera carga sin escala: mide el modelo (en metros) y decide
+  const medir = useCallback(
+    (el: ModelViewer | null) => {
+      if (!el || escala != null) return
+      el.addEventListener(
+        'load',
+        () => {
+          const d = el.getDimensions?.()
+          if (!d) return
+          const lado = Math.max(d.x, d.y, d.z)
+          const e = lado > MAXIMO ? PLATO / lado : 1
+          ESCALAS.set(src, e)
+          setEscala(e)
+        },
+        { once: true },
+      )
+    },
+    [escala, src],
+  )
+
   if (!listo) return <div className="carta3d-visor carta3d-cargando">Cargando 3D…</div>
+  const achicado = escala != null && escala < 1
   return createElement(
     'model-viewer',
     {
+      // Cambia de elemento cuando cambia la escala, así `scale` está puesto antes de cargar el modelo
+      key: achicado ? `e-${escala}` : 'tal-cual',
+      ref: medir,
       class: 'carta3d-visor',
       src,
-      'ios-src': ios || undefined,
+      'ios-src': achicado ? undefined : ios || undefined,
+      ...(achicado ? { scale: `${escala} ${escala} ${escala}` } : {}),
       poster: poster || undefined,
       alt,
       'camera-controls': '',
