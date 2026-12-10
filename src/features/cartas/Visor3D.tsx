@@ -6,13 +6,13 @@ import { createElement, useCallback, useEffect, useState } from 'react'
  * (Android: Scene Viewer / WebXR; iPhone: Quick Look, con el .usdz si el proveedor lo dio o generado al vuelo).
  *
  * Tamaño real: los modelos hechos con IA (Meshy, Tripo) vienen de ~2 m de ancho. Si mide más de 60 cm se lleva
- * a ~28 cm (un plato) con `scale`. model-viewer 4.4 falla si `scale` cambia con el modelo ya cargado, así que se
+ * a ~20 cm (una tabla o un plato) con `scale`. model-viewer 4.4 falla si `scale` cambia con el modelo ya cargado, así que se
  * mide una vez y el visor se vuelve a armar con la escala puesta desde el principio (queda recordada por URL).
  * Con la escala cambiada no se usa el .usdz del proveedor (Quick Look no respeta `scale`): el del iPhone se
  * genera al vuelo desde el modelo ya achicado.
  */
 const MAXIMO = 0.6
-const PLATO = 0.28
+const PLATO = 0.2
 const ESCALAS = new Map<string, number>()
 
 type ModelViewer = HTMLElement & { getDimensions?: () => { x: number; y: number; z: number }; canActivateAR?: boolean }
