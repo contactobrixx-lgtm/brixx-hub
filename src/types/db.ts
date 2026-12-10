@@ -968,3 +968,76 @@ export interface Herramienta {
   updated_at: string
 }
 export type HerramientaInput = Omit<Herramienta, 'id' | 'created_at' | 'updated_at'>
+
+// ---------------------------------------------------------------------
+// Carta 3D para bares (0050, tabla cartas)
+// ---------------------------------------------------------------------
+export type EstadoPieza = 'generando' | 'listo' | 'error'
+/** Foto, video o modelo 3D de un plato (lo escribe la función "agentes") */
+export interface PiezaCarta {
+  estado: EstadoPieza
+  path?: string | null
+  /** Modelo 3D para iPhone (.usdz), si el proveedor lo da */
+  path_ios?: string | null
+  proveedor?: string | null
+  tarea?: string | null
+  progreso?: number | null
+  error?: string | null
+  /** Foto propia (subida), no generada */
+  real?: boolean
+  creado?: string
+}
+export interface PlatoCarta {
+  id: string
+  categoria: string
+  nombre: string
+  descripcion: string
+  precio: number | null
+  /** Indicación de la foto para el modelo de imágenes (en inglés) */
+  indicacion: string
+  foto?: PiezaCarta | null
+  video?: PiezaCarta | null
+  modelo?: PiezaCarta | null
+}
+export type MonedaCarta = 'ARS' | 'USD' | 'EUR'
+export interface Carta {
+  id: string
+  prospecto_id: string | null
+  nombre: string
+  pedido: string | null
+  titulo: string | null
+  subtitulo: string | null
+  moneda: MonedaCarta
+  whatsapp: string | null
+  /** fondo, superficie, acento, texto */
+  paleta: string[]
+  platos: PlatoCarta[]
+  estado: 'armando' | 'lista' | 'error'
+  error: string | null
+  token_publico: string
+  ficha_id: string | null
+  pedido_por: string | null
+  created_at: string
+  updated_at: string
+}
+/** Lo que devuelve carta_publica(token): solo lo listo */
+export interface PlatoPublico {
+  id: string
+  categoria: string
+  nombre: string
+  descripcion: string
+  precio: number | null
+  foto: string | null
+  video: string | null
+  modelo: string | null
+  modelo_ios: string | null
+}
+export interface CartaPublica {
+  nombre: string
+  titulo: string
+  subtitulo: string | null
+  moneda: MonedaCarta
+  whatsapp: string | null
+  paleta: string[]
+  platos: PlatoPublico[]
+}

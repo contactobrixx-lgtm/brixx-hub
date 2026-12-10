@@ -1,0 +1,369 @@
+import { useRef, useState } from 'react'
+import { Link, useNavigate, useParams } from 'react-router-dom'
+import { ArrowLeft, Box, Copy, ExternalLink, Image as ImagenIcono, Pencil, Play, Plus, RefreshCw, Trash2, Upload, X } from 'lucide-react'
+import type { Carta, PiezaCarta, PlatoCarta } from '../types/db'
+import { Button } from '../components/ui/Button'
+import { Badge } from '../components/ui/Badge'
+import { ErrorBox } from '../components/ui/ErrorBox'
+import { Field, Input, Textarea } from '../components/ui/Field'
+import { Modal } from '../components/ui/Modal'
+import { PantallaCarga } from '../components/ui/Spinner'
+import { cartaColgada, linkCarta, precioCarta, urlCartas, useCarta, useCartas } from '../features/cartas/useCartas'
+import { LineaProveedores } from './CartasPage'
+
+/** /cartas/:id — una carta: platos con su foto, video y modelo 3D */
+export function CartaPage() {
+  const { id } = useParams()
+  const navegar = useNavigate()
+  const c = useCarta(id)
+  const { eliminar } = useCartas()
+  const [error, setError] = useState<string | null>(null)
+  const [aviso, setAviso] = useState<string | null>(null)
+  const [editando, setEditando] = useState(false)
+  const [borrar, setBorrar] = useState(false)
+  const [ocupado, setOcupado] = useState<string | null>(null)
+
+  if (c.cargando) return <PantallaCarga />
+  if (!c.carta)
+    return (
+      <div className="mx-auto max-w-xl px-4 py-16 text-center">
+        <p className="font-semibold">No encontré esta carta.</p>
+        <Link to="/cartas" className="mt-2 inline-block text-acento-texto hover:underline">
+          Volver a las cartas
+        </Link>
+      </div>
+    )
+  const carta = c.carta
+  const armando = carta.estado === 'armando' && !cartaColgada(carta)
+  const p = c.proveedores
+
+  /** Corre una acción sobre un plato mostrando el error o los avisos */
+  const correr = async (clave: string, f: () => Promise<string[] | void>) => {
+    setOcupado(clave)
+    setError(null)
+    setAviso(null)
+    try {
+      const avisos = await f()
+      if (avisos && avisos.length) setAviso(avisos.join(' '))
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'No se pudo.')
+    } finally {
+      setOcupado(null)
+    }
+  }
+
+  /** Lo mismo para varios platos, uno detrás de otro */
+  const todos = (clave: string, lista: PlatoCarta[], f: (pl: PlatoCarta) => Promise<unknown>) =>
+    correr(clave, async () => {
+      for (const pl of lista) await f(pl)
+    })
+
+  const sinFoto = carta.platos.filter((x) => !x.foto || x.foto.estado === 'error')
+  const conFoto = carta.platos.filter((x) => x.foto?.estado === 'listo')
+  const sinVideo = conFoto.filter((x) => !x.video || x.video.estado === 'error')
+  const sinModelo = conFoto.filter((x) => !x.modelo || x.modelo.estado === 'error')
+
+  const copiar = async () => {
+    await navigator.clipboard.writeText(`${location.origin}${linkCarta(carta)}`).catch(() => {})
+    setAviso('Link copiado. Sirve para el QR de la mesa o la bio de Instagram.')
+  }
+
+  return (
+    <div className="mx-auto w-full max-w-[1100px] px-4 pt-6 pb-16 md:px-10 md:pt-8">
+      <Link to="/cartas" className="mb-4 inline-flex items-center gap-1.5 text-sm text-tenue hover:text-texto">
+        <ArrowLeft className="size-4" /> Cartas 3D
+      </Link>
+      <div className="mb-5 flex flex-wrap items-end justify-between gap-4">
+        <div className="min-w-0">
+          <div className="mb-1.5 flex items-center gap-2">
+            {armando && <Badge tono="acento">Claude está armando la carta…</Badge>}
+            {(carta.estado === 'error' || cartaColgada(carta)) && <Badge tono="peligro">Con error</Badge>}
+            <span className="text-xs text-tenue">{carta.platos.length} platos</span>
+          </div>
+          <h1 className="truncate text-[28px] leading-[1.1] font-bold sm:text-[34px]">{carta.titulo || carta.nombre}</h1>
+          {carta.subtitulo && <p className="mt-1 text-tenue">{carta.subtitulo}</p>}
+        </div>
+        <div className="flex flex-wrap gap-2">
+          {carta.titulo && (
+            <>
+              <a href={linkCarta(carta)} target="_blank" rel="noreferrer">
+                <Button>
+                  <ExternalLink className="size-4" /> Ver carta
+                </Button>
+              </a>
+              <Button variant="secundario" onClick={copiar}>
+                <Copy className="size-4" /> Copiar link
+              </Button>
+            </>
+          )}
+          <Button variant="secundario" onClick={() => setEditando(true)} disabled={armando}>
+            <Pencil className="size-4" /> Editar
+          </Button>
+          <Button variant="fantasma" size="icono" onClick={() => setBorrar(true)} aria-label="Borrar la carta" title="Borrar la carta">
+            <Trash2 className="size-4" />
+          </Button>
+        </div>
+      </div>
+
+      {p && <LineaProveedores p={p} />}
+      {carta.error && <ErrorBox mensaje={carta.error} />}
+      {error && <ErrorBox mensaje={error} />}
+      {aviso && (
+        <div className="mb-4 flex items-start justify-between gap-3 rounded-xl border border-borde bg-elevada px-4 py-3 text-sm">
+          <span>{aviso}</span>
+          <button onClick={() => setAviso(null)} aria-label="Cerrar aviso" className="text-tenue hover:text-texto">
+            <X className="size-4" />
+          </button>
+        </div>
+      )}
+
+      {borrar && (
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-peligro-tenue bg-superficie px-4 py-3 text-sm">
+          <span>¿Borrar la carta, sus fotos, videos y modelos? No se puede deshacer.</span>
+          <div className="flex gap-2">
+            <Button size="sm" variant="secundario" onClick={() => setBorrar(false)}>
+              Cancelar
+            </Button>
+            <Button size="sm" variant="peligro" onClick={() => correr('borrar', async () => { await eliminar(carta); navegar('/cartas') })}>
+              Borrar
+            </Button>
+          </div>
+        </div>
+      )}
+
+      {carta.platos.length > 0 && (
+        <div className="mb-4 flex flex-wrap gap-2">
+          {sinFoto.length > 0 && !!p?.fotos.length && (
+            <Button size="sm" variant="secundario" disabled={!!ocupado} onClick={() => todos('fotos', sinFoto, (x) => c.foto(x.id))}>
+              <ImagenIcono className="size-4" /> Fotos de los {sinFoto.length} que faltan
+            </Button>
+          )}
+          {sinVideo.length > 0 && !!p?.videos.length && (
+            <Button size="sm" variant="secundario" disabled={!!ocupado} onClick={() => todos('videos', sinVideo, (x) => c.video(x.id))}>
+              <Play className="size-4" /> Video de {sinVideo.length === 1 ? 'uno' : `los ${sinVideo.length}`}
+            </Button>
+          )}
+          {sinModelo.length > 0 && !!p?.modelos.length && (
+            <Button size="sm" variant="secundario" disabled={!!ocupado} onClick={() => todos('modelos', sinModelo, (x) => c.modelo(x.id))}>
+              <Box className="size-4" /> 3D de {sinModelo.length === 1 ? 'uno' : `los ${sinModelo.length}`}
+            </Button>
+          )}
+        </div>
+      )}
+
+      <div className="grid grid-cols-1 gap-3">
+        {carta.platos.map((pl) => (
+          <FilaPlato
+            key={pl.id}
+            pl={pl}
+            carta={carta}
+            ocupado={ocupado}
+            hay={{ fotos: !!p?.fotos.length, videos: !!p?.videos.length, modelos: !!p?.modelos.length }}
+            onFoto={() => correr(`foto-${pl.id}`, () => c.foto(pl.id))}
+            onSubir={(f) => correr(`foto-${pl.id}`, () => c.subirFoto(pl.id, f))}
+            onVideo={() => correr(`video-${pl.id}`, () => c.video(pl.id))}
+            onModelo={() => correr(`modelo-${pl.id}`, () => c.modelo(pl.id))}
+          />
+        ))}
+      </div>
+
+      {editando && (
+        <EditarCarta
+          carta={carta}
+          onCerrar={() => setEditando(false)}
+          onGuardar={async (datos, platos) => {
+            await c.editarDatos(datos)
+            await c.editarPlatos(platos)
+            setEditando(false)
+          }}
+        />
+      )}
+    </div>
+  )
+}
+
+function Estado({ pieza, nombre }: { pieza: PiezaCarta | null | undefined; nombre: string }) {
+  if (!pieza) return null
+  if (pieza.estado === 'generando')
+    return (
+      <Badge tono="acento">
+        {nombre}: haciendo{pieza.progreso ? ` ${pieza.progreso}%` : '…'}
+      </Badge>
+    )
+  if (pieza.estado === 'error') return <Badge tono="peligro">{nombre}: error</Badge>
+  return <Badge tono="ok">{nombre}{pieza.real ? ' propia' : ''}</Badge>
+}
+
+function FilaPlato({
+  pl,
+  carta,
+  ocupado,
+  hay,
+  onFoto,
+  onSubir,
+  onVideo,
+  onModelo,
+}: {
+  pl: PlatoCarta
+  carta: Carta
+  ocupado: string | null
+  hay: { fotos: boolean; videos: boolean; modelos: boolean }
+  onFoto: () => void
+  onSubir: (f: File) => void
+  onVideo: () => void
+  onModelo: () => void
+}) {
+  const archivo = useRef<HTMLInputElement>(null)
+  const foto = pl.foto?.estado === 'listo' && pl.foto.path ? pl.foto.path : null
+  const errores = [pl.foto, pl.video, pl.modelo].map((x) => x?.error).filter(Boolean)
+  const generandoFoto = pl.foto?.estado === 'generando' || ocupado === `foto-${pl.id}`
+  return (
+    <article className="flex min-w-0 flex-col gap-4 rounded-2xl border border-borde bg-superficie p-4 sm:flex-row">
+      <div className="relative aspect-square w-full shrink-0 overflow-hidden rounded-xl bg-elevada sm:w-36">
+        {pl.video?.estado === 'listo' && pl.video.path ? (
+          <video src={urlCartas(pl.video.path)} poster={foto ? urlCartas(foto) : undefined} muted loop playsInline autoPlay className="size-full object-cover" />
+        ) : foto ? (
+          <img src={urlCartas(foto)} alt="" className="size-full object-cover" loading="lazy" />
+        ) : (
+          <span className="grid size-full place-items-center text-sm text-tenue">{generandoFoto ? 'Haciendo la foto…' : 'Sin foto'}</span>
+        )}
+      </div>
+      <div className="flex min-w-0 flex-1 flex-col gap-2">
+        <div className="flex min-w-0 items-baseline justify-between gap-3">
+          <div className="min-w-0">
+            <p className="text-xs text-tenue">{pl.categoria}</p>
+            <h2 className="truncate text-lg font-bold">{pl.nombre}</h2>
+          </div>
+          <span className="shrink-0 font-semibold tabular">{precioCarta(pl.precio, carta.moneda)}</span>
+        </div>
+        {pl.descripcion && <p className="text-sm text-suave">{pl.descripcion}</p>}
+        <div className="flex flex-wrap gap-1.5">
+          <Estado pieza={pl.foto} nombre="Foto" />
+          <Estado pieza={pl.video} nombre="Video" />
+          <Estado pieza={pl.modelo} nombre="3D" />
+        </div>
+        {errores.length > 0 && <p className="text-[13px] text-peligro">{errores.join(' · ')}</p>}
+        <div className="mt-auto flex flex-wrap gap-2 pt-1">
+          <Button size="sm" variant="secundario" disabled={!hay.fotos || generandoFoto} onClick={onFoto} title={hay.fotos ? undefined : 'Falta la clave de Hailuo o Runway'}>
+            <RefreshCw className="size-4" /> {foto ? 'Otra foto con IA' : 'Foto con IA'}
+          </Button>
+          <Button size="sm" variant="secundario" disabled={generandoFoto} onClick={() => archivo.current?.click()}>
+            <Upload className="size-4" /> Subir foto
+          </Button>
+          <input
+            ref={archivo}
+            type="file"
+            accept="image/*"
+            className="hidden"
+            onChange={(e) => {
+              const f = e.target.files?.[0]
+              if (f) onSubir(f)
+              e.target.value = ''
+            }}
+          />
+          <Button
+            size="sm"
+            variant="secundario"
+            disabled={!foto || !hay.videos || pl.video?.estado === 'generando' || ocupado === `video-${pl.id}`}
+            onClick={onVideo}
+            title={!hay.videos ? 'Sin crédito en Runway, Higgsfield ni Hailuo' : !foto ? 'Primero la foto' : undefined}
+          >
+            <Play className="size-4" /> {pl.video?.estado === 'listo' ? 'Otro video' : 'Video girando'}
+          </Button>
+          <Button
+            size="sm"
+            variant="secundario"
+            disabled={!foto || !hay.modelos || pl.modelo?.estado === 'generando' || ocupado === `modelo-${pl.id}`}
+            onClick={onModelo}
+            title={!hay.modelos ? 'Falta la clave de Meshy o Tripo' : !foto ? 'Primero la foto' : undefined}
+          >
+            <Box className="size-4" /> {pl.modelo?.estado === 'listo' ? 'Otro 3D' : 'Modelo 3D'}
+          </Button>
+        </div>
+      </div>
+    </article>
+  )
+}
+
+type Datos = Pick<Carta, 'titulo' | 'subtitulo' | 'whatsapp'>
+
+/** Datos de la carta y lista de platos (agregar, sacar, cambiar textos y precios) */
+function EditarCarta({ carta, onCerrar, onGuardar }: { carta: Carta; onCerrar: () => void; onGuardar: (d: Datos, p: Partial<PlatoCarta>[]) => Promise<void> }) {
+  const [titulo, setTitulo] = useState(carta.titulo ?? '')
+  const [subtitulo, setSubtitulo] = useState(carta.subtitulo ?? '')
+  const [whatsapp, setWhatsapp] = useState(carta.whatsapp ?? '')
+  const [platos, setPlatos] = useState<Partial<PlatoCarta>[]>(carta.platos.map(({ id, categoria, nombre, descripcion, precio }) => ({ id, categoria, nombre, descripcion, precio })))
+  const [guardando, setGuardando] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const cambiar = (i: number, x: Partial<PlatoCarta>) => setPlatos((l) => l.map((p, k) => (k === i ? { ...p, ...x } : p)))
+
+  const guardar = async () => {
+    setGuardando(true)
+    setError(null)
+    try {
+      await onGuardar({ titulo: titulo.trim() || carta.nombre, subtitulo: subtitulo.trim() || null, whatsapp: whatsapp.replace(/[^0-9]/g, '') || null }, platos)
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'No se pudo guardar.')
+      setGuardando(false)
+    }
+  }
+
+  return (
+    <Modal
+      abierto
+      onCerrar={onCerrar}
+      titulo="Editar la carta"
+      subtitulo="Los platos que saques se borran con su foto, video y 3D. Los nuevos quedan sin foto: pedila después."
+      pie={
+        <>
+          <Button variant="secundario" onClick={onCerrar}>
+            Cancelar
+          </Button>
+          <Button onClick={guardar} disabled={guardando}>
+            {guardando ? 'Guardando…' : 'Guardar'}
+          </Button>
+        </>
+      }
+    >
+      <div className="flex flex-col gap-4">
+        {error && <ErrorBox mensaje={error} />}
+        <Field label="Nombre en la carta">
+          <Input value={titulo} onChange={(e) => setTitulo(e.target.value)} />
+        </Field>
+        <Field label="Bajada">
+          <Input value={subtitulo} onChange={(e) => setSubtitulo(e.target.value)} />
+        </Field>
+        <Field label="WhatsApp para los pedidos" ayuda="Con código de país, sin espacios: 5493815551234.">
+          <Input value={whatsapp} onChange={(e) => setWhatsapp(e.target.value)} inputMode="tel" />
+        </Field>
+        <div className="flex flex-col gap-3">
+          <p className="text-sm font-semibold">Platos</p>
+          {platos.map((pl, i) => (
+            <div key={pl.id ?? `nuevo-${i}`} className="grid grid-cols-1 gap-2 rounded-xl border border-borde p-3">
+              <div className="flex gap-2">
+                <Input value={pl.nombre ?? ''} onChange={(e) => cambiar(i, { nombre: e.target.value })} placeholder="Nombre" aria-label="Nombre del plato" />
+                <Button variant="fantasma" size="icono" onClick={() => setPlatos((l) => l.filter((_, k) => k !== i))} aria-label="Sacar plato">
+                  <Trash2 className="size-4" />
+                </Button>
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <Input value={pl.categoria ?? ''} onChange={(e) => cambiar(i, { categoria: e.target.value })} placeholder="Categoría" aria-label="Categoría" />
+                <Input
+                  value={pl.precio ?? ''}
+                  onChange={(e) => cambiar(i, { precio: e.target.value ? Number(e.target.value.replace(/[^0-9]/g, '')) : null })}
+                  placeholder="Precio"
+                  inputMode="numeric"
+                  aria-label="Precio"
+                />
+              </div>
+              <Textarea rows={2} value={pl.descripcion ?? ''} onChange={(e) => cambiar(i, { descripcion: e.target.value })} placeholder="Descripción" aria-label="Descripción" />
+            </div>
+          ))}
+          <Button variant="secundario" onClick={() => setPlatos((l) => [...l, { categoria: l[l.length - 1]?.categoria ?? '', nombre: '', descripcion: '', precio: null }])}>
+            <Plus className="size-4" /> Agregar plato
+          </Button>
+        </div>
+      </div>
+    </Modal>
+  )
+}

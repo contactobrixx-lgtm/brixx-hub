@@ -1,0 +1,356 @@
+/* Carta 3D (link público /c/:token). Diseño propio con la paleta de cada carta (variables --c-*), no los tokens del hub:
+   es lo que ve el cliente del bar. Oscura, cálida y con las fotos como protagonistas. */
+
+.carta3d {
+  --c-borde: color-mix(in srgb, var(--c-texto) 12%, transparent);
+  --c-tenue: color-mix(in srgb, var(--c-texto) 62%, transparent);
+  min-height: 100dvh;
+  background:
+    radial-gradient(120% 60% at 50% -10%, color-mix(in srgb, var(--c-acento) 16%, transparent), transparent 60%),
+    var(--c-fondo);
+  color: var(--c-texto);
+  font-family: Figtree, system-ui, sans-serif;
+}
+.carta3d button {
+  font: inherit;
+  color: inherit;
+}
+
+.carta3d-cabecera {
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 56px 20px 24px;
+  text-align: center;
+}
+.carta3d-etiqueta {
+  margin: 0 0 6px;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--c-acento);
+}
+.carta3d-titulo {
+  margin: 0;
+  font-family: 'Cormorant Garamond', Georgia, serif;
+  font-weight: 500;
+  font-size: clamp(42px, 9vw, 76px);
+  line-height: 1;
+}
+.carta3d-sub {
+  margin: 12px auto 0;
+  max-width: 46ch;
+  color: var(--c-tenue);
+  font-size: 17px;
+}
+.carta3d-pista {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin: 20px 0 0;
+  padding: 8px 14px;
+  border: 1px solid var(--c-borde);
+  border-radius: 999px;
+  font-size: 14px;
+  color: var(--c-tenue);
+}
+
+.carta3d-categorias {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding: 12px max(20px, calc((100vw - 1100px) / 2 + 20px));
+  background: color-mix(in srgb, var(--c-fondo) 92%, transparent);
+  border-bottom: 1px solid var(--c-borde);
+}
+.carta3d-categorias::-webkit-scrollbar {
+  display: none;
+}
+.carta3d-categorias button {
+  flex: none;
+  padding: 9px 16px;
+  border: 1px solid var(--c-borde);
+  border-radius: 999px;
+  background: transparent;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.carta3d-categorias button.activa {
+  background: var(--c-texto);
+  color: var(--c-fondo);
+  border-color: var(--c-texto);
+}
+
+.carta3d-cuerpo {
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 8px 16px 40px;
+}
+.carta3d-seccion {
+  scroll-margin-top: 72px;
+  padding-top: 28px;
+}
+.carta3d-seccion h2 {
+  margin: 0 4px 14px;
+  font-family: 'Cormorant Garamond', Georgia, serif;
+  font-weight: 500;
+  font-size: 34px;
+}
+.carta3d-grilla {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+}
+@media (min-width: 640px) {
+  .carta3d-grilla {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (min-width: 980px) {
+  .carta3d-grilla {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.carta3d-tarjeta {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 0;
+  text-align: left;
+  background: var(--c-superficie);
+  border: 1px solid var(--c-borde);
+  border-radius: 18px;
+  overflow: hidden;
+  cursor: pointer;
+  transition: transform 0.2s ease, border-color 0.2s ease;
+}
+.carta3d-tarjeta:hover {
+  transform: translateY(-2px);
+  border-color: color-mix(in srgb, var(--c-acento) 50%, transparent);
+}
+.carta3d-tarjeta:focus-visible {
+  outline: 2px solid var(--c-acento);
+  outline-offset: 2px;
+}
+.carta3d-miniatura {
+  position: relative;
+  aspect-ratio: 1;
+  background: color-mix(in srgb, var(--c-texto) 5%, var(--c-fondo));
+}
+.carta3d-miniatura img,
+.carta3d-miniatura video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.carta3d-inicial {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-family: 'Cormorant Garamond', Georgia, serif;
+  font-size: 72px;
+  color: var(--c-tenue);
+}
+.carta3d-inicial.grande {
+  font-size: 120px;
+}
+.carta3d-insignias {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  display: flex;
+  gap: 6px;
+}
+.carta3d-insignias span {
+  padding: 4px 9px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--c-fondo) 78%, transparent);
+  color: var(--c-texto);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+}
+.carta3d-datos {
+  padding: 14px 16px 16px;
+}
+.carta3d-datos p {
+  margin: 6px 0 0;
+  color: var(--c-tenue);
+  font-size: 14px;
+  line-height: 1.4;
+}
+.carta3d-fila {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+.carta3d-fila h3 {
+  margin: 0;
+  min-width: 0;
+  font-size: 18px;
+  font-weight: 700;
+}
+.carta3d-precio {
+  flex: none;
+  font-weight: 700;
+  color: var(--c-acento);
+  font-variant-numeric: tabular-nums;
+}
+.carta3d-precio.grande {
+  font-size: 22px;
+}
+
+.carta3d-pie {
+  padding: 24px 20px 40px;
+  text-align: center;
+  font-size: 12px;
+  color: var(--c-tenue);
+}
+
+/* Detalle del plato */
+.carta3d-velo {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: rgb(0 0 0 / 0.7);
+}
+.carta3d-detalle {
+  position: relative;
+  width: min(560px, 100%);
+  max-height: 100%;
+  overflow-y: auto;
+  background: var(--c-superficie);
+  border: 1px solid var(--c-borde);
+  border-radius: 24px;
+}
+@media (max-width: 639px) {
+  .carta3d-velo {
+    padding: 0;
+    place-items: end stretch;
+  }
+  .carta3d-detalle {
+    width: 100%;
+    max-height: 94dvh;
+    border-radius: 24px 24px 0 0;
+  }
+}
+.carta3d-cerrar {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  z-index: 3;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border: 0;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--c-fondo) 80%, transparent);
+  cursor: pointer;
+}
+.carta3d-escenario {
+  position: relative;
+  aspect-ratio: 1;
+  background: radial-gradient(circle at 50% 40%, color-mix(in srgb, var(--c-texto) 9%, var(--c-fondo)), var(--c-fondo));
+}
+.carta3d-escenario img,
+.carta3d-escenario video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.carta3d-visor {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: transparent;
+  --poster-color: transparent;
+}
+.carta3d-cargando {
+  display: grid;
+  place-items: center;
+  color: var(--c-tenue);
+}
+.carta3d-ar {
+  position: absolute;
+  bottom: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 12px 20px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--c-acento);
+  color: var(--c-fondo) !important;
+  font-weight: 700;
+  cursor: pointer;
+}
+.carta3d-vistas {
+  display: flex;
+  gap: 6px;
+  justify-content: center;
+  padding: 12px 16px 0;
+}
+.carta3d-vistas button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 14px;
+  border: 1px solid var(--c-borde);
+  border-radius: 999px;
+  background: transparent;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.carta3d-vistas button.activa {
+  background: var(--c-texto);
+  color: var(--c-fondo);
+  border-color: var(--c-texto);
+}
+.carta3d-info {
+  padding: 18px 20px 24px;
+}
+.carta3d-info h2 {
+  margin: 0;
+  font-family: 'Cormorant Garamond', Georgia, serif;
+  font-weight: 500;
+  font-size: 32px;
+  line-height: 1.05;
+}
+.carta3d-desc {
+  margin: 10px 0 0;
+  color: var(--c-tenue);
+  line-height: 1.5;
+}
+.carta3d-pedir {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 20px;
+  height: 50px;
+  border-radius: 14px;
+  background: var(--c-acento);
+  color: var(--c-fondo);
+  font-weight: 700;
+  text-decoration: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .carta3d-tarjeta {
+    transition: none;
+  }
+}
