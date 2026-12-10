@@ -176,7 +176,7 @@ async function pedirMeshy(imagen: string): Promise<string> {
   const r = await fetch('https://api.meshy.ai/openapi/v1/image-to-3d', {
     method: 'POST',
     headers: { Authorization: `Bearer ${Deno.env.get('MESHY_API_KEY')?.trim()}`, 'content-type': 'application/json' },
-    body: JSON.stringify({ image_url: imagen, enable_pbr: true, should_remesh: true, should_texture: true }),
+    body: JSON.stringify({ image_url: imagen, enable_pbr: true, should_remesh: false, should_texture: true }),
     signal: AbortSignal.timeout(20_000),
   })
   const j = await r.json().catch(() => ({}))
@@ -511,6 +511,19 @@ export async function editarPlatos(db: SupabaseClient, id: string, lista: Partia
 export async function fotoReal(db: SupabaseClient, id: string, platoId: string, path: string): Promise<Plato[]> {
   if (!path.startsWith(`${id}/real-`)) throw new Error('Esa foto no es de esta carta.')
   return cambiarPlato(db, id, platoId, () => ({ foto: { estado: 'listo', path, real: true, creado: new Date().toISOString() } }))
+}
+
+/** Modelo 3D propio del plato (.glb y, opcional, .usdz para el iPhone), por ejemplo el que se bajó de Meshy */
+export async function modeloReal(db: SupabaseClient, id: string, platoId: string, path: string, pathIos: string | null): Promise<Plato[]> {
+  if (!path.startsWith(`${id}/real-`) || !path.endsWith('.glb')) throw new Error('Ese modelo no es de esta carta.')
+  if (pathIos && (!pathIos.startsWith(`${id}/real-`) || !pathIos.endsWith('.usdz'))) throw new Error('Ese modelo no es de esta carta.')
+  const antes = await leerPlato(db, id, platoId)
+  const viejos = [antes.modelo?.path, antes.modelo?.path_ios].filter((x): x is string => !!x && x !== path && x !== pathIos)
+  const platos = await cambiarPlato(db, id, platoId, () => ({
+    modelo: { estado: 'listo', path, path_ios: pathIos, real: true, creado: new Date().toISOString() },
+  }))
+  if (viejos.length) await db.storage.from('cartas').remove(viejos)
+  return platos
 }
 
 /** Qué proveedores hay para cada cosa */

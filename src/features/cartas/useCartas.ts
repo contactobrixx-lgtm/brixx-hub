@@ -142,6 +142,25 @@ export function useCarta(id: string | undefined) {
       if (error) throw new Error(error.message)
       await accion('foto_real_plato', platoId, { path })
     },
+    /** Sube un modelo 3D propio (.glb y, si viene, .usdz para el iPhone), por ejemplo el que se bajó de Meshy */
+    subirModelo: async (platoId: string, archivos: File[]) => {
+      const glb = archivos.find((f) => /\.glb$/i.test(f.name))
+      const usdz = archivos.find((f) => /\.usdz$/i.test(f.name))
+      if (!glb) throw new Error('Elegí el archivo .glb (y, si lo tenés, también el .usdz para el iPhone).')
+      const marca = Date.now().toString(36)
+      const subir = async (f: File, ext: 'glb' | 'usdz') => {
+        if (f.size > 50 * 1024 * 1024) throw new Error(`El .${ext} pesa más de 50 MB.`)
+        // Storage toma el tipo del archivo, no la opción contentType: se re-etiqueta el Blob
+        const tipo = ext === 'glb' ? 'model/gltf-binary' : 'model/vnd.usdz+zip'
+        const path = `${id}/real-${platoId}-${marca}.${ext}`
+        const { error } = await supabase.storage.from('cartas').upload(path, new Blob([f], { type: tipo }), { contentType: tipo })
+        if (error) throw new Error(error.message)
+        return path
+      }
+      const path = await subir(glb, 'glb')
+      const path_ios = usdz ? await subir(usdz, 'usdz') : null
+      await accion('modelo_real_plato', platoId, { path, path_ios })
+    },
     editarPlatos: async (platos: Partial<PlatoCarta>[]) => {
       const r = await agentes<{ platos: PlatoCarta[] }>({ accion: 'editar_platos', id, platos })
       conPlatos(r.platos)

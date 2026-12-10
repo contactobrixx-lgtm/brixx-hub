@@ -163,6 +163,7 @@ export function CartaPage() {
             onSubir={(f) => correr(`foto-${pl.id}`, () => c.subirFoto(pl.id, f))}
             onVideo={() => correr(`video-${pl.id}`, () => c.video(pl.id))}
             onModelo={() => correr(`modelo-${pl.id}`, () => c.modelo(pl.id))}
+            onSubirModelo={(fs) => correr(`modelo-${pl.id}`, () => c.subirModelo(pl.id, fs))}
           />
         ))}
       </div>
@@ -203,6 +204,7 @@ function FilaPlato({
   onSubir,
   onVideo,
   onModelo,
+  onSubirModelo,
 }: {
   pl: PlatoCarta
   carta: Carta
@@ -212,8 +214,10 @@ function FilaPlato({
   onSubir: (f: File) => void
   onVideo: () => void
   onModelo: () => void
+  onSubirModelo: (fs: File[]) => void
 }) {
   const archivo = useRef<HTMLInputElement>(null)
+  const archivoModelo = useRef<HTMLInputElement>(null)
   const foto = pl.foto?.estado === 'listo' && pl.foto.path ? pl.foto.path : null
   const errores = [pl.foto, pl.video, pl.modelo].map((x) => x?.error).filter(Boolean)
   const generandoFoto = pl.foto?.estado === 'generando' || ocupado === `foto-${pl.id}`
@@ -279,6 +283,27 @@ function FilaPlato({
           >
             <Box className="size-4" /> {pl.modelo?.estado === 'listo' ? 'Otro 3D' : 'Modelo 3D'}
           </Button>
+          <Button
+            size="sm"
+            variant="secundario"
+            disabled={pl.modelo?.estado === 'generando' || ocupado === `modelo-${pl.id}`}
+            onClick={() => archivoModelo.current?.click()}
+            title="El .glb (y el .usdz para el iPhone) bajados de Meshy u otra app"
+          >
+            <Upload className="size-4" /> Subir 3D
+          </Button>
+          <input
+            ref={archivoModelo}
+            type="file"
+            accept=".glb,.usdz,model/gltf-binary,model/vnd.usdz+zip"
+            multiple
+            className="hidden"
+            onChange={(e) => {
+              const fs = Array.from(e.target.files ?? [])
+              if (fs.length) onSubirModelo(fs)
+              e.target.value = ''
+            }}
+          />
         </div>
       </div>
     </article>
