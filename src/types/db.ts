@@ -863,8 +863,14 @@ export interface MaterialDemo {
   ancho?: number | null
   alto?: number | null
 }
-/** Proveedor de videos 3D: Runway o Higgsfield (los viejos, sin proveedor, son de Runway) */
-export type ProveedorVideo = 'runway' | 'higgsfield'
+/** Proveedor de videos 3D: Runway, Higgsfield o Hailuo (MiniMax) (los viejos, sin proveedor, son de Runway) */
+export type ProveedorVideo = 'runway' | 'higgsfield' | 'minimax'
+export const PROVEEDORES_VIDEO: ProveedorVideo[] = ['runway', 'higgsfield', 'minimax']
+export const NOMBRE_PROVEEDOR_VIDEO: Record<ProveedorVideo, string> = { runway: 'Runway', higgsfield: 'Higgsfield', minimax: 'Hailuo' }
+/** Los proveedores con clave y crédito (tolera una función vieja que no informe alguno) */
+export const proveedoresDisponibles = (p: Partial<ProveedoresVideo> | null) => PROVEEDORES_VIDEO.filter((k) => p?.[k]?.disponible)
+/** "Comparar los dos" / "Comparar los tres" */
+export const textoComparar = (n: number) => `Comparar los ${n === 2 ? 'dos' : n === 3 ? 'tres' : n}`
 /** Clave y créditos de cada proveedor de videos 3D (`creditos` null = no lo informa) */
 export type ProveedoresVideo = Record<ProveedorVideo, { configurado: boolean; creditos: number | null; disponible: boolean }>
 /** Video 3D hecho con IA a partir de una imagen del material */
@@ -874,7 +880,7 @@ export interface VideoDemo {
   estado: 'generando' | 'listo' | 'error'
   tarea?: string
   proveedor?: ProveedorVideo
-  /** Pedidos juntos en los dos proveedores para comparar: comparten grupo hasta que el socio elige uno */
+  /** Pedidos juntos en varios proveedores para comparar: comparten grupo hasta que el socio elige uno */
   grupo?: string
   elegido?: boolean
   path?: string

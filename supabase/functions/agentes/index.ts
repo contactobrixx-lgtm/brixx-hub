@@ -15,10 +15,10 @@
 //   { accion: "armar_demo", prospecto_id, solucion, servicio? } → Claude arma el contenido de una demo para esa solución
 //                                              (en segundo plano; queda en demos_armadas y como ficha en Demos web) → { ok, id }
 //   { accion: "rehacer_demo", id, material?, instrucciones? } → la rehace mirando el material del cliente (fotos, bocetos…)
-//   { accion: "video_demo", id, path, indicacion?, proveedor? } → video 3D de una foto con Runway y/o Higgsfield (el que tenga
-//                                                 clave y crédito; proveedor = runway | higgsfield | ambos para comparar) → { ok, videos, avisos }
+//   { accion: "video_demo", id, path, indicacion?, proveedor? } → video 3D de una foto con Runway, Higgsfield y/o Hailuo (el que
+//                                                 tenga clave y crédito; proveedor = runway | higgsfield | minimax | ambos = todos para comparar) → { ok, videos, avisos }
 //   { accion: "videos_demo", id }               → cómo van los videos 3D; los listos se guardan en el bucket → { videos, proveedores }
-//   { accion: "proveedores_video" }             → clave y créditos de Runway y Higgsfield → { proveedores }
+//   { accion: "proveedores_video" }             → clave y créditos de Runway, Higgsfield y Hailuo → { proveedores }
 //   { accion: "elegir_video_demo", id, video_id } → de dos videos comparados, se queda con ese y borra el otro → { videos }
 //   { accion: "restaurar_demo", id, revision_id } → vuelve al contenido de antes de ese cambio
 //   { accion: "importar_drive", id, url }      → copia las fotos y videos de un link de Google Drive al bucket de la demo
@@ -56,7 +56,7 @@ import { armarDemo, esPlantilla, MAX_MATERIAL, urlDemos, type Material } from '.
 import { driveConfigurado, esLinkDrive, importarDrive } from './drive.ts'
 import { accionRevision, limpiarMaterial, nuevoCambio } from './revision.ts'
 import { indicacionVideo, proporcion } from './runway.ts'
-import { consultarEn, NOMBRE, pedirVideos, proveedores, type Proveedor } from './video3d.ts'
+import { consultarEn, NOMBRE, pedirVideos, PROVEEDORES, proveedores, type Proveedor } from './video3d.ts'
 import { textoError } from '../asistente/errores.ts'
 import { carpetaInmobiliaria, copiarFotos, pedidoPropiedad } from './propiedad.ts'
 import type { Lugar } from '../asistente/lugares.ts'
@@ -381,7 +381,7 @@ Deno.serve(async (req) => {
 
     if (body.accion === 'video_demo') {
       if (!llamador.socio || !body.id || !body.path) return json({ error: 'Pedido inválido.' }, 400)
-      const pedido = ['runway', 'higgsfield', 'ambos'].includes(String(body.proveedor)) ? (body.proveedor as Proveedor | 'ambos') : undefined
+      const pedido = ['runway', 'higgsfield', 'minimax', 'ambos'].includes(String(body.proveedor)) ? (body.proveedor as Proveedor | 'ambos') : undefined
       const { data: d } = await admin.from('demos_armadas').select('material, videos').eq('id', body.id).maybeSingle()
       const m = ((d?.material ?? []) as Material[]).find((x) => x.path === body.path)
       if (!m) return json({ error: 'Esa imagen no es de esta demo.' }, 400)
@@ -421,7 +421,7 @@ Deno.serve(async (req) => {
       let cambio = false
       for (const v of videos.filter((x) => x.estado === 'generando')) {
         // Los videos viejos no tienen proveedor: eran de Runway
-        const proveedor = (v.proveedor === 'higgsfield' ? 'higgsfield' : 'runway') as Proveedor
+        const proveedor = (PROVEEDORES.includes(v.proveedor as Proveedor) ? v.proveedor : 'runway') as Proveedor
         let r
         try {
           r = await consultarEn(proveedor, String(v.tarea))

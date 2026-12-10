@@ -14,7 +14,7 @@ const MapaDemo = lazy(() => import('./MapaDemo'))
  * preguntas y contacto. Todo en el idioma y con los colores de la demo. Lo usa /d/:token.
  */
 export function DemoArmada({ c, material = [], videos: todos = [] }: { c: ContenidoDemo; material?: MaterialDemo[]; videos?: VideoDemo[] }) {
-  // De dos videos comparados (Runway y Higgsfield) se ve uno solo: el elegido o, mientras tanto, el primero listo
+  // De los videos comparados (varios proveedores) se ve uno solo: el elegido o, mientras tanto, el primero listo
   const videos = videosVisibles(todos)
   const estilo = {
     '--d-primario': c.paleta.primario,

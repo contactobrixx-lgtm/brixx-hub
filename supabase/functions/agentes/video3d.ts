@@ -1,12 +1,14 @@
-// Videos 3D de las demos con dos proveedores: Runway y Higgsfield. Se usa el que tenga clave y crédito; si los dos
-// tienen, el socio elige (uno o los dos para comparar) y, con los dos listos, se queda con el que salió mejor.
+// Videos 3D de las demos con tres proveedores: Runway, Higgsfield y Hailuo (MiniMax). Se usa el que tenga clave y crédito;
+// si hay más de uno, el socio elige (uno o todos para comparar) y, con los videos listos, se queda con el que salió mejor.
 
 import { consultarVideo, costoRunway, creditosRunway, pedirVideo, runwayConfigurado, SinCreditoRunway } from './runway.ts'
 import { consultarVideoHiggsfield, higgsfieldConfigurado, pedirVideoHiggsfield, SinCredito } from './higgsfield.ts'
+import { consultarVideoMinimax, minimaxConfigurado, pedirVideoMinimax, SinCreditoMinimax } from './minimax.ts'
 import type { EstadoVideo } from './runway.ts'
 
-export type Proveedor = 'runway' | 'higgsfield'
-export const NOMBRE: Record<Proveedor, string> = { runway: 'Runway', higgsfield: 'Higgsfield' }
+export type Proveedor = 'runway' | 'higgsfield' | 'minimax'
+export const PROVEEDORES: Proveedor[] = ['runway', 'higgsfield', 'minimax']
+export const NOMBRE: Record<Proveedor, string> = { runway: 'Runway', higgsfield: 'Higgsfield', minimax: 'Hailuo' }
 
 export interface EstadoProveedor {
   configurado: boolean
@@ -23,36 +25,38 @@ export async function proveedores(): Promise<Record<Proveedor, EstadoProveedor>>
   return {
     runway: { configurado: runway, creditos, disponible: runway && (creditos == null || creditos >= costoRunway()) },
     higgsfield: { configurado: higgsfieldConfigurado(), creditos: null, disponible: higgsfieldConfigurado() },
+    minimax: { configurado: minimaxConfigurado(), creditos: null, disponible: minimaxConfigurado() },
   }
 }
 
-const sinCredito = (e: unknown) => e instanceof SinCredito || e instanceof SinCreditoRunway
+const sinCredito = (e: unknown) => e instanceof SinCredito || e instanceof SinCreditoRunway || e instanceof SinCreditoMinimax
 
 /** Pide el video a un proveedor. Tira el error tal cual (con su tipo si es falta de crédito). */
 function pedirA(p: Proveedor, o: { imagenUrl: string; indicacion: string; ratio: string }): Promise<string> {
-  return p === 'runway' ? pedirVideo(o) : pedirVideoHiggsfield(o)
+  return p === 'runway' ? pedirVideo(o) : p === 'minimax' ? pedirVideoMinimax(o) : pedirVideoHiggsfield(o)
 }
 
 export function consultarEn(p: Proveedor, tarea: string): Promise<EstadoVideo> {
-  return p === 'higgsfield' ? consultarVideoHiggsfield(tarea) : consultarVideo(tarea)
+  return p === 'higgsfield' ? consultarVideoHiggsfield(tarea) : p === 'minimax' ? consultarVideoMinimax(tarea) : consultarVideo(tarea)
 }
 
 /**
- * Pide los videos: `pedido` = un proveedor, "ambos" (para comparar) o nada (el disponible; con los dos, ambos).
- * Si uno no tiene crédito, se usa el otro. Devuelve las tareas lanzadas y los avisos para el socio.
+ * Pide los videos: `pedido` = un proveedor, "ambos" (todos los disponibles, para comparar) o nada (el primero disponible).
+ * Si uno no tiene crédito, se usa otro. Devuelve las tareas lanzadas y los avisos para el socio.
  */
 export async function pedirVideos(
   pedido: Proveedor | 'ambos' | undefined,
   o: { imagenUrl: string; indicacion: string; ratio: string },
 ): Promise<{ tareas: { proveedor: Proveedor; tarea: string }[]; avisos: string[] }> {
   const estado = await proveedores()
-  const disponibles = (['runway', 'higgsfield'] as Proveedor[]).filter((p) => estado[p].disponible)
-  const configurados = (['runway', 'higgsfield'] as Proveedor[]).filter((p) => estado[p].configurado)
-  if (!configurados.length) throw new Error('Falta cargar la clave de Runway (RUNWAY_API_KEY) o de Higgsfield (HIGGSFIELD_API_KEY) en Supabase.')
+  const disponibles = PROVEEDORES.filter((p) => estado[p].disponible)
+  const configurados = PROVEEDORES.filter((p) => estado[p].configurado)
+  if (!configurados.length)
+    throw new Error('Falta cargar la clave de Runway (RUNWAY_API_KEY), de Higgsfield (HIGGSFIELD_API_KEY) o de Hailuo (MINIMAX_API_KEY) en Supabase.')
   const avisos: string[] = []
   if (!disponibles.length) throw new Error(`Sin crédito para videos 3D en ${configurados.map((p) => NOMBRE[p]).join(' ni en ')}. Cargá crédito en su cuenta y volvé a probar.`)
 
-  let quiero: Proveedor[] = pedido === 'ambos' || !pedido ? disponibles : [pedido]
+  let quiero: Proveedor[] = pedido === 'ambos' ? disponibles : [pedido ?? disponibles[0]]
   for (const p of quiero.filter((x) => !estado[x].disponible)) {
     const otro = disponibles.find((x) => x !== p)
     avisos.push(`${NOMBRE[p]} ${estado[p].configurado ? 'no tiene crédito' : 'no tiene la clave cargada'}${otro ? `: lo hice con ${NOMBRE[otro]}` : ''}.`)

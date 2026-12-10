@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Clapperboard, ExternalLink, Home, Loader2, RotateCcw, Sparkles } from 'lucide-react'
-import type { LugarBusqueda, ProveedoresVideo, ProveedorVideo } from '../../types/db'
+import { NOMBRE_PROVEEDOR_VIDEO as NOMBRE, proveedoresDisponibles, textoComparar, type LugarBusqueda, type ProveedoresVideo, type ProveedorVideo } from '../../types/db'
 import { demoColgada, linkDemo, useDemosCliente } from '../demos/useDemos'
 import { errorLegible } from '../../lib/format'
 import { cn } from '../../components/ui/cn'
@@ -41,8 +41,6 @@ export function PropiedadFicha({ l, onArmar }: { l: LugarBusqueda; onArmar: () =
     </div>
   )
 }
-
-const NOMBRE: Record<ProveedorVideo, string> = { runway: 'Runway', higgsfield: 'Higgsfield' }
 
 /** Armar demo → armando → Ver demo + Video 3D de la foto de portada (con el proveedor que tenga crédito) */
 function DemoPropiedad({ l, onArmar }: { l: LugarBusqueda; onArmar: () => Promise<unknown> }) {
@@ -111,8 +109,9 @@ function DemoPropiedad({ l, onArmar }: { l: LugarBusqueda; onArmar: () => Promis
   const foto = demo.material[0]?.path
   const generando = demo.videos.some((v) => v.estado === 'generando')
   const conVideo = demo.videos.some((v) => v.estado === 'listo')
-  const ambos = !!prov?.runway.disponible && !!prov?.higgsfield.disponible
-  const ninguno = prov && !prov.runway.disponible && !prov.higgsfield.disponible
+  const disponibles = proveedoresDisponibles(prov)
+  const varios = disponibles.length > 1
+  const ninguno = prov && !disponibles.length
   const video = (proveedor?: ProveedorVideo | 'ambos') =>
     correr(async () => {
       setEligiendo(false)
@@ -128,9 +127,9 @@ function DemoPropiedad({ l, onArmar }: { l: LugarBusqueda; onArmar: () => Promis
         eligiendo ? (
           <div className="flex flex-wrap gap-1.5">
             <button onClick={() => video('ambos')} className="min-h-9 cursor-pointer rounded-lg bg-elevada px-2.5 text-xs font-semibold text-acento-texto">
-              Comparar los dos
+              {textoComparar(disponibles.length)}
             </button>
-            {(['runway', 'higgsfield'] as ProveedorVideo[]).map((k) => (
+            {disponibles.map((k) => (
               <button key={k} onClick={() => video(k)} className="min-h-9 cursor-pointer rounded-lg bg-elevada px-2.5 text-xs text-suave hover:text-texto">
                 Solo {NOMBRE[k]}
               </button>
@@ -138,7 +137,7 @@ function DemoPropiedad({ l, onArmar }: { l: LugarBusqueda; onArmar: () => Promis
           </div>
         ) : (
           <button
-            onClick={() => (ambos ? setEligiendo(true) : video())}
+            onClick={() => (varios ? setEligiendo(true) : video())}
             disabled={pidiendo || !prov}
             className={cn(boton, 'border border-acento-claro/60 text-acento-claro hover:bg-acento-tenue')}
           >
@@ -153,7 +152,7 @@ function DemoPropiedad({ l, onArmar }: { l: LugarBusqueda; onArmar: () => Promis
       )}
       {conVideo && <p className="text-xs text-ok">La demo ya tiene su video 3D en la portada.</p>}
       {ninguno && !conVideo && (
-        <p className="text-[11px] leading-snug text-tenue">Para el video 3D falta clave o crédito en Runway o Higgsfield; la demo igual mueve las fotos con el efecto cine.</p>
+        <p className="text-[11px] leading-snug text-tenue">Para el video 3D falta clave o crédito en Runway, Higgsfield o Hailuo; la demo igual mueve las fotos con el efecto cine.</p>
       )}
       {aviso && <p className="text-xs text-suave">{aviso}</p>}
       {error && <p className="text-xs text-peligro">{error}</p>}
