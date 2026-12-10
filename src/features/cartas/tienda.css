@@ -1,0 +1,443 @@
+/* Tienda 3D (link público /c/:token con tipo "tienda"). Diseño propio, no los tokens del hub: es lo que ve el cliente
+   de la tienda. Estilo de tienda deportiva: blanco, negro, títulos en mayúscula y negrita, productos sobre gris claro.
+   El acento de la marca (--t-acento) solo en detalles. */
+
+.tienda3d {
+  --t-negro: #111111;
+  --t-gris: #eceff1;
+  --t-tenue: #767677;
+  --t-borde: #d3d7da;
+  min-height: 100dvh;
+  background: #ffffff;
+  color: var(--t-negro);
+  font-family: 'Archivo', Figtree, system-ui, sans-serif;
+}
+.tienda3d button {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+.tienda3d-aviso {
+  background: var(--t-negro);
+  color: #ffffff;
+  text-align: center;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  padding: 10px 16px;
+}
+
+.tienda3d-barra {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  padding: 0 24px;
+  height: 64px;
+  background: #ffffff;
+  border-bottom: 1px solid var(--t-borde);
+}
+.tienda3d-marca {
+  font-weight: 900;
+  font-style: italic;
+  font-size: 22px;
+  letter-spacing: -0.02em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.tienda3d-nav {
+  display: flex;
+  gap: 4px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  min-width: 0;
+}
+.tienda3d-nav::-webkit-scrollbar {
+  display: none;
+}
+.tienda3d-nav button {
+  padding: 8px 12px;
+  font-size: 14px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+  border-bottom: 3px solid transparent;
+}
+.tienda3d-nav button:hover {
+  border-bottom-color: var(--t-negro);
+}
+
+.tienda3d-hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  background: var(--t-gris);
+}
+@media (min-width: 860px) {
+  .tienda3d-hero {
+    grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+    min-height: 560px;
+  }
+}
+.tienda3d-hero-texto {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: flex-start;
+  gap: 16px;
+  padding: 40px 24px;
+}
+@media (min-width: 860px) {
+  .tienda3d-hero-texto {
+    padding: 56px 48px;
+  }
+}
+.tienda3d-hero h1 {
+  margin: 0;
+  font-weight: 900;
+  font-style: italic;
+  text-transform: uppercase;
+  font-size: clamp(44px, 8vw, 96px);
+  line-height: 0.92;
+  letter-spacing: -0.03em;
+  overflow-wrap: anywhere;
+}
+.tienda3d-hero p {
+  margin: 0;
+  max-width: 34ch;
+  font-size: 18px;
+  line-height: 1.4;
+}
+.tienda3d-hero-foto {
+  position: relative;
+  display: block;
+  aspect-ratio: 1;
+  overflow: hidden;
+}
+@media (min-width: 860px) {
+  .tienda3d-hero-foto {
+    aspect-ratio: auto;
+  }
+}
+.tienda3d-hero-foto img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.tienda3d-chip {
+  position: absolute;
+  left: 20px;
+  bottom: 20px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 14px;
+  background: #ffffff;
+  font-size: 13px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.tienda3d-boton {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  padding: 16px 20px;
+  background: var(--t-negro) !important;
+  color: #ffffff !important;
+  font-weight: 800 !important;
+  font-size: 14px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  text-decoration: none;
+  box-shadow: 3px 3px 0 0 #ffffff, 4px 4px 0 0 var(--t-negro);
+  transition: transform 0.15s;
+}
+.tienda3d-boton:hover {
+  transform: translate(-1px, -1px);
+}
+.tienda3d-boton.ancho {
+  width: 100%;
+}
+
+.tienda3d-cuerpo {
+  max-width: 1440px;
+  margin: 0 auto;
+  padding: 40px 16px 64px;
+}
+@media (min-width: 860px) {
+  .tienda3d-cuerpo {
+    padding: 56px 40px 80px;
+  }
+}
+.tienda3d-filtros {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding-bottom: 4px;
+}
+.tienda3d-filtros::-webkit-scrollbar {
+  display: none;
+}
+.tienda3d-filtros button {
+  padding: 10px 16px;
+  border: 1px solid var(--t-negro) !important;
+  font-size: 13px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  white-space: nowrap;
+}
+.tienda3d-filtros button.activo {
+  background: var(--t-negro);
+  color: #ffffff;
+}
+.tienda3d-cuenta {
+  margin: 16px 0 20px;
+  font-size: 14px;
+  color: var(--t-tenue);
+}
+
+.tienda3d-grilla {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px 4px;
+}
+@media (min-width: 860px) {
+  .tienda3d-grilla {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 24px 12px;
+  }
+}
+.tienda3d-tarjeta {
+  display: flex;
+  flex-direction: column;
+  text-align: left;
+  border: 1px solid transparent !important;
+  min-width: 0;
+}
+.tienda3d-tarjeta:hover {
+  border-color: var(--t-negro) !important;
+}
+.tienda3d-imagen {
+  position: relative;
+  aspect-ratio: 1;
+  background: var(--t-gris);
+  overflow: hidden;
+}
+.tienda3d-imagen img,
+.tienda3d-imagen video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.tienda3d-insignia {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  padding: 4px 8px;
+  background: #ffffff;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+}
+.tienda3d-inicial {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  font-size: 56px;
+  font-weight: 900;
+  color: var(--t-tenue);
+}
+.tienda3d-inicial.grande {
+  font-size: 120px;
+}
+.tienda3d-datos {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px 10px 16px;
+}
+.tienda3d-precio {
+  display: inline-block;
+  align-self: flex-start;
+  padding: 2px 6px;
+  background: #ffffff;
+  font-size: 14px;
+  font-weight: 700;
+}
+.tienda3d-datos .tienda3d-precio {
+  margin-top: -28px;
+  margin-left: -10px;
+  position: relative;
+}
+.tienda3d-datos h3 {
+  margin: 4px 0 0;
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 1.3;
+}
+.tienda3d-cat {
+  font-size: 14px;
+  color: var(--t-tenue);
+}
+
+.tienda3d-pie {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 32px 24px;
+  background: var(--t-negro);
+  color: #ffffff;
+  font-size: 13px;
+}
+.tienda3d-pie span:last-child {
+  color: #a9adb0;
+}
+
+/* Detalle del producto */
+.tienda3d-velo {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  background: rgb(0 0 0 / 0.5);
+  overflow-y: auto;
+}
+.tienda3d-producto {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-height: 100dvh;
+  background: #ffffff;
+}
+@media (min-width: 960px) {
+  .tienda3d-producto {
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+    max-width: 1440px;
+    margin: 0 auto;
+  }
+}
+.tienda3d-cerrar {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  z-index: 3;
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  background: #ffffff !important;
+  border: 1px solid var(--t-negro) !important;
+}
+.tienda3d-galeria {
+  background: var(--t-gris);
+  display: flex;
+  flex-direction: column;
+}
+.tienda3d-escenario {
+  background: var(--t-gris);
+  flex: 1;
+}
+@media (min-width: 960px) {
+  .tienda3d-escenario {
+    aspect-ratio: auto;
+    min-height: 640px;
+  }
+}
+.tienda3d .carta3d-ar {
+  border-radius: 0;
+  background: var(--t-negro);
+  color: #ffffff !important;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  font-size: 13px;
+  font-weight: 800;
+  padding: 14px 20px;
+}
+.tienda3d .carta3d-sin-ar {
+  border-radius: 0;
+  background: #ffffff;
+  color: var(--t-negro);
+}
+.tienda3d-vistas {
+  display: flex;
+  gap: 8px;
+  justify-content: center;
+  padding: 12px 16px 16px;
+}
+.tienda3d-vistas button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 16px;
+  background: #ffffff !important;
+  border: 1px solid transparent !important;
+  font-size: 13px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+.tienda3d-vistas button.activo {
+  border-color: var(--t-negro) !important;
+}
+.tienda3d-info {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 28px 24px 48px;
+}
+@media (min-width: 960px) {
+  .tienda3d-info {
+    padding: 72px 48px;
+  }
+}
+.tienda3d-info .tienda3d-cat {
+  margin: 0;
+}
+.tienda3d-info h2 {
+  margin: 0;
+  font-weight: 900;
+  font-style: italic;
+  text-transform: uppercase;
+  font-size: clamp(28px, 4vw, 40px);
+  line-height: 1;
+  letter-spacing: -0.02em;
+}
+.tienda3d-precio.grande {
+  margin: 0;
+  padding: 0;
+  font-size: 20px;
+}
+.tienda3d-desc {
+  margin: 8px 0 0;
+  font-size: 16px;
+  line-height: 1.6;
+}
+.tienda3d-ar-nota {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 8px 0 12px;
+  padding: 12px 14px;
+  border-left: 3px solid var(--t-acento);
+  background: var(--t-gris);
+  font-size: 14px;
+  line-height: 1.45;
+}
+.tienda3d-ar-nota svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+}
