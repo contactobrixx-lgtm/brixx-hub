@@ -1,17 +1,18 @@
 import { useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { ArrowLeft, Box, Copy, ExternalLink, Image as ImagenIcono, Pencil, Play, Plus, RefreshCw, Trash2, Upload, X } from 'lucide-react'
-import type { Carta, PiezaCarta, PlatoCarta } from '../types/db'
+import { ArrowLeft, Box, Copy, ExternalLink, Image as ImagenIcono, Link2, Pencil, Play, Plus, RefreshCw, Trash2, Upload, X } from 'lucide-react'
+import type { Carta, PiezaCarta, PlatoCarta, TipoCarta } from '../types/db'
 import { Button } from '../components/ui/Button'
 import { Badge } from '../components/ui/Badge'
 import { ErrorBox } from '../components/ui/ErrorBox'
 import { Field, Input, Textarea } from '../components/ui/Field'
 import { Modal } from '../components/ui/Modal'
+import { Segmentado } from '../components/ui/Badge'
 import { PantallaCarga } from '../components/ui/Spinner'
-import { cartaColgada, linkCarta, precioCarta, urlCartas, useCarta, useCartas } from '../features/cartas/useCartas'
+import { cartaColgada, linkCarta, linkPlato, palabras, precioCarta, urlCartas, useCarta, useCartas } from '../features/cartas/useCartas'
 import { LineaProveedores } from './CartasPage'
 
-/** /cartas/:id — una carta: platos con su foto, video y modelo 3D */
+/** /cartas/:id — una carta (o tienda): platos o productos con su foto, video y modelo 3D */
 export function CartaPage() {
   const { id } = useParams()
   const navegar = useNavigate()
@@ -34,6 +35,7 @@ export function CartaPage() {
       </div>
     )
   const carta = c.carta
+  const w = palabras(carta.tipo)
   const armando = carta.estado === 'armando' && !cartaColgada(carta)
   const p = c.proveedores
 
@@ -65,20 +67,29 @@ export function CartaPage() {
 
   const copiar = async () => {
     await navigator.clipboard.writeText(`${location.origin}${linkCarta(carta)}`).catch(() => {})
-    setAviso('Link copiado. Sirve para el QR de la mesa o la bio de Instagram.')
+    setAviso(carta.tipo === 'tienda' ? 'Link copiado. Sirve para la web, la bio de Instagram o un QR.' : 'Link copiado. Sirve para el QR de la mesa o la bio de Instagram.')
+  }
+
+  /** El link de un solo producto o plato: abre la carta con él abierto (para el QR al lado del producto) */
+  const copiarPlato = async (pl: PlatoCarta) => {
+    await navigator.clipboard.writeText(`${location.origin}${linkPlato(carta, pl.id)}`).catch(() => {})
+    setAviso(`Link de «${pl.nombre}» copiado: abre directo ese ${w.uno}. Sirve para el QR al lado del ${w.uno}.`)
   }
 
   return (
     <div className="mx-auto w-full max-w-[1100px] px-4 pt-6 pb-16 md:px-10 md:pt-8">
       <Link to="/cartas" className="mb-4 inline-flex items-center gap-1.5 text-sm text-tenue hover:text-texto">
-        <ArrowLeft className="size-4" /> Cartas 3D
+        <ArrowLeft className="size-4" /> Cartas y tiendas 3D
       </Link>
       <div className="mb-5 flex flex-wrap items-end justify-between gap-4">
         <div className="min-w-0">
           <div className="mb-1.5 flex items-center gap-2">
-            {armando && <Badge tono="acento">Claude está armando la carta…</Badge>}
+            {armando && <Badge tono="acento">Claude está armando {w.tipoArticulo}…</Badge>}
             {(carta.estado === 'error' || cartaColgada(carta)) && <Badge tono="peligro">Con error</Badge>}
-            <span className="text-xs text-tenue">{carta.platos.length} platos</span>
+            {carta.tipo === 'tienda' && <Badge>Tienda</Badge>}
+            <span className="text-xs text-tenue">
+              {carta.platos.length} {w.varios}
+            </span>
           </div>
           <h1 className="truncate text-[28px] leading-[1.1] font-bold sm:text-[34px]">{carta.titulo || carta.nombre}</h1>
           {carta.subtitulo && <p className="mt-1 text-tenue">{carta.subtitulo}</p>}
@@ -88,7 +99,7 @@ export function CartaPage() {
             <>
               <a href={linkCarta(carta)} target="_blank" rel="noreferrer">
                 <Button>
-                  <ExternalLink className="size-4" /> Ver carta
+                  <ExternalLink className="size-4" /> Ver {w.carta}
                 </Button>
               </a>
               <Button variant="secundario" onClick={copiar}>
@@ -99,7 +110,7 @@ export function CartaPage() {
           <Button variant="secundario" onClick={() => setEditando(true)} disabled={armando}>
             <Pencil className="size-4" /> Editar
           </Button>
-          <Button variant="fantasma" size="icono" onClick={() => setBorrar(true)} aria-label="Borrar la carta" title="Borrar la carta">
+          <Button variant="fantasma" size="icono" onClick={() => setBorrar(true)} aria-label={`Borrar ${w.tipoArticulo}`} title={`Borrar ${w.tipoArticulo}`}>
             <Trash2 className="size-4" />
           </Button>
         </div>
@@ -119,7 +130,7 @@ export function CartaPage() {
 
       {borrar && (
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-peligro-tenue bg-superficie px-4 py-3 text-sm">
-          <span>¿Borrar la carta, sus fotos, videos y modelos? No se puede deshacer.</span>
+          <span>¿Borrar {w.tipoArticulo}, sus fotos, videos y modelos? No se puede deshacer.</span>
           <div className="flex gap-2">
             <Button size="sm" variant="secundario" onClick={() => setBorrar(false)}>
               Cancelar
@@ -158,6 +169,7 @@ export function CartaPage() {
             pl={pl}
             carta={carta}
             ocupado={ocupado}
+            onLink={carta.titulo ? () => copiarPlato(pl) : undefined}
             hay={{ fotos: !!p?.fotos.length, videos: !!p?.videos.length, modelos: !!p?.modelos.length }}
             onFoto={() => correr(`foto-${pl.id}`, () => c.foto(pl.id))}
             onSubir={(f) => correr(`foto-${pl.id}`, () => c.subirFoto(pl.id, f))}
@@ -205,10 +217,12 @@ function FilaPlato({
   onVideo,
   onModelo,
   onSubirModelo,
+  onLink,
 }: {
   pl: PlatoCarta
   carta: Carta
   ocupado: string | null
+  onLink?: () => void
   hay: { fotos: boolean; videos: boolean; modelos: boolean }
   onFoto: () => void
   onSubir: (f: File) => void
@@ -240,6 +254,9 @@ function FilaPlato({
           </div>
           <span className="shrink-0 font-semibold tabular">{precioCarta(pl.precio, carta.moneda)}</span>
         </div>
+        {carta.tipo === 'tienda' && (
+          <p className="text-xs text-tenue">{pl.medida ? `${pl.medida.toLocaleString('es-AR')} cm de largo (en 3D, a tamaño real)` : 'Sin medida: cargala en Editar para verlo a tamaño real'}</p>
+        )}
         {pl.descripcion && <p className="text-sm text-suave">{pl.descripcion}</p>}
         <div className="flex flex-wrap gap-1.5">
           <Estado pieza={pl.foto} nombre="Foto" />
@@ -254,6 +271,11 @@ function FilaPlato({
           <Button size="sm" variant="secundario" disabled={generandoFoto} onClick={() => archivo.current?.click()}>
             <Upload className="size-4" /> Subir foto
           </Button>
+          {onLink && (
+            <Button size="sm" variant="secundario" onClick={onLink} title="Copia el link que abre directo este producto o plato (para un QR)">
+              <Link2 className="size-4" /> Link
+            </Button>
+          )}
           <input
             ref={archivo}
             type="file"
@@ -310,14 +332,16 @@ function FilaPlato({
   )
 }
 
-type Datos = Pick<Carta, 'titulo' | 'subtitulo' | 'whatsapp'>
+type Datos = Pick<Carta, 'titulo' | 'subtitulo' | 'whatsapp' | 'tipo'>
 
-/** Datos de la carta y lista de platos (agregar, sacar, cambiar textos y precios) */
+/** Datos de la carta y lista de platos o productos (agregar, sacar, cambiar textos, precios y medidas) */
 function EditarCarta({ carta, onCerrar, onGuardar }: { carta: Carta; onCerrar: () => void; onGuardar: (d: Datos, p: Partial<PlatoCarta>[]) => Promise<void> }) {
   const [titulo, setTitulo] = useState(carta.titulo ?? '')
   const [subtitulo, setSubtitulo] = useState(carta.subtitulo ?? '')
   const [whatsapp, setWhatsapp] = useState(carta.whatsapp ?? '')
-  const [platos, setPlatos] = useState<Partial<PlatoCarta>[]>(carta.platos.map(({ id, categoria, nombre, descripcion, precio }) => ({ id, categoria, nombre, descripcion, precio })))
+  const [tipo, setTipo] = useState<TipoCarta>(carta.tipo ?? 'bar')
+  const w = palabras(tipo)
+  const [platos, setPlatos] = useState<Partial<PlatoCarta>[]>(carta.platos.map(({ id, categoria, nombre, descripcion, precio, medida }) => ({ id, categoria, nombre, descripcion, precio, medida })))
   const [guardando, setGuardando] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const cambiar = (i: number, x: Partial<PlatoCarta>) => setPlatos((l) => l.map((p, k) => (k === i ? { ...p, ...x } : p)))
@@ -326,7 +350,7 @@ function EditarCarta({ carta, onCerrar, onGuardar }: { carta: Carta; onCerrar: (
     setGuardando(true)
     setError(null)
     try {
-      await onGuardar({ titulo: titulo.trim() || carta.nombre, subtitulo: subtitulo.trim() || null, whatsapp: whatsapp.replace(/[^0-9]/g, '') || null }, platos)
+      await onGuardar({ titulo: titulo.trim() || carta.nombre, subtitulo: subtitulo.trim() || null, whatsapp: whatsapp.replace(/[^0-9]/g, '') || null, tipo }, platos)
     } catch (e) {
       setError(e instanceof Error ? e.message : 'No se pudo guardar.')
       setGuardando(false)
@@ -337,8 +361,8 @@ function EditarCarta({ carta, onCerrar, onGuardar }: { carta: Carta; onCerrar: (
     <Modal
       abierto
       onCerrar={onCerrar}
-      titulo="Editar la carta"
-      subtitulo="Los platos que saques se borran con su foto, video y 3D. Los nuevos quedan sin foto: pedila después."
+      titulo={`Editar ${w.tipoArticulo}`}
+      subtitulo={`Los ${w.varios} que saques se borran con su foto, video y 3D. Los nuevos quedan sin foto: pedila después.`}
       pie={
         <>
           <Button variant="secundario" onClick={onCerrar}>
@@ -352,26 +376,36 @@ function EditarCarta({ carta, onCerrar, onGuardar }: { carta: Carta; onCerrar: (
     >
       <div className="flex flex-col gap-4">
         {error && <ErrorBox mensaje={error} />}
-        <Field label="Nombre en la carta">
+        <Field label="Para quién">
+          <Segmentado
+            opciones={[
+              { valor: 'bar' as TipoCarta, label: 'Bar o restaurante' },
+              { valor: 'tienda' as TipoCarta, label: 'Tienda (e-commerce)' },
+            ]}
+            valor={tipo}
+            onChange={setTipo}
+          />
+        </Field>
+        <Field label={`Nombre en ${w.tipoArticulo}`}>
           <Input value={titulo} onChange={(e) => setTitulo(e.target.value)} />
         </Field>
         <Field label="Bajada">
           <Input value={subtitulo} onChange={(e) => setSubtitulo(e.target.value)} />
         </Field>
-        <Field label="WhatsApp para los pedidos" ayuda="Con código de país, sin espacios: 5493815551234.">
+        <Field label={tipo === 'tienda' ? 'WhatsApp para las compras' : 'WhatsApp para los pedidos'} ayuda="Con código de país, sin espacios: 5493815551234.">
           <Input value={whatsapp} onChange={(e) => setWhatsapp(e.target.value)} inputMode="tel" />
         </Field>
         <div className="flex flex-col gap-3">
-          <p className="text-sm font-semibold">Platos</p>
+          <p className="text-sm font-semibold">{tipo === 'tienda' ? 'Productos' : 'Platos'}</p>
           {platos.map((pl, i) => (
             <div key={pl.id ?? `nuevo-${i}`} className="grid grid-cols-1 gap-2 rounded-xl border border-borde p-3">
               <div className="flex gap-2">
-                <Input value={pl.nombre ?? ''} onChange={(e) => cambiar(i, { nombre: e.target.value })} placeholder="Nombre" aria-label="Nombre del plato" />
-                <Button variant="fantasma" size="icono" onClick={() => setPlatos((l) => l.filter((_, k) => k !== i))} aria-label="Sacar plato">
+                <Input value={pl.nombre ?? ''} onChange={(e) => cambiar(i, { nombre: e.target.value })} placeholder="Nombre" aria-label={`Nombre del ${w.uno}`} />
+                <Button variant="fantasma" size="icono" onClick={() => setPlatos((l) => l.filter((_, k) => k !== i))} aria-label={`Sacar ${w.uno}`}>
                   <Trash2 className="size-4" />
                 </Button>
               </div>
-              <div className="grid grid-cols-2 gap-2">
+              <div className={tipo === 'tienda' ? 'grid grid-cols-3 gap-2' : 'grid grid-cols-2 gap-2'}>
                 <Input value={pl.categoria ?? ''} onChange={(e) => cambiar(i, { categoria: e.target.value })} placeholder="Categoría" aria-label="Categoría" />
                 <Input
                   value={pl.precio ?? ''}
@@ -380,12 +414,25 @@ function EditarCarta({ carta, onCerrar, onGuardar }: { carta: Carta; onCerrar: (
                   inputMode="numeric"
                   aria-label="Precio"
                 />
+                {tipo === 'tienda' && (
+                  <Input
+                    value={pl.medida ?? ''}
+                    onChange={(e) => {
+                      const v = e.target.value.replace(/[^0-9]/g, '')
+                      cambiar(i, { medida: v ? Number(v) : null })
+                    }}
+                    placeholder="Largo (cm)"
+                    inputMode="numeric"
+                    aria-label="Largo real en cm"
+                    title="El lado más largo del producto real, en cm: para verlo en tu casa a tamaño real"
+                  />
+                )}
               </div>
               <Textarea rows={2} value={pl.descripcion ?? ''} onChange={(e) => cambiar(i, { descripcion: e.target.value })} placeholder="Descripción" aria-label="Descripción" />
             </div>
           ))}
           <Button variant="secundario" onClick={() => setPlatos((l) => [...l, { categoria: l[l.length - 1]?.categoria ?? '', nombre: '', descripcion: '', precio: null }])}>
-            <Plus className="size-4" /> Agregar plato
+            <Plus className="size-4" /> Agregar {w.uno}
           </Button>
         </div>
       </div>

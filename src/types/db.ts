@@ -993,6 +993,8 @@ export interface PlatoCarta {
   nombre: string
   descripcion: string
   precio: number | null
+  /** Tiendas (0052): el lado más largo del producto real, en cm (para verlo a tamaño real) */
+  medida?: number | null
   /** Indicación de la foto para el modelo de imágenes (en inglés) */
   indicacion: string
   foto?: PiezaCarta | null
@@ -1000,10 +1002,13 @@ export interface PlatoCarta {
   modelo?: PiezaCarta | null
 }
 export type MonedaCarta = 'ARS' | 'USD' | 'EUR'
+/** bar: carta de bar o restaurante; tienda: catálogo de e-commerce (0052) */
+export type TipoCarta = 'bar' | 'tienda'
 export interface Carta {
   id: string
   prospecto_id: string | null
   nombre: string
+  tipo: TipoCarta
   pedido: string | null
   titulo: string | null
   subtitulo: string | null
@@ -1027,6 +1032,7 @@ export interface PlatoPublico {
   nombre: string
   descripcion: string
   precio: number | null
+  medida: number | null
   foto: string | null
   video: string | null
   modelo: string | null
@@ -1034,6 +1040,7 @@ export interface PlatoPublico {
 }
 export interface CartaPublica {
   nombre: string
+  tipo: TipoCarta
   titulo: string
   subtitulo: string | null
   moneda: MonedaCarta

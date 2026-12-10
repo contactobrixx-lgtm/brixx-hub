@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { FunctionsHttpError } from '@supabase/supabase-js'
 import { supabase } from '../../lib/supabase'
-import type { Carta, CartaPublica, MonedaCarta, PlatoCarta } from '../../types/db'
+import type { Carta, CartaPublica, MonedaCarta, PlatoCarta, TipoCarta } from '../../types/db'
 
 /** URL pública de un archivo de la carta (bucket público "cartas") */
 export const urlCartas = (path: string) => supabase.storage.from('cartas').getPublicUrl(path).data.publicUrl
@@ -13,6 +13,16 @@ export const linkCarta = (c: Pick<Carta, 'token_publico'>) => `/c/${c.token_publ
 export const cartaColgada = (c: Carta) => c.estado === 'armando' && Date.now() - new Date(c.updated_at).getTime() > 6 * 60_000
 
 export const MONEDAS: MonedaCarta[] = ['ARS', 'USD', 'EUR']
+
+/** Las palabras de una carta de bar o de una tienda (e-commerce) */
+export function palabras(tipo: TipoCarta | null | undefined) {
+  return tipo === 'tienda'
+    ? { tipoArticulo: 'la tienda', uno: 'producto', varios: 'productos', Uno: 'Producto', carta: 'tienda', Carta: 'Tienda', Cartas: 'Tienda 3D', lugar: 'la tienda', verAR: 'Ver en tu casa', donde: 'en tu casa', pedir: 'Comprar por WhatsApp', quiero: 'Quiero comprar' }
+    : { tipoArticulo: 'la carta', uno: 'plato', varios: 'platos', Uno: 'Plato', carta: 'carta', Carta: 'Carta', Cartas: 'Carta 3D', lugar: 'el bar o restaurante', verAR: 'Ver en tu mesa', donde: 'en tu mesa', pedir: 'Pedir por WhatsApp', quiero: 'Quiero pedir' }
+}
+
+/** Link público de un producto o plato: abre la carta con él abierto (para el QR al lado del producto) */
+export const linkPlato = (c: Pick<Carta, 'token_publico'>, platoId: string) => `/c/${c.token_publico}?p=${platoId}`
 
 export function precioCarta(precio: number | null, moneda: MonedaCarta) {
   if (precio == null) return ''
@@ -68,7 +78,7 @@ export function useCartas() {
   }, [armando, recargar])
 
   /** Claude escribe la carta y larga las fotos de los platos (tarda alrededor de un minuto) */
-  const crear = async (o: { nombre: string; pedido: string; prospecto_id: string | null; moneda: MonedaCarta; whatsapp: string; fotos: boolean }) => {
+  const crear = async (o: { nombre: string; tipo: TipoCarta; pedido: string; prospecto_id: string | null; moneda: MonedaCarta; whatsapp: string; fotos: boolean }) => {
     const r = await agentes<{ id: string }>({ accion: 'armar_carta', ...o })
     await recargar()
     return r.id
@@ -165,7 +175,7 @@ export function useCarta(id: string | undefined) {
       const r = await agentes<{ platos: PlatoCarta[] }>({ accion: 'editar_platos', id, platos })
       conPlatos(r.platos)
     },
-    editarDatos: async (datos: Partial<Pick<Carta, 'titulo' | 'subtitulo' | 'moneda' | 'whatsapp'>>) => {
+    editarDatos: async (datos: Partial<Pick<Carta, 'titulo' | 'subtitulo' | 'moneda' | 'whatsapp' | 'tipo'>>) => {
       const { error } = await supabase.from('cartas').update(datos).eq('id', id!)
       if (error) throw new Error(error.message)
       setCarta((c) => (c ? { ...c, ...datos } : c))

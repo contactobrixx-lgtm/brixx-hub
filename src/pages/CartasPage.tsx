@@ -9,11 +9,11 @@ import { EmptyState } from '../components/ui/EmptyState'
 import { ErrorBox } from '../components/ui/ErrorBox'
 import { PantallaCarga } from '../components/ui/Spinner'
 import { useProspectos } from '../features/pipeline/useProspectos'
-import { cartaColgada, linkCarta, urlCartas, useCartas, type ProveedoresCarta } from '../features/cartas/useCartas'
+import { cartaColgada, linkCarta, palabras, urlCartas, useCartas, type ProveedoresCarta } from '../features/cartas/useCartas'
 import { CartaForm } from '../features/cartas/CartaForm'
 import { supabase } from '../lib/supabase'
 
-/** /cartas — Cartas 3D para bares: lista y alta */
+/** /cartas — Cartas 3D para bares y Tiendas 3D para e-commerce: lista y alta */
 export function CartasPage() {
   const { cartas, cargando, error, crear } = useCartas()
   const { prospectos } = useProspectos()
@@ -32,7 +32,7 @@ export function CartasPage() {
     <div className="mx-auto w-full max-w-[1240px] px-4 pt-6 pb-16 md:px-10 md:pt-8">
       <PageHeader
         titulo="Cartas 3D"
-        subtitulo="Cartas digitales para bares: cada plato en foto de estudio, video girando y 3D para verlo sobre la mesa. Claude las escribe y la IA hace las imágenes."
+        subtitulo="Cartas para bares y tiendas para e-commerce: cada plato o producto en foto de estudio, video girando y 3D para verlo en la mesa o en tu casa. Claude las escribe y la IA hace las imágenes."
         acciones={
           <Button onClick={() => setNueva(true)}>
             <Plus className="size-4" /> Nueva carta
@@ -47,7 +47,7 @@ export function CartasPage() {
         <EmptyState
           icono={<UtensilsCrossed className="size-6" />}
           titulo="Todavía no hay cartas"
-          texto="Armá la primera: con el nombre de un bar alcanza para una demo. Si tenés la lista de platos, mejor."
+          texto="Armá la primera: con el nombre de un bar o una tienda alcanza para una demo. Si tenés la lista de platos o productos, mejor."
           accion={
             <Button onClick={() => setNueva(true)}>
               <Plus className="size-4" /> Nueva carta
@@ -94,6 +94,7 @@ function TarjetaCarta({ c }: { c: Carta }) {
   const portada = c.platos.find((p) => p.foto?.estado === 'listo' && p.foto.path)?.foto?.path
   const n = (k: 'foto' | 'video' | 'modelo') => c.platos.filter((p) => p[k]?.estado === 'listo').length
   const colgada = cartaColgada(c)
+  const w = palabras(c.tipo)
   return (
     <article className="flex min-w-0 flex-col overflow-hidden rounded-2xl border border-borde bg-superficie">
       <Link to={`/cartas/${c.id}`} className="relative block aspect-[16/9] bg-elevada">
@@ -110,7 +111,10 @@ function TarjetaCarta({ c }: { c: Carta }) {
           {c.estado === 'armando' && !colgada && <Badge tono="acento">Armando…</Badge>}
           {(c.estado === 'error' || colgada) && <Badge tono="peligro">Con error</Badge>}
           {c.estado === 'lista' && <Badge tono="ok">Lista</Badge>}
-          <span className="truncate text-xs text-tenue">{c.platos.length} platos</span>
+          {c.tipo === 'tienda' && <Badge>Tienda</Badge>}
+          <span className="truncate text-xs text-tenue">
+            {c.platos.length} {w.varios}
+          </span>
         </div>
         <Link to={`/cartas/${c.id}`} className="min-w-0">
           <h2 className="truncate text-lg font-bold">{c.titulo || c.nombre}</h2>
@@ -128,7 +132,7 @@ function TarjetaCarta({ c }: { c: Carta }) {
           </span>
           {c.estado === 'lista' && (
             <a href={linkCarta(c)} target="_blank" rel="noreferrer" className="ml-auto inline-flex items-center gap-1 font-semibold text-acento-texto hover:underline">
-              <ExternalLink className="size-3.5" /> Ver carta
+              <ExternalLink className="size-3.5" /> Ver {w.carta}
             </a>
           )}
         </div>
