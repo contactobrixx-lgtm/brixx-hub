@@ -119,7 +119,7 @@ export function useDemosCliente(prospectoId: string | undefined) {
   }
 
   /** Clave y créditos de Runway y Higgsfield */
-  const proveedoresVideo = async () => ((await agentes({ accion: 'proveedores_video' })) as { proveedores: ProveedoresVideo }).proveedores
+  const proveedoresVideo = useCallback(async () => ((await agentes({ accion: 'proveedores_video' })) as { proveedores: ProveedoresVideo }).proveedores, [])
 
   /** Borra archivos del material (los de referencia del sitio quedan) */
   const quitarArchivo = async (...paths: (string | null | undefined)[]) => {

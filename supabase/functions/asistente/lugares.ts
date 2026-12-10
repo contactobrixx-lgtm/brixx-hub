@@ -3,6 +3,7 @@
 // contacto) y, del lado de Claude, la búsqueda web para completar lo que falte (completar_busqueda).
 // Lo encontrado se guarda en jarvis_busquedas para dibujarlo en el mapa y sumarlo al pipeline.
 import type { SupabaseClient } from 'npm:@supabase/supabase-js@2'
+import { avisosDeWeb, esRedOPortal, filtroPropiedades, MAX_INMOBILIARIAS, type Propiedad } from './propiedades.ts'
 
 /** Centro por defecto del mapa: San Miguel de Tucumán (con Yerba Buena al oeste) */
 export const CENTRO_BASE = { lat: -26.8241, lng: -65.2226, titulo: 'San Miguel de Tucumán' }
@@ -29,6 +30,16 @@ export interface Lugar {
   maps?: string | null
   osm?: string
   prospecto_id?: string | null
+  /** Si es un aviso de una inmobiliaria (buscar_propiedades): el contacto del lugar es el de la inmobiliaria */
+  propiedad?: DatosPropiedad
+}
+
+export interface DatosPropiedad extends Propiedad {
+  inmobiliaria: string
+  /** Sin dirección en el aviso: el punto es el de la inmobiliaria (o el de la zona) */
+  aproximada: boolean
+  /** La demo armada con esta propiedad (agentes "demo_propiedad") */
+  demo_id?: string | null
 }
 
 export interface Zona {
@@ -386,6 +397,77 @@ export class Lugares {
         ? 'Hay pocos resultados o muchos sin contacto: si tenés web_search, buscá en la web (Google Maps, Instagram, sitios de la zona) y pasá lo que encuentres con completar_busqueda (nombre, dirección, teléfono, Instagram, web).'
         : 'Si tenés web_search y el socio quiere más datos de contacto, podés completar con completar_busqueda.',
       `Empezá la respuesta con: "${primera}" (si después completás con la web, decí la cuenta nueva).`,
+    ].join('\n')
+  }
+
+  /** Propiedades publicadas en las webs de las inmobiliarias de una zona (ver propiedades.ts) */
+  async buscarPropiedades(zonaTexto: string, tipo?: string, operacion?: string): Promise<string> {
+    const zonaPedida = zonaTexto.trim() || CENTRO_BASE.titulo
+    const zona = await resolverZona(zonaPedida)
+    if (!zona) return `No encontré la zona "${zonaPedida}" en el mapa. Preguntale al socio una referencia más clara (barrio y ciudad).`
+    const que = [tipo?.trim() || 'propiedades', operacion?.trim() && `en ${operacion.trim()}`].filter(Boolean).join(' ')
+    this.avisar({ centro: { lat: zona.lat, lng: zona.lng, zoom: 13.5 }, titulo: `Buscando ${que}…`, previo: true, zona: zonaPedida.replace(/,\s*Tucum[aá]n$/i, '') })
+    const { lugares: inmobiliarias, falla } = await buscarLugares('inmobiliarias', zona, ['inmobiliari', 'real estate', 'bienes raices', 'propiedades'], 2)
+    const conWeb = inmobiliarias.filter((l) => l.web && !esRedOPortal(l.web)).slice(0, MAX_INMOBILIARIAS)
+    const filtro = filtroPropiedades(tipo, operacion)
+    const leidas = await Promise.all(conWeb.map(async (inm) => ({ inm, avisos: await avisosDeWeb(inm.web!, filtro) })))
+    const lugares: Lugar[] = []
+    let ubicados = 0
+    for (const { inm, avisos } of leidas) {
+      for (const [k, p] of avisos.entries()) {
+        let lat: number | null = null
+        let lng: number | null = null
+        if (p.direccion && ubicados < 5) {
+          // Nominatim pide como máximo un pedido por segundo
+          if (ubicados > 0) await espera(1100)
+          ubicados++
+          const z = await ubicar(`${p.direccion}, ${zona.nombre}`).catch(() => null)
+          if (z && Math.abs(z.lat - zona.lat) < 0.3 && Math.abs(z.lng - zona.lng) < 0.3) [lat, lng] = [z.lat, z.lng]
+        }
+        const aproximada = lat == null
+        if (aproximada) {
+          // Alrededor de la inmobiliaria (o del centro de la zona), para que no queden encimadas
+          const base = inm.lat != null && inm.lng != null ? { lat: inm.lat, lng: inm.lng } : { lat: zona.lat, lng: zona.lng }
+          const angulo = (lugares.length * 137.5 * Math.PI) / 180
+          const radio = 0.0005 + 0.00035 * k
+          lat = base.lat + radio * Math.cos(angulo)
+          lng = base.lng + radio * Math.sin(angulo)
+        }
+        lugares.push({
+          nombre: p.titulo.slice(0, 90),
+          lat,
+          lng,
+          direccion: p.direccion,
+          telefono: inm.telefono ?? null,
+          web: inm.web ?? null,
+          instagram: inm.instagram ?? null,
+          maps: inm.maps ?? null,
+          fuente: 'web',
+          propiedad: { ...p, inmobiliaria: inm.nombre, aproximada },
+        })
+      }
+    }
+    const { data, error } = await this.db
+      .from('jarvis_busquedas')
+      .insert({ usuario: this.usuario, rubro: que.slice(0, 120), zona: zona.nombre, centro: { lat: zona.lat, lng: zona.lng, bbox: zona.bbox }, lugares })
+      .select('id')
+      .single()
+    if (error) throw new Error(`No pude guardar la búsqueda: ${error.message}`)
+    this.avisar({ busqueda_id: data.id as string, titulo: `${que} · ${zona.nombre}` })
+    const lugarCorto = zona.nombre.replace(/, Tucumán$/, '')
+    const deCuantas = new Set(lugares.map((l) => l.propiedad!.inmobiliaria)).size
+    if (!lugares.length)
+      return [
+        `Búsqueda guardada (id ${data.id}): encontré ${inmobiliarias.length} inmobiliarias en ${zona.nombre}, ${conWeb.length} con web propia, pero no pude leer avisos con fotos en sus webs${falla ? ` (${falla})` : ''}.`,
+        `Empezá la respuesta con: "No encontré ${que} con fotos en las webs de las inmobiliarias de ${lugarCorto}." y sugerí probar otra zona o buscar las inmobiliarias con buscar_negocios. No inventes propiedades.`,
+      ].join('\n')
+    return [
+      `Búsqueda guardada (id ${data.id}) y marcada en el mapa: ${lugares.length} propiedades de ${deCuantas} inmobiliarias de ${zona.nombre} (leí ${conWeb.length} webs).`,
+      lugares
+        .slice(0, 10)
+        .map((l, i) => `${i + 1}. ${l.nombre}${l.propiedad!.precio ? ` — ${l.propiedad!.precio}` : ''} · ${l.propiedad!.inmobiliaria} · ${l.propiedad!.fotos.length} fotos`)
+        .join('\n'),
+      `Empezá la respuesta con: "Encontré ${lugares.length === 1 ? 'una propiedad' : `${lugares.length} propiedades`} en ${lugarCorto}, de ${deCuantas === 1 ? 'una inmobiliaria' : `${deCuantas} inmobiliarias`}." y nombrá dos o tres con su precio. Decí que desde la ficha de cada una se puede armar la demo con sus fotos. No digas que armaste nada.`,
     ].join('\n')
   }
 

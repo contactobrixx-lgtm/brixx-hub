@@ -26,6 +26,8 @@
 //   { accion: "oportunidades", region?, enfoque? } → oportunidades potenciales de la región (Tucumán por defecto): rubros,
 //                                                zona, qué ofrecerles, mensaje para calentar y sus negocios en el mapa → { ok, id }
 //   { accion: "continuar_oportunidades", id }  → segundo paso de las oportunidades (se llama sola)
+//   { accion: "demo_propiedad", busqueda_id, indice } → de una propiedad que encontró Jarvis en el mapa: carpeta de la
+//                                                  inmobiliaria + demo inmobiliaria con las fotos del aviso
 // armar_demo y rehacer_demo aceptan además plantilla (general | arquitectura | inmobiliaria) y drive (links de Drive).
 // También la llama el conector de Claude (función "conector", firmada con x-brixx-conector).
 // Sin sesión (link de revisión del cliente, validado por su token): revision_subida y revision_enviar (revision.ts)
@@ -56,6 +58,8 @@ import { accionRevision, limpiarMaterial, nuevoCambio } from './revision.ts'
 import { indicacionVideo, proporcion } from './runway.ts'
 import { consultarEn, NOMBRE, pedirVideos, proveedores, type Proveedor } from './video3d.ts'
 import { textoError } from '../asistente/errores.ts'
+import { carpetaInmobiliaria, copiarFotos, pedidoPropiedad } from './propiedad.ts'
+import type { Lugar } from '../asistente/lugares.ts'
 
 declare const EdgeRuntime: { waitUntil(p: Promise<unknown>): void } | undefined
 
@@ -186,6 +190,7 @@ Deno.serve(async (req) => {
     accion?: string; agente?: string; reunion_id?: string; prospecto_id?: string; grabacion_id?: string; parametros?: Record<string, unknown>; id?: string
     solucion?: string; servicio?: string; material?: Material[]; instrucciones?: string; path?: string; indicacion?: string; revision_id?: string
     plantilla?: string; drive?: string[]; url?: string; region?: string; enfoque?: string; proveedor?: string; video_id?: string
+    busqueda_id?: string; indice?: number
   }
   try {
     body = await req.json()
@@ -285,6 +290,44 @@ Deno.serve(async (req) => {
       if (error) return json({ error: error.message }, 400)
       enSegundoPlano(armarDemo(ctx, fila.id, { plantilla, drive }))
       return json({ ok: true, id: fila.id, token_publico: fila.token_publico, token_revision: fila.token_revision, drive: drive.length ? driveConfigurado() : null })
+    }
+
+    if (body.accion === 'demo_propiedad') {
+      if (!llamador.socio || !body.busqueda_id || typeof body.indice !== 'number') return json({ error: 'Pedido inválido.' }, 400)
+      if (!hayClaude()) return json({ error: 'Falta cargar la clave de Anthropic.', falta: 'anthropic' }, 503)
+      const { data: b } = await admin.from('jarvis_busquedas').select('id, zona, lugares').eq('id', body.busqueda_id).maybeSingle()
+      const lugares = ((b?.lugares ?? []) as Lugar[]).slice()
+      const l = lugares[body.indice]
+      if (!b || !l?.propiedad) return json({ error: 'No encontré esa propiedad en la búsqueda.' }, 404)
+      // Ya armada: se devuelve la misma
+      if (l.propiedad.demo_id) {
+        const { data: ya } = await admin.from('demos_armadas').select('id, token_publico, prospecto_id').eq('id', l.propiedad.demo_id).maybeSingle()
+        if (ya) return json({ ok: true, id: ya.id, token_publico: ya.token_publico, prospecto_id: ya.prospecto_id, ya: true })
+      }
+      const prospectoId = await carpetaInmobiliaria(admin, l, String(b.zona), llamador.socio)
+      const { solucion, instrucciones } = pedidoPropiedad(l.propiedad)
+      const { data: fila, error } = await admin
+        .from('demos_armadas')
+        .insert({ prospecto_id: prospectoId, solucion, servicio: 'Propiedad interactiva', pedido_por: llamador.socio, instrucciones })
+        .select('id, token_publico')
+        .single()
+      if (error) return json({ error: error.message }, 400)
+      // La búsqueda recuerda la carpeta (todas las propiedades de esa inmobiliaria) y la demo de esta
+      const nuevos = lugares.map((x, i) =>
+        x.propiedad?.inmobiliaria === l.propiedad!.inmobiliaria
+          ? { ...x, prospecto_id: prospectoId, propiedad: { ...x.propiedad, ...(i === body.indice ? { demo_id: fila.id } : {}) } }
+          : x,
+      )
+      await admin.from('jarvis_busquedas').update({ lugares: nuevos }).eq('id', b.id)
+      const fotos = l.propiedad.fotos
+      enSegundoPlano(
+        (async () => {
+          const material = await copiarFotos(admin, fila.id, fotos)
+          if (material.length) await admin.from('demos_armadas').update({ material }).eq('id', fila.id)
+          await armarDemo(ctx, fila.id, { plantilla: 'inmobiliaria' })
+        })(),
+      )
+      return json({ ok: true, id: fila.id, token_publico: fila.token_publico, prospecto_id: prospectoId })
     }
 
     if (body.accion === 'rehacer_demo') {
