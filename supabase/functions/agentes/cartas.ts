@@ -787,3 +787,21 @@ export async function actualizarCampana(db: SupabaseClient, id: string) {
   if (cambiadas.length) return guardarEscenas(db, id, cambiadas, cambiadas.map((e) => e.clave))
   return campana
 }
+
+/**
+ * Foto de campaña propia (por ejemplo, la que hizo el socio con ChatGPT): reemplaza la ancha o la alta de una escena
+ * (la portada o una categoría de la tienda). Si la escena no existía, la crea.
+ */
+export async function fotoRealCampana(db: SupabaseClient, id: string, clave: string, formato: string, path: string) {
+  if (!path.startsWith(`${id}/real-campana-`)) throw new Error('Esa foto no es de esta tienda.')
+  if (formato !== 'ancha' && formato !== 'alta') throw new Error('Falta decir si la foto es para la compu o el celular.')
+  const { data: c } = await db.from('cartas').select('platos').eq('id', id).single()
+  const categorias = new Set(((c?.platos ?? []) as Plato[]).map((p) => p.categoria))
+  if (clave !== 'portada' && !categorias.has(clave)) throw new Error('Esa categoría no está en la tienda.')
+  const antes = (await leerCampana(db, id)).find((e) => e.clave === clave)
+  const escena: EscenaCampana = {
+    ...(antes ?? { clave, indicacion: '' }),
+    [formato]: { estado: 'listo', path, real: true, creado: new Date().toISOString() },
+  }
+  return guardarEscenas(db, id, [escena], [clave])
+}

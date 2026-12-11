@@ -153,6 +153,15 @@ export function useCarta(id: string | undefined) {
       if (error) throw new Error(error.message)
       await accion('foto_real_plato', platoId, { path })
     },
+    /** Sube una foto de campaña propia (por ejemplo, hecha con ChatGPT) para la compu (ancha) o el celular (alta) */
+    subirCampana: async (clave: string, formato: 'ancha' | 'alta', archivo: File) => {
+      const imagen = await aJpeg(archivo, 2400)
+      const path = `${id}/real-campana-${formato}-${Date.now().toString(36)}.jpg`
+      const { error } = await supabase.storage.from('cartas').upload(path, imagen, { contentType: 'image/jpeg' })
+      if (error) throw new Error(error.message)
+      const r = await agentes<{ campana: EscenaCampana[] }>({ accion: 'foto_real_campana', id, clave, formato, path })
+      if (r.campana) setCarta((c) => (c ? { ...c, campana: r.campana } : c))
+    },
     /** Sube un modelo 3D propio (.glb y, si viene, .usdz para el iPhone), por ejemplo el que se bajó de Meshy */
     subirModelo: async (platoId: string, archivos: File[]) => {
       const glb = archivos.find((f) => /\.glb$/i.test(f.name))
@@ -191,9 +200,9 @@ export function useCarta(id: string | undefined) {
 }
 
 /** Achica la foto a JPEG de hasta 1600 px (los proveedores la leen mejor y pesa poco) */
-async function aJpeg(archivo: File): Promise<Blob> {
+async function aJpeg(archivo: File, lado = 1600): Promise<Blob> {
   const img = await createImageBitmap(archivo)
-  const escala = Math.min(1, 1600 / Math.max(img.width, img.height))
+  const escala = Math.min(1, lado / Math.max(img.width, img.height))
   const lienzo = document.createElement('canvas')
   lienzo.width = Math.round(img.width * escala)
   lienzo.height = Math.round(img.height * escala)

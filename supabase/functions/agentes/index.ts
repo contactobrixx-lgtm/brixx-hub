@@ -30,7 +30,7 @@
 //   (Claude escribe la carta y, con fotos, larga la foto de cada plato); "foto_plato" / "video_plato" / "modelo_plato" {id, plato_id};
 //   "carta_estado" {id} (consulta lo que está en camino, platos y campaña, y guarda lo listo); "campana_carta" {id, clave?, pedido?}
 //   (fotos de campaña de una tienda: portada y 2 categorías, ancha y alta; en segundo plano); "editar_platos" {id, platos}; "foto_real_plato"
-//   {id, plato_id, path}; "modelo_real_plato" {id, plato_id, path (.glb), path_ios? (.usdz)}; "proveedores_carta" → qué hay para fotos, videos y modelos 3D
+//   {id, plato_id, path}; "foto_real_campana" {id, clave, formato (ancha | alta), path}; "modelo_real_plato" {id, plato_id, path (.glb), path_ios? (.usdz)}; "proveedores_carta" → qué hay para fotos, videos y modelos 3D
 //   { accion: "demo_propiedad", busqueda_id, indice } → de una propiedad que encontró Jarvis en el mapa: carpeta de la
 //                                                  inmobiliaria + demo inmobiliaria con las fotos del aviso
 // armar_demo y rehacer_demo aceptan además plantilla (general | arquitectura | inmobiliaria) y drive (links de Drive).
@@ -67,6 +67,7 @@ import { carpetaInmobiliaria, copiarFotos, pedidoPropiedad } from './propiedad.t
 import type { Lugar } from '../asistente/lugares.ts'
 import {
   actualizarCampana,
+  fotoRealCampana,
   actualizarCarta,
   armarCampana,
   armarCarta,
@@ -435,6 +436,8 @@ Deno.serve(async (req) => {
             enSegundoPlano(armarCampana(ctx, id, { clave, pedido: typeof b.pedido === 'string' ? b.pedido : undefined }))
             return json({ ok: true })
           }
+          case 'foto_real_campana':
+            return json({ campana: await fotoRealCampana(admin, id, String(b.clave ?? '').slice(0, 80), String(b.formato ?? ''), String(b.path ?? '')) })
           case 'foto_plato':
             return json({ platos: await pedirFoto(admin, id, plato, typeof b.indicacion === 'string' ? b.indicacion : undefined) })
           case 'video_plato': {
