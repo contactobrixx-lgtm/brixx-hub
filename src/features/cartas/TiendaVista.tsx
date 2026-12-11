@@ -137,17 +137,18 @@ export function TiendaVista({ c, inicial }: { c: CartaPublica; inicial?: string 
       </section>
 
       {banners.map(({ cat, p, foto }, i) => (
-        <section key={cat} className={`tienda3d-banner${i % 2 ? ' inset' : ''}`}>
+        // Sin foto de campaña, el producto va en su tarjeta al lado del texto (a todo el ancho se veía con demasiado zoom)
+        <section key={cat} className={`tienda3d-banner${i % 2 ? ' inset' : ''}${foto ? '' : ' producto'}`}>
           {foto ? <FotoCampana e={foto} /> : p?.foto && <img src={urlCartas(p.foto)} alt="" loading="lazy" />}
           <div className="tienda3d-banner-texto">
             <h2>{cat}</h2>
             <p>{p?.descripcion || `Lo nuevo de ${cat.toLowerCase()}, en 3D y a tamaño real.`}</p>
             <div className="tienda3d-pastillas">
-              <button className="tienda3d-pastilla clara" onClick={() => irA(cat)}>
+              <button className={`tienda3d-pastilla${foto ? ' clara' : ''}`} onClick={() => irA(cat)}>
                 Ver {cat.toLowerCase()}
               </button>
               {p && (
-                <button className="tienda3d-pastilla clara" onClick={() => setAbierto(p)}>
+                <button className={`tienda3d-pastilla${foto ? ' clara' : ''}`} onClick={() => setAbierto(p)}>
                   {p.nombre}
                 </button>
               )}
