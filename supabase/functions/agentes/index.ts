@@ -394,7 +394,7 @@ Deno.serve(async (req) => {
       return json({ ok: true })
     }
 
-    if (typeof body.accion === 'string' && /_carta$|_plato$|^carta_|^editar_platos$/.test(body.accion)) {
+    if (typeof body.accion === 'string' && /_carta$|_plato$|_campana$|^carta_|^editar_platos$/.test(body.accion)) {
       if (!llamador.socio) return json({ error: 'Solo a pedido de un socio.' }, 403)
       const b = body as Record<string, unknown>
       const id = String(b.id ?? '')
