@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState, type CSSProperties } from 'react'
-import { ArrowRight, ArrowUpRight, X } from 'lucide-react'
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { ArrowLeft, ArrowRight, Menu, ShoppingBag, X } from 'lucide-react'
 import type { CartaPublica, PlatoPublico } from '../../types/db'
 import { precioCarta, urlCartas } from './useCartas'
 import { VideoEnVista } from './CartaVista'
@@ -11,90 +11,104 @@ type Vista = 'foto' | 'video' | '3d'
 
 /**
  * La tienda 3D (e-commerce) tal como la ve el cliente (link /c/:token, QR al lado del producto).
- * Estilo de marca de lujo de deporte: editorial, blanco hueso y tinta, mucho aire, tipografía fina, etiquetas técnicas
- * en monoespaciada con números (01, 02…) y líneas finas. La marca es la de la tienda (nunca logos ni nombres de otras
- * marcas). Con `inicial` (?p=) abre ese producto.
+ * Estilo de marca premium de running: barra flotante con la marca y un botón con el acento, portada a pantalla completa
+ * con el titular en mayúscula y botones de contorno redondeados, carrusel de productos, bloques de foto a todo el ancho
+ * por categoría, carrusel "Probalo antes de comprarlo" y un bloque de marca oscuro con números grandes.
+ * La marca es la de la tienda (nunca logos ni nombres de otras marcas). Con `inicial` (?p=) abre ese producto.
  */
 export function TiendaVista({ c, inicial }: { c: CartaPublica; inicial?: string | null }) {
   const [abierto, setAbierto] = useState<PlatoPublico | null>(() => c.platos.find((p) => p.id === inicial) ?? null)
+  const [menu, setMenu] = useState(false)
   const categorias = useMemo(() => [...new Set(c.platos.map((p) => p.categoria))], [c.platos])
   const [filtro, setFiltro] = useState<string | null>(null)
   const visibles = filtro ? c.platos.filter((p) => p.categoria === filtro) : c.platos
-  const portada = c.platos.find((p) => p.foto) ?? null
-  const destacado = c.platos.find((p) => p.modelo && p.foto && p !== portada) ?? c.platos.find((p) => p.modelo && p.foto) ?? null
-  const con3D = c.platos.some((p) => p.modelo)
-  const acento = c.paleta[2] || '#c8ff3d'
-  const estilo = { '--t-acento': acento, '--c-acento': '#141414', '--c-fondo': '#f5f4f0', '--c-texto': '#141414', '--c-tenue': '#6d6b66' } as CSSProperties
-  const numero = (p: PlatoPublico) => String(Math.max(1, c.platos.findIndex((x) => x.id === p.id) + 1)).padStart(2, '0')
+  const portada = c.platos.find((p) => p.video) ?? c.platos.find((p) => p.foto) ?? null
+  const en3D = c.platos.filter((p) => p.modelo)
+  const banners = categorias
+    .map((cat) => ({ cat, p: c.platos.find((p) => p.categoria === cat && p.foto && p !== portada) ?? c.platos.find((p) => p.categoria === cat && p.foto) }))
+    .filter((b): b is { cat: string; p: PlatoPublico } => !!b.p)
+    .slice(0, 2)
+  const acento = c.paleta[2] || '#e4ff3a'
+  const estilo = { '--t-acento': acento, '--c-acento': '#111111', '--c-fondo': '#ffffff', '--c-texto': '#111111', '--c-tenue': '#6b6b6b' } as CSSProperties
+  const whatsapp = c.whatsapp ? `https://wa.me/${c.whatsapp}` : null
 
-  const irAProductos = (cat?: string | null) => {
-    if (cat !== undefined) setFiltro(cat)
+  const irA = (cat: string | null) => {
+    setFiltro(cat)
+    setMenu(false)
     document.getElementById('productos')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
   }
 
   return (
     <div className="tienda3d" style={estilo}>
-      <div className="tienda3d-aviso">
-        <span>{con3D ? 'Cada producto en 3D, a tamaño real' : c.subtitulo || c.titulo}</span>
-        <span className="tienda3d-aviso-extra">Compra directa por WhatsApp</span>
-      </div>
+      <div className="tienda3d-aviso">Compra directa por WhatsApp · Envíos a todo el país</div>
+      <div className="tienda3d-subaviso">{en3D.length ? 'Miralo en 3D. Probalo en tu casa.' : c.subtitulo || c.titulo}</div>
 
       <header className="tienda3d-barra">
-        <nav className="tienda3d-nav" aria-label="Categorías">
-          {categorias.map((cat) => (
-            <button key={cat} onClick={() => irAProductos(cat)}>
-              {cat}
-            </button>
-          ))}
-        </nav>
-        <span className="tienda3d-marca">{c.titulo}</span>
-        <button className="tienda3d-barra-ir" onClick={() => irAProductos(null)}>
-          Colección <span className="tienda3d-mono">({c.platos.length})</span>
+        <button className="tienda3d-barra-boton" onClick={() => setMenu(true)} aria-label="Menú">
+          <Menu className="size-6" />
         </button>
-      </header>
-
-      <section className="tienda3d-hero">
-        {portada?.foto && <img className="tienda3d-hero-img" src={urlCartas(portada.foto)} alt="" />}
-        <div className="tienda3d-hero-texto">
-          <p className="tienda3d-etiqueta">
-            <span className="tienda3d-punto" /> Colección 01
-          </p>
-          <h1>{c.subtitulo || c.titulo}</h1>
-          <button className="tienda3d-link" onClick={() => irAProductos(null)}>
-            Ver la colección <ArrowRight className="size-4" />
-          </button>
-        </div>
-        {portada && (
-          <button className="tienda3d-hero-producto" onClick={() => setAbierto(portada)}>
-            <span className="tienda3d-mono">{numero(portada)}</span>
-            <span className="tienda3d-hero-nombre">{portada.nombre}</span>
-            <ArrowUpRight className="size-4" />
+        <span className="tienda3d-marca">{c.titulo}</span>
+        {whatsapp ? (
+          <a className="tienda3d-barra-acento" href={whatsapp} target="_blank" rel="noreferrer" aria-label="Escribinos por WhatsApp">
+            <ShoppingBag className="size-6" />
+          </a>
+        ) : (
+          <button className="tienda3d-barra-acento" onClick={() => irA(null)} aria-label="Ver productos">
+            <ShoppingBag className="size-6" />
           </button>
         )}
-      </section>
+      </header>
 
-      <section className="tienda3d-manifiesto">
-        <p className="tienda3d-etiqueta">{c.titulo}</p>
-        <p className="tienda3d-manifiesto-texto">
-          Pensado para moverse. Hecho para durar. Miralo de cerca, giralo y ponelo en tu espacio antes de comprarlo.
-        </p>
-      </section>
-
-      <main id="productos" className="tienda3d-cuerpo">
-        <div className="tienda3d-cabecera">
-          <h2>{filtro ?? 'Toda la colección'}</h2>
-          <div className="tienda3d-filtros" role="tablist">
-            <button role="tab" aria-selected={!filtro} className={!filtro ? 'activo' : ''} onClick={() => setFiltro(null)}>
-              Todo <sup>{c.platos.length}</sup>
+      {menu && (
+        <div className="tienda3d-menu-velo" onClick={() => setMenu(false)}>
+          <nav className="tienda3d-menu" onClick={(e) => e.stopPropagation()} aria-label="Categorías">
+            <button className="tienda3d-menu-cerrar" onClick={() => setMenu(false)} aria-label="Cerrar">
+              <X className="size-6" />
             </button>
+            <button onClick={() => irA(null)}>Todo</button>
             {categorias.map((cat) => (
-              <button key={cat} role="tab" aria-selected={filtro === cat} className={filtro === cat ? 'activo' : ''} onClick={() => setFiltro(cat)}>
-                {cat} <sup>{c.platos.filter((p) => p.categoria === cat).length}</sup>
+              <button key={cat} onClick={() => irA(cat)}>
+                {cat}
+              </button>
+            ))}
+          </nav>
+        </div>
+      )}
+
+      <section className="tienda3d-hero">
+        {portada?.video ? (
+          <VideoEnVista src={urlCartas(portada.video)} poster={portada.foto ? urlCartas(portada.foto) : undefined} />
+        ) : portada?.foto ? (
+          <img src={urlCartas(portada.foto)} alt="" />
+        ) : null}
+        <div className="tienda3d-hero-texto">
+          <h1>{c.subtitulo || c.titulo}</h1>
+          <p>{c.titulo} · Colección 01</p>
+          <div className="tienda3d-pastillas">
+            {(categorias.length > 1 ? categorias.slice(0, 3) : ['Ver todo']).map((cat) => (
+              <button key={cat} className="tienda3d-pastilla clara" onClick={() => irA(cat === 'Ver todo' ? null : cat)}>
+                {cat}
               </button>
             ))}
           </div>
         </div>
-        <div className="tienda3d-grilla">
+      </section>
+
+      <section id="productos" className="tienda3d-seccion">
+        <div className="tienda3d-cabecera">
+          <h2>{filtro ?? 'Novedades'}</h2>
+          <div className="tienda3d-pastillas">
+            <button className={`tienda3d-pastilla${!filtro ? ' activa' : ''}`} onClick={() => setFiltro(null)}>
+              Todo
+            </button>
+            {categorias.map((cat) => (
+              <button key={cat} className={`tienda3d-pastilla${filtro === cat ? ' activa' : ''}`} onClick={() => setFiltro(cat)}>
+                {cat}
+              </button>
+            ))}
+          </div>
+        </div>
+        <Carrusel clave={filtro ?? ''}>
           {visibles.map((p) => (
             <button key={p.id} className="tienda3d-tarjeta" onClick={() => setAbierto(p)}>
               <div className="tienda3d-imagen">
@@ -105,92 +119,139 @@ export function TiendaVista({ c, inicial }: { c: CartaPublica; inicial?: string 
                 ) : (
                   <span className="tienda3d-inicial">{p.nombre.slice(0, 1)}</span>
                 )}
-                {p.video && p.foto && (
-                  <span className="tienda3d-imagen-video">
-                    <VideoEnVista src={urlCartas(p.video)} poster={urlCartas(p.foto)} />
-                  </span>
-                )}
-                <span className="tienda3d-num tienda3d-mono">{numero(p)}</span>
-                {p.modelo && <span className="tienda3d-insignia tienda3d-mono">3D</span>}
+                {p.modelo && <span className="tienda3d-insignia">3D</span>}
               </div>
-              <div className="tienda3d-datos">
-                <h3>{p.nombre}</h3>
-                <span className="tienda3d-precio">{precioCarta(p.precio, c.moneda)}</span>
-                <span className="tienda3d-cat">{p.categoria}</span>
-              </div>
+              <h3>{p.nombre}</h3>
+              <span className="tienda3d-precio">{precioCarta(p.precio, c.moneda)}</span>
             </button>
           ))}
-        </div>
-      </main>
+        </Carrusel>
+      </section>
 
-      {destacado?.foto && (
-        <section className="tienda3d-editorial">
-          <div className="tienda3d-editorial-img">
-            <img src={urlCartas(destacado.foto)} alt="" loading="lazy" />
+      {banners.map(({ cat, p }, i) => (
+        <section key={cat} className={`tienda3d-banner${i % 2 ? ' inset' : ''}`}>
+          {p.foto && <img src={urlCartas(p.foto)} alt="" loading="lazy" />}
+          <div className="tienda3d-banner-texto">
+            <h2>{cat}</h2>
+            <p>{p.descripcion || `Lo nuevo de ${cat.toLowerCase()}, en 3D y a tamaño real.`}</p>
+            <div className="tienda3d-pastillas">
+              <button className="tienda3d-pastilla clara" onClick={() => irA(cat)}>
+                Ver {cat.toLowerCase()}
+              </button>
+              <button className="tienda3d-pastilla clara" onClick={() => setAbierto(p)}>
+                {p.nombre}
+              </button>
+            </div>
           </div>
-          <div className="tienda3d-editorial-texto">
-            <p className="tienda3d-etiqueta">Probalo antes de comprarlo</p>
-            <h2>Tu próximo equipo, en tu espacio.</h2>
-            <ol className="tienda3d-pasos">
-              <li>
-                <span className="tienda3d-mono">01</span>
-                <div>
-                  <strong>Giralo en 3D</strong>
-                  <p>Cada costura y cada detalle, desde todos los ángulos.</p>
-                </div>
-              </li>
-              <li>
-                <span className="tienda3d-mono">02</span>
-                <div>
-                  <strong>A tamaño real</strong>
-                  <p>Lo ves con su medida exacta, no una foto agrandada.</p>
-                </div>
-              </li>
-              <li>
-                <span className="tienda3d-mono">03</span>
-                <div>
-                  <strong>Ver en tu casa</strong>
-                  <p>Con la cámara del celular, sobre tu piso o tu mesa.</p>
-                </div>
-              </li>
-            </ol>
-            <button className="tienda3d-boton" onClick={() => setAbierto(destacado)}>
-              Probar con {destacado.nombre} <ArrowRight className="size-4" />
-            </button>
+        </section>
+      ))}
+
+      {en3D.length > 0 && (
+        <section className="tienda3d-seccion">
+          <div className="tienda3d-cabecera">
+            <h2>Probalo antes de comprarlo</h2>
           </div>
+          <Carrusel clave="guias" ancho>
+            {[
+              { t: 'Giralo en 3D', d: 'Cada costura y cada detalle, desde todos los ángulos.' },
+              { t: 'A tamaño real', d: 'Lo ves con su medida exacta, no una foto agrandada.' },
+              { t: 'En tu casa', d: 'Con la cámara del celular, sobre tu piso o tu mesa.' },
+            ].map((g, i) => {
+              const p = en3D[i % en3D.length]
+              return (
+                <button key={g.t} className="tienda3d-guia" onClick={() => setAbierto(p)}>
+                  <div className="tienda3d-guia-img">{p.foto && <img src={urlCartas(p.foto)} alt="" loading="lazy" />}</div>
+                  <h3>{g.t}</h3>
+                  <p>{g.d}</p>
+                  <span className="tienda3d-link">
+                    Probar con {p.nombre} <ArrowRight className="size-4" />
+                  </span>
+                </button>
+              )
+            })}
+          </Carrusel>
         </section>
       )}
 
+      <section className="tienda3d-marca-bloque">
+        <div className="tienda3d-marca-contenido">
+          <p className="tienda3d-guion">— {c.titulo.toLowerCase()}</p>
+          <h2>Hecho para moverse.</h2>
+          <p className="tienda3d-marca-parrafo">
+            Equipo pensado para correr más lejos y entrenar mejor. Miralo de cerca, giralo y ponelo en tu casa antes de comprarlo: lo que ves es lo
+            que llega.
+          </p>
+          <div className="tienda3d-numeros">
+            <div>
+              <strong>{c.platos.length}</strong>
+              <span>productos</span>
+            </div>
+            <div>
+              <strong>{en3D.length || '—'}</strong>
+              <span>en 3D</span>
+            </div>
+            <div>
+              <strong>1:1</strong>
+              <span>tamaño real</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
       <footer className="tienda3d-pie">
+        <p className="tienda3d-pie-marca">{c.titulo}</p>
         <div className="tienda3d-pie-filas">
           <div>
-            <p className="tienda3d-etiqueta">Colección</p>
+            <p>Colección</p>
             {categorias.map((cat) => (
-              <button key={cat} onClick={() => irAProductos(cat)}>
+              <button key={cat} onClick={() => irA(cat)}>
                 {cat}
               </button>
             ))}
           </div>
           <div>
-            <p className="tienda3d-etiqueta">Compras</p>
-            <span>Atención por WhatsApp</span>
+            <p>Compras</p>
+            {whatsapp ? (
+              <a href={whatsapp} target="_blank" rel="noreferrer">
+                Atención por WhatsApp
+              </a>
+            ) : (
+              <span>Atención por WhatsApp</span>
+            )}
             <span>Envíos a todo el país</span>
           </div>
-          <div>
-            <p className="tienda3d-etiqueta">Demo</p>
-            <span>Imágenes y modelos generados con IA</span>
-            <span>Hecha por brixx</span>
-          </div>
         </div>
-        <p className="tienda3d-pie-marca">{c.titulo}</p>
+        <p className="tienda3d-pie-nota">Tienda de demo · imágenes y modelos generados con IA · hecha por brixx</p>
       </footer>
 
-      {abierto && <Producto p={abierto} c={c} numero={numero(abierto)} onCerrar={() => setAbierto(null)} />}
+      {abierto && <Producto p={abierto} c={c} onCerrar={() => setAbierto(null)} />}
     </div>
   )
 }
 
-function Producto({ p, c, numero, onCerrar }: { p: PlatoPublico; c: CartaPublica; numero: string; onCerrar: () => void }) {
+/** Fila que se desliza hacia el costado (con flechas en la compu). `clave` vuelve al principio al cambiar el filtro. */
+function Carrusel({ children, clave, ancho }: { children: ReactNode; clave: string; ancho?: boolean }) {
+  const ref = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    ref.current?.scrollTo({ left: 0 })
+  }, [clave])
+  const mover = (dir: number) => ref.current?.scrollBy({ left: dir * ref.current.clientWidth * 0.8, behavior: 'smooth' })
+  return (
+    <div className="tienda3d-carrusel-caja">
+      <div ref={ref} className={`tienda3d-carrusel${ancho ? ' ancho' : ''}`}>
+        {children}
+      </div>
+      <button className="tienda3d-flecha izq" onClick={() => mover(-1)} aria-label="Anteriores">
+        <ArrowLeft className="size-5" />
+      </button>
+      <button className="tienda3d-flecha der" onClick={() => mover(1)} aria-label="Siguientes">
+        <ArrowRight className="size-5" />
+      </button>
+    </div>
+  )
+}
+
+function Producto({ p, c, onCerrar }: { p: PlatoPublico; c: CartaPublica; onCerrar: () => void }) {
   const vistas: Vista[] = [p.modelo ? '3d' : null, p.foto ? 'foto' : null, p.video ? 'video' : null].filter((x): x is Vista => !!x)
   const [vista, setVista] = useState<Vista | null>(vistas[0] ?? null)
 
@@ -243,9 +304,9 @@ function Producto({ p, c, numero, onCerrar }: { p: PlatoPublico; c: CartaPublica
             )}
           </div>
           {vistas.length > 1 && (
-            <div className="tienda3d-vistas" role="tablist">
+            <div className="tienda3d-vistas tienda3d-pastillas" role="tablist">
               {vistas.map((v) => (
-                <button key={v} role="tab" aria-selected={vista === v} className={vista === v ? 'activo' : ''} onClick={() => setVista(v)}>
+                <button key={v} role="tab" aria-selected={vista === v} className={`tienda3d-pastilla${vista === v ? ' activa' : ''}`} onClick={() => setVista(v)}>
                   {v === '3d' ? '3D' : v === 'video' ? 'Video' : 'Foto'}
                 </button>
               ))}
@@ -253,14 +314,12 @@ function Producto({ p, c, numero, onCerrar }: { p: PlatoPublico; c: CartaPublica
           )}
         </div>
         <div className="tienda3d-info">
-          <p className="tienda3d-etiqueta">
-            <span className="tienda3d-mono">{numero}</span> — {p.categoria}
-          </p>
+          <p className="tienda3d-info-cat">{p.categoria}</p>
           <h2>{p.nombre}</h2>
           <p className="tienda3d-precio grande">{precioCarta(p.precio, c.moneda)}</p>
           {p.descripcion && <p className="tienda3d-desc">{p.descripcion}</p>}
-          <a className="tienda3d-boton ancho" href={comprar} target="_blank" rel="noreferrer">
-            Comprar por WhatsApp <ArrowRight className="size-4" />
+          <a className="tienda3d-boton" href={comprar} target="_blank" rel="noreferrer">
+            Comprar por WhatsApp <ArrowRight className="size-5" />
           </a>
           {p.modelo && (
             <p className="tienda3d-ar-nota">
