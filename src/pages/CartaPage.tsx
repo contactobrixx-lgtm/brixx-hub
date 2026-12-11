@@ -163,7 +163,7 @@ export function CartaPage() {
         </div>
       )}
 
-      {carta.tipo === 'tienda' && carta.estado !== 'armando' && <CampanaTienda carta={carta} hayFotos={!!p?.fotos.length} onPedir={c.campana} />}
+      {carta.tipo === 'tienda' && carta.estado !== 'armando' && <CampanaTienda carta={carta} hayFotos={!!p?.fotos.length} onPedir={c.campana} onSubir={c.subirCampana} />}
 
       <div className="grid grid-cols-1 gap-3">
         {carta.platos.map((pl) => (
