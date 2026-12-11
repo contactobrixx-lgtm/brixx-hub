@@ -184,6 +184,18 @@
 .tienda3d-hero {
   min-height: 92svh;
 }
+.tienda3d-hero > picture,
+.tienda3d-banner > picture {
+  position: absolute;
+  inset: 0;
+}
+.tienda3d-hero > picture img,
+.tienda3d-banner > picture img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
 .tienda3d-hero > img,
 .tienda3d-hero > video,
 .tienda3d-banner > img {

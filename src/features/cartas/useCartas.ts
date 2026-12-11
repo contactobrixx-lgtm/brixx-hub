@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { FunctionsHttpError } from '@supabase/supabase-js'
 import { supabase } from '../../lib/supabase'
-import type { Carta, CartaPublica, MonedaCarta, PlatoCarta, TipoCarta } from '../../types/db'
+import type { Carta, CartaPublica, EscenaCampana, MonedaCarta, PlatoCarta, TipoCarta } from '../../types/db'
 
 /** URL pública de un archivo de la carta (bucket público "cartas") */
 export const urlCartas = (path: string) => supabase.storage.from('cartas').getPublicUrl(path).data.publicUrl
@@ -48,7 +48,7 @@ async function agentes<T = Record<string, unknown>>(body: Record<string, unknown
   return data as T
 }
 
-const limpiar = (c: Carta): Carta => ({ ...c, platos: c.platos ?? [], paleta: c.paleta ?? [] })
+const limpiar = (c: Carta): Carta => ({ ...c, platos: c.platos ?? [], paleta: c.paleta ?? [], campana: c.campana ?? [] })
 
 /** Todas las cartas (lista de /cartas) */
 export function useCartas() {
@@ -96,6 +96,7 @@ export function useCartas() {
 }
 
 const enCamino = (p: PlatoCarta) => [p.foto, p.video, p.modelo].some((x) => x?.estado === 'generando')
+export const campanaEnCamino = (e: EscenaCampana) => [e.ancha, e.alta].some((x) => x?.estado === 'generando')
 
 /** Una carta con sus platos; mientras algo está en camino, le pregunta a la función cada 6 s (ella guarda lo listo) */
 export function useCarta(id: string | undefined) {
@@ -118,7 +119,7 @@ export function useCarta(id: string | undefined) {
   }, [recargar])
 
   const armando = carta?.estado === 'armando' && !cartaColgada(carta)
-  const generando = !!carta?.platos.some(enCamino)
+  const generando = !!carta?.platos.some(enCamino) || !!carta?.campana.some(campanaEnCamino)
   useEffect(() => {
     if (!armando && !generando) return
     const t = setInterval(async () => {
@@ -170,6 +171,12 @@ export function useCarta(id: string | undefined) {
       const path = await subir(glb, 'glb')
       const path_ios = usdz ? await subir(usdz, 'usdz') : null
       await accion('modelo_real_plato', platoId, { path, path_ios })
+    },
+    /** Fotos de campaña de la tienda: todas o una escena (`clave`), con un pedido opcional ("de noche", "en la ciudad") */
+    campana: async (clave?: string, pedido?: string) => {
+      await agentes({ accion: 'campana_carta', id, clave, pedido })
+      // La función deja las escenas "generando" enseguida; se relee para que empiece a consultar
+      setTimeout(recargar, 1500)
     },
     editarPlatos: async (platos: Partial<PlatoCarta>[]) => {
       const r = await agentes<{ platos: PlatoCarta[] }>({ accion: 'editar_platos', id, platos })

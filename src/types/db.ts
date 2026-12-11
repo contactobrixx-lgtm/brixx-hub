@@ -1004,6 +1004,17 @@ export interface PlatoCarta {
 export type MonedaCarta = 'ARS' | 'USD' | 'EUR'
 /** bar: carta de bar o restaurante; tienda: catálogo de e-commerce (0052) */
 export type TipoCarta = 'bar' | 'tienda'
+/** Tiendas (0053): una foto de campaña con IA (persona usando el producto en un paisaje), en dos formatos */
+export interface EscenaCampana {
+  /** 'portada' o el nombre de la categoría */
+  clave: string
+  indicacion: string
+  producto?: string | null
+  /** Para la compu (16:9) */
+  ancha?: PiezaCarta | null
+  /** Para el celular (9:16) */
+  alta?: PiezaCarta | null
+}
 export interface Carta {
   id: string
   prospecto_id: string | null
@@ -1017,6 +1028,8 @@ export interface Carta {
   /** fondo, superficie, acento, texto */
   paleta: string[]
   platos: PlatoCarta[]
+  /** Tiendas: fotos de campaña (portada y las primeras categorías) */
+  campana: EscenaCampana[]
   estado: 'armando' | 'lista' | 'error'
   error: string | null
   token_publico: string
@@ -1047,4 +1060,6 @@ export interface CartaPublica {
   whatsapp: string | null
   paleta: string[]
   platos: PlatoPublico[]
+  /** Fotos de campaña listas (rutas en el bucket) */
+  campana?: { clave: string; ancha: string | null; alta: string | null }[]
 }
