@@ -1,237 +1,363 @@
 /* Tienda 3D (link público /c/:token con tipo "tienda"). Diseño propio, no los tokens del hub: es lo que ve el cliente
-   de la tienda. Estilo de tienda deportiva: blanco, negro, títulos en mayúscula y negrita, productos sobre gris claro.
-   El acento de la marca (--t-acento) solo en detalles. */
+   de la tienda. Estilo de marca de lujo de deporte: blanco hueso y tinta, mucho aire, Inter Tight fina, etiquetas
+   técnicas en IBM Plex Mono con números, líneas de 1px y nada de sombras ni bordes redondeados.
+   El acento de la marca (--t-acento) solo en un punto chico. */
 
 .tienda3d {
-  --t-negro: #111111;
-  --t-gris: #eceff1;
-  --t-tenue: #767677;
-  --t-borde: #d3d7da;
+  --t-tinta: #141414;
+  --t-hueso: #f5f4f0;
+  --t-piedra: #e8e6e0;
+  --t-tenue: #6d6b66;
+  --t-linea: #d6d3cb;
+  --t-gutter: 16px;
   min-height: 100dvh;
-  background: #ffffff;
-  color: var(--t-negro);
-  font-family: 'Archivo', Figtree, system-ui, sans-serif;
+  background: var(--t-hueso);
+  color: var(--t-tinta);
+  font-family: 'Inter Tight', Figtree, system-ui, sans-serif;
+  font-weight: 400;
+  -webkit-font-smoothing: antialiased;
+}
+@media (min-width: 860px) {
+  .tienda3d {
+    --t-gutter: 40px;
+  }
+}
+/* Los títulos del hub usan Bricolage: en la tienda van con la misma letra fina */
+.tienda3d h1,
+.tienda3d h2,
+.tienda3d h3 {
+  font-family: inherit;
 }
 .tienda3d button {
   font: inherit;
   color: inherit;
   background: none;
   border: 0;
+  padding: 0;
   cursor: pointer;
 }
-
-.tienda3d-aviso {
-  background: var(--t-negro);
-  color: #ffffff;
-  text-align: center;
-  font-size: 12px;
-  font-weight: 700;
+.tienda3d-mono {
+  font-family: 'IBM Plex Mono', ui-monospace, monospace;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+.tienda3d-etiqueta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-family: 'IBM Plex Mono', ui-monospace, monospace;
+  font-size: 11px;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  padding: 10px 16px;
+  color: var(--t-tenue);
+}
+.tienda3d-punto {
+  display: inline-block;
+  flex-shrink: 0;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--t-acento);
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 0.12);
+}
+
+/* Aviso y barra */
+.tienda3d-aviso {
+  display: flex;
+  justify-content: center;
+  gap: 32px;
+  padding: 9px var(--t-gutter);
+  background: var(--t-tinta);
+  color: #f5f4f0;
+  font-family: 'IBM Plex Mono', ui-monospace, monospace;
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.tienda3d-aviso-extra {
+  display: none;
+}
+@media (min-width: 860px) {
+  .tienda3d-aviso {
+    justify-content: space-between;
+  }
+  .tienda3d-aviso-extra {
+    display: inline;
+  }
 }
 
 .tienda3d-barra {
   position: sticky;
   top: 0;
   z-index: 5;
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas: 'marca ir' 'nav nav';
   align-items: center;
-  gap: 24px;
-  padding: 0 24px;
-  height: 64px;
-  background: #ffffff;
-  border-bottom: 1px solid var(--t-borde);
+  column-gap: 16px;
+  padding: 0 var(--t-gutter);
+  background: color-mix(in srgb, var(--t-hueso) 94%, transparent);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  border-bottom: 1px solid var(--t-linea);
+}
+@media (min-width: 860px) {
+  .tienda3d-barra {
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    grid-template-areas: 'nav marca ir';
+    height: 68px;
+  }
 }
 .tienda3d-marca {
-  font-weight: 900;
-  font-style: italic;
-  font-size: 22px;
-  letter-spacing: -0.02em;
+  grid-area: marca;
+  padding: 16px 0;
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: 0.28em;
   text-transform: uppercase;
   white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+@media (min-width: 860px) {
+  .tienda3d-marca {
+    padding: 0;
+    font-size: 19px;
+  }
 }
 .tienda3d-nav {
+  grid-area: nav;
   display: flex;
-  gap: 4px;
+  gap: 22px;
   overflow-x: auto;
   scrollbar-width: none;
   min-width: 0;
+  padding-bottom: 12px;
+}
+@media (min-width: 860px) {
+  .tienda3d-nav {
+    padding-bottom: 0;
+  }
 }
 .tienda3d-nav::-webkit-scrollbar {
   display: none;
 }
-.tienda3d-nav button {
-  padding: 8px 12px;
-  font-size: 14px;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
+.tienda3d-nav button,
+.tienda3d-barra-ir {
+  font-size: 13px;
   white-space: nowrap;
-  border-bottom: 3px solid transparent;
+  background-image: linear-gradient(currentColor, currentColor) !important;
+  background-size: 0 1px !important;
+  background-repeat: no-repeat !important;
+  background-position: 0 100% !important;
+  transition: background-size 0.25s;
 }
-.tienda3d-nav button:hover {
-  border-bottom-color: var(--t-negro);
+.tienda3d-nav button:hover,
+.tienda3d-barra-ir:hover {
+  background-size: 100% 1px !important;
+}
+.tienda3d-barra-ir {
+  grid-area: ir;
+  justify-self: end;
+}
+.tienda3d-barra-ir .tienda3d-mono {
+  color: var(--t-tenue);
+  font-size: 12px;
 }
 
+/* Portada */
 .tienda3d-hero {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  background: var(--t-gris);
+  grid-template-areas: 'img' 'txt';
+  border-bottom: 1px solid var(--t-linea);
 }
 @media (min-width: 860px) {
   .tienda3d-hero {
-    grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
-    min-height: 560px;
+    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+    grid-template-areas: 'txt img';
+    min-height: calc(100dvh - 104px);
+  }
+}
+.tienda3d-hero-img {
+  grid-area: img;
+  display: block;
+  width: 100%;
+  height: 100%;
+  aspect-ratio: 4 / 5;
+  object-fit: cover;
+  background: var(--t-piedra);
+}
+@media (min-width: 860px) {
+  .tienda3d-hero-img {
+    aspect-ratio: auto;
+    max-height: calc(100dvh - 104px);
+    border-left: 1px solid var(--t-linea);
   }
 }
 .tienda3d-hero-texto {
+  grid-area: txt;
   display: flex;
   flex-direction: column;
-  justify-content: center;
+  justify-content: flex-end;
   align-items: flex-start;
-  gap: 16px;
-  padding: 40px 24px;
+  gap: 22px;
+  padding: 36px var(--t-gutter) 44px;
 }
 @media (min-width: 860px) {
   .tienda3d-hero-texto {
-    padding: 56px 48px;
+    padding: 64px var(--t-gutter) 56px;
   }
 }
 .tienda3d-hero h1 {
   margin: 0;
-  font-weight: 900;
-  font-style: italic;
-  text-transform: uppercase;
-  font-size: clamp(44px, 8vw, 96px);
-  line-height: 0.92;
-  letter-spacing: -0.03em;
+  max-width: 13ch;
+  font-weight: 300;
+  font-size: clamp(42px, 6.2vw, 92px);
+  line-height: 0.98;
+  letter-spacing: -0.035em;
   overflow-wrap: anywhere;
 }
-.tienda3d-hero p {
-  margin: 0;
-  max-width: 34ch;
-  font-size: 18px;
-  line-height: 1.4;
-}
-.tienda3d-hero-foto {
-  position: relative;
-  display: block;
-  aspect-ratio: 1;
-  overflow: hidden;
-}
-@media (min-width: 860px) {
-  .tienda3d-hero-foto {
-    aspect-ratio: auto;
-  }
-}
-.tienda3d-hero-foto img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  display: block;
-}
-.tienda3d-chip {
-  position: absolute;
-  left: 20px;
-  bottom: 20px;
+.tienda3d-link {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  padding: 10px 14px;
-  background: #ffffff;
-  font-size: 13px;
-  font-weight: 800;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
+  gap: 10px;
+  padding-bottom: 6px !important;
+  border-bottom: 1px solid var(--t-tinta) !important;
+  font-size: 14px;
+  font-weight: 500;
 }
-
-.tienda3d-boton {
+.tienda3d-link svg {
+  transition: transform 0.25s;
+}
+.tienda3d-link:hover svg {
+  transform: translateX(4px);
+}
+.tienda3d-hero-producto {
+  grid-area: img;
+  align-self: end;
+  justify-self: start;
   display: inline-flex;
   align-items: center;
   gap: 12px;
-  padding: 16px 20px;
-  background: var(--t-negro) !important;
-  color: #ffffff !important;
-  font-weight: 800 !important;
-  font-size: 14px;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  text-decoration: none;
-  box-shadow: 3px 3px 0 0 #ffffff, 4px 4px 0 0 var(--t-negro);
-  transition: transform 0.15s;
+  max-width: calc(100% - 2 * var(--t-gutter));
+  margin: 0 0 var(--t-gutter) var(--t-gutter) !important;
+  padding: 10px 14px !important;
+  background: var(--t-hueso) !important;
+  font-size: 13px;
 }
-.tienda3d-boton:hover {
-  transform: translate(-1px, -1px);
+.tienda3d-hero-producto .tienda3d-mono {
+  color: var(--t-tenue);
+  font-size: 11px;
 }
-.tienda3d-boton.ancho {
-  width: 100%;
+.tienda3d-hero-nombre {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-.tienda3d-cuerpo {
-  max-width: 1440px;
-  margin: 0 auto;
-  padding: 40px 16px 64px;
+/* Manifiesto */
+.tienda3d-manifiesto {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 20px;
+  padding: 72px var(--t-gutter);
+  border-bottom: 1px solid var(--t-linea);
 }
 @media (min-width: 860px) {
-  .tienda3d-cuerpo {
-    padding: 56px 40px 80px;
+  .tienda3d-manifiesto {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+    padding: 120px var(--t-gutter);
   }
+}
+.tienda3d-manifiesto-texto {
+  margin: 0;
+  max-width: 28ch;
+  font-size: clamp(24px, 3.2vw, 44px);
+  font-weight: 300;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+}
+
+/* Colección */
+.tienda3d-cuerpo {
+  padding: 56px var(--t-gutter) 88px;
+  scroll-margin-top: 60px;
+}
+.tienda3d-cabecera {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px 32px;
+  margin-bottom: 28px;
+  padding-bottom: 18px;
+  border-bottom: 1px solid var(--t-tinta);
+}
+.tienda3d-cabecera h2 {
+  margin: 0;
+  font-size: clamp(28px, 3.4vw, 44px);
+  font-weight: 300;
+  letter-spacing: -0.03em;
+  line-height: 1;
 }
 .tienda3d-filtros {
   display: flex;
-  gap: 8px;
+  gap: 20px;
   overflow-x: auto;
   scrollbar-width: none;
-  padding-bottom: 4px;
+  max-width: 100%;
 }
 .tienda3d-filtros::-webkit-scrollbar {
   display: none;
 }
 .tienda3d-filtros button {
-  padding: 10px 16px;
-  border: 1px solid var(--t-negro) !important;
-  font-size: 13px;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
+  font-size: 14px;
   white-space: nowrap;
+  color: var(--t-tenue);
+  transition: color 0.2s;
+}
+.tienda3d-filtros button.activo,
+.tienda3d-filtros button:hover {
+  color: var(--t-tinta);
 }
 .tienda3d-filtros button.activo {
-  background: var(--t-negro);
-  color: #ffffff;
+  text-decoration: underline;
+  text-underline-offset: 6px;
+  text-decoration-thickness: 1px;
 }
-.tienda3d-cuenta {
-  margin: 16px 0 20px;
-  font-size: 14px;
-  color: var(--t-tenue);
+.tienda3d-filtros sup {
+  font-family: 'IBM Plex Mono', ui-monospace, monospace;
+  font-size: 10px;
 }
 
 .tienda3d-grilla {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 4px 4px;
+  gap: 32px 10px;
 }
 @media (min-width: 860px) {
   .tienda3d-grilla {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 56px 20px;
+  }
+}
+@media (min-width: 1400px) {
+  .tienda3d-grilla {
     grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 24px 12px;
   }
 }
 .tienda3d-tarjeta {
   display: flex;
   flex-direction: column;
   text-align: left;
-  border: 1px solid transparent !important;
   min-width: 0;
-}
-.tienda3d-tarjeta:hover {
-  border-color: var(--t-negro) !important;
 }
 .tienda3d-imagen {
   position: relative;
-  aspect-ratio: 1;
-  background: var(--t-gris);
+  aspect-ratio: 4 / 5;
+  background: var(--t-piedra);
   overflow: hidden;
 }
 .tienda3d-imagen img,
@@ -240,16 +366,41 @@
   height: 100%;
   object-fit: cover;
   display: block;
+  transition: transform 0.7s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+.tienda3d-tarjeta:hover .tienda3d-imagen img {
+  transform: scale(1.035);
+}
+.tienda3d-imagen-video {
+  display: none;
+}
+@media (hover: hover) {
+  .tienda3d-imagen-video {
+    display: block;
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    transition: opacity 0.4s;
+  }
+  .tienda3d-tarjeta:hover .tienda3d-imagen-video {
+    opacity: 1;
+  }
+}
+.tienda3d-num {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  font-size: 11px;
+  color: var(--t-tenue);
 }
 .tienda3d-insignia {
   position: absolute;
   top: 10px;
-  left: 10px;
-  padding: 4px 8px;
-  background: #ffffff;
-  font-size: 11px;
-  font-weight: 800;
-  letter-spacing: 0.08em;
+  right: 10px;
+  padding: 3px 7px;
+  border: 1px solid var(--t-tinta);
+  font-size: 10px;
+  letter-spacing: 0.06em;
 }
 .tienda3d-inicial {
   display: grid;
@@ -257,55 +408,189 @@
   width: 100%;
   height: 100%;
   font-size: 56px;
-  font-weight: 900;
+  font-weight: 300;
   color: var(--t-tenue);
 }
 .tienda3d-inicial.grande {
   font-size: 120px;
 }
 .tienda3d-datos {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  padding: 12px 10px 16px;
-}
-.tienda3d-precio {
-  display: inline-block;
-  align-self: flex-start;
-  padding: 2px 6px;
-  background: #ffffff;
-  font-size: 14px;
-  font-weight: 700;
-}
-.tienda3d-datos .tienda3d-precio {
-  margin-top: -28px;
-  margin-left: -10px;
-  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: 12px;
+  row-gap: 2px;
+  padding-top: 14px;
 }
 .tienda3d-datos h3 {
-  margin: 4px 0 0;
-  font-size: 15px;
+  margin: 0;
+  font-size: 14px;
   font-weight: 500;
-  line-height: 1.3;
+  line-height: 1.35;
+  letter-spacing: -0.005em;
+}
+.tienda3d-precio {
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 .tienda3d-cat {
-  font-size: 14px;
+  grid-column: 1 / -1;
+  font-size: 13px;
   color: var(--t-tenue);
 }
+@media (max-width: 520px) {
+  .tienda3d-datos {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .tienda3d-datos h3,
+  .tienda3d-precio {
+    font-size: 13px;
+  }
+}
 
-.tienda3d-pie {
+/* Bloque editorial del 3D */
+.tienda3d-editorial {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  background: var(--t-tinta);
+  color: var(--t-hueso);
+}
+@media (min-width: 860px) {
+  .tienda3d-editorial {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+}
+.tienda3d-editorial-img {
+  aspect-ratio: 1;
+  background: var(--t-piedra);
+}
+.tienda3d-editorial-img img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.tienda3d-editorial-texto {
   display: flex;
-  flex-wrap: wrap;
+  flex-direction: column;
+  justify-content: center;
+  align-items: flex-start;
+  gap: 28px;
+  padding: 56px var(--t-gutter);
+}
+@media (min-width: 860px) {
+  .tienda3d-editorial-texto {
+    padding: 72px 64px;
+  }
+}
+.tienda3d-editorial .tienda3d-etiqueta {
+  color: #a8a59e;
+}
+.tienda3d-editorial h2 {
+  margin: 0;
+  max-width: 14ch;
+  font-size: clamp(32px, 4vw, 56px);
+  font-weight: 300;
+  line-height: 1.02;
+  letter-spacing: -0.03em;
+}
+.tienda3d-pasos {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  max-width: 460px;
+}
+.tienda3d-pasos li {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr);
+  gap: 12px;
+  padding: 16px 0;
+  border-top: 1px solid #3a3935;
+}
+.tienda3d-pasos li:last-child {
+  border-bottom: 1px solid #3a3935;
+}
+.tienda3d-pasos .tienda3d-mono {
+  font-size: 11px;
+  color: #a8a59e;
+  padding-top: 3px;
+}
+.tienda3d-pasos strong {
+  font-weight: 500;
+  font-size: 15px;
+}
+.tienda3d-pasos p {
+  margin: 4px 0 0;
+  font-size: 14px;
+  color: #b9b6ae;
+  line-height: 1.45;
+}
+.tienda3d-editorial .tienda3d-boton {
+  background: var(--t-hueso) !important;
+  color: var(--t-tinta) !important;
+}
+
+.tienda3d-boton {
+  display: inline-flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  padding: 32px 24px;
-  background: var(--t-negro);
-  color: #ffffff;
-  font-size: 13px;
+  gap: 16px;
+  min-height: 52px;
+  padding: 0 22px !important;
+  background: var(--t-tinta) !important;
+  color: var(--t-hueso) !important;
+  font-size: 14px;
+  font-weight: 500;
+  text-decoration: none;
+  transition: opacity 0.2s;
 }
-.tienda3d-pie span:last-child {
-  color: #a9adb0;
+.tienda3d-boton:hover {
+  opacity: 0.86;
+}
+.tienda3d-boton.ancho {
+  width: 100%;
+}
+
+/* Pie */
+.tienda3d-pie {
+  padding: 56px var(--t-gutter) 24px;
+  border-top: 1px solid var(--t-linea);
+  overflow: hidden;
+}
+.tienda3d-pie-filas {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 32px;
+}
+@media (min-width: 640px) {
+  .tienda3d-pie-filas {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+.tienda3d-pie-filas > div {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 14px;
+}
+.tienda3d-pie-filas .tienda3d-etiqueta {
+  margin-bottom: 6px;
+}
+.tienda3d-pie-filas span {
+  color: var(--t-tenue);
+}
+.tienda3d-pie-marca {
+  margin: 56px 0 0;
+  font-size: clamp(48px, 13vw, 200px);
+  font-weight: 600;
+  line-height: 0.85;
+  letter-spacing: -0.04em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: clip;
 }
 
 /* Detalle del producto */
@@ -313,7 +598,7 @@
   position: fixed;
   inset: 0;
   z-index: 50;
-  background: rgb(0 0 0 / 0.5);
+  background: rgb(20 20 20 / 0.45);
   overflow-y: auto;
 }
 .tienda3d-producto {
@@ -321,123 +606,157 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   min-height: 100dvh;
-  background: #ffffff;
+  background: var(--t-hueso);
 }
 @media (min-width: 960px) {
   .tienda3d-producto {
-    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
-    max-width: 1440px;
+    grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+    max-width: 1480px;
     margin: 0 auto;
   }
 }
 .tienda3d-cerrar {
   position: absolute;
-  top: 12px;
-  right: 12px;
+  top: 14px;
+  right: 14px;
   z-index: 3;
   display: grid;
   place-items: center;
-  width: 48px;
-  height: 48px;
-  background: #ffffff !important;
-  border: 1px solid var(--t-negro) !important;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: var(--t-hueso) !important;
+  border: 1px solid var(--t-linea) !important;
 }
 .tienda3d-galeria {
-  background: var(--t-gris);
+  position: relative;
+  background: var(--t-piedra);
   display: flex;
   flex-direction: column;
 }
 .tienda3d-escenario {
-  background: var(--t-gris);
+  background: var(--t-piedra);
   flex: 1;
 }
 @media (min-width: 960px) {
   .tienda3d-escenario {
     aspect-ratio: auto;
-    min-height: 640px;
+    min-height: 100dvh;
   }
 }
 .tienda3d .carta3d-ar {
   border-radius: 0;
-  background: var(--t-negro);
-  color: #ffffff !important;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
+  background: var(--t-tinta);
+  color: var(--t-hueso) !important;
   font-size: 13px;
-  font-weight: 800;
+  font-weight: 500;
+  letter-spacing: 0;
   padding: 14px 20px;
 }
 .tienda3d .carta3d-sin-ar {
   border-radius: 0;
-  background: #ffffff;
-  color: var(--t-negro);
+  background: var(--t-hueso);
+  color: var(--t-tinta);
 }
 .tienda3d-vistas {
   display: flex;
-  gap: 8px;
+  gap: 0;
   justify-content: center;
-  padding: 12px 16px 16px;
+  padding: 14px 16px 18px;
+}
+@media (min-width: 960px) {
+  .tienda3d-vistas {
+    position: absolute;
+    left: 50%;
+    bottom: 24px;
+    transform: translateX(-50%);
+    padding: 0;
+  }
 }
 .tienda3d-vistas button {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 10px 16px;
-  background: #ffffff !important;
-  border: 1px solid transparent !important;
-  font-size: 13px;
-  font-weight: 700;
+  min-width: 64px;
+  padding: 9px 14px !important;
+  border: 1px solid var(--t-tinta) !important;
+  background: var(--t-hueso) !important;
+  font-family: 'IBM Plex Mono', ui-monospace, monospace;
+  font-size: 11px;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
-  letter-spacing: 0.06em;
+}
+.tienda3d-vistas button + button {
+  border-left: 0 !important;
 }
 .tienda3d-vistas button.activo {
-  border-color: var(--t-negro) !important;
+  background: var(--t-tinta) !important;
+  color: var(--t-hueso) !important;
+}
+@media (min-width: 960px) {
+  /* En la compu, con el 3D, los botones de vistas no tapan "Ver en tu casa" */
+  .tienda3d-galeria .carta3d-ar {
+    bottom: 76px;
+  }
 }
 .tienda3d-info {
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  padding: 28px 24px 48px;
+  gap: 16px;
+  padding: 32px var(--t-gutter) 56px;
 }
 @media (min-width: 960px) {
   .tienda3d-info {
-    padding: 72px 48px;
+    position: sticky;
+    top: 0;
+    align-self: start;
+    padding: 96px 56px 64px;
   }
-}
-.tienda3d-info .tienda3d-cat {
-  margin: 0;
 }
 .tienda3d-info h2 {
   margin: 0;
-  font-weight: 900;
-  font-style: italic;
-  text-transform: uppercase;
-  font-size: clamp(28px, 4vw, 40px);
-  line-height: 1;
-  letter-spacing: -0.02em;
+  font-weight: 400;
+  font-size: clamp(30px, 3.4vw, 44px);
+  line-height: 1.04;
+  letter-spacing: -0.03em;
 }
 .tienda3d-precio.grande {
   margin: 0;
-  padding: 0;
-  font-size: 20px;
+  font-size: 18px;
 }
 .tienda3d-desc {
-  margin: 8px 0 0;
-  font-size: 16px;
+  margin: 4px 0 8px;
+  max-width: 46ch;
+  font-size: 15px;
   line-height: 1.6;
+  color: #3d3c39;
 }
 .tienda3d-ar-nota {
   display: flex;
-  align-items: flex-start;
-  gap: 8px;
-  margin: 8px 0 12px;
-  padding: 12px 14px;
-  border-left: 3px solid var(--t-acento);
-  background: var(--t-gris);
-  font-size: 14px;
-  line-height: 1.45;
+  align-items: baseline;
+  gap: 10px;
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--t-tenue);
 }
-.tienda3d-ar-nota svg {
-  flex-shrink: 0;
-  margin-top: 2px;
+.tienda3d-ficha {
+  margin: 16px 0 0;
+  border-top: 1px solid var(--t-tinta);
+}
+.tienda3d-ficha > div {
+  display: grid;
+  grid-template-columns: 120px minmax(0, 1fr);
+  gap: 12px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--t-linea);
+  font-size: 14px;
+}
+.tienda3d-ficha dt {
+  font-family: 'IBM Plex Mono', ui-monospace, monospace;
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--t-tenue);
+  padding-top: 2px;
+}
+.tienda3d-ficha dd {
+  margin: 0;
 }
