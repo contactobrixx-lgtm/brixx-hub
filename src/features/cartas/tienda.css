@@ -410,6 +410,48 @@
   line-height: 1.35;
 }
 
+/* Banner sin foto de campaña: el producto en su tarjeta, al lado del texto */
+.tienda3d-banner.producto {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 28px;
+  min-height: 0;
+  padding: 40px var(--t-gutter) 48px;
+  background: var(--t-gris);
+  color: var(--t-tinta);
+}
+.tienda3d-banner.producto.inset {
+  padding: 40px 24px 48px;
+}
+.tienda3d-banner.producto::after {
+  display: none;
+}
+.tienda3d-banner.producto > img {
+  position: static;
+  width: 100%;
+  max-width: 520px;
+  height: auto;
+  aspect-ratio: 4 / 5;
+  justify-self: center;
+  object-fit: cover;
+  background: #ffffff;
+}
+.tienda3d-banner.producto .tienda3d-banner-texto {
+  padding: 0;
+}
+@media (min-width: 860px) {
+  .tienda3d-banner.producto,
+  .tienda3d-banner.producto.inset {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: center;
+    gap: 56px;
+    padding: 72px max(var(--t-gutter), calc((100% - 1280px) / 2));
+  }
+  .tienda3d-banner.producto > img {
+    order: 2;
+  }
+}
+
 /* Guías */
 .tienda3d-guia {
   display: flex;
