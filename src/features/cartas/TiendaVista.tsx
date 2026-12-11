@@ -24,9 +24,15 @@ export function TiendaVista({ c, inicial }: { c: CartaPublica; inicial?: string 
   const visibles = filtro ? c.platos.filter((p) => p.categoria === filtro) : c.platos
   const portada = c.platos.find((p) => p.video) ?? c.platos.find((p) => p.foto) ?? null
   const en3D = c.platos.filter((p) => p.modelo)
+  // Fotos de campaña (persona usando el producto en un paisaje): mandan sobre las fotos de producto
+  const campana = (clave: string) => c.campana?.find((e) => e.clave === clave && (e.ancha || e.alta)) ?? null
   const banners = categorias
-    .map((cat) => ({ cat, p: c.platos.find((p) => p.categoria === cat && p.foto && p !== portada) ?? c.platos.find((p) => p.categoria === cat && p.foto) }))
-    .filter((b): b is { cat: string; p: PlatoPublico } => !!b.p)
+    .map((cat) => ({
+      cat,
+      foto: campana(cat),
+      p: c.platos.find((p) => p.categoria === cat && p.foto && p !== portada) ?? c.platos.find((p) => p.categoria === cat && p.foto) ?? null,
+    }))
+    .filter((b) => b.foto || b.p)
     .slice(0, 2)
   const acento = c.paleta[2] || '#e4ff3a'
   const estilo = { '--t-acento': acento, '--c-acento': '#111111', '--c-fondo': '#ffffff', '--c-texto': '#111111', '--c-tenue': '#6b6b6b' } as CSSProperties
@@ -76,7 +82,9 @@ export function TiendaVista({ c, inicial }: { c: CartaPublica; inicial?: string 
       )}
 
       <section className="tienda3d-hero">
-        {portada?.video ? (
+        {campana('portada') ? (
+          <FotoCampana e={campana('portada')!} />
+        ) : portada?.video ? (
           <VideoEnVista src={urlCartas(portada.video)} poster={portada.foto ? urlCartas(portada.foto) : undefined} />
         ) : portada?.foto ? (
           <img src={urlCartas(portada.foto)} alt="" />
@@ -128,19 +136,21 @@ export function TiendaVista({ c, inicial }: { c: CartaPublica; inicial?: string 
         </Carrusel>
       </section>
 
-      {banners.map(({ cat, p }, i) => (
+      {banners.map(({ cat, p, foto }, i) => (
         <section key={cat} className={`tienda3d-banner${i % 2 ? ' inset' : ''}`}>
-          {p.foto && <img src={urlCartas(p.foto)} alt="" loading="lazy" />}
+          {foto ? <FotoCampana e={foto} /> : p?.foto && <img src={urlCartas(p.foto)} alt="" loading="lazy" />}
           <div className="tienda3d-banner-texto">
             <h2>{cat}</h2>
-            <p>{p.descripcion || `Lo nuevo de ${cat.toLowerCase()}, en 3D y a tamaño real.`}</p>
+            <p>{p?.descripcion || `Lo nuevo de ${cat.toLowerCase()}, en 3D y a tamaño real.`}</p>
             <div className="tienda3d-pastillas">
               <button className="tienda3d-pastilla clara" onClick={() => irA(cat)}>
                 Ver {cat.toLowerCase()}
               </button>
-              <button className="tienda3d-pastilla clara" onClick={() => setAbierto(p)}>
-                {p.nombre}
-              </button>
+              {p && (
+                <button className="tienda3d-pastilla clara" onClick={() => setAbierto(p)}>
+                  {p.nombre}
+                </button>
+              )}
             </div>
           </div>
         </section>
@@ -226,6 +236,18 @@ export function TiendaVista({ c, inicial }: { c: CartaPublica; inicial?: string 
 
       {abierto && <Producto p={abierto} c={c} onCerrar={() => setAbierto(null)} />}
     </div>
+  )
+}
+
+/** Foto de campaña: la alta en el celular y la ancha en la compu (si falta una, va la otra) */
+function FotoCampana({ e }: { e: { ancha: string | null; alta: string | null } }) {
+  const ancha = e.ancha ?? e.alta
+  const alta = e.alta ?? e.ancha
+  return (
+    <picture>
+      {alta && <source media="(max-width: 859px)" srcSet={urlCartas(alta)} />}
+      {ancha && <img src={urlCartas(ancha)} alt="" />}
+    </picture>
   )
 }
 

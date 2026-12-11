@@ -11,6 +11,7 @@ import { Segmentado } from '../components/ui/Badge'
 import { PantallaCarga } from '../components/ui/Spinner'
 import { cartaColgada, linkCarta, linkPlato, palabras, precioCarta, urlCartas, useCarta, useCartas } from '../features/cartas/useCartas'
 import { LineaProveedores } from './CartasPage'
+import { CampanaTienda } from '../features/cartas/CampanaTienda'
 
 /** /cartas/:id — una carta (o tienda): platos o productos con su foto, video y modelo 3D */
 export function CartaPage() {
@@ -161,6 +162,8 @@ export function CartaPage() {
           )}
         </div>
       )}
+
+      {carta.tipo === 'tienda' && carta.estado !== 'armando' && <CampanaTienda carta={carta} hayFotos={!!p?.fotos.length} onPedir={c.campana} />}
 
       <div className="grid grid-cols-1 gap-3">
         {carta.platos.map((pl) => (

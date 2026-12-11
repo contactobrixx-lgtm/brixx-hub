@@ -136,14 +136,19 @@ export function proveedoresImagen(): Record<ProveedorImagen, boolean> {
 
 type PedidoImagen = { listo: string } | { tarea: string }
 
-async function imagenMinimax(prompt: string): Promise<PedidoImagen> {
+/** Formato de la imagen: cuadrada (productos), ancha (campaña en la compu) o alta (campaña en el celular) */
+type Formato = 'cuadrada' | 'ancha' | 'alta'
+const RATIO_MINIMAX: Record<Formato, string> = { cuadrada: '1:1', ancha: '16:9', alta: '9:16' }
+const RATIO_RUNWAY: Record<Formato, string> = { cuadrada: '1024:1024', ancha: '1920:1080', alta: '1080:1920' }
+
+async function imagenMinimax(prompt: string, formato: Formato = 'cuadrada'): Promise<PedidoImagen> {
   const r = await fetch('https://api.minimax.io/v1/image_generation', {
     method: 'POST',
     headers: { Authorization: `Bearer ${Deno.env.get('MINIMAX_API_KEY')?.trim()}`, 'content-type': 'application/json' },
     body: JSON.stringify({
       model: Deno.env.get('MINIMAX_MODELO_IMAGEN')?.trim() || 'image-01',
       prompt: prompt.slice(0, 1400),
-      aspect_ratio: '1:1',
+      aspect_ratio: RATIO_MINIMAX[formato],
       response_format: 'url',
       n: 1,
       prompt_optimizer: true,
@@ -160,11 +165,12 @@ async function imagenMinimax(prompt: string): Promise<PedidoImagen> {
   return { listo: url }
 }
 
-async function imagenRunway(prompt: string, referencia: string | null): Promise<PedidoImagen> {
+/** `prefijo` va antes de la indicación cuando hay referencia (nombra la imagen con @plato) */
+async function imagenRunway(prompt: string, referencia: string | null, formato: Formato = 'cuadrada', prefijo?: string): Promise<PedidoImagen> {
   const cuerpo: Record<string, unknown> = {
     model: Deno.env.get('RUNWAY_MODELO_IMAGEN')?.trim() || 'gen4_image',
-    promptText: (referencia ? `Studio product photo of the dish in @plato, same food and plating. ${prompt}` : prompt).slice(0, 900),
-    ratio: '1024:1024',
+    promptText: (referencia ? `${prefijo ?? 'Studio product photo of the dish in @plato, same food and plating.'} ${prompt}` : prompt).slice(0, 900),
+    ratio: RATIO_RUNWAY[formato],
   }
   if (referencia) cuerpo.referenceImages = [{ uri: referencia, tag: 'plato' }]
   const r = await fetch('https://api.dev.runwayml.com/v1/text_to_image', {
@@ -181,7 +187,12 @@ async function imagenRunway(prompt: string, referencia: string | null): Promise<
 }
 
 /** Pide la foto: con una foto real de referencia, Runway; si no, Hailuo y, si no tiene saldo o clave, Runway. */
-async function pedirImagen(prompt: string, referencia: string | null): Promise<{ proveedor: ProveedorImagen; pedido: PedidoImagen }> {
+async function pedirImagen(
+  prompt: string,
+  referencia: string | null,
+  formato: Formato = 'cuadrada',
+  prefijo?: string,
+): Promise<{ proveedor: ProveedorImagen; pedido: PedidoImagen }> {
   const hay = proveedoresImagen()
   const orden: ProveedorImagen[] = referencia ? ['runway', 'minimax'] : ['minimax', 'runway']
   const usables = orden.filter((p) => hay[p])
@@ -189,7 +200,7 @@ async function pedirImagen(prompt: string, referencia: string | null): Promise<{
   const errores: string[] = []
   for (const p of usables) {
     try {
-      return { proveedor: p, pedido: p === 'runway' ? await imagenRunway(prompt, referencia) : await imagenMinimax(prompt) }
+      return { proveedor: p, pedido: p === 'runway' ? await imagenRunway(prompt, referencia, formato, prefijo) : await imagenMinimax(prompt, formato) }
     } catch (e) {
       errores.push(textoError(e))
     }
@@ -582,4 +593,197 @@ export async function proveedoresCarta() {
     videos: PROVEEDORES.filter((p) => v[p].disponible).map((p) => NOMBRE[p]),
     modelos: (Object.keys(m) as Proveedor3D[]).filter((k) => m[k]).map((k) => NOMBRE_3D[k]),
   }
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Fotos de campaña (tiendas, 0053): una persona usando los productos en un paisaje, como las marcas premium.
+// Una escena para la portada y una por cada una de las primeras 2 categorías, cada una en dos formatos: ancha
+// (portada en la compu) y alta (portada en el celular). Con Runway, la foto del producto va de referencia para que
+// la prenda sea la misma; con Hailuo, la indicación la describe.
+// ---------------------------------------------------------------------------------------------------------------
+
+export interface EscenaCampana {
+  /** 'portada' o el nombre de la categoría */
+  clave: string
+  indicacion: string
+  /** El producto que se usa de referencia */
+  producto?: string | null
+  ancha?: Pieza | null
+  alta?: Pieza | null
+}
+
+const FORMATOS_CAMPANA = ['ancha', 'alta'] as const
+type FormatoCampana = (typeof FORMATOS_CAMPANA)[number]
+
+const ESQUEMA_CAMPANA = objeto({ escenas: lista(objeto({ clave: T, producto_id: T, indicacion: T })) })
+
+const SISTEMA_CAMPANA = `Sos director de arte de campañas de marcas premium (como las mejores marcas de running y outdoor). Para una tienda online escribís las fotos de campaña que van a pantalla completa en la portada y en los bloques de cada categoría: no son fotos de producto, son fotos editoriales con una persona usando el producto en un lugar real.
+
+Para cada escena que te piden devolvés:
+- clave: la misma que te pasaron ("portada" o la categoría).
+- producto_id: el id del producto que la persona usa en la foto (de la lista; para una categoría, uno de esa categoría).
+- indicacion: la foto EN INGLÉS para un modelo de imágenes, en una sola línea, con esta estructura:
+  editorial campaign photograph for a premium <rubro> brand, <quién: un adulto creíble y variado, de qué edad y aspecto> wearing/using <el producto descripto con color, material y forma> with plain neutral clothing, <qué hace: correr, caminar, descansar, prepararse; en movimiento si el rubro es deportivo>, <dónde: un lugar concreto y con carácter que vaya con el producto: cresta de montaña con niebla, médanos con nieve, sendero costero, ruta vacía en el desierto, calle de ciudad al amanecer, bosque húmedo; si no es deporte, un interior o lugar acorde al rubro>, <luz: nublado suave, hora dorada, hora azul>, the person small in the frame or seen from the side or behind (no face close-up), cinematic, natural film grain, muted realistic colors, shot on 35mm film, no text, no logos, no brand marks, no watermark.
+- Cada escena en un lugar y con una luz distintos, que se sientan parte de la misma campaña.
+- La portada es la más fuerte: el lugar más épico.
+- Si te pasan un pedido del socio, seguilo.`
+
+/** Lo que se suma a la indicación según el formato: dónde va el sujeto y dónde queda lugar para el texto */
+const COMPOSICION: Record<FormatoCampana, string> = {
+  ancha: 'Wide horizontal composition, the subject on the right third, calm empty space on the left and bottom for text.',
+  alta: 'Vertical composition, the subject in the upper half, calm empty space in the lower third for text.',
+}
+/** Con Runway: la referencia es la foto del producto */
+const PREFIJO_CAMPANA = 'The person wears or uses exactly the product shown in @plato (same color, shape and details), without any logo or text on it.'
+
+/** Las escenas de una tienda: la portada y las primeras 2 categorías */
+function clavesCampana(platos: Plato[]) {
+  return ['portada', ...[...new Set(platos.map((p) => p.categoria))].slice(0, 2)]
+}
+
+async function leerCampana(db: SupabaseClient, id: string) {
+  const { data: c } = await db.from('cartas').select('campana').eq('id', id).single()
+  return ((c?.campana ?? []) as EscenaCampana[]).map((e) => ({ ...e }))
+}
+
+/** Guarda escenas (por clave) releyendo antes; borra del bucket las fotos que quedaron reemplazadas */
+async function guardarEscenas(db: SupabaseClient, id: string, nuevas: EscenaCampana[], soloEstas?: string[]) {
+  const antes = await leerCampana(db, id)
+  const porClave = new Map(nuevas.map((e) => [e.clave, e]))
+  const base = soloEstas ? antes : antes.filter((e) => porClave.has(e.clave))
+  const juntas = base.map((e) => porClave.get(e.clave) ?? e)
+  for (const e of nuevas) if (!juntas.some((x) => x.clave === e.clave)) juntas.push(e)
+  const usadas = new Set(juntas.flatMap((e) => [e.ancha?.path, e.alta?.path]).filter(Boolean))
+  const sobran = antes.flatMap((e) => [e.ancha?.path, e.alta?.path]).filter((x): x is string => !!x && !usadas.has(x))
+  await db.from('cartas').update({ campana: juntas }).eq('id', id)
+  if (sobran.length) await db.storage.from('cartas').remove(sobran)
+  return juntas
+}
+
+/**
+ * Arma las fotos de campaña de la tienda (todas o la escena `clave`). Corre en segundo plano: primero deja las escenas
+ * "generando" (así el hub muestra que está trabajando), Claude escribe las indicaciones y se piden las fotos.
+ */
+export async function armarCampana(ctx: Contexto, id: string, o: { clave?: string; pedido?: string }) {
+  const db = ctx.db
+  const creado = new Date().toISOString()
+  const { data: c } = await db.from('cartas').select('titulo, subtitulo, tipo, platos, campana').eq('id', id).single()
+  if (!c) return
+  const platos = (c.platos ?? []) as Plato[]
+  const anteriores = (c.campana ?? []) as EscenaCampana[]
+  const claves = o.clave ? [o.clave] : clavesCampana(platos)
+  const enCamino = (e: EscenaCampana): EscenaCampana => ({
+    ...e,
+    ancha: { ...(e.ancha ?? {}), estado: 'generando', tarea: null, error: null, creado },
+    alta: { ...(e.alta ?? {}), estado: 'generando', tarea: null, error: null, creado },
+  })
+  const previas = claves.map((k) => anteriores.find((e) => e.clave === k) ?? { clave: k, indicacion: '' })
+  await guardarEscenas(db, id, previas.map(enCamino), o.clave ? [o.clave] : undefined)
+
+  const fallar = async (error: string) => {
+    const ahora = await leerCampana(db, id)
+    const marcar = (p?: Pieza | null): Pieza => ({ ...(p ?? {}), estado: p?.path ? 'listo' : 'error', tarea: null, error })
+    await guardarEscenas(
+      db,
+      id,
+      ahora.filter((e) => claves.includes(e.clave)).map((e) => ({ ...e, ancha: marcar(e.ancha), alta: marcar(e.alta) })),
+      claves,
+    )
+  }
+
+  try {
+    if (!proveedoresImagen().minimax && !proveedoresImagen().runway)
+      throw new Error('Falta cargar la clave de Hailuo (MINIMAX_API_KEY) o de Runway (RUNWAY_API_KEY) en Supabase para hacer las fotos.')
+    const conFoto = platos.filter((p) => p.foto?.estado === 'listo' && p.foto.path)
+    const lista = platos.map((p) => `- ${p.id} · ${p.categoria} · ${p.nombre}${p.descripcion ? `: ${p.descripcion}` : ''}`).join('\n')
+    const r = await pensarJSON<{ escenas: { clave: string; producto_id: string; indicacion: string }[] }>(ctx, {
+      sistema: SISTEMA_CAMPANA,
+      pedido: `Tienda: ${c.titulo ?? ''} — ${c.subtitulo ?? ''}\n<productos>\n${lista}\n</productos>\nEscenas: ${claves.join(', ')}${
+        o.pedido?.trim() ? `\n<pedido_del_socio>\n${o.pedido.trim().slice(0, 800)}\n</pedido_del_socio>` : ''
+      }`,
+      esquema: ESQUEMA_CAMPANA,
+      maxTokens: 3000,
+    })
+    const escenas: EscenaCampana[] = claves.map((clave) => {
+      const x = r.escenas.find((e) => e.clave === clave) ?? r.escenas[claves.indexOf(clave)]
+      const deLaCategoria = (p: Plato) => clave === 'portada' || p.categoria === clave
+      const producto =
+        conFoto.find((p) => p.id === x?.producto_id && deLaCategoria(p)) ?? conFoto.find(deLaCategoria) ?? platos.find(deLaCategoria) ?? null
+      return { clave, producto: producto?.id ?? null, indicacion: (x?.indicacion ?? '').trim().slice(0, 1200) }
+    })
+    // Todas las fotos a la vez y una sola escritura al final
+    const piezas = await Promise.all(
+      escenas.flatMap((e) =>
+        FORMATOS_CAMPANA.map(async (formato): Promise<[string, FormatoCampana, Pieza]> => {
+          const p = platos.find((x) => x.id === e.producto)
+          const referencia = p?.foto?.estado === 'listo' && p.foto.path ? urlCartas(p.foto.path) : null
+          try {
+            const { proveedor, pedido } = await pedirImagen(`${e.indicacion} ${COMPOSICION[formato]}`, referencia, formato, PREFIJO_CAMPANA)
+            if ('listo' in pedido) {
+              const path = await copiar(db, pedido.listo, `${id}/campana-${formato}-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}.jpg`, 'image/jpeg')
+              return [e.clave, formato, { estado: 'listo', path, proveedor, creado }]
+            }
+            return [e.clave, formato, { estado: 'generando', tarea: pedido.tarea, proveedor, creado }]
+          } catch (err) {
+            return [e.clave, formato, { estado: 'error', error: textoError(err), creado }]
+          }
+        }),
+      ),
+    )
+    const ahora = await leerCampana(db, id)
+    await guardarEscenas(
+      db,
+      id,
+      escenas.map((e) => {
+        const vieja = ahora.find((x) => x.clave === e.clave)
+        const de = (f: FormatoCampana) => {
+          const n = piezas.find(([k, ff]) => k === e.clave && ff === f)![2]
+          // Si falló pero había una foto anterior, queda esa (con el aviso)
+          return n.estado === 'error' && vieja?.[f]?.path ? { ...vieja[f]!, estado: 'listo' as const, tarea: null, error: n.error } : n
+        }
+        return { ...e, ancha: de('ancha'), alta: de('alta') }
+      }),
+      claves,
+    )
+  } catch (e) {
+    console.error('armarCampana', e)
+    await fallar(textoError(e))
+  }
+}
+
+/** Cómo van las fotos de campaña que quedaron en camino (Runway); lo listo se copia al bucket */
+export async function actualizarCampana(db: SupabaseClient, id: string) {
+  const campana = await leerCampana(db, id)
+  const cambiadas: EscenaCampana[] = []
+  for (const e of campana) {
+    let cambio = false
+    for (const f of FORMATOS_CAMPANA) {
+      const p = e[f]
+      if (p?.estado !== 'generando') continue
+      // Sin tarea: todavía la está armando la función; si pasó mucho, se cortó
+      if (!p.tarea) {
+        if (p.creado && Date.now() - new Date(p.creado).getTime() > 10 * 60_000) {
+          e[f] = { ...p, estado: p.path ? 'listo' : 'error', error: 'Se cortó. Probá de nuevo.' }
+          cambio = true
+        }
+        continue
+      }
+      try {
+        const r = await consultarVideo(p.tarea)
+        if (r.estado === 'listo') {
+          const path = await copiar(db, r.url, `${id}/campana-${f}-${Date.now().toString(36)}.jpg`, 'image/jpeg')
+          e[f] = { estado: 'listo', path, proveedor: p.proveedor, creado: p.creado }
+          cambio = true
+        } else if (r.estado === 'error') {
+          e[f] = { ...p, estado: p.path ? 'listo' : 'error', tarea: null, error: r.error }
+          cambio = true
+        }
+      } catch (err) {
+        console.error('campaña', err)
+      }
+    }
+    if (cambio) cambiadas.push(e)
+  }
+  if (cambiadas.length) return guardarEscenas(db, id, cambiadas, cambiadas.map((e) => e.clave))
+  return campana
 }

@@ -28,7 +28,8 @@
 //   { accion: "continuar_oportunidades", id }  → segundo paso de las oportunidades (se llama sola)
 //   Carta 3D para bares y Tienda 3D (cartas.ts): { accion: "armar_carta", nombre, tipo? (bar | tienda), pedido?, prospecto_id?, moneda?, whatsapp?, fotos? } → { ok, id }
 //   (Claude escribe la carta y, con fotos, larga la foto de cada plato); "foto_plato" / "video_plato" / "modelo_plato" {id, plato_id};
-//   "carta_estado" {id} (consulta lo que está en camino y guarda lo listo); "editar_platos" {id, platos}; "foto_real_plato"
+//   "carta_estado" {id} (consulta lo que está en camino, platos y campaña, y guarda lo listo); "campana_carta" {id, clave?, pedido?}
+//   (fotos de campaña de una tienda: portada y 2 categorías, ancha y alta; en segundo plano); "editar_platos" {id, platos}; "foto_real_plato"
 //   {id, plato_id, path}; "modelo_real_plato" {id, plato_id, path (.glb), path_ios? (.usdz)}; "proveedores_carta" → qué hay para fotos, videos y modelos 3D
 //   { accion: "demo_propiedad", busqueda_id, indice } → de una propiedad que encontró Jarvis en el mapa: carpeta de la
 //                                                  inmobiliaria + demo inmobiliaria con las fotos del aviso
@@ -64,7 +65,20 @@ import { consultarEn, NOMBRE, pedirVideos, PROVEEDORES, proveedores, type Provee
 import { textoError } from '../asistente/errores.ts'
 import { carpetaInmobiliaria, copiarFotos, pedidoPropiedad } from './propiedad.ts'
 import type { Lugar } from '../asistente/lugares.ts'
-import { actualizarCarta, armarCarta, editarPlatos, fotoReal, modeloReal, pedirFoto, pedirModeloPlato, pedirVideoPlato, proveedoresCarta, type Plato } from './cartas.ts'
+import {
+  actualizarCampana,
+  actualizarCarta,
+  armarCampana,
+  armarCarta,
+  editarPlatos,
+  fotoReal,
+  modeloReal,
+  pedirFoto,
+  pedirModeloPlato,
+  pedirVideoPlato,
+  proveedoresCarta,
+  type Plato,
+} from './cartas.ts'
 
 declare const EdgeRuntime: { waitUntil(p: Promise<unknown>): void } | undefined
 
@@ -412,7 +426,15 @@ Deno.serve(async (req) => {
             return json({ ok: true, id: fila.id })
           }
           case 'carta_estado':
-            return json({ platos: await actualizarCarta(admin, id) })
+            return json({ platos: await actualizarCarta(admin, id), campana: await actualizarCampana(admin, id) })
+          case 'campana_carta': {
+            if (!hayClaude()) return json({ error: 'Falta cargar la clave de Anthropic.', falta: 'anthropic' }, 503)
+            const { data: c } = await admin.from('cartas').select('tipo').eq('id', id).maybeSingle()
+            if (!c) return json({ error: 'No encontré esa tienda.' }, 404)
+            const clave = typeof b.clave === 'string' && b.clave.trim() ? b.clave.trim().slice(0, 40) : undefined
+            enSegundoPlano(armarCampana(ctx, id, { clave, pedido: typeof b.pedido === 'string' ? b.pedido : undefined }))
+            return json({ ok: true })
+          }
           case 'foto_plato':
             return json({ platos: await pedirFoto(admin, id, plato, typeof b.indicacion === 'string' ? b.indicacion : undefined) })
           case 'video_plato': {
