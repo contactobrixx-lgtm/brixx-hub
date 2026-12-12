@@ -4,7 +4,9 @@ import { supabase } from '../../lib/supabase'
 import type { Carta, CartaPublica, DisenoTienda, EscenaCampana, LookTienda, MonedaCarta, PlatoCarta, TipoCarta } from '../../types/db'
 
 /** URL pública de un archivo de la carta (bucket público "cartas") */
-export const urlCartas = (path: string) => supabase.storage.from('cartas').getPublicUrl(path).data.publicUrl
+/** URL pública de un archivo de la carta: del bucket o, si la ruta empieza con "/", del sitio (material cargado a mano) */
+export const urlCartas = (path: string) =>
+  path.startsWith('/') ? path : supabase.storage.from('cartas').getPublicUrl(path).data.publicUrl
 
 /** Link público de la carta (se abre sin iniciar sesión: QR de la mesa, Instagram) */
 export const linkCarta = (c: Pick<Carta, 'token_publico'>) => `/c/${c.token_publico}`
@@ -89,7 +91,7 @@ export function useCartas() {
       ...c.platos.flatMap((p) => [p.foto?.path, p.video?.path, p.modelo?.path, p.modelo?.path_ios]),
       ...c.campana.flatMap((e) => [e.ancha?.path, e.alta?.path]),
       ...c.looks.map((l) => l.foto),
-    ].filter((x): x is string => !!x)
+    ].filter((x): x is string => !!x && !x.startsWith('/'))
     if (paths.length) await supabase.storage.from('cartas').remove(paths)
     const { error } = await supabase.from('cartas').delete().eq('id', c.id)
     if (error) throw new Error(error.message)
