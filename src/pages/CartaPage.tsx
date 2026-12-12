@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { ArrowLeft, Box, Copy, ExternalLink, Image as ImagenIcono, Link2, Pencil, Play, Plus, RefreshCw, Trash2, Upload, X } from 'lucide-react'
-import type { Carta, PiezaCarta, PlatoCarta, TipoCarta } from '../types/db'
+import type { Carta, DisenoTienda, PiezaCarta, PlatoCarta, TipoCarta } from '../types/db'
 import { Button } from '../components/ui/Button'
 import { Badge } from '../components/ui/Badge'
 import { ErrorBox } from '../components/ui/ErrorBox'
@@ -12,6 +12,7 @@ import { PantallaCarga } from '../components/ui/Spinner'
 import { cartaColgada, linkCarta, linkPlato, palabras, precioCarta, urlCartas, useCarta, useCartas } from '../features/cartas/useCartas'
 import { LineaProveedores } from './CartasPage'
 import { CampanaTienda } from '../features/cartas/CampanaTienda'
+import { LooksTienda } from '../features/cartas/LooksTienda'
 
 /** /cartas/:id — una carta (o tienda): platos o productos con su foto, video y modelo 3D */
 export function CartaPage() {
@@ -87,7 +88,7 @@ export function CartaPage() {
           <div className="mb-1.5 flex items-center gap-2">
             {armando && <Badge tono="acento">Claude está armando {w.tipoArticulo}…</Badge>}
             {(carta.estado === 'error' || cartaColgada(carta)) && <Badge tono="peligro">Con error</Badge>}
-            {carta.tipo === 'tienda' && <Badge>Tienda</Badge>}
+            {carta.tipo === 'tienda' && <Badge>{carta.diseno === 'urbana' ? 'Tienda urbana' : 'Tienda'}</Badge>}
             <span className="text-xs text-tenue">
               {carta.platos.length} {w.varios}
             </span>
@@ -161,6 +162,10 @@ export function CartaPage() {
             </Button>
           )}
         </div>
+      )}
+
+      {carta.tipo === 'tienda' && carta.diseno === 'urbana' && carta.estado !== 'armando' && (
+        <LooksTienda carta={carta} onSubir={c.subirLook} onGuardar={c.guardarLooks} />
       )}
 
       {carta.tipo === 'tienda' && carta.estado !== 'armando' && <CampanaTienda carta={carta} hayFotos={!!p?.fotos.length} onPedir={c.campana} onSubir={c.subirCampana} />}
@@ -335,7 +340,7 @@ function FilaPlato({
   )
 }
 
-type Datos = Pick<Carta, 'titulo' | 'subtitulo' | 'whatsapp' | 'tipo'>
+type Datos = Pick<Carta, 'titulo' | 'subtitulo' | 'whatsapp' | 'tipo' | 'diseno'>
 
 /** Datos de la carta y lista de platos o productos (agregar, sacar, cambiar textos, precios y medidas) */
 function EditarCarta({ carta, onCerrar, onGuardar }: { carta: Carta; onCerrar: () => void; onGuardar: (d: Datos, p: Partial<PlatoCarta>[]) => Promise<void> }) {
@@ -343,6 +348,7 @@ function EditarCarta({ carta, onCerrar, onGuardar }: { carta: Carta; onCerrar: (
   const [subtitulo, setSubtitulo] = useState(carta.subtitulo ?? '')
   const [whatsapp, setWhatsapp] = useState(carta.whatsapp ?? '')
   const [tipo, setTipo] = useState<TipoCarta>(carta.tipo ?? 'bar')
+  const [diseno, setDiseno] = useState<DisenoTienda>(carta.diseno ?? 'running')
   const w = palabras(tipo)
   const [platos, setPlatos] = useState<Partial<PlatoCarta>[]>(carta.platos.map(({ id, categoria, nombre, descripcion, precio, medida }) => ({ id, categoria, nombre, descripcion, precio, medida })))
   const [guardando, setGuardando] = useState(false)
@@ -353,7 +359,7 @@ function EditarCarta({ carta, onCerrar, onGuardar }: { carta: Carta; onCerrar: (
     setGuardando(true)
     setError(null)
     try {
-      await onGuardar({ titulo: titulo.trim() || carta.nombre, subtitulo: subtitulo.trim() || null, whatsapp: whatsapp.replace(/[^0-9]/g, '') || null, tipo }, platos)
+      await onGuardar({ titulo: titulo.trim() || carta.nombre, subtitulo: subtitulo.trim() || null, whatsapp: whatsapp.replace(/[^0-9]/g, '') || null, tipo, diseno: tipo === 'tienda' ? diseno : 'running' }, platos)
     } catch (e) {
       setError(e instanceof Error ? e.message : 'No se pudo guardar.')
       setGuardando(false)
@@ -389,6 +395,18 @@ function EditarCarta({ carta, onCerrar, onGuardar }: { carta: Carta; onCerrar: (
             onChange={setTipo}
           />
         </Field>
+        {tipo === 'tienda' && (
+          <Field label="Diseño de la tienda" ayuda="Urbana: perchero interactivo y «Probate el look». Deportiva: portada a pantalla completa y carruseles.">
+            <Segmentado
+              opciones={[
+                { valor: 'running' as DisenoTienda, label: 'Deportiva' },
+                { valor: 'urbana' as DisenoTienda, label: 'Urbana (moda)' },
+              ]}
+              valor={diseno}
+              onChange={setDiseno}
+            />
+          </Field>
+        )}
         <Field label={`Nombre en ${w.tipoArticulo}`}>
           <Input value={titulo} onChange={(e) => setTitulo(e.target.value)} />
         </Field>

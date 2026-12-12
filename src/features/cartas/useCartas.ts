@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { FunctionsHttpError } from '@supabase/supabase-js'
 import { supabase } from '../../lib/supabase'
-import type { Carta, CartaPublica, EscenaCampana, MonedaCarta, PlatoCarta, TipoCarta } from '../../types/db'
+import type { Carta, CartaPublica, DisenoTienda, EscenaCampana, LookTienda, MonedaCarta, PlatoCarta, TipoCarta } from '../../types/db'
 
 /** URL pública de un archivo de la carta (bucket público "cartas") */
 export const urlCartas = (path: string) => supabase.storage.from('cartas').getPublicUrl(path).data.publicUrl
@@ -48,7 +48,7 @@ async function agentes<T = Record<string, unknown>>(body: Record<string, unknown
   return data as T
 }
 
-const limpiar = (c: Carta): Carta => ({ ...c, platos: c.platos ?? [], paleta: c.paleta ?? [], campana: c.campana ?? [] })
+const limpiar = (c: Carta): Carta => ({ ...c, platos: c.platos ?? [], paleta: c.paleta ?? [], campana: c.campana ?? [], looks: c.looks ?? [], diseno: c.diseno ?? 'running' })
 
 /** Todas las cartas (lista de /cartas) */
 export function useCartas() {
@@ -78,14 +78,18 @@ export function useCartas() {
   }, [armando, recargar])
 
   /** Claude escribe la carta y larga las fotos de los platos (tarda alrededor de un minuto) */
-  const crear = async (o: { nombre: string; tipo: TipoCarta; pedido: string; prospecto_id: string | null; moneda: MonedaCarta; whatsapp: string; fotos: boolean }) => {
+  const crear = async (o: { nombre: string; tipo: TipoCarta; diseno: DisenoTienda; pedido: string; prospecto_id: string | null; moneda: MonedaCarta; whatsapp: string; fotos: boolean }) => {
     const r = await agentes<{ id: string }>({ accion: 'armar_carta', ...o })
     await recargar()
     return r.id
   }
 
   const eliminar = async (c: Carta) => {
-    const paths = c.platos.flatMap((p) => [p.foto?.path, p.video?.path, p.modelo?.path, p.modelo?.path_ios]).filter((x): x is string => !!x)
+    const paths = [
+      ...c.platos.flatMap((p) => [p.foto?.path, p.video?.path, p.modelo?.path, p.modelo?.path_ios]),
+      ...c.campana.flatMap((e) => [e.ancha?.path, e.alta?.path]),
+      ...c.looks.map((l) => l.foto),
+    ].filter((x): x is string => !!x)
     if (paths.length) await supabase.storage.from('cartas').remove(paths)
     const { error } = await supabase.from('cartas').delete().eq('id', c.id)
     if (error) throw new Error(error.message)
@@ -191,7 +195,20 @@ export function useCarta(id: string | undefined) {
       const r = await agentes<{ platos: PlatoCarta[] }>({ accion: 'editar_platos', id, platos })
       conPlatos(r.platos)
     },
-    editarDatos: async (datos: Partial<Pick<Carta, 'titulo' | 'subtitulo' | 'moneda' | 'whatsapp' | 'tipo'>>) => {
+    /** Sube la foto de un look (cuerpo entero, por ejemplo hecha con ChatGPT) y devuelve su ruta: se guarda con `guardarLooks` */
+    subirLook: async (archivo: File) => {
+      const imagen = await aJpeg(archivo, 2000)
+      const path = `${id}/real-look-${Date.now().toString(36)}.jpg`
+      const { error } = await supabase.storage.from('cartas').upload(path, imagen, { contentType: 'image/jpeg' })
+      if (error) throw new Error(error.message)
+      return path
+    },
+    /** Guarda la lista entera de looks (la función borra las fotos de los que se sacaron) */
+    guardarLooks: async (looks: LookTienda[]) => {
+      const r = await agentes<{ looks: LookTienda[] }>({ accion: 'looks_carta', id, looks })
+      setCarta((c) => (c ? { ...c, looks: r.looks } : c))
+    },
+    editarDatos: async (datos: Partial<Pick<Carta, 'titulo' | 'subtitulo' | 'moneda' | 'whatsapp' | 'tipo' | 'diseno'>>) => {
       const { error } = await supabase.from('cartas').update(datos).eq('id', id!)
       if (error) throw new Error(error.message)
       setCarta((c) => (c ? { ...c, ...datos } : c))

@@ -1004,6 +1004,17 @@ export interface PlatoCarta {
 export type MonedaCarta = 'ARS' | 'USD' | 'EUR'
 /** bar: carta de bar o restaurante; tienda: catálogo de e-commerce (0052) */
 export type TipoCarta = 'bar' | 'tienda'
+/** Diseño público de una tienda (0054): running (marca de deporte) o urbana (ropa urbana: perchero y looks) */
+export type DisenoTienda = 'running' | 'urbana'
+/** Tienda urbana (0054): una foto de cuerpo entero con un outfit y las prendas que tiene puestas */
+export interface LookTienda {
+  id: string
+  nombre: string
+  /** Ruta en el bucket ({carta}/real-look-….jpg) */
+  foto: string
+  /** Ids de los productos (platos) del look */
+  productos: string[]
+}
 /** Tiendas (0053): una foto de campaña con IA (persona usando el producto en un paisaje), en dos formatos */
 export interface EscenaCampana {
   /** 'portada' o el nombre de la categoría */
@@ -1020,6 +1031,7 @@ export interface Carta {
   prospecto_id: string | null
   nombre: string
   tipo: TipoCarta
+  diseno: DisenoTienda
   pedido: string | null
   titulo: string | null
   subtitulo: string | null
@@ -1030,6 +1042,8 @@ export interface Carta {
   platos: PlatoCarta[]
   /** Tiendas: fotos de campaña (portada y las primeras categorías) */
   campana: EscenaCampana[]
+  /** Tienda urbana: looks para "Probate el look" */
+  looks: LookTienda[]
   estado: 'armando' | 'lista' | 'error'
   error: string | null
   token_publico: string
@@ -1062,4 +1076,6 @@ export interface CartaPublica {
   platos: PlatoPublico[]
   /** Fotos de campaña listas (rutas en el bucket) */
   campana?: { clave: string; ancha: string | null; alta: string | null }[]
+  diseno?: DisenoTienda
+  looks?: LookTienda[]
 }

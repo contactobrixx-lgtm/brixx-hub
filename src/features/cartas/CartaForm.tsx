@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import type { MonedaCarta, Prospecto, TipoCarta } from '../../types/db'
+import type { DisenoTienda, MonedaCarta, Prospecto, TipoCarta } from '../../types/db'
 import { Modal } from '../../components/ui/Modal'
 import { Button } from '../../components/ui/Button'
 import { Field, Input, Select, Textarea } from '../../components/ui/Field'
@@ -12,7 +12,7 @@ interface Props {
   /** Si viene de la carpeta de un cliente */
   prospectoId?: string | null
   hayFotos: boolean
-  onCrear: (o: { nombre: string; tipo: TipoCarta; pedido: string; prospecto_id: string | null; moneda: MonedaCarta; whatsapp: string; fotos: boolean }) => Promise<string>
+  onCrear: (o: { nombre: string; tipo: TipoCarta; diseno: DisenoTienda; pedido: string; prospecto_id: string | null; moneda: MonedaCarta; whatsapp: string; fotos: boolean }) => Promise<string>
   onCerrar: () => void
   onCreada: (id: string) => void
 }
@@ -21,6 +21,8 @@ interface Props {
 export function CartaForm({ prospectos, prospectoId, hayFotos, onCrear, onCerrar, onCreada }: Props) {
   const inicial = prospectos.find((p) => p.id === prospectoId)
   const [tipo, setTipo] = useState<TipoCarta>('bar')
+  const [diseno, setDiseno] = useState<DisenoTienda>('running')
+  const urbana = tipo === 'tienda' && diseno === 'urbana'
   const w = palabras(tipo)
   const [nombre, setNombre] = useState(inicial ? inicial.empresa || inicial.nombre : '')
   const [cliente, setCliente] = useState(prospectoId ?? '')
@@ -43,7 +45,7 @@ export function CartaForm({ prospectos, prospectoId, hayFotos, onCrear, onCerrar
     setGuardando(true)
     setError(null)
     try {
-      const id = await onCrear({ nombre: nombre.trim(), tipo, pedido: pedido.trim(), prospecto_id: cliente || null, moneda, whatsapp: whatsapp.trim(), fotos })
+      const id = await onCrear({ nombre: nombre.trim(), tipo, diseno: tipo === 'tienda' ? diseno : 'running', pedido: pedido.trim(), prospecto_id: cliente || null, moneda, whatsapp: whatsapp.trim(), fotos })
       onCreada(id)
     } catch (e) {
       setError(e instanceof Error ? e.message : 'No se pudo crear la carta.')
@@ -80,8 +82,27 @@ export function CartaForm({ prospectos, prospectoId, hayFotos, onCrear, onCerrar
             onChange={setTipo}
           />
         </Field>
+        {tipo === 'tienda' && (
+          <Field
+            label="Diseño de la tienda"
+            ayuda={
+              urbana
+                ? 'Ropa urbana y de moda: las prendas cuelgan de un perchero y la que elegís pasa adelante, más «Probate el look» con personas de cuerpo entero.'
+                : 'Marca premium de deporte: portada a pantalla completa, carruseles y bloques de foto por categoría.'
+            }
+          >
+            <Segmentado
+              opciones={[
+                { valor: 'running' as DisenoTienda, label: 'Deportiva' },
+                { valor: 'urbana' as DisenoTienda, label: 'Urbana (moda)' },
+              ]}
+              valor={diseno}
+              onChange={setDiseno}
+            />
+          </Field>
+        )}
         <Field label={tipo === 'tienda' ? 'Tienda' : 'Bar o restaurante'}>
-          <Input value={nombre} onChange={(e) => setNombre(e.target.value)} placeholder={tipo === 'tienda' ? 'Ej.: Runner Store' : 'Ej.: La Esquina Burger Bar'} />
+          <Input value={nombre} onChange={(e) => setNombre(e.target.value)} placeholder={urbana ? 'Ej.: Barrio Club' : tipo === 'tienda' ? 'Ej.: Runner Store' : 'Ej.: La Esquina Burger Bar'} />
         </Field>
         <Field label="Carpeta del cliente (opcional)" ayuda={`Si es para un cliente o prospecto, ${w.tipoArticulo} queda en su carpeta y en Demos web con su nombre.`}>
           <Select value={cliente} onChange={(e) => elegirCliente(e.target.value)}>
@@ -98,7 +119,14 @@ export function CartaForm({ prospectos, prospectoId, hayFotos, onCrear, onCerrar
             label="Productos y estilo (opcional)"
             ayuda="Uno por línea, con precio y medida si los sabés: «Hyperboost Run blanca — 189999 — 28 cm». Vacío: Claude arma un catálogo típico del rubro. La medida (el lado más largo) es para verlo en tu casa a tamaño real."
           >
-            <Textarea rows={8} value={pedido} onChange={(e) => setPedido(e.target.value)} placeholder={'Tienda de zapatillas de running.\nHyperboost Run blanca y gris — 189999 — 28 cm\nUltraboost negra — 219999 — 29 cm'} />
+            <Textarea
+              rows={8}
+              value={pedido}
+              onChange={(e) => setPedido(e.target.value)}
+              placeholder={
+                urbana
+                  ? 'Marca de ropa urbana, estilo oversize.\nBuzo con capucha verde — 69999 — 70 cm\nCargo negro — 79999 — 105 cm'
+                  : 'Tienda de zapatillas de running.\nHyperboost Run blanca y gris — 189999 — 28 cm\nUltraboost negra — 219999 — 29 cm'} />
           </Field>
         ) : (
           <Field

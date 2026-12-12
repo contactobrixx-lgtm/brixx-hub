@@ -26,11 +26,11 @@
 //   { accion: "oportunidades", region?, enfoque? } → oportunidades potenciales de la región (Tucumán por defecto): rubros,
 //                                                zona, qué ofrecerles, mensaje para calentar y sus negocios en el mapa → { ok, id }
 //   { accion: "continuar_oportunidades", id }  → segundo paso de las oportunidades (se llama sola)
-//   Carta 3D para bares y Tienda 3D (cartas.ts): { accion: "armar_carta", nombre, tipo? (bar | tienda), pedido?, prospecto_id?, moneda?, whatsapp?, fotos? } → { ok, id }
+//   Carta 3D para bares y Tienda 3D (cartas.ts): { accion: "armar_carta", nombre, tipo? (bar | tienda), diseno? (running | urbana), pedido?, prospecto_id?, moneda?, whatsapp?, fotos? } → { ok, id }
 //   (Claude escribe la carta y, con fotos, larga la foto de cada plato); "foto_plato" / "video_plato" / "modelo_plato" {id, plato_id};
 //   "carta_estado" {id} (consulta lo que está en camino, platos y campaña, y guarda lo listo); "campana_carta" {id, clave?, pedido?}
 //   (fotos de campaña de una tienda: portada y 2 categorías, ancha y alta; en segundo plano); "editar_platos" {id, platos}; "foto_real_plato"
-//   {id, plato_id, path}; "foto_real_campana" {id, clave, formato (ancha | alta), path}; "modelo_real_plato" {id, plato_id, path (.glb), path_ios? (.usdz)}; "proveedores_carta" → qué hay para fotos, videos y modelos 3D
+//   {id, plato_id, path}; "foto_real_campana" {id, clave, formato (ancha | alta), path}; "looks_carta" {id, looks: [{id, nombre, foto, productos}]}; "modelo_real_plato" {id, plato_id, path (.glb), path_ios? (.usdz)}; "proveedores_carta" → qué hay para fotos, videos y modelos 3D
 //   { accion: "demo_propiedad", busqueda_id, indice } → de una propiedad que encontró Jarvis en el mapa: carpeta de la
 //                                                  inmobiliaria + demo inmobiliaria con las fotos del aviso
 // armar_demo y rehacer_demo aceptan además plantilla (general | arquitectura | inmobiliaria) y drive (links de Drive).
@@ -68,6 +68,7 @@ import type { Lugar } from '../asistente/lugares.ts'
 import {
   actualizarCampana,
   fotoRealCampana,
+  guardarLooks,
   actualizarCarta,
   armarCampana,
   armarCarta,
@@ -406,6 +407,7 @@ Deno.serve(async (req) => {
           case 'armar_carta': {
             const nombre = String(b.nombre ?? '').trim().slice(0, 80)
             const tipo = b.tipo === 'tienda' ? 'tienda' : 'bar'
+            const diseno = tipo === 'tienda' && b.diseno === 'urbana' ? 'urbana' : 'running'
             if (!nombre) return json({ error: tipo === 'tienda' ? 'Poné el nombre de la tienda.' : 'Poné el nombre del bar o restaurante.' }, 400)
             if (!hayClaude()) return json({ error: 'Falta cargar la clave de Anthropic.', falta: 'anthropic' }, 503)
             const moneda = ['ARS', 'USD', 'EUR'].includes(String(b.moneda)) ? String(b.moneda) : 'ARS'
@@ -414,6 +416,7 @@ Deno.serve(async (req) => {
               .insert({
                 nombre,
                 tipo,
+                diseno,
                 pedido: String(b.pedido ?? '').trim().slice(0, 4000) || null,
                 prospecto_id: b.prospecto_id || null,
                 moneda,
@@ -436,6 +439,8 @@ Deno.serve(async (req) => {
             enSegundoPlano(armarCampana(ctx, id, { clave, pedido: typeof b.pedido === 'string' ? b.pedido : undefined }))
             return json({ ok: true })
           }
+          case 'looks_carta':
+            return json({ looks: await guardarLooks(admin, id, b.looks) })
           case 'foto_real_campana':
             return json({ campana: await fotoRealCampana(admin, id, String(b.clave ?? '').slice(0, 80), String(b.formato ?? ''), String(b.path ?? '')) })
           case 'foto_plato':
