@@ -41,7 +41,7 @@ export function TiendaUrbana({ c, inicial }: { c: CartaPublica; inicial?: string
       <header className="urbana-barra">
         <span className="urbana-marca">{c.titulo}</span>
         <nav className="urbana-nav" aria-label="Secciones">
-          <button onClick={() => ir('coleccion')}>Colección</button>
+          {prendas.length > 0 && <button onClick={() => ir('coleccion')}>Colección</button>}
           {looks.length > 0 && <button onClick={() => ir('looks')}>Looks</button>}
           <button onClick={() => ir('catalogo')}>Catálogo</button>
         </nav>
@@ -56,17 +56,25 @@ export function TiendaUrbana({ c, inicial }: { c: CartaPublica; inicial?: string
         )}
       </header>
 
-      <section id="coleccion" className="urbana-coleccion">
-        <p className="urbana-rotulo">
-          <span>Nueva colección</span>
-          {c.subtitulo && <span className="urbana-rotulo-tenue"> — {c.subtitulo}</span>}
-        </p>
-        {prendas.length > 0 ? (
+      {prendas.length > 0 ? (
+        <section id="coleccion" className="urbana-coleccion">
+          <p className="urbana-rotulo">
+            <span>Nueva colección</span>
+            {c.subtitulo && <span className="urbana-rotulo-tenue"> — {c.subtitulo}</span>}
+          </p>
           <Perchero prendas={prendas} c={c} onAbrir={setAbierto} />
-        ) : (
-          <p className="urbana-vacio">Las prendas aparecen acá apenas tengan su foto.</p>
-        )}
-      </section>
+        </section>
+      ) : (
+        // todavía sin fotos: la portada es la marca, así la tienda no se ve vacía
+        <section id="coleccion" className="urbana-sinfotos">
+          <p className="urbana-rotulo">Nueva colección</p>
+          <h1>{c.titulo}</h1>
+          {c.subtitulo && <p className="urbana-sinfotos-bajada">{c.subtitulo}</p>}
+          <button className="urbana-boton" onClick={() => ir('catalogo')}>
+            Ver el catálogo
+          </button>
+        </section>
+      )}
 
       {portada && (
         <section className="urbana-campana">

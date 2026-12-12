@@ -56,6 +56,33 @@
   color: var(--u-tenue);
   font-size: 14px;
 }
+.urbana-sinfotos {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  padding: 72px var(--u-gutter) 64px;
+  text-align: center;
+  scroll-margin-top: 60px;
+}
+.urbana-sinfotos .urbana-rotulo {
+  margin: 0;
+  padding: 0;
+}
+.urbana-sinfotos h1 {
+  max-width: 100%;
+  font-size: clamp(56px, 15vw, 200px);
+  font-weight: 800;
+  line-height: 0.86;
+  letter-spacing: -0.05em;
+  text-transform: uppercase;
+  overflow-wrap: anywhere;
+}
+.urbana-sinfotos-bajada {
+  margin: 0 0 10px;
+  font-size: 17px;
+  color: var(--u-tenue);
+}
 
 /* Barra de arriba */
 .urbana-barra {
