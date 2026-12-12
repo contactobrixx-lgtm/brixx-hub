@@ -51,7 +51,11 @@ export interface Plato {
 
 export const MAX_PLATOS = 16
 
-export const urlCartas = (path: string) => `${Deno.env.get('SUPABASE_URL')}/storage/v1/object/public/cartas/${path}`
+/** URL pública de un archivo de la carta: del bucket o, si la ruta empieza con "/", del sitio (material cargado a mano) */
+export const urlCartas = (path: string) =>
+  path.startsWith('/')
+    ? `${Deno.env.get('HUB_URL') ?? 'https://brixx-hub.vercel.app'}${path}`
+    : `${Deno.env.get('SUPABASE_URL')}/storage/v1/object/public/cartas/${path}`
 
 const T = { type: 'string' } as const
 const objeto = (properties: Record<string, unknown>) => ({ type: 'object', properties, required: Object.keys(properties), additionalProperties: false })
@@ -580,7 +584,7 @@ export async function editarPlatos(db: SupabaseClient, id: string, lista: Partia
     .filter((p) => !quedan.has(p.id))
     .flatMap((p) => [p.foto?.path, p.video?.path, p.modelo?.path, p.modelo?.path_ios])
     .filter((x): x is string => !!x)
-  if (borrar.length) await db.storage.from('cartas').remove(borrar)
+  if (borrar.length) await db.storage.from('cartas').remove(borrar.filter((x) => !x.startsWith('/')))
   await db.from('cartas').update({ platos }).eq('id', id)
   return platos
 }
@@ -600,7 +604,7 @@ export async function modeloReal(db: SupabaseClient, id: string, platoId: string
   const platos = await cambiarPlato(db, id, platoId, () => ({
     modelo: { estado: 'listo', path, path_ios: pathIos, real: true, creado: new Date().toISOString() },
   }))
-  if (viejos.length) await db.storage.from('cartas').remove(viejos)
+  if (viejos.length) await db.storage.from('cartas').remove(viejos.filter((x) => !x.startsWith('/')))
   return platos
 }
 
@@ -677,7 +681,7 @@ async function guardarEscenas(db: SupabaseClient, id: string, nuevas: EscenaCamp
   const usadas = new Set(juntas.flatMap((e) => [e.ancha?.path, e.alta?.path]).filter(Boolean))
   const sobran = antes.flatMap((e) => [e.ancha?.path, e.alta?.path]).filter((x): x is string => !!x && !usadas.has(x))
   await db.from('cartas').update({ campana: juntas }).eq('id', id)
-  if (sobran.length) await db.storage.from('cartas').remove(sobran)
+  if (sobran.length) await db.storage.from('cartas').remove(sobran.filter((x) => !x.startsWith('/')))
   return juntas
 }
 
@@ -849,7 +853,8 @@ export async function guardarLooks(db: SupabaseClient, id: string, lista: unknow
   const looks: Look[] = (Array.isArray(lista) ? lista : []).slice(0, MAX_LOOKS).flatMap((x) => {
     const l = (x ?? {}) as Record<string, unknown>
     const foto = String(l.foto ?? '')
-    if (!foto.startsWith(`${id}/real-look-`)) return []
+    // la foto la subió el socio al bucket o es material del sitio cargado con una migración (/material/…)
+    if (!foto.startsWith(`${id}/real-look-`) && !/^\/material\/[0-9a-z/_.-]+$/i.test(foto)) return []
     const productos = (Array.isArray(l.productos) ? l.productos : []).map(String).filter((p) => ids.has(p))
     return [
       {
@@ -861,9 +866,9 @@ export async function guardarLooks(db: SupabaseClient, id: string, lista: unknow
     ]
   })
   const quedan = new Set(looks.map((l) => l.foto))
-  const sobran = ((c.looks ?? []) as Look[]).map((l) => l.foto).filter((f) => f && !quedan.has(f))
+  const sobran = ((c.looks ?? []) as Look[]).map((l) => l.foto).filter((f) => f && !f.startsWith('/') && !quedan.has(f))
   const { error } = await db.from('cartas').update({ looks }).eq('id', id)
   if (error) throw new Error(error.message)
-  if (sobran.length) await db.storage.from('cartas').remove(sobran)
+  if (sobran.length) await db.storage.from('cartas').remove(sobran.filter((x) => !x.startsWith('/')))
   return looks
 }
