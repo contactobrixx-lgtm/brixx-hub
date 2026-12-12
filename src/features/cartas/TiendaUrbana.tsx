@@ -206,7 +206,7 @@ function Perchero({ prendas, c, onAbrir }: { prendas: PlatoPublico[]; c: CartaPu
           >
             <Gancho />
             <span className="urbana-prenda-img">
-              <img src={urlCartas(x.foto!)} alt="" loading={i < 6 ? 'eager' : 'lazy'} draggable={false} />
+              <FotoColgada src={urlCartas(x.foto!)} eager={i < 6} />
             </span>
           </button>
         ))}
@@ -386,4 +386,77 @@ function Looks({ looks, c, onAbrir }: { looks: LookTienda[]; c: CartaPublica; on
 function whatsappLook(c: CartaPublica, look: LookTienda, prendas: PlatoPublico[]) {
   const texto = `Hola! Quiero comprar el ${look.nombre || 'look'}${prendas.length ? `: ${prendas.map((p) => p.nombre).join(', ')}` : ''}`
   return c.whatsapp ? `https://wa.me/${c.whatsapp}?text=${encodeURIComponent(texto)}` : `https://wa.me/?text=${encodeURIComponent(`${texto} (de ${c.titulo})`)}`
+}
+
+/** Recorta el blanco de alrededor de la prenda, así cuelga justo del gancho aunque la foto venga con margen. */
+function FotoColgada({ src, eager }: { src: string; eager: boolean }) {
+  const [recorte, setRecorte] = useState<string | null>(null)
+  useEffect(() => {
+    let vivo = true
+    setRecorte(null)
+    const img = new Image()
+    img.crossOrigin = 'anonymous'
+    img.onload = () => {
+      try {
+        const url = recortarBlanco(img)
+        if (vivo && url) setRecorte(url)
+      } catch {
+        /* sin permiso para leer la imagen (CORS): queda la foto tal cual */
+      }
+    }
+    img.src = src
+    return () => {
+      vivo = false
+    }
+  }, [src])
+  return <img src={recorte ?? src} alt="" loading={eager ? 'eager' : 'lazy'} draggable={false} />
+}
+
+function recortarBlanco(img: HTMLImageElement): string | null {
+  const W = img.naturalWidth
+  const H = img.naturalHeight
+  if (!W || !H) return null
+  // se busca el contorno en una copia chica (rápido) y se recorta la grande
+  const k = Math.min(1, 200 / Math.max(W, H))
+  const w = Math.max(1, Math.round(W * k))
+  const h = Math.max(1, Math.round(H * k))
+  const chico = document.createElement('canvas')
+  chico.width = w
+  chico.height = h
+  const cx = chico.getContext('2d', { willReadFrequently: true })
+  if (!cx) return null
+  cx.drawImage(img, 0, 0, w, h)
+  const d = cx.getImageData(0, 0, w, h).data
+  let x0 = w
+  let y0 = h
+  let x1 = -1
+  let y1 = -1
+  for (let y = 0; y < h; y++)
+    for (let x = 0; x < w; x++) {
+      const i = (y * w + x) * 4
+      if (Math.min(d[i], d[i + 1], d[i + 2]) < 232) {
+        if (x < x0) x0 = x
+        if (x > x1) x1 = x
+        if (y < y0) y0 = y
+        if (y > y1) y1 = y
+      }
+    }
+  if (x1 < 0) return null
+  // margen chico a los costados y abajo; arriba nada, para que toque el gancho
+  const m = Math.round(w * 0.04)
+  const sx = Math.max(0, (x0 - m) / k)
+  const sy = Math.max(0, y0 / k)
+  const ex = Math.min(W, (x1 + 1 + m) / k)
+  const ey = Math.min(H, (y1 + 1 + m) / k)
+  // si casi no hay margen para sacar, no vale la pena
+  if (sx < W * 0.03 && sy < H * 0.03 && W - ex < W * 0.03 && H - ey < H * 0.03) return null
+  const grande = document.createElement('canvas')
+  grande.width = Math.round(ex - sx)
+  grande.height = Math.round(ey - sy)
+  const gx = grande.getContext('2d')
+  if (!gx) return null
+  gx.fillStyle = '#ffffff'
+  gx.fillRect(0, 0, grande.width, grande.height)
+  gx.drawImage(img, sx, sy, ex - sx, ey - sy, 0, 0, grande.width, grande.height)
+  return grande.toDataURL('image/jpeg', 0.9)
 }
