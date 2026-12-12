@@ -189,6 +189,8 @@
   align-items: center;
   padding: 0 !important;
   scroll-snap-align: center;
+  /* la mezcla va en la prenda entera: con escala y opacidad, la de la foto sola queda aislada del fondo */
+  mix-blend-mode: multiply;
   transform-origin: 50% 8px;
   transform: scale(0.9);
   opacity: 0.72;
@@ -231,6 +233,9 @@
   object-fit: contain;
   object-position: top;
   pointer-events: none;
+  mix-blend-mode: normal;
+  /* muchas fotos de producto vienen sobre gris muy claro (#f7f7f7): un toque de brillo las deja en blanco y se funden */
+  filter: brightness(1.035);
 }
 .urbana-prenda:focus-visible {
   outline: 2px solid var(--u-acento);
@@ -285,7 +290,7 @@
   flex-direction: column;
   align-items: center;
   gap: 6px;
-  margin-top: -8px;
+  margin-top: 4px;
   padding: 0 var(--u-gutter);
   text-align: center;
   transition: opacity 0.5s 0.3s;
@@ -590,6 +595,7 @@
   width: 100%;
   height: 100%;
   object-fit: contain;
+  filter: brightness(1.035);
 }
 .urbana-mini-texto {
   display: flex;
@@ -661,6 +667,7 @@
   width: 88%;
   height: 88%;
   object-fit: contain;
+  filter: brightness(1.035);
   transition: transform 0.5s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 .urbana-tarjeta:hover .urbana-tarjeta-img img {
