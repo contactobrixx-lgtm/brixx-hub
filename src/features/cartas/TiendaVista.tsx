@@ -241,7 +241,7 @@ export function TiendaVista({ c, inicial }: { c: CartaPublica; inicial?: string 
 }
 
 /** Foto de campaña: la alta en el celular y la ancha en la compu (si falta una, va la otra) */
-function FotoCampana({ e }: { e: { ancha: string | null; alta: string | null } }) {
+export function FotoCampana({ e }: { e: { ancha: string | null; alta: string | null } }) {
   const ancha = e.ancha ?? e.alta
   const alta = e.alta ?? e.ancha
   return (
@@ -274,7 +274,7 @@ function Carrusel({ children, clave, ancho }: { children: ReactNode; clave: stri
   )
 }
 
-function Producto({ p, c, onCerrar }: { p: PlatoPublico; c: CartaPublica; onCerrar: () => void }) {
+export function Producto({ p, c, onCerrar }: { p: PlatoPublico; c: CartaPublica; onCerrar: () => void }) {
   const vistas: Vista[] = [p.modelo ? '3d' : null, p.foto ? 'foto' : null, p.video ? 'video' : null].filter((x): x is Vista => !!x)
   const [vista, setVista] = useState<Vista | null>(vistas[0] ?? null)
 

@@ -1,0 +1,740 @@
+/* Tienda 3D, diseño "urbana" (ropa urbana y de moda). Página pública: colores propios, no los tokens del hub. */
+
+.urbana {
+  --u-fondo: #f4f3ef;
+  --u-tinta: #121212;
+  --u-acento: #1f6b3a;
+  --u-tenue: #77756f;
+  --u-linea: rgb(18 18 18 / 0.12);
+  --u-gutter: 16px;
+  --u-ancho: 44vw;
+  min-height: 100dvh;
+  background: var(--u-fondo);
+  color: var(--u-tinta);
+  font-family: 'Inter Tight', Figtree, system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  overflow-x: clip;
+}
+@media (min-width: 860px) {
+  .urbana {
+    --u-gutter: 40px;
+    --u-ancho: 180px;
+  }
+}
+.urbana h1,
+.urbana h2,
+.urbana h3 {
+  font-family: inherit;
+  margin: 0;
+}
+.urbana button {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+.urbana img {
+  /* Las fotos van sobre blanco puro: se funden con el fondo de la página */
+  mix-blend-mode: multiply;
+  user-select: none;
+}
+.urbana-svg {
+  position: absolute;
+  pointer-events: none;
+}
+.urbana-num {
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.08em;
+  color: var(--u-tenue);
+}
+.urbana-precio {
+  font-variant-numeric: tabular-nums;
+}
+.urbana-vacio {
+  color: var(--u-tenue);
+  font-size: 14px;
+}
+
+/* Barra de arriba */
+.urbana-barra {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 12px;
+  min-height: 60px;
+  padding: 0 var(--u-gutter);
+  background: var(--u-fondo);
+  border-bottom: 1px solid var(--u-linea);
+}
+.urbana-marca {
+  font-size: 19px;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  text-transform: uppercase;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.urbana-nav {
+  display: flex;
+  gap: 22px;
+  font-size: 14px;
+}
+.urbana-nav button:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.urbana-bolsa {
+  justify-self: end;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 999px;
+  background: var(--u-acento) !important;
+  color: #ffffff !important;
+}
+@media (max-width: 599px) {
+  .urbana-barra {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .urbana-nav {
+    display: none;
+  }
+}
+
+/* El perchero */
+.urbana-coleccion {
+  padding: 28px 0 40px;
+}
+.urbana-rotulo {
+  margin: 0 0 6px;
+  padding: 0 var(--u-gutter);
+  text-align: center;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+.urbana-rotulo-tenue {
+  color: var(--u-tenue);
+  font-weight: 500;
+  font-size: 12px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+.urbana-perchero {
+  position: relative;
+  outline: none;
+}
+.urbana-perchero:focus-visible .urbana-cano {
+  background: var(--u-acento);
+}
+.urbana-cano {
+  position: absolute;
+  top: 30px;
+  left: var(--u-gutter);
+  right: var(--u-gutter);
+  height: 3px;
+  border-radius: 3px;
+  background: var(--u-tinta);
+  transition: opacity 0.6s;
+}
+.urbana-cano::before,
+.urbana-cano::after {
+  content: '';
+  position: absolute;
+  top: -5px;
+  width: 13px;
+  height: 13px;
+  border-radius: 999px;
+  background: var(--u-tinta);
+}
+.urbana-cano::before {
+  left: -4px;
+}
+.urbana-cano::after {
+  right: -4px;
+}
+.urbana-fila {
+  display: flex;
+  justify-content: safe center;
+  gap: 4px;
+  /* lugar para el gancho arriba y para la prenda elegida, que crece hacia abajo */
+  padding: 22px calc(50% - var(--u-ancho) / 2) 16%;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+  overscroll-behavior-x: contain;
+}
+.urbana-fila::-webkit-scrollbar {
+  display: none;
+}
+@media (min-width: 860px) {
+  .urbana-fila {
+    gap: 6px;
+    padding-bottom: 84px;
+  }
+}
+.urbana-prenda {
+  position: relative;
+  flex: 0 0 var(--u-ancho);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 0 !important;
+  scroll-snap-align: center;
+  transform-origin: 50% 8px;
+  transform: scale(0.9);
+  opacity: 0.72;
+  transition:
+    transform 0.55s cubic-bezier(0.2, 0.8, 0.2, 1),
+    opacity 0.4s,
+    translate 0.7s cubic-bezier(0.3, 1.4, 0.5, 1);
+  transition-delay: calc(var(--i, 0) * 55ms);
+  -webkit-tap-highlight-color: transparent;
+}
+@media (min-width: 860px) {
+}
+.urbana-prenda.elegida {
+  z-index: 2;
+  transform: scale(1.16);
+  opacity: 1;
+  transition-delay: 0s;
+}
+@media (min-width: 860px) {
+  .urbana-prenda.elegida {
+    transform: scale(1.32);
+  }
+}
+.urbana-gancho {
+  width: 46%;
+  max-width: 64px;
+  color: var(--u-tinta);
+  margin-top: -14px;
+  flex: none;
+}
+.urbana-prenda-img {
+  display: block;
+  width: 100%;
+  margin-top: -4px;
+  aspect-ratio: 3 / 4;
+}
+.urbana-prenda-img img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  object-position: top;
+  pointer-events: none;
+}
+.urbana-prenda:focus-visible {
+  outline: 2px solid var(--u-acento);
+  outline-offset: 4px;
+  border-radius: 8px;
+}
+/* Al pasar el mouse, la prenda se hamaca colgada del gancho */
+@media (hover: hover) {
+  .urbana-prenda:hover {
+    opacity: 1;
+    animation: urbana-vaiven 0.9s ease-out;
+  }
+}
+@keyframes urbana-vaiven {
+  0% {
+    rotate: 0deg;
+  }
+  25% {
+    rotate: 2.6deg;
+  }
+  55% {
+    rotate: -1.8deg;
+  }
+  80% {
+    rotate: 0.8deg;
+  }
+  100% {
+    rotate: 0deg;
+  }
+}
+/* Al entrar: una prenda sola y grande; las demás llegan cayendo al perchero */
+.urbana-perchero.intro .urbana-cano {
+  opacity: 0;
+}
+.urbana-perchero.intro .urbana-prenda:not(.elegida) {
+  opacity: 0;
+  translate: 0 -70px;
+}
+.urbana-perchero.intro .urbana-prenda.elegida {
+  transform: scale(1.5);
+}
+@media (min-width: 860px) {
+  .urbana-perchero.intro .urbana-prenda.elegida {
+    transform: scale(1.9);
+  }
+}
+.urbana-perchero.intro .urbana-elegida {
+  opacity: 0;
+}
+.urbana-elegida {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  margin-top: -8px;
+  padding: 0 var(--u-gutter);
+  text-align: center;
+  transition: opacity 0.5s 0.3s;
+}
+.urbana-elegida h1 {
+  max-width: 24ch;
+  font-size: clamp(22px, 3vw, 34px);
+  font-weight: 800;
+  line-height: 1.02;
+  letter-spacing: -0.02em;
+  text-transform: uppercase;
+  overflow-wrap: anywhere;
+}
+.urbana-elegida .urbana-precio {
+  margin: 0;
+  font-size: 17px;
+}
+.urbana-acciones {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 10px;
+}
+
+/* Botones */
+.urbana-boton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 0 28px !important;
+  border-radius: 999px;
+  background: var(--u-tinta) !important;
+  color: #ffffff !important;
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  text-decoration: none;
+  transition: transform 0.2s;
+}
+.urbana-boton:hover {
+  transform: translateY(-1px);
+}
+.urbana-boton.ancho {
+  width: 100%;
+}
+.urbana-flecha {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 999px;
+  border: 1.5px solid var(--u-tinta) !important;
+  transition:
+    background 0.2s,
+    color 0.2s,
+    opacity 0.2s;
+}
+.urbana-flecha:hover:not(:disabled) {
+  background: var(--u-tinta) !important;
+  color: #ffffff !important;
+}
+.urbana-flecha:disabled {
+  opacity: 0.25;
+  cursor: default;
+}
+.urbana-pastilla {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  padding: 0 18px !important;
+  border: 1.5px solid var(--u-tinta) !important;
+  border-radius: 999px;
+  font-size: 14px;
+  white-space: nowrap;
+  transition:
+    background 0.2s,
+    color 0.2s;
+}
+.urbana-pastilla:hover,
+.urbana-pastilla.activa {
+  background: var(--u-tinta) !important;
+  color: var(--u-fondo) !important;
+}
+.urbana-pastilla.clara {
+  border-color: #ffffff !important;
+  color: #ffffff !important;
+}
+.urbana-pastilla.clara:hover {
+  background: #ffffff !important;
+  color: var(--u-tinta) !important;
+}
+
+/* Foto de campaña a todo el ancho */
+.urbana-campana {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  min-height: 78svh;
+  overflow: hidden;
+  color: #ffffff;
+  background: #2a2a28;
+}
+.urbana-campana > picture {
+  position: absolute;
+  inset: 0;
+}
+.urbana-campana img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  mix-blend-mode: normal;
+}
+.urbana-campana::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(to top, rgb(0 0 0 / 0.55), rgb(0 0 0 / 0) 55%);
+}
+.urbana-campana-texto {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 16px;
+  width: 100%;
+  padding: 0 var(--u-gutter) 40px;
+}
+.urbana-campana h2 {
+  max-width: 14ch;
+  font-size: clamp(40px, 8vw, 112px);
+  font-weight: 800;
+  line-height: 0.94;
+  letter-spacing: -0.03em;
+  text-transform: uppercase;
+  overflow-wrap: anywhere;
+}
+
+/* Probate el look */
+.urbana-looks,
+.urbana-catalogo {
+  max-width: 1440px;
+  margin: 0 auto;
+  padding: 56px 0 64px;
+  scroll-margin-top: 60px;
+}
+.urbana-coleccion {
+  scroll-margin-top: 60px;
+}
+.urbana-cabecera {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 14px;
+  margin-bottom: 22px;
+  padding: 0 var(--u-gutter);
+}
+.urbana-cabecera h2 {
+  font-size: clamp(30px, 4.4vw, 56px);
+  font-weight: 800;
+  line-height: 0.95;
+  letter-spacing: -0.03em;
+  text-transform: uppercase;
+}
+.urbana-looks-cuerpo {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 24px;
+}
+@media (min-width: 960px) {
+  .urbana-looks-cuerpo {
+    grid-template-columns: minmax(0, 1fr) 320px;
+    gap: 32px;
+    padding-right: var(--u-gutter);
+  }
+}
+.urbana-looks-pista {
+  position: relative;
+  min-width: 0;
+}
+.urbana-looks-fila {
+  --lw: clamp(150px, 46vw, 240px);
+  display: flex;
+  align-items: flex-end;
+  gap: 6px;
+  padding: 10px calc(50% - var(--lw) / 2) 12px;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+  overscroll-behavior-x: contain;
+  will-change: filter;
+}
+@media (min-width: 960px) {
+  .urbana-looks-fila {
+    --lw: clamp(170px, 16vw, 240px);
+  }
+}
+.urbana-looks-fila::-webkit-scrollbar {
+  display: none;
+}
+.urbana-look {
+  flex: 0 0 var(--lw);
+  padding: 0 !important;
+  scroll-snap-align: center;
+  transform: scale(0.84);
+  transform-origin: 50% 100%;
+  opacity: 0.55;
+  transition:
+    transform 0.45s cubic-bezier(0.2, 0.8, 0.2, 1),
+    opacity 0.45s;
+  -webkit-tap-highlight-color: transparent;
+}
+.urbana-look.actual {
+  transform: scale(1.04);
+  opacity: 1;
+}
+.urbana-look img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 2 / 3;
+  object-fit: contain;
+  object-position: bottom;
+  pointer-events: none;
+}
+.urbana-look:focus-visible {
+  outline: 2px solid var(--u-acento);
+  outline-offset: 2px;
+}
+.urbana-looks-pista .urbana-flecha {
+  position: absolute;
+  top: 46%;
+  background: var(--u-fondo) !important;
+}
+.urbana-looks-pista .urbana-flecha:hover:not(:disabled) {
+  background: var(--u-tinta) !important;
+}
+.urbana-looks-pista .urbana-flecha.izq {
+  left: var(--u-gutter);
+}
+.urbana-looks-pista .urbana-flecha.der {
+  right: var(--u-gutter);
+}
+.urbana-looks-pista .urbana-flecha:disabled {
+  opacity: 0;
+  pointer-events: none;
+}
+.urbana-looks-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0 var(--u-gutter);
+  padding-top: 18px;
+  border-top: 1px solid var(--u-linea);
+}
+@media (min-width: 960px) {
+  .urbana-looks-panel {
+    align-self: center;
+    margin: 0;
+    padding: 0 0 0 28px;
+    border-top: 0;
+    border-left: 1px solid var(--u-linea);
+  }
+}
+.urbana-looks-panel h3 {
+  font-size: 24px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  text-transform: uppercase;
+}
+.urbana-looks-panel ul {
+  margin: 4px 0 8px;
+  padding: 0;
+  list-style: none;
+}
+.urbana-looks-panel li button {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 8px 0 !important;
+  border-bottom: 1px solid var(--u-linea) !important;
+  text-align: left;
+}
+.urbana-looks-panel li button:hover strong {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.urbana-mini {
+  flex: none;
+  width: 58px;
+  height: 58px;
+  border-radius: 8px;
+  background: #ffffff;
+  overflow: hidden;
+}
+.urbana-mini img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.urbana-mini-texto {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 14px;
+}
+.urbana-mini-texto strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+}
+.urbana-mini-texto span {
+  color: var(--u-tenue);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Catálogo */
+.urbana-filtros {
+  display: flex;
+  gap: 8px;
+  max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.urbana-filtros::-webkit-scrollbar {
+  display: none;
+}
+.urbana-grilla {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 22px 10px;
+  padding: 0 var(--u-gutter);
+}
+@media (min-width: 700px) {
+  .urbana-grilla {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@media (min-width: 1100px) {
+  .urbana-grilla {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 34px 16px;
+  }
+}
+.urbana-tarjeta {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  min-width: 0;
+  padding: 0 !important;
+  text-align: left;
+}
+.urbana-tarjeta-img {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  aspect-ratio: 4 / 5;
+  margin-bottom: 6px;
+  background: #ffffff;
+  overflow: hidden;
+}
+.urbana-tarjeta-img img {
+  width: 88%;
+  height: 88%;
+  object-fit: contain;
+  transition: transform 0.5s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.urbana-tarjeta:hover .urbana-tarjeta-img img {
+  transform: scale(1.05);
+}
+.urbana-tarjeta-img > span:not(.urbana-3d) {
+  font-size: 40px;
+  font-weight: 800;
+  color: var(--u-tenue);
+}
+.urbana-3d {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: var(--u-acento);
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+}
+.urbana-tarjeta h3 {
+  max-width: 100%;
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  text-transform: uppercase;
+  overflow-wrap: anywhere;
+}
+.urbana-tarjeta .urbana-precio {
+  font-size: 14px;
+  color: var(--u-tenue);
+}
+
+/* Pie */
+.urbana-pie {
+  padding: 48px var(--u-gutter) 28px;
+  background: var(--u-tinta);
+  color: var(--u-fondo);
+}
+.urbana-pie-marca {
+  margin: 0;
+  font-size: clamp(64px, 19vw, 280px);
+  font-weight: 800;
+  line-height: 0.85;
+  letter-spacing: -0.05em;
+  text-transform: uppercase;
+  overflow-wrap: anywhere;
+}
+.urbana-pie-fila {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px 24px;
+  margin-top: 28px;
+  font-size: 13px;
+  opacity: 0.7;
+}
+
+/* La ficha del producto (de la tienda deportiva) dentro de la tienda urbana */
+.tienda3d.tienda3d-solo {
+  min-height: 0;
+  background: transparent;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .urbana-prenda,
+  .urbana-look,
+  .urbana-elegida,
+  .urbana-tarjeta-img img {
+    transition: none;
+  }
+  .urbana-prenda:hover {
+    animation: none;
+  }
+}

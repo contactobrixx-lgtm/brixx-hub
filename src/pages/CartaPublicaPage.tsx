@@ -2,6 +2,7 @@ import { useEffect } from 'react'
 import { useParams, useSearchParams } from 'react-router-dom'
 import { CartaVista } from '../features/cartas/CartaVista'
 import { TiendaVista } from '../features/cartas/TiendaVista'
+import { TiendaUrbana } from '../features/cartas/TiendaUrbana'
 import { useCartaPublica } from '../features/cartas/useCartas'
 import { PantallaCarga } from '../components/ui/Spinner'
 import { useFuenteDemo } from './DemoPublicaPage'
@@ -38,6 +39,7 @@ export function CartaPublicaPage() {
         </div>
       </div>
     )
+  if (carta.tipo === 'tienda' && carta.diseno === 'urbana') return <TiendaUrbana c={carta} inicial={query.get('p')} />
   if (carta.tipo === 'tienda') return <TiendaVista c={carta} inicial={query.get('p')} />
   return <CartaVista c={carta} inicial={query.get('p')} />
 }

@@ -9,6 +9,7 @@
 //    Tripo (TRIPO_API_KEY), a partir de la foto.
 // Tienda 3D (tipo "tienda", 0052): lo mismo para e-commerce: productos en vez de platos, foto de producto, "Ver en tu
 // casa" y la medida real de cada producto (medida, en cm) para la realidad aumentada.
+// Diseño "urbana" (0054, cartas.diseno): ropa urbana y de moda, con perchero y looks (cartas.looks, guardarLooks).
 // Los proveedores devuelven links que vencen: todo lo listo se copia al bucket. Nada de esto le escribe a nadie.
 
 import type { SupabaseClient } from 'npm:@supabase/supabase-js@2'
@@ -105,9 +106,28 @@ Escribís:
 
 const SISTEMA: Record<TipoCarta, string> = { bar: SISTEMA_CARTA, tienda: SISTEMA_TIENDA }
 
+export type Diseno = 'running' | 'urbana'
+export const disenoDe = (x: unknown): Diseno => (x === 'urbana' ? 'urbana' : 'running')
+
+/** Diseño "urbana": ropa urbana y de moda. Las prendas cuelgan de un perchero dibujado en la página, así que la foto va
+ * de frente, sola y sobre blanco puro (la página la funde con su fondo). */
+const REGLAS_URBANA = `
+
+Esta tienda es de ROPA URBANA Y DE MODA (streetwear), con un diseño interactivo: las prendas cuelgan de un perchero.
+- titulo: si es una demo sin nombre, una marca urbana inventada, corta, con actitud (una o dos palabras, que no se parezca a ninguna real).
+- subtitulo: el titular de la colección, 2 a 5 palabras con actitud urbana ("Hecho en la calle", "Nueva temporada").
+- paleta: fondo #f4f3ef, superficie #e9e7e1, un acento de la marca (verde, rojo o azul intenso) y texto #121212.
+- productos: prendas y accesorios urbanos (buzos con capucha, remeras oversize, pantalones cargo o baggy, camperas, gorras), 6–10 en 3–4 categorías ("Buzos", "Remeras", "Pantalones", "Camperas", "Accesorios"), con el color en el nombre ("Buzo Forest verde").
+- medida: el largo de la prenda en cm (un buzo 70, una remera 72, un pantalón 105, una gorra 30).
+- indicacion: professional e-commerce photography of <prenda con color, tela y detalles>, ghost mannequin, front view, the whole garment visible and centered with space around it, soft even studio lighting, pure white background (#ffffff), photorealistic, no text, no brand logos, no hanger, no hands, no people.`
+
+const sistemaTienda = (tipo: TipoCarta, diseno: Diseno) => (tipo === 'tienda' && diseno === 'urbana' ? SISTEMA_TIENDA + REGLAS_URBANA : SISTEMA[tipo])
+
 /** La indicación de la foto de un plato o producto nuevo que no la trae */
-function indicacionSimple(tipo: TipoCarta, nombre: string, descripcion: string) {
+function indicacionSimple(tipo: TipoCarta, nombre: string, descripcion: string, diseno: Diseno = 'running') {
   const que = `${sinTildes(nombre)}${descripcion ? ` (${sinTildes(descripcion)})` : ''}`
+  if (tipo === 'tienda' && diseno === 'urbana')
+    return `Professional e-commerce photography of ${que}, ghost mannequin, front view, the whole garment visible and centered with space around it, soft even studio lighting, pure white background (#ffffff), photorealistic, no text, no brand logos, no hanger, no hands, no people.`
   return tipo === 'tienda'
     ? `Professional e-commerce product photography of ${que}, the whole product visible and centered with space around it, three-quarter view, soft diffused studio lighting, seamless warm light grey background, minimal premium look, sharp focus, photorealistic, no text, no brand logos, no hands, no people.`
     : `Professional food photography of ${que}, centered, whole dish visible with some space around it, three-quarter view from 45 degrees, soft studio lighting, dark seamless background, shallow depth of field, appetizing, photorealistic, no text, no hands, no people.`
@@ -339,7 +359,7 @@ export async function armarCarta(ctx: Contexto, id: string, o: { fotos: boolean 
     }
     const tipo = tipoDe(c.tipo)
     const r = await pensarJSON<CartaClaude>(ctx, {
-      sistema: SISTEMA[tipo],
+      sistema: sistemaTienda(tipo, disenoDe(c.diseno)),
       pedido: `${tipo === 'tienda' ? 'Tienda' : 'Lugar'}: ${c.nombre}\n${cliente}\n<pedido_del_socio>\n${c.pedido || (tipo === 'tienda' ? 'Un catálogo de demo típico del rubro.' : 'Una carta de demo típica del rubro.')}\n</pedido_del_socio>`,
       esquema: ESQUEMA_CARTA,
       maxTokens: 8000,
@@ -530,8 +550,9 @@ export async function actualizarCarta(db: SupabaseClient, id: string): Promise<P
 
 /** Editar los textos de los platos: los que vienen con id se actualizan, los nuevos se agregan y los que faltan se borran. */
 export async function editarPlatos(db: SupabaseClient, id: string, lista: Partial<Plato>[]): Promise<Plato[]> {
-  const { data: c } = await db.from('cartas').select('platos, tipo').eq('id', id).single()
+  const { data: c } = await db.from('cartas').select('platos, tipo, diseno').eq('id', id).single()
   const tipo = tipoDe(c?.tipo)
+  const diseno = disenoDe(c?.diseno)
   const viejos = new Map(((c?.platos ?? []) as Plato[]).map((p) => [p.id, p]))
   const platos: Plato[] = lista.slice(0, MAX_PLATOS).flatMap((x) => {
     const nombre = String(x.nombre ?? '').trim().slice(0, 80)
@@ -549,7 +570,7 @@ export async function editarPlatos(db: SupabaseClient, id: string, lista: Partia
         precio,
         medida: medidaValida(x.medida),
         // Un plato nuevo o renombrado sin indicación propia: se arma una simple a partir del nombre
-        indicacion: base && base.nombre === nombre && base.indicacion ? base.indicacion : indicacionSimple(tipo, nombre, descripcion),
+        indicacion: base && base.nombre === nombre && base.indicacion ? base.indicacion : indicacionSimple(tipo, nombre, descripcion, diseno),
       },
     ]
   })
@@ -804,4 +825,45 @@ export async function fotoRealCampana(db: SupabaseClient, id: string, clave: str
     [formato]: { estado: 'listo', path, real: true, creado: new Date().toISOString() },
   }
   return guardarEscenas(db, id, [escena], [clave])
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Looks de la tienda urbana: una foto de cuerpo entero (la sube el socio, por ejemplo hecha con ChatGPT) y las
+// prendas que tiene puestas. Se ven en "Probate el look" de la tienda pública.
+// ---------------------------------------------------------------------------------------------------------------
+
+export interface Look {
+  id: string
+  nombre: string
+  foto: string
+  productos: string[]
+}
+
+const MAX_LOOKS = 12
+
+/** Guarda la lista entera de looks (en el orden en que viene) y borra del bucket las fotos que quedaron afuera */
+export async function guardarLooks(db: SupabaseClient, id: string, lista: unknown): Promise<Look[]> {
+  const { data: c } = await db.from('cartas').select('platos, looks').eq('id', id).single()
+  if (!c) throw new Error('No encontré esa tienda.')
+  const ids = new Set(((c.platos ?? []) as Plato[]).map((p) => p.id))
+  const looks: Look[] = (Array.isArray(lista) ? lista : []).slice(0, MAX_LOOKS).flatMap((x) => {
+    const l = (x ?? {}) as Record<string, unknown>
+    const foto = String(l.foto ?? '')
+    if (!foto.startsWith(`${id}/real-look-`)) return []
+    const productos = (Array.isArray(l.productos) ? l.productos : []).map(String).filter((p) => ids.has(p))
+    return [
+      {
+        id: /^[0-9a-z-]{1,40}$/i.test(String(l.id ?? '')) ? String(l.id) : nuevoId(),
+        nombre: String(l.nombre ?? '').trim().slice(0, 60),
+        foto,
+        productos: [...new Set(productos)].slice(0, 8),
+      },
+    ]
+  })
+  const quedan = new Set(looks.map((l) => l.foto))
+  const sobran = ((c.looks ?? []) as Look[]).map((l) => l.foto).filter((f) => f && !quedan.has(f))
+  const { error } = await db.from('cartas').update({ looks }).eq('id', id)
+  if (error) throw new Error(error.message)
+  if (sobran.length) await db.storage.from('cartas').remove(sobran)
+  return looks
 }
