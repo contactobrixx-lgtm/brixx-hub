@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
-import { ArrowLeft, ArrowRight, ShoppingBag } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Menu, Search, ShoppingBag, X } from 'lucide-react'
 import type { CartaPublica, LookTienda, PlatoPublico } from '../../types/db'
 import { precioCarta, urlCartas } from './useCartas'
 import { FotoCampana, Producto } from './TiendaVista'
@@ -9,10 +9,12 @@ import './urbana.css'
 
 /**
  * Tienda 3D con diseño "urbana" (ropa urbana y de moda), interactiva:
+ * - Arriba, una franja de avisos que corre sola y la portada a pantalla completa (la foto de campaña o, si no hay, las
+ *   fotos de los looks) con la barra encima, transparente y en blanco, y al centro abajo la colección, la marca y dos
+ *   botones; al bajar, la barra vuelve a ser sólida. Menú lateral con búsqueda, secciones y categorías.
  * - Perchero: las prendas cuelgan de un caño; la elegida pasa adelante, más grande, y las demás quedan atrás. Al entrar,
  *   la primera arranca sola y grande y las demás "caen" al perchero. Se elige tocando, con las flechas del teclado o,
  *   en el celular, deslizando (la del centro queda elegida).
- * - La foto de campaña de la portada a todo el ancho (si la hay).
  * - Probate el look: una fila de personas de cuerpo entero que se desliza con efecto de velocidad; la del centro queda
  *   destacada y, al costado, sus prendas (cada una abre su ficha con el 3D).
  * - Catálogo con filtros y la misma ficha de producto que la tienda deportiva (3D, "Ver en tu casa", WhatsApp).
@@ -36,25 +38,102 @@ export function TiendaUrbana({ c, inicial }: { c: CartaPublica; inicial?: string
   const ir = (id: string) => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
   const visibles = filtro ? c.platos.filter((p) => p.categoria === filtro) : c.platos
 
+  // Portada a pantalla completa: la foto de campaña o, si no hay, las de los looks (en el celular, la primera)
+  const fotosPortada = portada ? [] : looks.slice(0, 3).map((l) => l.foto!)
+  const conPortada = !!portada || fotosPortada.length > 0
+  const refPortada = useRef<HTMLElement>(null)
+  const [sobre, setSobre] = useState(conPortada)
+  useEffect(() => {
+    if (!conPortada) return setSobre(false)
+    const medir = () => {
+      const el = refPortada.current
+      setSobre(!!el && el.getBoundingClientRect().bottom > 70)
+    }
+    medir()
+    window.addEventListener('scroll', medir, { passive: true })
+    window.addEventListener('resize', medir)
+    return () => {
+      window.removeEventListener('scroll', medir)
+      window.removeEventListener('resize', medir)
+    }
+  }, [conPortada])
+  const [menu, setMenu] = useState<null | 'menu' | 'buscar'>(null)
+
+  const avisos = [
+    'Envíos a todo el país',
+    'Cambios fáciles',
+    c.subtitulo ? `Nueva colección · ${c.subtitulo}` : 'Nueva colección',
+    'Comprá directo por WhatsApp',
+    ...(c.platos.some((p) => p.modelo) ? ['Probate cada prenda en 3D antes de comprar'] : []),
+  ]
+
   return (
     <div className="urbana" style={estilo}>
-      <header className="urbana-barra">
-        <span className="urbana-marca">{c.titulo}</span>
+      <div className="urbana-aviso" aria-label={avisos.join(' · ')}>
+        <div className="urbana-aviso-pista" aria-hidden="true">
+          {[0, 1].map((k) => (
+            <span key={k}>
+              {avisos.map((a) => (
+                <span key={a} className="urbana-aviso-item">
+                  {a}
+                </span>
+              ))}
+            </span>
+          ))}
+        </div>
+      </div>
+
+      <header className={`urbana-barra${sobre ? ' sobre' : ''}`}>
+        <div className="urbana-barra-izq">
+          <button className="urbana-icono" onClick={() => setMenu('menu')} aria-label="Abrir el menú">
+            <Menu className="size-6" strokeWidth={1.6} />
+          </button>
+          <button className="urbana-marca" onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}>
+            {c.titulo}
+          </button>
+        </div>
         <nav className="urbana-nav" aria-label="Secciones">
           {prendas.length > 0 && <button onClick={() => ir('coleccion')}>Colección</button>}
           {looks.length > 0 && <button onClick={() => ir('looks')}>Looks</button>}
           <button onClick={() => ir('catalogo')}>Catálogo</button>
         </nav>
-        {whatsapp ? (
-          <a className="urbana-bolsa" href={whatsapp} target="_blank" rel="noreferrer" aria-label="Escribinos por WhatsApp">
-            <ShoppingBag className="size-5" />
-          </a>
-        ) : (
-          <button className="urbana-bolsa" onClick={() => ir('catalogo')} aria-label="Ver el catálogo">
-            <ShoppingBag className="size-5" />
+        <div className="urbana-barra-der">
+          <button className="urbana-icono" onClick={() => setMenu('buscar')} aria-label="Buscar">
+            <Search className="size-[22px]" strokeWidth={1.6} />
           </button>
-        )}
+          {whatsapp ? (
+            <a className="urbana-icono" href={whatsapp} target="_blank" rel="noreferrer" aria-label="Escribinos por WhatsApp">
+              <ShoppingBag className="size-[22px]" strokeWidth={1.6} />
+            </a>
+          ) : (
+            <button className="urbana-icono" onClick={() => ir('catalogo')} aria-label="Ver el catálogo">
+              <ShoppingBag className="size-[22px]" strokeWidth={1.6} />
+            </button>
+          )}
+        </div>
       </header>
+
+      {conPortada && (
+        <section ref={refPortada} className="urbana-portada">
+          {portada ? (
+            <FotoCampana e={portada} />
+          ) : (
+            <div className={`urbana-portada-fotos n${fotosPortada.length}`}>
+              {fotosPortada.map((f) => (
+                <img key={f} src={urlCartas(f)} alt="" />
+              ))}
+            </div>
+          )}
+          <div className="urbana-portada-texto">
+            <p>{c.subtitulo ? `Nueva colección · ${c.subtitulo}` : 'Nueva colección'}</p>
+            <h2>{c.titulo}</h2>
+            <div className="urbana-portada-botones">
+              <button onClick={() => ir(prendas.length > 0 ? 'coleccion' : 'catalogo')}>Ver la colección</button>
+              <button onClick={() => ir(looks.length > 0 ? 'looks' : 'catalogo')}>{looks.length > 0 ? 'Probate el look' : 'Catálogo'}</button>
+            </div>
+          </div>
+        </section>
+      )}
 
       {prendas.length > 0 ? (
         <section id="coleccion" className="urbana-coleccion">
@@ -73,24 +152,6 @@ export function TiendaUrbana({ c, inicial }: { c: CartaPublica; inicial?: string
           <button className="urbana-boton" onClick={() => ir('catalogo')}>
             Ver el catálogo
           </button>
-        </section>
-      )}
-
-      {portada && (
-        <section className="urbana-campana">
-          <FotoCampana e={portada} />
-          <div className="urbana-campana-texto">
-            <h2>{c.subtitulo || c.titulo}</h2>
-            {looks.length > 0 ? (
-              <button className="urbana-pastilla clara" onClick={() => ir('looks')}>
-                Ver los looks
-              </button>
-            ) : (
-              <button className="urbana-pastilla clara" onClick={() => ir('catalogo')}>
-                Ver el catálogo
-              </button>
-            )}
-          </div>
         </section>
       )}
 
@@ -133,6 +194,34 @@ export function TiendaUrbana({ c, inicial }: { c: CartaPublica; inicial?: string
         </div>
       </footer>
 
+      {menu && (
+        <MenuTienda
+          c={c}
+          categorias={categorias}
+          buscar={menu === 'buscar'}
+          secciones={[
+            ...(prendas.length > 0 ? [['coleccion', 'Colección'] as const] : []),
+            ...(looks.length > 0 ? [['looks', 'Probate el look'] as const] : []),
+            ['catalogo', 'Catálogo'] as const,
+          ]}
+          whatsapp={whatsapp}
+          onCerrar={() => setMenu(null)}
+          onIr={(id) => {
+            setMenu(null)
+            setTimeout(() => ir(id), 60)
+          }}
+          onCategoria={(cat) => {
+            setMenu(null)
+            setFiltro(cat)
+            setTimeout(() => ir('catalogo'), 60)
+          }}
+          onAbrir={(p) => {
+            setMenu(null)
+            setAbierto(p)
+          }}
+        />
+      )}
+
       {abierto && (
         // La ficha del producto es la de la tienda deportiva (3D, "Ver en tu casa", WhatsApp), con sus estilos
         <div className="tienda3d tienda3d-solo" style={{ '--t-acento': c.paleta[2] || '#1f6b3a' } as CSSProperties}>
@@ -152,11 +241,25 @@ function Perchero({ prendas, c, onAbrir }: { prendas: PlatoPublico[]; c: CartaPu
   const fila = useRef<HTMLDivElement>(null)
   const p = prendas[Math.min(elegida, prendas.length - 1)]
 
-  // Al entrar: la primera prenda sola y grande; a los 1,2 s las demás caen al perchero
+  // Cuando el perchero aparece en pantalla: la primera prenda sola y grande; a los 1,2 s las demás caen al perchero
+  const caja = useRef<HTMLDivElement>(null)
   useEffect(() => {
     if (!intro) return
-    const t = setTimeout(() => setIntro(false), 1200)
-    return () => clearTimeout(t)
+    let t = 0
+    const io = new IntersectionObserver(
+      (es) => {
+        if (es.some((e) => e.isIntersecting)) {
+          io.disconnect()
+          t = window.setTimeout(() => setIntro(false), 1200)
+        }
+      },
+      { threshold: 0.35 },
+    )
+    if (caja.current) io.observe(caja.current)
+    return () => {
+      io.disconnect()
+      clearTimeout(t)
+    }
   }, [intro])
 
   // Deslizando (celular o rueda horizontal): la prenda más cerca del centro queda elegida
@@ -190,6 +293,7 @@ function Perchero({ prendas, c, onAbrir }: { prendas: PlatoPublico[]; c: CartaPu
 
   return (
     <div
+      ref={caja}
       className={`urbana-perchero${intro ? ' intro' : ''}`}
       tabIndex={0}
       aria-label="Perchero: elegí una prenda con las flechas"
@@ -467,4 +571,102 @@ function recortarBlanco(img: HTMLImageElement): string | null {
   gx.fillRect(0, 0, grande.width, grande.height)
   gx.drawImage(img, sx, sy, ex - sx, ey - sy, 0, 0, grande.width, grande.height)
   return grande.toDataURL('image/jpeg', 0.9)
+}
+
+const comparable = (t: string) => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+
+/** Menú lateral: búsqueda de productos, secciones, categorías y WhatsApp */
+function MenuTienda({
+  c,
+  categorias,
+  secciones,
+  buscar,
+  whatsapp,
+  onCerrar,
+  onIr,
+  onCategoria,
+  onAbrir,
+}: {
+  c: CartaPublica
+  categorias: string[]
+  secciones: readonly (readonly [string, string])[]
+  buscar: boolean
+  whatsapp: string | null
+  onCerrar: () => void
+  onIr: (id: string) => void
+  onCategoria: (cat: string) => void
+  onAbrir: (p: PlatoPublico) => void
+}) {
+  const [q, setQ] = useState('')
+  const campo = useRef<HTMLInputElement>(null)
+  useEffect(() => {
+    if (buscar) campo.current?.focus()
+    const esc = (e: KeyboardEvent) => e.key === 'Escape' && onCerrar()
+    window.addEventListener('keydown', esc)
+    const antes = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    return () => {
+      window.removeEventListener('keydown', esc)
+      document.body.style.overflow = antes
+    }
+  }, [buscar, onCerrar])
+  const t = comparable(q.trim())
+  const encontrados = t ? c.platos.filter((p) => comparable(`${p.nombre} ${p.categoria} ${p.descripcion ?? ''}`).includes(t)) : []
+
+  return (
+    <div className="urbana-menu" role="dialog" aria-modal="true" aria-label="Menú" onClick={onCerrar}>
+      <div className="urbana-menu-panel" onClick={(e) => e.stopPropagation()}>
+        <div className="urbana-menu-cabeza">
+          <span className="urbana-marca">{c.titulo}</span>
+          <button className="urbana-icono" onClick={onCerrar} aria-label="Cerrar">
+            <X className="size-6" strokeWidth={1.6} />
+          </button>
+        </div>
+        <label className="urbana-menu-buscar">
+          <Search className="size-5" strokeWidth={1.6} />
+          <input ref={campo} value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar prendas" aria-label="Buscar prendas" />
+        </label>
+        {t ? (
+          <div className="urbana-menu-lista">
+            {encontrados.length === 0 && <p className="urbana-menu-vacio">No encontramos “{q.trim()}”.</p>}
+            {encontrados.map((p) => (
+              <button key={p.id} className="urbana-menu-item" onClick={() => onAbrir(p)}>
+                <span className="urbana-mini">{p.foto && <img src={urlCartas(p.foto)} alt="" />}</span>
+                <span className="urbana-mini-texto">
+                  <strong>{p.nombre}</strong>
+                  <span>{precioCarta(p.precio, c.moneda)}</span>
+                </span>
+                <ArrowRight className="size-4" />
+              </button>
+            ))}
+          </div>
+        ) : (
+          <>
+            <nav className="urbana-menu-secciones" aria-label="Secciones">
+              {secciones.map(([id, nombre]) => (
+                <button key={id} onClick={() => onIr(id)}>
+                  {nombre}
+                </button>
+              ))}
+            </nav>
+            {categorias.length > 1 && (
+              <div className="urbana-menu-categorias">
+                <p className="urbana-rotulo-tenue">Categorías</p>
+                {categorias.map((cat) => (
+                  <button key={cat} onClick={() => onCategoria(cat)}>
+                    {cat}
+                  </button>
+                ))}
+              </div>
+            )}
+          </>
+        )}
+        {whatsapp && (
+          <a className="urbana-boton urbana-menu-wa" href={whatsapp} target="_blank" rel="noreferrer">
+            Escribinos por WhatsApp
+          </a>
+        )}
+      </div>
+    </div>
+  )
 }
