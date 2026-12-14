@@ -184,14 +184,6 @@ export function PropuestaImprimible({ c, videoHub }: { c: ConCliente; /** El vid
   const esAbono = (it: CotizacionItem) => soloMensual(it)
   const servicios = items.filter((it) => !esAbono(it))
   const abonos = items.filter(esAbono)
-  // "Qué incluye": los servicios juntos por etapa (en el orden de las etapas); los que no tienen etapa, al final
-  const grupos = [
-    ...etapas.map((e, n) => {
-      const del = servicios.filter((it) => it.etapa === n + 1)
-      return { clave: `e${n}`, titulo: `Etapa ${n + 1} · ${e.titulo}`, plazo: e.plazo, items: del, opcional: del.every((i) => i.opcional), total: del.filter((i) => !i.opcional).reduce((a, i) => a + deItem(i), 0) }
-    }),
-    { clave: 'sin', titulo: etapas.length ? 'Además' : '', plazo: '', items: servicios.filter((it) => !it.etapa || it.etapa > etapas.length), opcional: false, total: 0 },
-  ].filter((g) => g.items.length)
   let hoja = 1
 
   return (
@@ -337,7 +329,7 @@ export function PropuestaImprimible({ c, videoHub }: { c: ConCliente; /** El vid
         </section>
       )}
 
-      {/* 4 · Qué incluye cada etapa: una sola hoja, una tarjeta por etapa con sus servicios en filas (los abonos, como el hosting, van en el mantenimiento) */}
+      {/* 4 · Qué incluye cada etapa: una sola hoja, una tarjeta por servicio, de a 2 por fila (los abonos, como el hosting, van en el mantenimiento) */}
       <UnaHoja
         n={++hoja}
         cabecera={
@@ -350,41 +342,37 @@ export function PropuestaImprimible({ c, videoHub }: { c: ConCliente; /** El vid
         }
       >
         <div className="mt-[6mm] flex flex-col gap-[3.5mm]">
-          {grupos.map((g) => (
-            <div key={g.clave} className={`tarjeta py-[3.5mm] ${g.opcional ? 'opcional-tarjeta' : ''}`}>
-              {g.titulo && (
-                <div className="mb-[1.5mm] flex items-baseline justify-between gap-4">
-                  <div className="ojo">
-                    {g.titulo}
-                    {g.plazo && <span className="ml-1.5 font-semibold tracking-normal text-tinta-suave normal-case">· {g.plazo}</span>}
-                  </div>
-                  {g.total > 0 && g.items.length > 1 && <div className="text-[8pt] font-semibold whitespace-nowrap text-tinta-suave">{plata(g.total)}</div>}
-                </div>
-              )}
-              {g.items.map((it, j) => (
-                <div key={it.id} className={`py-[2.2mm] ${j ? 'border-t border-linea' : ''}`}>
-                  <div className="flex items-baseline justify-between gap-4">
-                    <h3 className="text-[11pt] leading-tight font-bold">{nombreServicio(it)}</h3>
-                    <div className="text-right font-display text-[10.5pt] font-bold whitespace-nowrap">
-                      {plata(deItem(it))}
-                      {Number(it.precio_mensual) > 0 && <span className="ml-1 text-[7.5pt] font-normal text-tinta-suave">+ {plata(mensualDe(it))}/mes</span>}
+          <div className="grid grid-cols-2 gap-[3.5mm]">
+            {servicios.map((it, k) => (
+              <div key={it.id} className={`tarjeta flex flex-col py-[4mm] ${it.opcional ? 'opcional-tarjeta' : ''}`}>
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <div className="ojo">
+                      {it.opcional ? 'Opcional' : dos(k + 1)}
+                      {it.etapa && <span className="ml-1.5 font-semibold tracking-normal text-tinta-suave normal-case">· Etapa {it.etapa}</span>}
                     </div>
+                    <h3 className="mt-1 text-[12pt] leading-tight font-bold">{nombreServicio(it)}</h3>
                   </div>
-                  {resumenDe(it) && <p className="mt-[0.8mm] text-[8.5pt] text-tinta-suave">{resumenDe(it)}</p>}
-                  {!!it.incluye?.length && (
-                    <div className="mt-[1.8mm] grid grid-cols-2 gap-x-[5mm] gap-y-[1.2mm] text-[8pt]">
-                      {it.incluye.slice(0, 4).map((x) => (
-                        <div key={x} className="check">
-                          {x}
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                  {it.opcional && <p className="mt-[1.5mm] text-[7.5pt] font-semibold text-aviso-papel-texto">Opcional: no está incluido en el total.</p>}
+                  <div className="precio">
+                    <div className="ojo">Inversión</div>
+                    <div className="font-display text-[11.5pt] font-bold whitespace-nowrap">{plata(deItem(it))}</div>
+                    {Number(it.precio_mensual) > 0 && <div className="text-[7pt] whitespace-nowrap text-tinta-suave">+ {plata(mensualDe(it))}/mes</div>}
+                  </div>
                 </div>
-              ))}
-            </div>
-          ))}
+                {resumenDe(it) && <p className="mt-2 text-[8.5pt] text-tinta-suave">{resumenDe(it)}</p>}
+                {!!it.incluye?.length && (
+                  <div className="mt-2.5 flex flex-col gap-1.5 text-[8.5pt]">
+                    {it.incluye.slice(0, 4).map((x) => (
+                      <div key={x} className="check">
+                        {x}
+                      </div>
+                    ))}
+                  </div>
+                )}
+                {it.opcional && <p className="aviso mt-2.5 text-[8pt]">Opcional: no está incluido en el total.</p>}
+              </div>
+            ))}
+          </div>
           <div className="oscura flex items-center justify-between py-[4.5mm]">
             <div>
               <div className="ojo text-tinta-gris">Inversión total</div>
