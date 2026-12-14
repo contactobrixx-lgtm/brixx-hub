@@ -234,7 +234,6 @@ export function ClientePage() {
                 </Button>
               }
             >
-              <p className="mb-3 text-sm text-tenue">{s.situacion}</p>
               <ul className="flex flex-col gap-1.5">
                 {s.objetivos.map((o, i) => (
                   <li key={i} className="flex gap-2 leading-snug">
