@@ -6,8 +6,14 @@ import { MODELO } from '../grabaciones/analisis.ts'
 import { EJEMPLO_INTERNO, EJEMPLOS_GUION } from './ejemplos.ts'
 
 const texto = { type: 'string' }
-const textoONull = { anyOf: [{ type: 'string' }, { type: 'null' }] }
+// Sin uniones con null: con muchas, Anthropic rechaza el esquema ("compiled grammar is too large").
+// Lo que no aplica va como "" (o el tablero con nombre vacío) y `normalizar()` lo pasa a null. Los estados de turnos, casos
+// y mensajes van como texto con la lista en la descripción (menos enums = gramática más chica) y se validan después.
+const textoONull = { type: 'string', description: 'Vacío ("") si no aplica.' }
 const lista = (items: unknown) => ({ type: 'array', items })
+const uno = (opciones: readonly string[]) => ({ type: 'string', description: `Uno de: ${opciones.join(', ')}.` })
+const DE_MENSAJE = ['cliente', 'bot', 'persona', 'aviso'] as const
+const ESTADOS_CASO = ['listo', 'pendiente', 'urgente'] as const
 const objeto = (properties: Record<string, unknown>) => ({
   type: 'object',
   properties,
@@ -16,7 +22,7 @@ const objeto = (properties: Record<string, unknown>) => ({
 })
 
 export const TIPOS_ESCENA = ['apertura', 'chat', 'agenda', 'migracion', 'dashboard', 'flujo', 'panel', 'pasos', 'beneficios', 'cierre'] as const
-const ESTADOS_TURNO = ['confirmado', 'pendiente', 'libre', 'reprogramado', 'bloqueado']
+const ESTADOS_TURNO = ['confirmado', 'pendiente', 'libre', 'reprogramado', 'bloqueado'] as const
 
 export const ESQUEMA_GUION = objeto({
   titulo: texto,
@@ -31,22 +37,22 @@ export const ESQUEMA_GUION = objeto({
       seccion: textoONull,
       contacto: textoONull,
       vista: { type: 'string', enum: ['cliente_final', 'equipo'] },
-      mensajes: lista(objeto({ de: { type: 'string', enum: ['cliente', 'bot', 'persona', 'aviso'] }, texto })),
+      mensajes: lista(objeto({ de: uno(DE_MENSAJE), texto })),
       por_dentro: lista(objeto({ titulo: texto, detalle: texto })),
       items: lista(objeto({ titulo: texto, detalle: texto })),
-      columnas: lista(objeto({ nombre: texto, turnos: lista(objeto({ hora: texto, paciente: textoONull, estado: { type: 'string', enum: ESTADOS_TURNO } })) })),
+      columnas: lista(objeto({ nombre: texto, turnos: lista(objeto({ hora: texto, paciente: textoONull, estado: uno(ESTADOS_TURNO) })) })),
       cambios: lista(
-        objeto({ columna: texto, hora: texto, estado: { type: 'string', enum: ESTADOS_TURNO }, paciente: textoONull, nota: texto }),
+        objeto({ columna: texto, hora: texto, estado: uno(ESTADOS_TURNO), paciente: textoONull, nota: texto }),
       ),
       notificaciones: lista(objeto({ de: texto, texto, columna: texto })),
-      tablero: { anyOf: [objeto({ nombre: texto, columnas: lista(texto), kpis: lista(objeto({ label: texto, valor: texto })) }), { type: 'null' }] },
+      tablero: { ...objeto({ nombre: texto, columnas: lista(texto), kpis: lista(objeto({ label: texto, valor: texto })) }), description: 'Con nombre vacío si la escena no lleva tablero.' },
       serie: lista(objeto({ label: texto, valor: { type: 'number' } })),
       equipo: lista(
         objeto({
           nombre: texto,
           rol: texto,
           resumen: texto,
-          casos: lista(objeto({ quien: texto, que: texto, estado: { type: 'string', enum: ['listo', 'pendiente', 'urgente'] } })),
+          casos: lista(objeto({ quien: texto, que: texto, estado: uno(ESTADOS_CASO) })),
         }),
       ),
     }),
@@ -245,6 +251,36 @@ las reglas de largo de la narración.`,
   return armarGuion(contenido, enfoque)
 }
 
+/** Los campos que no aplican llegan vacíos ("") por el esquema sin uniones: acá vuelven a ser null, como espera el hub */
+function normalizar(g: Guion): Guion {
+  const vacio = (v: unknown) => (typeof v === 'string' && !v.trim() ? null : v)
+  const de = (v: unknown, ok: readonly string[], porDefecto: string) => {
+    const t = String(v ?? '').trim().toLowerCase()
+    return ok.includes(t) ? t : porDefecto
+  }
+  for (const e of g.escenas ?? []) {
+    const x = e as unknown as Record<string, unknown>
+    for (const k of ['titulo', 'subtitulo', 'seccion', 'contacto']) x[k] = vacio(x[k])
+    for (const m of (x.mensajes as Record<string, unknown>[] | undefined) ?? []) m.de = de(m.de, DE_MENSAJE, 'bot')
+    for (const p of (x.equipo as { casos?: Record<string, unknown>[] }[] | undefined) ?? [])
+      for (const c of p.casos ?? []) c.estado = de(c.estado, ESTADOS_CASO, 'pendiente')
+    const t = x.tablero as { nombre?: string } | null | undefined
+    if (!t || !String(t.nombre ?? '').trim()) x.tablero = null
+    for (const k of ['columnas', 'cambios'] as const) {
+      const arr = x[k] as Record<string, unknown>[] | undefined
+      for (const c of arr ?? []) {
+        if ('paciente' in c) c.paciente = vacio(c.paciente)
+        if ('estado' in c) c.estado = de(c.estado, ESTADOS_TURNO, 'confirmado')
+        for (const tu of (c.turnos as Record<string, unknown>[] | undefined) ?? []) {
+          tu.paciente = vacio(tu.paciente)
+          tu.estado = de(tu.estado, ESTADOS_TURNO, 'libre')
+        }
+      }
+    }
+  }
+  return g
+}
+
 export async function armarGuion(material: string | Anthropic.Beta.BetaContentBlockParam[], enfoque: Enfoque): Promise<{ guion: Guion; modelo: string }> {
   const client = new Anthropic() // lee ANTHROPIC_API_KEY
   const response = await client.beta.messages.create({
@@ -271,7 +307,7 @@ export async function armarGuion(material: string | Anthropic.Beta.BetaContentBl
   if (response.stop_reason === 'max_tokens') throw new Error('El guion quedó incompleto.')
   const bloque = response.content.find((b) => b.type === 'text')
   if (!bloque || bloque.type !== 'text') throw new Error('Claude no devolvió el guion.')
-  const guion = JSON.parse(bloque.text) as Guion
+  const guion = normalizar(JSON.parse(bloque.text) as Guion)
   guion.escenas = guion.escenas.filter((e) => e.narracion?.trim()).slice(0, 15)
   if (guion.escenas.length < 3) throw new Error('El guion salió demasiado corto.')
   return { guion, modelo: response.model }
