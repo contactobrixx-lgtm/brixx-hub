@@ -12,9 +12,10 @@ import { useServicios } from '../features/cotizador/useCotizador'
 import { useGrabaciones } from '../features/grabaciones/useGrabaciones'
 import { IntervencionForm } from '../features/grabaciones/IntervencionForm'
 import { ESTADO_GRABACION, lineaDeAnalisis, ORIGEN_GRABACION } from '../features/grabaciones/estados'
-import { actualizarSintesis, dominio, useHistoriaClientes, usuarioInstagram } from '../features/clientes/useClientes'
+import { actualizarSintesis, dominio, guardarSoluciones, useHistoriaClientes, usuarioInstagram } from '../features/clientes/useClientes'
 import { LinksCliente } from '../features/clientes/LinksCliente'
 import { Entregables } from '../features/clientes/Entregables'
+import { SolucionesEtapas, sinEtapa } from '../features/clientes/SolucionesEtapas'
 import { InstagramCliente } from '../features/clientes/InstagramCliente'
 import { AgentesCliente } from '../features/agentes/AgentesCliente'
 import { VideosCliente } from '../features/videos/VideosCliente'
@@ -244,31 +245,41 @@ export function ClientePage() {
               </ul>
             </Bloque>
             <Bloque titulo="Soluciones que le proponemos">
-              <ul className="flex flex-col gap-2.5">
-                {s.soluciones.map((x, i) => {
+              <SolucionesEtapas
+                soluciones={s.soluciones}
+                onReordenar={async (soluciones) => {
+                  const nueva = { ...s, soluciones }
+                  try {
+                    await guardarSoluciones(p.id, nueva)
+                    setSintesisNueva(nueva)
+                  } catch (e) {
+                    setMensaje({ tipo: 'error', texto: e instanceof Error ? e.message : 'No se pudo guardar el orden.' })
+                    throw e
+                  }
+                }}
+                detalle={(x) => {
                   const cat = x.servicio_id ? porId.get(x.servicio_id) : undefined
+                  // Las demos se vinculan por el texto de la solución sin "Etapa N:", así no se pierden al renumerar
+                  const demo = armadas.demos.find((d) => sinEtapa(d.solucion) === sinEtapa(x.solucion))
                   return (
-                    <li key={i} className="rounded-xl bg-elevada p-3.5">
-                      <p className="leading-snug">{x.solucion}</p>
-                      <div className="mt-2 flex flex-wrap items-center gap-2 text-sm">
-                        <Badge tono={cat ? 'acento' : 'neutro'}>{cat?.nombre ?? x.servicio}</Badge>
-                        {cat && precioServicio(cat) && <span className="text-tenue">{precioServicio(cat)}</span>}
-                        <span className="ml-auto">
-                          <BotonDemo
-                            demo={armadas.demos.find((d) => d.solucion === x.solucion)}
-                            onMaterial={() => setMaterialDe(armadas.demos.find((d) => d.solucion === x.solucion)?.id ?? null)}
-                            onArmar={() =>
-                              armadas.armar(x.solucion, cat?.nombre ?? x.servicio ?? null).catch((e) => {
-                                setMensaje({ tipo: 'error', texto: e instanceof Error ? e.message : 'No se pudo armar la demo.' })
-                              })
-                            }
-                          />
-                        </span>
-                      </div>
-                    </li>
+                    <div className="mt-2 flex flex-wrap items-center gap-2 text-sm">
+                      <Badge tono={cat ? 'acento' : 'neutro'}>{cat?.nombre ?? x.servicio}</Badge>
+                      {cat && precioServicio(cat) && <span className="text-tenue">{precioServicio(cat)}</span>}
+                      <span className="ml-auto">
+                        <BotonDemo
+                          demo={demo}
+                          onMaterial={() => setMaterialDe(demo?.id ?? null)}
+                          onArmar={() =>
+                            armadas.armar(x.solucion, cat?.nombre ?? x.servicio ?? null).catch((e) => {
+                              setMensaje({ tipo: 'error', texto: e instanceof Error ? e.message : 'No se pudo armar la demo.' })
+                            })
+                          }
+                        />
+                      </span>
+                    </div>
                   )
-                })}
-              </ul>
+                }}
+              />
             </Bloque>
           </div>
         ) : (

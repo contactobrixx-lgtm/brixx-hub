@@ -37,6 +37,12 @@ export function useHistoriaClientes() {
   return { porCliente, cargando, recargar }
 }
 
+/** Guarda el orden de las soluciones de la carpeta (al reordenar las etapas a mano). */
+export async function guardarSoluciones(prospectoId: string, sintesis: Sintesis) {
+  const { error } = await supabase.from('prospectos').update({ sintesis }).eq('id', prospectoId)
+  if (error) throw new Error(error.message)
+}
+
 /** Pide a Claude que re-arme el resumen de la carpeta del cliente (objetivos, soluciones, qué hacer). */
 export async function actualizarSintesis(prospectoId: string): Promise<Sintesis> {
   const { data, error } = await supabase.functions.invoke('grabaciones', { body: { accion: 'sintesis', prospecto_id: prospectoId } })
