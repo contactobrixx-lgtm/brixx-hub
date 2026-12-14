@@ -41,11 +41,12 @@ export const ESQUEMA_GUION = objeto({
       por_dentro: lista(objeto({ titulo: texto, detalle: texto })),
       items: lista(objeto({ titulo: texto, detalle: texto })),
       columnas: lista(objeto({ nombre: texto, turnos: lista(objeto({ hora: texto, paciente: textoONull, estado: uno(ESTADOS_TURNO) })) })),
-      cambios: lista(
-        objeto({ columna: texto, hora: texto, estado: uno(ESTADOS_TURNO), paciente: textoONull, nota: texto }),
-      ),
+      cambios: lista(objeto({ columna: texto, hora: texto, estado: uno(ESTADOS_TURNO), paciente: textoONull, nota: texto })),
       notificaciones: lista(objeto({ de: texto, texto, columna: texto })),
-      tablero: { ...objeto({ nombre: texto, columnas: lista(texto), kpis: lista(objeto({ label: texto, valor: texto })) }), description: 'Con nombre vacío si la escena no lleva tablero.' },
+      tablero: {
+        ...objeto({ nombre: texto, columnas: lista(texto), kpis: lista(objeto({ label: texto, valor: texto })) }),
+        description: 'Con nombre vacío si la escena no lleva tablero.',
+      },
       serie: lista(objeto({ label: texto, valor: { type: 'number' } })),
       equipo: lista(
         objeto({
@@ -180,10 +181,8 @@ Reglas: basate en el material y el catálogo. No inventes datos del cliente; si 
 "Ojo con esto". Precios solo los del catálogo.`
 
 const ENFOQUES: Record<Exclude<Enfoque, 'interno'>, string> = {
-  cliente:
-    'Le habla directamente al cliente (al dueño del negocio), en segunda persona con voseo: "así podría funcionar tu consultorio", "vos te ocupás de…".',
-  equipo:
-    'Está pensado para que el cliente se lo muestre a SUS clientes o socios: habla de "el consultorio", "los pacientes", en tercera persona.',
+  cliente: 'Le habla directamente al cliente (al dueño del negocio), en segunda persona con voseo: "así podría funcionar tu consultorio", "vos te ocupás de…".',
+  equipo: 'Está pensado para que el cliente se lo muestre a SUS clientes o socios: habla de "el consultorio", "los pacientes", en tercera persona.',
 }
 
 export interface Escena {
@@ -241,9 +240,13 @@ ${pedido.texto || '(sin texto: guiate por las referencias)'}
 </correcciones_del_socio>
 ${pedido.links.length ? `<links_de_referencia>\n${pedido.links.join('\n')}\n</links_de_referencia>\n` : ''}
 Rehacé el guion aplicando TODAS las correcciones del socio. Lo que no pide cambiar, mantenelo igual (escenas, datos, nombres, \
-tono). ${imagenes.length ? `Las ${imagenes.length} imágenes de arriba son referencias visuales (capturas o cuadros de videos que le gustan): \
+tono). ${
+        imagenes.length
+          ? `Las ${imagenes.length} imágenes de arriba son referencias visuales (capturas o cuadros de videos que le gustan): \
 mirá qué muestran y cómo cuentan la historia, y llevalo a este video con los tipos de escena que hay (por ejemplo, mensajes que \
-pasan de WhatsApp a un panel = "migracion"; el sistema del dueño con su equipo y sus pacientes o clientes = "dashboard"). ` : ''}Si pide algo que el \
+pasan de WhatsApp a un panel = "migracion"; el sistema del dueño con su equipo y sus pacientes o clientes = "dashboard"). `
+          : ''
+      }Si pide algo que el \
 video no puede mostrar tal cual (un estilo de dibujo, una animación 3D), hacé lo más parecido con las escenas disponibles. Respetá \
 las reglas de largo de la narración.`,
     },
@@ -255,7 +258,9 @@ las reglas de largo de la narración.`,
 function normalizar(g: Guion): Guion {
   const vacio = (v: unknown) => (typeof v === 'string' && !v.trim() ? null : v)
   const de = (v: unknown, ok: readonly string[], porDefecto: string) => {
-    const t = String(v ?? '').trim().toLowerCase()
+    const t = String(v ?? '')
+      .trim()
+      .toLowerCase()
     return ok.includes(t) ? t : porDefecto
   }
   for (const e of g.escenas ?? []) {
@@ -283,31 +288,58 @@ function normalizar(g: Guion): Guion {
 
 export async function armarGuion(material: string | Anthropic.Beta.BetaContentBlockParam[], enfoque: Enfoque): Promise<{ guion: Guion; modelo: string }> {
   const client = new Anthropic() // lee ANTHROPIC_API_KEY
-  const response = await client.beta.messages.create({
-    model: MODELO,
-    max_tokens: 16000,
-    // Si el modelo rechaza el pedido, la API lo reintenta sola con un modelo de respaldo.
-    betas: ['server-side-fallback-2026-07-01'],
-    fallbacks: 'default',
-    output_config: { effort: 'medium', format: { type: 'json_schema', schema: ESQUEMA_GUION } },
-    // El sistema y los modelos de video van fijos (en caché); el material del cliente, en el mensaje
-    system:
-      enfoque === 'interno'
-        ? [
+  // Si Anthropic rechaza el esquema por grande ("compiled grammar is too large"), se pide sin salida estructurada,
+  // con el esquema en el mensaje, y se lee el JSON del texto
+  const pedir = (conEsquema: boolean) =>
+    client.beta.messages.create({
+      model: MODELO,
+      max_tokens: 16000,
+      // Si el modelo rechaza el pedido, la API lo reintenta sola con un modelo de respaldo.
+      betas: ['server-side-fallback-2026-07-01'],
+      fallbacks: 'default',
+      output_config: conEsquema ? { effort: 'medium', format: { type: 'json_schema', schema: ESQUEMA_GUION } } : { effort: 'medium' },
+      // El sistema y los modelos de video van fijos (en caché); el material del cliente, en el mensaje
+      system:
+        enfoque === 'interno'
+          ? [
+              {
+                type: 'text',
+                text: `${SISTEMA_INTERNO}\n\nEste es un plan que ya hicimos y nos sirvió (seguí el mismo modo de trabajo, no copies sus datos):\n<ejemplo>\n${JSON.stringify(EJEMPLO_INTERNO)}\n</ejemplo>`,
+                cache_control: { type: 'ephemeral' },
+              },
+            ]
+          : [{ type: 'text', text: `${SISTEMA.replace('{ENFOQUE}', ENFOQUES[enfoque])}\n\n${MODELOS_DE_VIDEO}`, cache_control: { type: 'ephemeral' } }],
+      messages: conEsquema
+        ? [{ role: 'user', content: material }]
+        : [
             {
-              type: 'text',
-              text: `${SISTEMA_INTERNO}\n\nEste es un plan que ya hicimos y nos sirvió (seguí el mismo modo de trabajo, no copies sus datos):\n<ejemplo>\n${JSON.stringify(EJEMPLO_INTERNO)}\n</ejemplo>`,
-              cache_control: { type: 'ephemeral' },
+              role: 'user',
+              content: [
+                ...(typeof material === 'string' ? [{ type: 'text' as const, text: material }] : material),
+                {
+                  type: 'text' as const,
+                  text: `Formato: respondé SOLO con un objeto JSON válido, sin texto antes ni después y sin \`\`\`, que cumpla exactamente este JSON Schema:\n${JSON.stringify(ESQUEMA_GUION)}`,
+                },
+              ],
             },
-          ]
-        : [{ type: 'text', text: `${SISTEMA.replace('{ENFOQUE}', ENFOQUES[enfoque])}\n\n${MODELOS_DE_VIDEO}`, cache_control: { type: 'ephemeral' } }],
-    messages: [{ role: 'user', content: material }],
-  })
+          ],
+    })
+  let conEsquema = true
+  let response
+  try {
+    response = await pedir(true)
+  } catch (e) {
+    if (!/compiled grammar is too large/i.test(e instanceof Error ? e.message : String(e))) throw e
+    console.warn('armarGuion: esquema demasiado grande, se pide sin salida estructurada')
+    conEsquema = false
+    response = await pedir(false)
+  }
   if (response.stop_reason === 'refusal') throw new Error('Claude no pudo armar el guion (rechazo de seguridad).')
   if (response.stop_reason === 'max_tokens') throw new Error('El guion quedó incompleto.')
   const bloque = response.content.find((b) => b.type === 'text')
   if (!bloque || bloque.type !== 'text') throw new Error('Claude no devolvió el guion.')
-  const guion = normalizar(JSON.parse(bloque.text) as Guion)
+  const texto = conEsquema ? bloque.text : bloque.text.slice(bloque.text.indexOf('{'), bloque.text.lastIndexOf('}') + 1)
+  const guion = normalizar(JSON.parse(texto) as Guion)
   guion.escenas = guion.escenas.filter((e) => e.narracion?.trim()).slice(0, 15)
   if (guion.escenas.length < 3) throw new Error('El guion salió demasiado corto.')
   return { guion, modelo: response.model }
