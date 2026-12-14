@@ -249,7 +249,9 @@ async function pedirMeshy(imagen: string): Promise<string> {
   const r = await fetch('https://api.meshy.ai/openapi/v1/image-to-3d', {
     method: 'POST',
     headers: { Authorization: `Bearer ${Deno.env.get('MESHY_API_KEY')?.trim()}`, 'content-type': 'application/json' },
-    body: JSON.stringify({ image_url: imagen, enable_pbr: true, should_remesh: false, should_texture: true }),
+    // Sin remesh, Meshy devuelve modelos de ~90 MB (no entran en el bucket, tope 50 MB, y tardan en abrir en el celular):
+    // se pide rehecho a 50.000 triángulos, que alcanza para un producto o un plato visto de cerca
+    body: JSON.stringify({ image_url: imagen, enable_pbr: true, should_remesh: true, topology: 'triangle', target_polycount: 50_000, should_texture: true }),
     signal: AbortSignal.timeout(20_000),
   })
   const j = await r.json().catch(() => ({}))
@@ -324,11 +326,28 @@ const consultar3D = (p: Proveedor3D, tarea: string) => (p === 'tripo' ? consulta
 // Guardar en el bucket
 // ---------------------------------------------------------------------------------------------------------------
 
+/** Tope por archivo del bucket `cartas` (0050) */
+const TOPE_ARCHIVO = 50 * 1024 * 1024
+const mb = (n: number) => `${Math.round(n / 1024 / 1024)} MB`
+
+/** El archivo listo pesa más de lo que acepta el bucket: no tiene sentido reintentar */
+class ArchivoPesado extends Error {}
+
 async function copiar(db: SupabaseClient, url: string, path: string, tipo: string): Promise<string> {
   const r = await fetch(url, { signal: AbortSignal.timeout(90_000) })
   if (!r.ok) throw new Error(`No se pudo bajar el archivo (${r.status}).`)
-  const sube = await db.storage.from('cartas').upload(path, await r.blob(), { contentType: tipo, upsert: true })
-  if (sube.error) throw new Error(sube.error.message)
+  const largo = Number(r.headers.get('content-length') ?? 0)
+  if (largo > TOPE_ARCHIVO) {
+    await r.body?.cancel()
+    throw new ArchivoPesado(`pesa ${mb(largo)} y el máximo es ${mb(TOPE_ARCHIVO)}`)
+  }
+  const archivo = await r.blob()
+  if (archivo.size > TOPE_ARCHIVO) throw new ArchivoPesado(`pesa ${mb(archivo.size)} y el máximo es ${mb(TOPE_ARCHIVO)}`)
+  const sube = await db.storage.from('cartas').upload(path, archivo, { contentType: tipo, upsert: true })
+  if (sube.error) {
+    if (/maximum allowed size|too large|413/i.test(sube.error.message)) throw new ArchivoPesado(`pesa ${mb(archivo.size)} y no entra en el bucket`)
+    throw new Error(sube.error.message)
+  }
   return path
 }
 
@@ -510,7 +529,10 @@ export async function actualizarCarta(db: SupabaseClient, id: string): Promise<P
           cambio = true
         }
       } catch (e) {
-        console.error('video', e)
+        if (e instanceof ArchivoPesado && p.video) {
+          p.video = { ...p.video, estado: 'error', error: `El video ${e.message}.` }
+          cambio = true
+        } else console.error('video', e)
       }
     }
     // Modelo 3D
@@ -534,7 +556,15 @@ export async function actualizarCarta(db: SupabaseClient, id: string): Promise<P
           cambio = true
         }
       } catch (e) {
-        console.error('modelo', e)
+        if (e instanceof ArchivoPesado) {
+          // Sin esto quedaba "generando" para siempre: cada consulta volvía a bajarlo y a fallar
+          p.modelo = {
+            ...p.modelo,
+            estado: 'error',
+            error: `El modelo de ${NOMBRE_3D[prov]} ${e.message}. Achicalo (gltf-transform) y subilo con "Subir 3D", o pedilo de nuevo.`,
+          }
+          cambio = true
+        } else console.error('modelo', e)
       }
     }
   }
