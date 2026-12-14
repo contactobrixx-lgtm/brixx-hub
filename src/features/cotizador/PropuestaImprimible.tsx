@@ -193,6 +193,46 @@ function Paginado({
 }
 
 /**
+ * Una sección que va SIEMPRE en una sola hoja. El contenido se diseña compacto; si igual no entra (textos largos,
+ * muchos servicios), se achica entero con `zoom` lo justo para que termine arriba del lugar del pie. Se mide sobre la
+ * hoja real y se vuelve a medir al cargar las fuentes y si cambia el tamaño.
+ */
+function UnaHoja({ cabecera, n, children }: { cabecera: ReactNode; n: number; children: ReactNode }) {
+  const hojaRef = useRef<HTMLElement>(null)
+  const contenidoRef = useRef<HTMLDivElement>(null)
+  const [zoom, setZoom] = useState(1)
+  const ajustar = useCallback(() => {
+    const hoja = hojaRef.current
+    const el = contenidoRef.current
+    if (!hoja || !el) return
+    el.style.zoom = '1'
+    const r = hoja.getBoundingClientRect()
+    const c = el.getBoundingClientRect()
+    if (!r.height || !c.height) return
+    const disponible = r.top + ((HOJA_MM - PIE_MM) / HOJA_MM) * r.height - c.top
+    const z = c.height > disponible ? Math.max(0.6, (disponible / c.height) * 0.98) : 1
+    el.style.zoom = String(z)
+    setZoom(z)
+  }, [])
+  useLayoutEffect(ajustar)
+  useEffect(() => {
+    void document.fonts?.ready.then(ajustar)
+    const ro = new ResizeObserver(() => ajustar())
+    if (hojaRef.current) ro.observe(hojaRef.current)
+    return () => ro.disconnect()
+  }, [ajustar])
+  return (
+    <section ref={hojaRef} className="hoja">
+      {cabecera}
+      <div ref={contenidoRef} style={{ zoom }}>
+        {children}
+      </div>
+      <Pie n={n} />
+    </section>
+  )
+}
+
+/**
  * Propuesta comercial en hojas A4 (el diseño de la propuesta de Nova): portada, el video de cómo funcionaría,
  * dónde está el cliente hoy, qué incluye cada servicio y el resumen de la inversión con las etapas y condiciones.
  * Lo que no esté cargado se omite.
@@ -226,7 +266,6 @@ export function PropuestaImprimible({ c, videoHub }: { c: ConCliente; /** El vid
   const mensualDe = (it: CotizacionItem) => Number(it.cantidad) * Number(it.precio_mensual)
   // Ítem que es solo mantenimiento (sin implementación): se muestra como abono, no como "A definir"
   const soloMensual = (it: CotizacionItem) => !deItem(it) && mensualDe(it) > 0
-  const etapaDe = (it: CotizacionItem) => (it.etapa ? etapas[it.etapa - 1] : undefined)
   const pago = p.pago || (etapas.length > 1 ? '50% al aprobar cada etapa y 50% a la entrega.' : '50% al aprobar y 50% a la entrega.')
   const financiacion =
     p.financiacion ||
@@ -245,6 +284,14 @@ export function PropuestaImprimible({ c, videoHub }: { c: ConCliente; /** El vid
   const esAbono = (it: CotizacionItem) => soloMensual(it)
   const servicios = items.filter((it) => !esAbono(it))
   const abonos = items.filter(esAbono)
+  // "Qué incluye": los servicios juntos por etapa (en el orden de las etapas); los que no tienen etapa, al final
+  const grupos = [
+    ...etapas.map((e, n) => {
+      const del = servicios.filter((it) => it.etapa === n + 1)
+      return { clave: `e${n}`, titulo: `Etapa ${n + 1} · ${e.titulo}`, plazo: e.plazo, items: del, opcional: del.every((i) => i.opcional), total: del.filter((i) => !i.opcional).reduce((a, i) => a + deItem(i), 0) }
+    }),
+    { clave: 'sin', titulo: etapas.length ? 'Además' : '', plazo: '', items: servicios.filter((it) => !it.etapa || it.etapa > etapas.length), opcional: false, total: 0 },
+  ].filter((g) => g.items.length)
   // Hojas que ocupa cada sección paginada (se miden al dibujar)
   const [paginas, setPaginas] = useState<Record<string, number>>({})
   const alPaginar = useCallback((id: string, n: number) => setPaginas((x) => (x[id] === n ? x : { ...x, [id]: n })), [])
@@ -398,11 +445,9 @@ export function PropuestaImprimible({ c, videoHub }: { c: ConCliente; /** El vid
         </section>
       )}
 
-      {/* 4 · Qué incluye cada etapa (los abonos sin etapa, como el hosting, van en el mantenimiento) */}
-      <Paginado
-        id="servicios"
-        desde={reservar('servicios')}
-        onPaginas={alPaginar}
+      {/* 4 · Qué incluye cada etapa: una sola hoja, una tarjeta por etapa con sus servicios en filas (los abonos, como el hosting, van en el mantenimiento) */}
+      <UnaHoja
+        n={++hoja}
         cabecera={
           <>
             <div className="ojo">Servicios</div>
@@ -411,84 +456,58 @@ export function PropuestaImprimible({ c, videoHub }: { c: ConCliente; /** El vid
             </h2>
           </>
         }
-        continuacion={
-          <h2 className="titulo">
-            Qué incluye <span>{etapas.length ? 'cada etapa (sigue).' : 'cada servicio (sigue).'}</span>
-          </h2>
-        }
-        bloques={[
-          ...Array.from({ length: Math.ceil(servicios.length / 2) }, (_, f) => ({
-            id: `fila-${f}`,
-            antes: f === 0 ? 6 : 3.5,
-            nodo: (
-              <div className="grid grid-cols-2 gap-3.5">
-                {servicios.slice(f * 2, f * 2 + 2).map((it, j) => {
-                  const k = f * 2 + j
-                  const e = etapaDe(it)
-                  return (
-                    <div key={it.id} className={`tarjeta flex flex-col ${it.opcional ? 'opcional-tarjeta' : ''}`}>
-                      <div className="flex items-start justify-between gap-3">
-                        <div className="min-w-0">
-                          <div className="ojo">
-                            {it.opcional ? 'Opcional' : dos(k + 1)}
-                            {e && <span className="ml-1.5 font-semibold tracking-normal text-tinta-suave normal-case">· Etapa {it.etapa}</span>}
-                          </div>
-                          <h3 className="mt-1 text-[12.5pt] leading-tight font-bold">{nombreServicio(it)}</h3>
-                        </div>
-                        <div className="precio">
-                          <div className="ojo">{soloMensual(it) ? 'Mensual' : 'Inversión'}</div>
-                          <div className="font-display text-[12pt] font-bold whitespace-nowrap">
-                            {soloMensual(it) ? `${plata(mensualDe(it))}/mes` : plata(deItem(it))}
-                          </div>
-                          {!soloMensual(it) && Number(it.precio_mensual) > 0 && (
-                            <div className="text-[7pt] whitespace-nowrap text-tinta-suave">+ {plata(mensualDe(it))}/mes</div>
-                          )}
-                        </div>
-                      </div>
-                      {resumenDe(it) && <p className="mt-3 text-[8.5pt] text-tinta-suave">{resumenDe(it)}</p>}
-                      {!!it.incluye?.length && (
-                        <div className="mt-3 flex flex-col gap-1.5 text-[8.5pt]">
-                          {it.incluye.map((x) => (
-                            <div key={x} className="check">
-                              {x}
-                            </div>
-                          ))}
-                        </div>
-                      )}
-                      {it.opcional && <p className="aviso mt-3 text-[8pt]">Opcional: no está incluido en el total.{it.etapa ? ` Lo vemos juntos en la etapa ${it.etapa}.` : ' Lo vemos juntos.'}</p>}
-                      {it.entregable && (
-                        <p className="mt-auto border-t border-linea pt-3 text-[8pt] text-tinta-suave">
-                          <b className="text-tinta">Entregable:</b> {it.entregable}
-                        </p>
-                      )}
-                    </div>
-                  )
-                })}
-              </div>
-            ),
-          })),
-          {
-            id: 'total',
-            antes: 5,
-            nodo: (
-              <div className="oscura flex items-center justify-between">
-                <div>
-                  <div className="ojo text-tinta-gris">Inversión total</div>
-                  <div className="mt-1 text-[11pt] font-semibold">
-                    {etapas.length ? `Las ${etapas.length} etapas` : 'Todos los servicios'} · {items.some((i) => i.opcional) ? 'sin el opcional' : 'pago único'}
+      >
+        <div className="mt-[6mm] flex flex-col gap-[3.5mm]">
+          {grupos.map((g) => (
+            <div key={g.clave} className={`tarjeta py-[3.5mm] ${g.opcional ? 'opcional-tarjeta' : ''}`}>
+              {g.titulo && (
+                <div className="mb-[1.5mm] flex items-baseline justify-between gap-4">
+                  <div className="ojo">
+                    {g.titulo}
+                    {g.plazo && <span className="ml-1.5 font-semibold tracking-normal text-tinta-suave normal-case">· {g.plazo}</span>}
                   </div>
+                  {g.total > 0 && g.items.length > 1 && <div className="text-[8pt] font-semibold whitespace-nowrap text-tinta-suave">{plata(g.total)}</div>}
                 </div>
-                <div className="text-right">
-                  {t.acordado != null && <div className="apagado mb-1 text-[8pt] line-through">{plata(t.lista)}</div>}
-                  <div className="font-display text-[22pt] leading-none font-bold">{implementacion}</div>
-                  <div className="apagado mt-1 text-[8pt]">{t.acordado != null ? 'implementación, precio acordado' : 'de implementación'}</div>
-                  {t.mensual > 0 && <div className="apagado mt-0.5 text-[8pt]">+ {plata(t.mensual)} / mes de mantenimiento</div>}
+              )}
+              {g.items.map((it, j) => (
+                <div key={it.id} className={`py-[2.2mm] ${j ? 'border-t border-linea' : ''}`}>
+                  <div className="flex items-baseline justify-between gap-4">
+                    <h3 className="text-[11pt] leading-tight font-bold">{nombreServicio(it)}</h3>
+                    <div className="text-right font-display text-[10.5pt] font-bold whitespace-nowrap">
+                      {plata(deItem(it))}
+                      {Number(it.precio_mensual) > 0 && <span className="ml-1 text-[7.5pt] font-normal text-tinta-suave">+ {plata(mensualDe(it))}/mes</span>}
+                    </div>
+                  </div>
+                  {resumenDe(it) && <p className="mt-[0.8mm] text-[8.5pt] text-tinta-suave">{resumenDe(it)}</p>}
+                  {!!it.incluye?.length && (
+                    <div className="mt-[1.8mm] grid grid-cols-2 gap-x-[5mm] gap-y-[1.2mm] text-[8pt]">
+                      {it.incluye.slice(0, 4).map((x) => (
+                        <div key={x} className="check">
+                          {x}
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                  {it.opcional && <p className="mt-[1.5mm] text-[7.5pt] font-semibold text-aviso-papel-texto">Opcional: no está incluido en el total.</p>}
                 </div>
+              ))}
+            </div>
+          ))}
+          <div className="oscura flex items-center justify-between py-[4.5mm]">
+            <div>
+              <div className="ojo text-tinta-gris">Inversión total</div>
+              <div className="mt-1 text-[10pt] font-semibold">
+                {etapas.length ? `Las ${etapas.length} etapas` : 'Todos los servicios'} · {items.some((i) => i.opcional) ? 'sin el opcional' : 'pago por etapa'}
               </div>
-            ),
-          },
-        ]}
-      />
+            </div>
+            <div className="text-right">
+              {t.acordado != null && <div className="apagado mb-1 text-[8pt] line-through">{plata(t.lista)}</div>}
+              <div className="font-display text-[19pt] leading-none font-bold">{implementacion}</div>
+              {t.mensual > 0 && <div className="apagado mt-1 text-[8pt]">+ {plata(t.mensual)} / mes de mantenimiento</div>}
+            </div>
+          </div>
+        </div>
+      </UnaHoja>
 
       {/* Seguridad: si la propuesta incluye un bot o asistente que va a manejar sus cuentas */}
       {seguridad && (
@@ -528,11 +547,9 @@ export function PropuestaImprimible({ c, videoHub }: { c: ConCliente; /** El vid
         </section>
       )}
 
-      {/* 5 · Resumen de la inversión y forma de pago (con financiación, en grande) */}
-      <Paginado
-        id="resumen"
-        desde={reservar('resumen')}
-        onPaginas={alPaginar}
+      {/* 5 · Resumen de la inversión, forma de pago y mantenimiento: una sola hoja */}
+      <UnaHoja
+        n={++hoja}
         cabecera={
           <>
             <div className="ojo">Inversión</div>
@@ -541,134 +558,102 @@ export function PropuestaImprimible({ c, videoHub }: { c: ConCliente; /** El vid
             </h2>
           </>
         }
-        continuacion={
-          <h2 className="titulo">
-            Resumen <span>de la propuesta (sigue).</span>
-          </h2>
-        }
-        bloques={[
-          {
-            id: 'tabla',
-            antes: 6,
-            nodo: (
-              <div className="tarjeta overflow-hidden p-0">
-                <table>
-                  <thead>
-                    <tr className="text-[6.5pt] font-bold tracking-[0.18em] text-tinta-suave uppercase">
-                      <th>Servicio</th>
-                      <th className="text-right">Inversión</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {/* Implementación: los ítems que son solo mantenimiento van en su fila de abajo */}
-                    {items.filter((it) => !soloMensual(it)).map((it, k) => (
-                      <tr key={it.id} className={`border-t border-linea ${it.opcional ? 'text-tinta-suave' : ''}`}>
-                        <td>
-                          <span className="mr-3 text-[8pt] font-bold text-acento">{it.opcional ? 'OP' : dos(k + 1)}</span>
-                          {nombreServicio(it)}
-                          {it.etapa && <span className="ml-2 text-[8pt] text-tinta-suave">· Etapa {it.etapa}</span>}
-                          {it.opcional && <span className="ml-2 text-[7.5pt] font-semibold text-aviso-papel-texto">Opcional, no suma</span>}
-                        </td>
-                        <td className="text-right font-semibold whitespace-nowrap">{plata(deItem(it))}</td>
-                      </tr>
-                    ))}
-                    {t.descuento > 0 && (
-                      <tr className="border-t border-linea text-tinta-suave">
-                        <td>Descuento ({Number(c.descuento_pct)}%)</td>
-                        <td className="text-right whitespace-nowrap">− {plata(t.descuento)}</td>
-                      </tr>
-                    )}
-                    {t.acordado != null && (
-                      <tr className="border-t border-linea text-tinta-suave">
-                        <td>Precio de lista</td>
-                        <td className="text-right whitespace-nowrap line-through">{plata(t.lista)}</td>
-                      </tr>
-                    )}
-                    <tr className="bg-noche text-papel">
-                      <td className="font-semibold">
-                        Implementación · {t.acordado != null ? 'precio acordado' : etapas.length ? `${etapas.length} etapas` : 'pago único'}
-                      </td>
-                      <td className="text-right font-display text-[14pt] font-bold whitespace-nowrap">{implementacion}</td>
-                    </tr>
-                    {t.mensual > 0 && (
-                      <tr className="border-t border-linea">
-                        <td className="font-semibold">Mantenimiento mensual</td>
-                        <td className="text-right font-semibold whitespace-nowrap">{plata(t.mensual)} / mes</td>
-                      </tr>
-                    )}
-                  </tbody>
-                </table>
-              </div>
-            ),
-          },
-          {
-            id: 'pago',
-            antes: 5,
-            nodo: (
-              /* Forma de pago en grande: que se note que no hay que pagar todo junto */
-              <div className="pago">
-                <div className="ojo">Forma de pago · Financiación</div>
-                <div className="mt-2 font-display text-[17pt] leading-tight font-bold">{pago}</div>
-                <p className="mt-2.5 text-[9.5pt] text-tinta-suave">{financiacion}</p>
-                {etapas.length > 1 && (
-                  <div className={`mt-4 grid gap-2.5 ${etapas.length === 4 ? 'grid-cols-2' : etapas.length >= 3 ? 'grid-cols-3' : 'grid-cols-2'}`}>
-                    {etapas.map((e, n) => {
-                      const total = items.filter((i) => i.etapa === n + 1 && !i.opcional).reduce((a, i) => a + deItem(i), 0)
-                      return (
-                        <div key={n} className="rounded-[3mm] bg-papel px-3.5 py-2.5">
-                          <div className="text-[7pt] font-bold tracking-[0.15em] text-tinta-suave uppercase">Etapa {n + 1}</div>
-                          <div className="mt-0.5 text-[8.5pt] leading-snug font-semibold">{e.titulo}</div>
-                          {total > 0 && (
-                            <div className="mt-1 text-[8pt] text-tinta-suave">
-                              2 pagos de {factorAcordado != null ? plataEn((total * factorAcordado) / 2, t.monedaImplementacion) : plata(total / 2)}
-                            </div>
-                          )}
-                        </div>
-                      )
-                    })}
-                  </div>
+      >
+        <div className="mt-[6mm] flex flex-col gap-[4mm]">
+          <div className="tarjeta resumen overflow-hidden p-0">
+            <table>
+              <tbody>
+                {/* Implementación: los ítems que son solo mantenimiento van en su fila de abajo */}
+                {items.filter((it) => !soloMensual(it)).map((it, k) => (
+                  <tr key={it.id} className={`${k ? 'border-t border-linea' : ''} ${it.opcional ? 'text-tinta-suave' : ''}`}>
+                    <td>
+                      <span className="mr-3 text-[7.5pt] font-bold text-acento">{it.opcional ? 'OP' : dos(k + 1)}</span>
+                      {nombreServicio(it)}
+                      {it.etapa && <span className="ml-2 text-[7.5pt] text-tinta-suave">· Etapa {it.etapa}</span>}
+                      {it.opcional && <span className="ml-2 text-[7pt] font-semibold text-aviso-papel-texto">Opcional, no suma</span>}
+                    </td>
+                    <td className="text-right font-semibold whitespace-nowrap">{plata(deItem(it))}</td>
+                  </tr>
+                ))}
+                {t.descuento > 0 && (
+                  <tr className="border-t border-linea text-tinta-suave">
+                    <td>Descuento ({Number(c.descuento_pct)}%)</td>
+                    <td className="text-right whitespace-nowrap">− {plata(t.descuento)}</td>
+                  </tr>
                 )}
+                {t.acordado != null && (
+                  <tr className="border-t border-linea text-tinta-suave">
+                    <td>Precio de lista</td>
+                    <td className="text-right whitespace-nowrap line-through">{plata(t.lista)}</td>
+                  </tr>
+                )}
+                <tr className="bg-noche text-papel">
+                  <td className="font-semibold">
+                    Implementación · {t.acordado != null ? 'precio acordado' : etapas.length ? `${etapas.length} etapas` : 'pago único'}
+                  </td>
+                  <td className="text-right font-display text-[13pt] font-bold whitespace-nowrap">{implementacion}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          {/* Forma de pago: que se note que no hay que pagar todo junto */}
+          <div className="pago py-[4.5mm]">
+            <div className="ojo">Forma de pago · Financiación</div>
+            <div className="mt-1.5 font-display text-[14pt] leading-tight font-bold">{pago}</div>
+            <p className="mt-1.5 text-[8.5pt] text-tinta-suave">{financiacion}</p>
+            {etapas.length > 1 && (
+              <div className="mt-3 grid gap-2" style={{ gridTemplateColumns: `repeat(${Math.min(etapas.length, 4)}, minmax(0, 1fr))` }}>
+                {etapas.map((e, n) => {
+                  const total = items.filter((i) => i.etapa === n + 1 && !i.opcional).reduce((a, i) => a + deItem(i), 0)
+                  return (
+                    <div key={n} className="rounded-[2.5mm] bg-papel px-3 py-2">
+                      <div className="text-[6.5pt] font-bold tracking-[0.15em] text-tinta-suave uppercase">Etapa {n + 1}</div>
+                      <div className="mt-0.5 text-[8pt] leading-snug font-semibold">{e.titulo}</div>
+                      <div className="mt-0.5 text-[7.5pt] text-tinta-suave">
+                        {total > 0
+                          ? `2 pagos de ${factorAcordado != null ? plataEn((total * factorAcordado) / 2, t.monedaImplementacion) : plata(total / 2)}`
+                          : 'A definir'}
+                      </div>
+                    </div>
+                  )
+                })}
               </div>
-            ),
-          },
-          {
-            id: 'mantenimiento',
-            antes: 4,
-            nodo: (
-              <div className="grid grid-cols-2 gap-3.5">
-                <div className="oscura">
-                  <div className="ojo text-tinta-gris">Mantenimiento mensual</div>
-                  <div className="mt-2 font-display text-[18pt] font-bold">
-                    {t.mensual > 0 ? plata(t.mensual) : 'A definir'} <span className="apagado text-[9pt] font-normal">/ mes</span>
-                  </div>
-                  {/* Los abonos sin etapa (hosting, soporte y mejoras): por cada webapp en línea */}
-                  {abonos.map((it) => (
-                    <div key={it.id} className="mt-2 text-[8pt]">
-                      <b>{nombreServicio(it)}</b> · {plata(Number(it.precio_mensual))}/mes
-                      {Number(it.cantidad) > 1 ? ` × ${Number(it.cantidad)}` : ''}
-                    </div>
-                  ))}
-                  {!!p.mantenimiento?.length && (
-                    <div className="mt-2 flex flex-col gap-1 text-[8pt]">
-                      {p.mantenimiento.map((m) => (
-                        <div key={m}>— {m}</div>
-                      ))}
-                    </div>
-                  )}
-                  {p.mantenimiento_nota && <p className="apagado mt-2 text-[7.5pt]">{p.mantenimiento_nota}</p>}
+            )}
+          </div>
+
+          <div className={`grid gap-[4mm] ${p.aviso ? 'grid-cols-2' : 'grid-cols-1'}`}>
+            <div className="oscura py-[4.5mm]">
+              <div className="ojo text-tinta-gris">Mantenimiento mensual</div>
+              <div className="mt-1.5 font-display text-[16pt] font-bold">
+                {t.mensual > 0 ? plata(t.mensual) : 'A definir'} <span className="apagado text-[8.5pt] font-normal">/ mes</span>
+              </div>
+              {/* Los abonos sin etapa (hosting, soporte y mejoras): por cada webapp en línea */}
+              {abonos.map((it) => (
+                <div key={it.id} className="mt-1.5 text-[8pt]">
+                  <b>{nombreServicio(it)}</b> · {plata(Number(it.precio_mensual))}/mes
+                  {Number(it.cantidad) > 1 ? ` × ${Number(it.cantidad)}` : ''}
                 </div>
-                {p.aviso && (
-                  <div className="aviso">
-                    <div className="ojo text-aviso-papel-texto">Para tener en cuenta</div>
-                    <div className="mt-2 font-semibold text-tinta">{p.aviso.titulo}</div>
-                    <p className="mt-1.5 text-[8pt]">{p.aviso.texto}</p>
-                  </div>
-                )}
+              ))}
+              {!!p.mantenimiento?.length && (
+                <div className="mt-1.5 flex flex-col gap-0.5 text-[7.5pt]">
+                  {p.mantenimiento.slice(0, 3).map((m) => (
+                    <div key={m}>— {m}</div>
+                  ))}
+                </div>
+              )}
+              {p.mantenimiento_nota && <p className="apagado mt-1.5 text-[7pt]">{p.mantenimiento_nota}</p>}
+            </div>
+            {p.aviso && (
+              <div className="aviso">
+                <div className="ojo text-aviso-papel-texto">Para tener en cuenta</div>
+                <div className="mt-1.5 text-[9pt] font-semibold text-tinta">{p.aviso.titulo}</div>
+                <p className="mt-1 text-[7.5pt]">{p.aviso.texto}</p>
               </div>
-            ),
-          },
-        ]}
-      />
+            )}
+          </div>
+        </div>
+      </UnaHoja>
 
       {/* 6 · Conclusión: qué logra, el plan por etapas, condiciones y el cierre */}
       <Paginado

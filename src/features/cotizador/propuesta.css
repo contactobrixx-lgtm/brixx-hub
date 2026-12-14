@@ -225,3 +225,9 @@
 .propuesta .hoja.con-fondo {
   padding-bottom: 22mm;
 }
+
+/* Resumen compacto: la hoja del resumen entra entera */
+.propuesta .resumen td {
+  padding: 2.2mm 4mm;
+  font-size: 9pt;
+}

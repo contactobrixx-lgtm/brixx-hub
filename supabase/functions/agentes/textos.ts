@@ -120,8 +120,9 @@ con el cliente en su carpeta). Si no, agrupá los servicios en etapas que tengan
 etapa; primero lo que más rápido se nota). Los servicios que se alimentan entre sí van en la misma etapa. Cada etapa con titulo corto, \
 detalle de una oración y plazo realista ("3 a 4 semanas").
 - items: UNA entrada por cada servicio de la cotización, con su id exacto, la etapa (número desde 1) a la que pertenece (si el ítem \
-dice "hoy en la etapa N", mantenela), resumen (una oración), incluye (3 o 4 puntos concretos para ESTE cliente) y entregable \
-(en minúscula, sin punto inicial, con punto final).
+dice "hoy en la etapa N", mantenela), resumen (una oración corta, ≤ 90 caracteres), incluye (4 puntos concretos para ESTE cliente, de ≤ 50 caracteres \
+cada uno: van en dos columnas y todo "Qué incluye" tiene que entrar en UNA hoja) y entregable (en minúscula, sin punto inicial, con \
+punto final).
 - Hosting, soporte y mejoras (o cualquier ítem que sea SOLO abono mensual, sin implementación) NO es una etapa: va con etapa 0. Es un \
 abono por cada webapp o sistema que tenemos en línea: empieza cuando la primera queda funcionando (la etapa que la entrega) y crece \
 con las que se sumen después. Contalo en mantenimiento y mantenimiento_nota (cuánto es por cada una, desde qué etapa y cuáles se \
