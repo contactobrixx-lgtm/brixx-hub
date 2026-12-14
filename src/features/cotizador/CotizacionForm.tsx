@@ -152,6 +152,7 @@ function FormInterno({ cotizacion: c, prospectoInicial, prospectos, servicios, t
     seguridad_puntos: aPuntos(p0.seguridad?.puntos),
     seguridad_recomendaciones: aLineas(p0.seguridad?.recomendaciones),
     objetivos: aLineas(p0.objetivos),
+    comparacion: (p0.comparacion ?? []).map((x) => `${x.antes} | ${x.despues}`).join('\n'),
     plan_titulo: p0.plan_titulo ?? '',
     plan_texto: p0.plan_texto ?? '',
     mantenimiento: aLineas(p0.mantenimiento),
@@ -386,6 +387,10 @@ function FormInterno({ cotizacion: c, prospectoInicial, prospectos, servicios, t
               punto_texto: prop.punto_texto.trim(),
               puntos: dePuntos(prop.puntos),
               objetivos: deLineas(prop.objetivos),
+              comparacion: deLineas(prop.comparacion)
+                .map((l) => l.split('|').map((x) => x.trim()))
+                .filter(([a, d]) => a && d)
+                .map(([antes, despues]) => ({ antes, despues })),
               plan_titulo: prop.plan_titulo.trim(),
               plan_texto: prop.plan_texto.trim(),
               mantenimiento: deLineas(prop.mantenimiento),
@@ -676,6 +681,9 @@ function FormInterno({ cotizacion: c, prospectoInicial, prospectos, servicios, t
               </Field>
               <Field label="Objetivos" ayuda="Uno por línea.">
                 <Textarea {...campoProp('objetivos')} rows={4} />
+              </Field>
+              <Field label="Antes y después (conclusión)" ayuda='Uno por línea, "antes | después". Vacío: los puntos de hoy y los objetivos.'>
+                <Textarea {...campoProp('comparacion')} rows={4} />
               </Field>
               <Field label="El plan (título)">
                 <Input {...campoProp('plan_titulo')} />

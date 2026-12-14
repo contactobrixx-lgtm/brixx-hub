@@ -263,6 +263,10 @@ export function PropuestaImprimible({
   const esAbono = (it: CotizacionItem) => soloMensual(it)
   const servicios = items.filter((it) => !esAbono(it))
   const abonos = items.filter(esAbono)
+  // Conclusión: "Antes" y "Después". Los pares que escribe Claude; si no hay, los dolores de hoy y los objetivos.
+  const comparacion = p.comparacion?.length
+    ? { antes: p.comparacion.map((x) => x.antes), despues: p.comparacion.map((x) => x.despues) }
+    : { antes: (p.puntos ?? []).map((x) => x.titulo).slice(0, 4), despues: (p.objetivos ?? []).slice(0, 4) }
   // Qué cubre el número de inversión: las etapas que ya tienen precio. Si alguna está "a definir", no entra:
   // el número es la "Inversión hoy" (de las etapas con precio), no la total.
   const inversion = (() => {
@@ -654,16 +658,30 @@ export function PropuestaImprimible({
           </div>
         }
       >
-        {(p.conclusion || c.introduccion) && <p className="bajada text-[10.5pt] leading-relaxed text-tinta">{p.conclusion || c.introduccion}</p>}
-        {!!p.objetivos?.length && (
-          <div className="tarjeta mt-[6mm]">
-            <div className="font-semibold">Lo que {cliente} va a lograr:</div>
-            <div className="mt-3 grid grid-cols-2 gap-x-6 gap-y-2 text-[9pt]">
-              {p.objetivos.map((o) => (
-                <div key={o} className="check">
-                  {o}
-                </div>
-              ))}
+        {/* Antes y después, lado a lado: el resumen de la propuesta en un vistazo (reemplaza al párrafo y a la lista de objetivos) */}
+        {(comparacion.antes.length > 0 || comparacion.despues.length > 0) && (
+          <div className="mt-[6mm] grid grid-cols-2 gap-[4mm]">
+            <div className="tarjeta">
+              <div className="ojo text-tinta-suave">Antes</div>
+              <div className="mt-1 font-display text-[13pt] leading-tight font-bold">{cliente} hoy</div>
+              <ul className="mt-3 flex flex-col gap-2 text-[9pt] text-tinta-suave">
+                {comparacion.antes.map((x) => (
+                  <li key={x} className="antes">
+                    {x}
+                  </li>
+                ))}
+              </ul>
+            </div>
+            <div className="oscura">
+              <div className="ojo">Después</div>
+              <div className="mt-1 font-display text-[13pt] leading-tight font-bold">Con el plan andando</div>
+              <ul className="mt-3 flex flex-col gap-2 text-[9pt]">
+                {comparacion.despues.map((x) => (
+                  <li key={x} className="check">
+                    {x}
+                  </li>
+                ))}
+              </ul>
             </div>
           </div>
         )}

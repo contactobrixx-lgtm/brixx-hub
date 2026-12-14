@@ -27,6 +27,10 @@ const ESQUEMA = {
       items: { type: 'object', properties: { titulo: TEXTO, detalle: TEXTO }, required: ['titulo', 'detalle'], additionalProperties: false },
     },
     objetivos: LISTA,
+    comparacion: {
+      type: 'array',
+      items: { type: 'object', properties: { antes: TEXTO, despues: TEXTO }, required: ['antes', 'despues'], additionalProperties: false },
+    },
     plan_titulo: TEXTO,
     plan_texto: TEXTO,
     mantenimiento: LISTA,
@@ -47,7 +51,7 @@ const ESQUEMA = {
     },
   },
   required: [
-    'introduccion', 'subtitulo', 'etapas', 'punto_texto', 'puntos', 'objetivos', 'plan_titulo', 'plan_texto', 'mantenimiento',
+    'introduccion', 'subtitulo', 'etapas', 'punto_texto', 'puntos', 'objetivos', 'comparacion', 'plan_titulo', 'plan_texto', 'mantenimiento',
     'mantenimiento_nota', 'aviso_titulo', 'aviso_texto', 'pago', 'cierre', 'conclusion', 'items',
   ],
   additionalProperties: false,
@@ -60,6 +64,7 @@ interface Salida {
   punto_texto: string
   puntos: { titulo: string; detalle: string }[]
   objetivos: string[]
+  comparacion: { antes: string; despues: string }[]
   plan_titulo: string
   plan_texto: string
   mantenimiento: string[]
@@ -89,6 +94,12 @@ const MODELO_ALCIONE = `{
     {"titulo": "Poco control desde el celular", "detalle": "Para saber cómo va el negocio hay que estar en el local o frente a la compu."}
   ],
   "objetivos": ["Que ninguna consulta quede sin respuesta.", "Operar la tienda online sin sumar personal.", "Sacarles a los socios la carga, la caja y los reportes.", "Tener ventas, stock y caja en el celular."],
+  "comparacion": [
+    {"antes": "Consultas que se pierden fuera de horario.", "despues": "Un asistente que responde y vende a toda hora."},
+    {"antes": "Productos y stock cargados a mano.", "despues": "La tienda se actualiza sola desde Dragonfish."},
+    {"antes": "Caja y reportes en Excel.", "despues": "Ventas, stock y caja en el celular."},
+    {"antes": "Los socios atados al día a día.", "despues": "Más tiempo para hacer crecer el negocio."}
+  ],
   "plan_titulo": "Arrancamos por lo que más rápido se nota en las ventas",
   "plan_texto": "Cada etapa funciona por sí sola y suma sobre la anterior. Te proponemos arrancar solo con la etapa 1: en pocas semanas ves los resultados en las ventas y, con el asistente andando, seguimos con la tienda y la gestión.",
   "mantenimiento": ["Soporte y mejoras del asistente.", "Ajustes de las automatizaciones.", "Seguimiento mensual de resultados."],
@@ -130,6 +141,7 @@ suman más adelante), no en las etapas.
 - Un servicio que se cobra por la entrega (por ejemplo herramientas o material para que el equipo del cliente lo use) no tiene abono: \
 no lo cuentes en el mantenimiento.
 - punto_texto (2 oraciones), puntos (exactamente 4 dolores concretos del cliente, título corto + detalle de una oración) y objetivos (exactamente 4).
+- comparacion: exactamente 4 pares para la conclusión, "antes" (cómo está hoy, ≤ 55 caracteres) y "después" (cómo queda con todo el plan, ≤ 55 caracteres), uno frente al otro: un vistazo rápido, sin repetir palabra por palabra los puntos ni los objetivos.
 - plan_titulo y plan_texto: por qué arrancamos por la primera etapa.
 - mantenimiento: 3 cosas que cubre el abono. mantenimiento_nota: cuándo empieza el abono (con el monto real; si es por webapp, \
 desde qué etapa y cómo crece) y "Sin permanencia mínima." en 2 oraciones como máximo (≤ 220 caracteres): tiene que entrar \
@@ -220,6 +232,7 @@ ${etapasCarpeta ? `<etapas_de_la_carpeta>\n${etapasCarpeta}\n</etapas_de_la_carp
     punto_texto: r.punto_texto,
     puntos: r.puntos.slice(0, 4),
     objetivos: r.objetivos.slice(0, 4),
+    comparacion: r.comparacion.filter((x) => x.antes.trim() && x.despues.trim()).slice(0, 4),
     plan_titulo: r.plan_titulo,
     plan_texto: r.plan_texto,
     mantenimiento: r.mantenimiento.slice(0, 4),

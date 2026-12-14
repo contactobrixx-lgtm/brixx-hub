@@ -237,3 +237,18 @@
   background: #25d366;
   border-radius: 999px;
 }
+
+/* "Antes" de la conclusión: un guion gris en lugar del tilde */
+.propuesta .antes {
+  display: flex;
+  gap: 2.4mm;
+  align-items: flex-start;
+}
+.propuesta .antes::before {
+  content: '–';
+  flex: none;
+  width: 4.2mm;
+  text-align: center;
+  color: var(--gris);
+  font-weight: 700;
+}
