@@ -1,72 +1,163 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
-import { BarChart3, Clock, Database, KeyRound, LifeBuoy, MessageCircle, PackageOpen, Play, Power, ShieldCheck, Smartphone, Wallet, type LucideIcon } from 'lucide-react'
-import type { Cotizacion, CotizacionItem } from '../../types/db'
-import { LogoMark } from '../../components/layout/Logo'
-import { formatFechaLarga } from '../../lib/format'
-import { totalesCotizacion } from '../finanzas/calculos'
-import type { VideoPropuesta } from './useCotizador'
-import './propuesta.css'
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
+import {
+  BarChart3,
+  Clock,
+  Database,
+  KeyRound,
+  LifeBuoy,
+  MessageCircle,
+  PackageOpen,
+  Play,
+  Power,
+  ShieldCheck,
+  Smartphone,
+  Wallet,
+  type LucideIcon,
+} from "lucide-react";
+import type { Cotizacion, CotizacionItem } from "../../types/db";
+import { LogoMark } from "../../components/layout/Logo";
+import { formatFechaLarga } from "../../lib/format";
+import { totalesCotizacion } from "../finanzas/calculos";
+import type { VideoPropuesta } from "./useCotizador";
+import "./propuesta.css";
 
-type ConCliente = Cotizacion & { prospectos?: { nombre: string; empresa: string | null } | null }
+type ConCliente = Cotizacion & {
+  prospectos?: { nombre: string; empresa: string | null } | null;
+};
 
 /** Cómo mostrar el video: en pantalla se reproduce; en el PDF queda la imagen con el link (se toca y abre). */
-export function videoDe(url: string): { tipo: 'iframe' | 'video' | 'enlace'; src: string; link: string; poster: string | null } {
-  const abs = new URL(url, window.location.origin)
-  const yt = /youtu\.be\/([\w-]{6,})|youtube\.com\/(?:watch\?v=|shorts\/|embed\/)([\w-]{6,})/.exec(url)
+export function videoDe(url: string): {
+  tipo: "iframe" | "video" | "enlace";
+  src: string;
+  link: string;
+  poster: string | null;
+} {
+  const abs = new URL(url, window.location.origin);
+  const yt =
+    /youtu\.be\/([\w-]{6,})|youtube\.com\/(?:watch\?v=|shorts\/|embed\/)([\w-]{6,})/.exec(
+      url,
+    );
   if (yt) {
-    const id = yt[1] ?? yt[2]
-    return { tipo: 'iframe', src: `https://www.youtube.com/embed/${id}`, link: abs.href, poster: `https://img.youtube.com/vi/${id}/hqdefault.jpg` }
+    const id = yt[1] ?? yt[2];
+    return {
+      tipo: "iframe",
+      src: `https://www.youtube.com/embed/${id}`,
+      link: abs.href,
+      poster: `https://img.youtube.com/vi/${id}/hqdefault.jpg`,
+    };
   }
-  const propio = abs.origin === window.location.origin
-  if (/\.mp4$/i.test(abs.pathname)) return { tipo: 'video', src: abs.href, link: abs.href, poster: propio ? abs.pathname.replace(/\.mp4$/i, '.jpg') : null }
+  const propio = abs.origin === window.location.origin;
+  if (/\.mp4$/i.test(abs.pathname))
+    return {
+      tipo: "video",
+      src: abs.href,
+      link: abs.href,
+      poster: propio ? abs.pathname.replace(/\.mp4$/i, ".jpg") : null,
+    };
   // Página del hub con un video (/material/x.html): se reproduce directo el x.mp4, así llena el recuadro (dentro de un
   // iframe la página se achicaba en el iPhone). El link del PDF sigue yendo a la página.
   if (propio && /\.html?$/i.test(abs.pathname))
-    return { tipo: 'video', src: abs.pathname.replace(/\.html?$/i, '.mp4'), link: abs.href, poster: abs.pathname.replace(/\.html?$/i, '.jpg') }
-  return { tipo: 'enlace', src: abs.href, link: abs.href, poster: null }
+    return {
+      tipo: "video",
+      src: abs.pathname.replace(/\.html?$/i, ".mp4"),
+      link: abs.href,
+      poster: abs.pathname.replace(/\.html?$/i, ".jpg"),
+    };
+  return { tipo: "enlace", src: abs.href, link: abs.href, poster: null };
 }
 
-const ICONOS: LucideIcon[] = [MessageCircle, PackageOpen, BarChart3, Smartphone, Clock]
-const ICONOS_SEGURIDAD: LucideIcon[] = [KeyRound, ShieldCheck, Wallet, LifeBuoy, Power, Database]
+const ICONOS: LucideIcon[] = [
+  MessageCircle,
+  PackageOpen,
+  BarChart3,
+  Smartphone,
+  Clock,
+];
+const ICONOS_SEGURIDAD: LucideIcon[] = [
+  KeyRound,
+  ShieldCheck,
+  Wallet,
+  LifeBuoy,
+  Power,
+  Database,
+];
 
 /** ¿La propuesta incluye un bot o asistente que va a manejar sus cuentas? (ahí va la hoja de seguridad) */
-const conAsistente = (items: CotizacionItem[]) => items.some((it) => /\b(bot|asistente|chatbot|setter)\b|whatsapp|instagram/i.test(it.descripcion))
+const conAsistente = (items: CotizacionItem[]) =>
+  items.some((it) =>
+    /\b(bot|asistente|chatbot|setter)\b|whatsapp|instagram/i.test(
+      it.descripcion,
+    ),
+  );
 
 /** La hoja de seguridad que va si la propuesta no trae la suya (se edita en "Textos de la propuesta") */
 export function seguridadPorDefecto(cliente: string) {
   return {
     intro: `El asistente trabaja con un permiso oficial y acotado que ${cliente} le da a brixx desde su cuenta de Meta: puede leer y responder mensajes y comentarios, y nada más. Las cuentas siguen siendo 100% de ${cliente}.`,
     puntos: [
-      { titulo: 'Sin contraseñas', detalle: 'Nunca pedimos ni guardamos las contraseñas de Instagram, Facebook o WhatsApp. El asistente se conecta con el acceso oficial de Meta para empresas.' },
       {
-        titulo: 'Permiso acotado y revocable',
+        titulo: "Sin contraseñas",
+        detalle:
+          "Nunca pedimos ni guardamos las contraseñas de Instagram, Facebook o WhatsApp. El asistente se conecta con el acceso oficial de Meta para empresas.",
+      },
+      {
+        titulo: "Permiso acotado y revocable",
         detalle: `Solo lee y responde mensajes y comentarios: no puede publicar, cambiar contraseñas ni sumar administradores. ${cliente} lo corta en un clic desde su Business Manager.`,
       },
-      { titulo: 'No compromete plata', detalle: 'No da descuentos, no cambia precios ni cobra. Precios y stock salen siempre del sistema; ante un pedido especial o un reclamo, deriva al equipo.' },
-      { titulo: 'Si algo falla, nada se pierde', detalle: 'Los mensajes siguen llegando como hoy. Si el asistente no responde, le avisa al cliente que lo atiende una persona y a nosotros nos llega una alerta.' },
-      { titulo: 'Un botón para apagarlo', detalle: 'El equipo puede pausar el asistente cuando quiera y atender todo a mano, sin perder ninguna charla.' },
-      { titulo: 'Datos cuidados', detalle: `Las charlas se guardan en una base privada y cifrada, separada por cliente, solo para ${cliente} y brixx. Las claves de acceso viven en un servidor seguro, nunca en el código.` },
+      {
+        titulo: "No compromete plata",
+        detalle:
+          "No da descuentos, no cambia precios ni cobra. Precios y stock salen siempre del sistema; ante un pedido especial o un reclamo, deriva al equipo.",
+      },
+      {
+        titulo: "Si algo falla, nada se pierde",
+        detalle:
+          "Los mensajes siguen llegando como hoy. Si el asistente no responde, le avisa al cliente que lo atiende una persona y a nosotros nos llega una alerta.",
+      },
+      {
+        titulo: "Un botón para apagarlo",
+        detalle:
+          "El equipo puede pausar el asistente cuando quiera y atender todo a mano, sin perder ninguna charla.",
+      },
+      {
+        titulo: "Datos cuidados",
+        detalle: `Las charlas se guardan en una base privada y cifrada, separada por cliente, solo para ${cliente} y brixx. Las claves de acceso viven en un servidor seguro, nunca en el código.`,
+      },
     ],
     recomendaciones: [
-      'Verificación en dos pasos en Facebook, Instagram y WhatsApp.',
-      'Dos administradores en el Business Manager, para no quedar nunca afuera.',
-      'El asistente solo responde: nunca manda mensajes masivos ni escribe en frío (así Meta no castiga la cuenta).',
+      "Verificación en dos pasos en Facebook, Instagram y WhatsApp.",
+      "Dos administradores en el Business Manager, para no quedar nunca afuera.",
+      "El asistente solo responde: nunca manda mensajes masivos ni escribe en frío (así Meta no castiga la cuenta).",
     ],
-  }
+  };
 }
-const dos = (n: number) => String(n).padStart(2, '0')
+const dos = (n: number) => String(n).padStart(2, "0");
 
 /** "Bot de WhatsApp con IA — Califica consultas…" → "Bot de WhatsApp con IA" */
-const nombreServicio = (it: CotizacionItem) => it.descripcion.split(' — ')[0]
+const nombreServicio = (it: CotizacionItem) => it.descripcion.split(" — ")[0];
 /** Sin resumen cargado, la descripción del catálogo ("… — Califica consultas…") */
-const resumenDe = (it: CotizacionItem) => it.resumen || it.descripcion.split(' — ').slice(1).join(' — ') || null
+const resumenDe = (it: CotizacionItem) =>
+  it.resumen || it.descripcion.split(" — ").slice(1).join(" — ") || null;
 
-function Logo({ claro = false, className = '' }: { claro?: boolean; className?: string }) {
+function Logo({
+  claro = false,
+  className = "",
+}: {
+  claro?: boolean;
+  className?: string;
+}) {
   return (
     <span className={`logo ${className}`}>
       <LogoMark sobreClaro={claro} /> brixx
     </span>
-  )
+  );
 }
 
 function Pie({ n }: { n: number }) {
@@ -75,61 +166,96 @@ function Pie({ n }: { n: number }) {
       <Logo claro className="text-[9pt] text-tinta" />
       <span>Propuesta · {n}</span>
     </div>
-  )
+  );
 }
 
-/**
- * El cierre siempre dice el slogan de brixx, "Empecemos por la base."; de lo que escribió Claude queda solo el resto
- * (la inversión de la primera etapa), sin repetir el slogan.
- */
-function detalleCierre(cierre?: string | null): string {
-  const resto = (cierre ?? '').replace(/^\s*empecemos por (la|las) bases?\s*[:.,—–-]?\s*/i, '').trim()
-  return resto ? resto.charAt(0).toUpperCase() + resto.slice(1) : ''
+/** Link de WhatsApp a un número (con o sin +, espacios o guiones); los de Argentina sin el 9 lo suman */
+function linkWhatsapp(tel?: string | null): string | null {
+  let d = (tel ?? "").replace(/\D/g, "");
+  if (d.length < 8) return null;
+  if (d.startsWith("54") && !d.startsWith("549")) d = `549${d.slice(2)}`;
+  else if (!d.startsWith("54") && d.length === 10) d = `549${d}`;
+  return `https://wa.me/${d}`;
+}
+
+/** El ícono de WhatsApp (dibujado acá: lucide no lo trae) */
+function IconoWhatsapp({ className }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="currentColor"
+      aria-hidden
+      className={className}
+    >
+      <path d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91c0 1.75.46 3.45 1.32 4.95L2.05 22l5.25-1.38a9.9 9.9 0 0 0 4.74 1.21h.01c5.46 0 9.91-4.45 9.91-9.91 0-2.65-1.03-5.14-2.9-7.01A9.82 9.82 0 0 0 12.04 2Zm0 18.15h-.01a8.23 8.23 0 0 1-4.19-1.15l-.3-.18-3.12.82.83-3.04-.2-.31a8.2 8.2 0 0 1-1.26-4.38c0-4.54 3.7-8.23 8.25-8.23a8.2 8.2 0 0 1 5.83 2.42 8.18 8.18 0 0 1 2.41 5.83c0 4.54-3.7 8.22-8.24 8.22Zm4.52-6.16c-.25-.12-1.47-.72-1.69-.81-.23-.08-.39-.12-.56.13-.16.24-.64.8-.78.97-.15.16-.29.18-.54.06-.25-.12-1.05-.39-1.99-1.23-.74-.66-1.23-1.47-1.38-1.72-.14-.25-.01-.38.11-.5.11-.11.25-.29.37-.43.13-.15.17-.25.25-.41.08-.17.04-.31-.02-.43-.06-.13-.56-1.34-.76-1.84-.2-.48-.41-.42-.56-.43h-.48a.92.92 0 0 0-.66.31c-.23.25-.87.85-.87 2.07 0 1.22.89 2.4 1.01 2.56.12.17 1.75 2.67 4.24 3.74.59.26 1.05.41 1.41.52.59.19 1.13.16 1.56.1.48-.07 1.47-.6 1.67-1.18.21-.58.21-1.07.15-1.18-.06-.1-.22-.16-.47-.28Z" />
+    </svg>
+  );
 }
 
 /** Alto de la hoja y lugar que se deja libre abajo para el pie (mm) */
-const HOJA_MM = 296
-const PIE_MM = 22
+const HOJA_MM = 296;
+const PIE_MM = 22;
 
 /**
  * Una sección que va SIEMPRE en una sola hoja. El contenido se diseña compacto; si igual no entra (textos largos,
  * muchos servicios), se achica entero con `zoom` lo justo para que termine arriba del lugar del pie. Se mide sobre la
  * hoja real y se vuelve a medir al cargar las fuentes y si cambia el tamaño.
  */
-function UnaHoja({ cabecera, n, children, fondo }: { cabecera: ReactNode; n: number; children: ReactNode; /** Va pegado abajo, arriba del pie (el cierre) */ fondo?: ReactNode }) {
-  const hojaRef = useRef<HTMLElement>(null)
-  const contenidoRef = useRef<HTMLDivElement>(null)
-  const [zoom, setZoom] = useState(1)
+function UnaHoja({
+  cabecera,
+  n,
+  children,
+  fondo,
+}: {
+  cabecera: ReactNode;
+  n: number;
+  children: ReactNode;
+  /** Va pegado abajo, arriba del pie (el cierre) */ fondo?: ReactNode;
+}) {
+  const hojaRef = useRef<HTMLElement>(null);
+  const contenidoRef = useRef<HTMLDivElement>(null);
+  const [zoom, setZoom] = useState(1);
   const ajustar = useCallback(() => {
-    const hoja = hojaRef.current
-    const el = contenidoRef.current
-    if (!hoja || !el) return
-    el.style.zoom = '1'
-    const r = hoja.getBoundingClientRect()
-    const c = el.getBoundingClientRect()
-    if (!r.height || !c.height) return
-    const disponible = r.top + ((HOJA_MM - PIE_MM) / HOJA_MM) * r.height - c.top
-    const z = c.height > disponible + 1 ? Math.max(0.6, (disponible / c.height) * 0.98) : 1
-    el.style.zoom = String(z)
-    setZoom(z)
-  }, [])
-  useLayoutEffect(ajustar)
+    const hoja = hojaRef.current;
+    const el = contenidoRef.current;
+    if (!hoja || !el) return;
+    el.style.zoom = "1";
+    const r = hoja.getBoundingClientRect();
+    const c = el.getBoundingClientRect();
+    if (!r.height || !c.height) return;
+    const disponible =
+      r.top + ((HOJA_MM - PIE_MM) / HOJA_MM) * r.height - c.top;
+    const z =
+      c.height > disponible + 1
+        ? Math.max(0.6, (disponible / c.height) * 0.98)
+        : 1;
+    el.style.zoom = String(z);
+    setZoom(z);
+  }, []);
+  useLayoutEffect(ajustar);
   useEffect(() => {
-    void document.fonts?.ready.then(ajustar)
-    const ro = new ResizeObserver(() => ajustar())
-    if (hojaRef.current) ro.observe(hojaRef.current)
-    return () => ro.disconnect()
-  }, [ajustar])
+    void document.fonts?.ready.then(ajustar);
+    const ro = new ResizeObserver(() => ajustar());
+    if (hojaRef.current) ro.observe(hojaRef.current);
+    return () => ro.disconnect();
+  }, [ajustar]);
   return (
-    <section ref={hojaRef} className={`hoja ${fondo ? 'con-fondo flex flex-col' : ''}`}>
+    <section
+      ref={hojaRef}
+      className={`hoja ${fondo ? "con-fondo flex flex-col" : ""}`}
+    >
       {cabecera}
-      <div ref={contenidoRef} className={fondo ? 'flex flex-1 flex-col' : ''} style={{ zoom }}>
+      <div
+        ref={contenidoRef}
+        className={fondo ? "flex flex-1 flex-col" : ""}
+        style={{ zoom }}
+      >
         {children}
         {fondo && <div className="mt-auto pt-[5mm]">{fondo}</div>}
       </div>
       <Pie n={n} />
     </section>
-  )
+  );
 }
 
 /**
@@ -137,74 +263,125 @@ function UnaHoja({ cabecera, n, children, fondo }: { cabecera: ReactNode; n: num
  * dónde está el cliente hoy, qué incluye cada servicio y el resumen de la inversión con las etapas y condiciones.
  * Lo que no esté cargado se omite.
  */
-export function PropuestaImprimible({ c, videoHub }: { c: ConCliente; /** El video guardado del hub (si no hay video_url) */ videoHub?: VideoPropuesta | null }) {
+export function PropuestaImprimible({
+  c,
+  videoHub,
+}: {
+  c: ConCliente;
+  /** El video guardado del hub (si no hay video_url) */ videoHub?: VideoPropuesta | null;
+}) {
   // En pantallas angostas (celular) las hojas A4 se achican para entrar enteras; al imprimir van a tamaño real
-  const [escala, setEscala] = useState(1)
+  const [escala, setEscala] = useState(1);
   useEffect(() => {
     // El ancho de la pantalla (no innerWidth: en el celular crece si algo se sale de la pantalla)
-    const medir = () => setEscala(Math.min(1, (Math.min(document.documentElement.clientWidth, window.screen.width) - 16) / 794)) // 210 mm ≈ 794 px
-    medir()
-    window.addEventListener('resize', medir)
-    return () => window.removeEventListener('resize', medir)
-  }, [])
-  const p = c.propuesta ?? {}
-  const etapas = c.etapas ?? []
-  const cliente = c.prospectos?.empresa || c.prospectos?.nombre || 'tu negocio'
+    const medir = () =>
+      setEscala(
+        Math.min(
+          1,
+          (Math.min(document.documentElement.clientWidth, window.screen.width) -
+            16) /
+            794,
+        ),
+      ); // 210 mm ≈ 794 px
+    medir();
+    window.addEventListener("resize", medir);
+    return () => window.removeEventListener("resize", medir);
+  }, []);
+  const p = c.propuesta ?? {};
+  const etapas = c.etapas ?? [];
+  const cliente = c.prospectos?.empresa || c.prospectos?.nombre || "tu negocio";
   const video = c.video_url
     ? videoDe(c.video_url)
     : videoHub
-      ? { tipo: 'video' as const, src: `${videoHub.src}#t=0.1`, link: videoHub.link ?? window.location.href, poster: null }
-      : null
-  const t = totalesCotizacion(c)
-  const items = [...c.cotizacion_items].sort((a, b) => (a.etapa ?? 99) - (b.etapa ?? 99) || Number(!!a.opcional) - Number(!!b.opcional) || a.orden - b.orden)
-  const plataEn = (n: number, moneda: string) => (n ? `${moneda} ${Math.round(n).toLocaleString('es-AR')}` : 'A definir')
-  const plata = (n: number) => plataEn(n, c.moneda)
+      ? {
+          tipo: "video" as const,
+          src: `${videoHub.src}#t=0.1`,
+          link: videoHub.link ?? window.location.href,
+          poster: null,
+        }
+      : null;
+  const t = totalesCotizacion(c);
+  const items = [...c.cotizacion_items].sort(
+    (a, b) =>
+      (a.etapa ?? 99) - (b.etapa ?? 99) ||
+      Number(!!a.opcional) - Number(!!b.opcional) ||
+      a.orden - b.orden,
+  );
+  const plataEn = (n: number, moneda: string) =>
+    n ? `${moneda} ${Math.round(n).toLocaleString("es-AR")}` : "A definir";
+  const plata = (n: number) => plataEn(n, c.moneda);
   // Implementación: la de lista o, si se cerró distinto, el precio acordado (puede ir en otra moneda)
-  const implementacion = plataEn(t.implementacion, t.monedaImplementacion)
-  const factorAcordado = t.acordado != null && t.subtotal > 0 ? t.acordado / t.subtotal : null
-  const deItem = (it: CotizacionItem) => Number(it.cantidad) * Number(it.precio_implementacion)
-  const mensualDe = (it: CotizacionItem) => Number(it.cantidad) * Number(it.precio_mensual)
+  const implementacion = plataEn(t.implementacion, t.monedaImplementacion);
+  const factorAcordado =
+    t.acordado != null && t.subtotal > 0 ? t.acordado / t.subtotal : null;
+  const deItem = (it: CotizacionItem) =>
+    Number(it.cantidad) * Number(it.precio_implementacion);
+  const mensualDe = (it: CotizacionItem) =>
+    Number(it.cantidad) * Number(it.precio_mensual);
   // Ítem que es solo mantenimiento (sin implementación): se muestra como abono, no como "A definir"
-  const soloMensual = (it: CotizacionItem) => !deItem(it) && mensualDe(it) > 0
-  const pago = p.pago || (etapas.length > 1 ? '50% al aprobar cada etapa y 50% a la entrega.' : '50% al aprobar y 50% a la entrega.')
+  const soloMensual = (it: CotizacionItem) => !deItem(it) && mensualDe(it) > 0;
+  const pago =
+    p.pago ||
+    (etapas.length > 1
+      ? "50% al aprobar cada etapa y 50% a la entrega."
+      : "50% al aprobar y 50% a la entrega.");
   const financiacion =
     p.financiacion ||
     (etapas.length > 1
-      ? 'No hace falta invertir todo junto: cada etapa se aprueba y se paga por separado, recién cuando la anterior está andando. Si lo necesitan, lo financiamos en cuotas: consultanos.'
-      : 'No hace falta pagar todo de entrada. Si lo necesitan, lo financiamos en cuotas: consultanos.')
+      ? "No hace falta invertir todo junto: cada etapa se aprueba y se paga por separado, recién cuando la anterior está andando. Si lo necesitan, lo financiamos en cuotas: consultanos."
+      : "No hace falta pagar todo de entrada. Si lo necesitan, lo financiamos en cuotas: consultanos.");
   const seguridad = p.sin_seguridad
     ? null
     : p.seguridad?.puntos?.length
       ? p.seguridad
       : conAsistente(c.cotizacion_items)
         ? seguridadPorDefecto(cliente)
-        : null
-  const conPuntos = !!(p.punto_texto || p.puntos?.length || p.objetivos?.length)
+        : null;
+  const conPuntos = !!(
+    p.punto_texto ||
+    p.puntos?.length ||
+    p.objetivos?.length
+  );
   // Abonos (hosting, soporte y mejoras: solo mensual, sin implementación): no son una etapa; van en el mantenimiento mensual
-  const esAbono = (it: CotizacionItem) => soloMensual(it)
-  const servicios = items.filter((it) => !esAbono(it))
-  const abonos = items.filter(esAbono)
-  let hoja = 1
+  const esAbono = (it: CotizacionItem) => soloMensual(it);
+  const servicios = items.filter((it) => !esAbono(it));
+  const abonos = items.filter(esAbono);
+  let hoja = 1;
 
   return (
-    <div className="propuesta" style={{ '--escala': escala } as React.CSSProperties}>
+    <div
+      className="propuesta"
+      style={{ "--escala": escala } as React.CSSProperties}
+    >
       {/* Hoja A4 sin márgenes también en los navegadores que no respetan @page con nombre (Safari del iPhone) */}
-      <style>{'@page { size: A4; margin: 0; }'}</style>
+      <style>{"@page { size: A4; margin: 0; }"}</style>
       {/* 1 · Portada */}
       <section className="hoja portada flex flex-col">
         <div className="flex items-center justify-between">
           <Logo className="text-[17pt]" />
-          <span className="text-[8.5pt] text-tinta-gris">Propuesta comercial · {formatFechaLarga(c.fecha)}</span>
+          <span className="text-[8.5pt] text-tinta-gris">
+            Propuesta comercial · {formatFechaLarga(c.fecha)}
+          </span>
         </div>
         <div className="mt-auto">
           <h1>
             Propuesta para {cliente}
             <br />
-            <span>{p.subtitulo || 'en soluciones digitales.'}</span>
+            <span>{p.subtitulo || "en soluciones digitales."}</span>
           </h1>
-          {c.introduccion && <p className="mt-6 max-w-[140mm] text-[11pt] leading-relaxed text-linea">{c.introduccion}</p>}
+          {c.introduccion && (
+            <p className="mt-6 max-w-[140mm] text-[11pt] leading-relaxed text-linea">
+              {c.introduccion}
+            </p>
+          )}
           <div className="mt-6 flex flex-wrap gap-2.5">
-            {[...new Set(etapas.length ? etapas.map((e) => e.titulo) : items.filter((i) => !i.opcional).map(nombreServicio))].map((x) => (
+            {[
+              ...new Set(
+                etapas.length
+                  ? etapas.map((e) => e.titulo)
+                  : items.filter((i) => !i.opcional).map(nombreServicio),
+              ),
+            ].map((x) => (
               <span key={x} className="pastilla">
                 {x}
               </span>
@@ -215,118 +392,132 @@ export function PropuestaImprimible({ c, videoHub }: { c: ConCliente; /** El vid
           <div>
             <div className="text-[8.5pt] text-tinta-gris">Preparada para</div>
             <div className="mt-1 text-[11pt] font-semibold">
-              {c.prospectos?.empresa ? `${c.prospectos.empresa} · ${c.prospectos.nombre}` : cliente}
+              {c.prospectos?.empresa
+                ? `${c.prospectos.empresa} · ${c.prospectos.nombre}`
+                : cliente}
             </div>
           </div>
           <div className="text-right">
             <div className="text-[8.5pt] text-tinta-gris">Preparada por</div>
             <Logo className="mt-1 text-[12pt]" />
-            {p.telefono && <div className="mt-1 text-[8.5pt] text-tinta-gris">{p.telefono}</div>}
+            {p.telefono && (
+              <div className="mt-1 text-[8.5pt] text-tinta-gris">
+                {p.telefono}
+              </div>
+            )}
           </div>
         </div>
       </section>
 
-      {/* 2 · Punto de partida: dónde está el cliente hoy */}
-      {conPuntos && (
-        <section className="hoja">
-          <div className="ojo">Punto de partida</div>
-          <h2 className="titulo">
-            Dónde está {cliente} <span>hoy.</span>
-          </h2>
+      {/* 2 · Punto de partida: dónde está el cliente hoy y, si hay, el video de cómo funcionaría (en lugar del bloque del plan) */}
+      {(conPuntos || video) && (
+        <UnaHoja
+          n={++hoja}
+          cabecera={
+            <>
+              <div className="ojo">Punto de partida</div>
+              <h2 className="titulo">
+                Dónde está {cliente} <span>hoy.</span>
+              </h2>
+            </>
+          }
+        >
           {p.punto_texto && <p className="bajada">{p.punto_texto}</p>}
           {!!p.puntos?.length && (
             <div className="mt-6 grid grid-cols-2 gap-3.5">
               {p.puntos.map((x, k) => {
-                const Icono = ICONOS[k % ICONOS.length]
+                const Icono = ICONOS[k % ICONOS.length];
                 return (
                   <div key={k} className="tarjeta">
                     <span className="grid size-[8mm] place-items-center rounded-[2.2mm] bg-campo-fondo text-acento">
                       <Icono className="size-[4mm]" />
                     </span>
                     <div className="mt-3 font-semibold">{x.titulo}</div>
-                    <p className="mt-1 text-[8.5pt] text-tinta-suave">{x.detalle}</p>
+                    <p className="mt-1 text-[8.5pt] text-tinta-suave">
+                      {x.detalle}
+                    </p>
                   </div>
-                )
+                );
               })}
             </div>
           )}
-          {!!p.objetivos?.length && (
-            <>
-              <div className="ojo mt-9">Nuestro compromiso</div>
-              <div className="tarjeta mt-3">
-                <div className="font-semibold">Objetivos de la propuesta:</div>
-                <div className="mt-3 grid grid-cols-2 gap-x-6 gap-y-2.5 text-[9pt]">
-                  {p.objetivos.map((o) => (
-                    <div key={o} className="check">
-                      {o}
-                    </div>
-                  ))}
-                </div>
+          {video ? (
+            <div className="mt-6">
+              <div className="ojo">Cómo funcionaría</div>
+              {/* En pantalla se reproduce acá */}
+              <div className="no-print mt-3 overflow-hidden rounded-[4.5mm] bg-noche">
+                {video.tipo === "video" ? (
+                  <video
+                    src={video.src}
+                    poster={video.poster ?? undefined}
+                    controls
+                    playsInline
+                    preload="metadata"
+                    className="aspect-video w-full"
+                  />
+                ) : video.tipo === "iframe" ? (
+                  <iframe
+                    src={video.src}
+                    title="Video de la propuesta"
+                    allow="fullscreen; autoplay"
+                    className="aspect-video w-full border-0"
+                  />
+                ) : (
+                  <a
+                    href={video.link}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="flex aspect-video items-center justify-center gap-2 text-lg font-semibold text-papel"
+                  >
+                    <Play className="size-6" /> Ver el video
+                  </a>
+                )}
               </div>
-            </>
-          )}
-          {(p.plan_titulo || p.plan_texto) && (
-            <div className="oscura mt-6">
-              <div className="ojo text-tinta-gris">Un plan por etapas</div>
-              {p.plan_titulo && <div className="mt-2 text-[11pt] font-semibold">{p.plan_titulo}</div>}
-              {p.plan_texto && <p className="apagado mt-1.5 text-[8.5pt]">{p.plan_texto}</p>}
-            </div>
-          )}
-          <Pie n={++hoja} />
-        </section>
-      )}
-
-      {/* 3 · El video */}
-      {video && (
-        <section className="hoja">
-          <div className="ojo">Cómo funcionaría</div>
-          <h2 className="titulo">
-            Así trabajaría {cliente} <span>con todo andando.</span>
-          </h2>
-          <p className="bajada">En este video te mostramos cómo funcionaría la solución completa, etapa por etapa, del lado de tus clientes y del tuyo.</p>
-          {/* En pantalla se reproduce acá */}
-          <div className="no-print mt-6 overflow-hidden rounded-[4.5mm] bg-noche">
-            {video.tipo === 'video' ? (
-              <video src={video.src} poster={video.poster ?? undefined} controls playsInline preload="metadata" className="aspect-video w-full" />
-            ) : video.tipo === 'iframe' ? (
-              <iframe src={video.src} title="Video de la propuesta" allow="fullscreen; autoplay" className="aspect-video w-full border-0" />
-            ) : (
-              <a href={video.link} target="_blank" rel="noreferrer" className="flex aspect-video items-center justify-center gap-2 text-lg font-semibold text-papel">
-                <Play className="size-6" /> Ver el video
-              </a>
-            )}
-          </div>
-          {/* En el PDF, la imagen con el link */}
-          <a href={video.link} target="_blank" rel="noreferrer" className="mt-6 hidden overflow-hidden rounded-[4.5mm] border border-linea bg-papel no-underline print:block">
-            <div className="relative aspect-video bg-noche">
-              {video.poster && <img src={video.poster} alt="" className="absolute inset-0 size-full object-cover" />}
-              <span className="absolute inset-0 grid place-items-center">
-                <span className="grid size-[22mm] place-items-center rounded-full bg-papel text-tinta shadow-lg">
-                  <Play className="ml-1 size-[10mm] fill-current" />
-                </span>
-              </span>
-            </div>
-            <div className="flex items-center justify-between gap-4 px-5 py-3.5 text-tinta">
-              <b>Tocá para ver el video</b>
-              <span className="truncate text-[8pt] text-tinta-suave">{video.link.replace(/^https?:\/\//, '')}</span>
-            </div>
-          </a>
-          {etapas.length > 0 && (
-            <div className={`mt-6 grid gap-3 ${etapas.length >= 3 ? 'grid-cols-3' : 'grid-cols-2'}`}>
-              {etapas.map((e, n) => (
-                <div key={n} className="tarjeta">
-                  <div className="ojo">
-                    Etapa {n + 1}
-                    {e.plazo && <span className="ml-1.5 font-semibold tracking-normal text-tinta-suave normal-case">· {e.plazo}</span>}
-                  </div>
-                  <div className="mt-1 font-display text-[11pt] leading-tight font-bold">{e.titulo}</div>
-                  {e.detalle && <p className="mt-1.5 text-[8pt] text-tinta-suave">{e.detalle}</p>}
+              {/* En el PDF, la imagen con el link */}
+              <a
+                href={video.link}
+                target="_blank"
+                rel="noreferrer"
+                className="mt-3 hidden overflow-hidden rounded-[4.5mm] border border-linea bg-papel no-underline print:block"
+              >
+                <div className="relative aspect-video bg-noche">
+                  {video.poster && (
+                    <img
+                      src={video.poster}
+                      alt=""
+                      className="absolute inset-0 size-full object-cover"
+                    />
+                  )}
+                  <span className="absolute inset-0 grid place-items-center">
+                    <span className="grid size-[22mm] place-items-center rounded-full bg-papel text-tinta shadow-lg">
+                      <Play className="ml-1 size-[10mm] fill-current" />
+                    </span>
+                  </span>
                 </div>
-              ))}
+                <div className="flex items-center justify-between gap-4 px-5 py-3.5 text-tinta">
+                  <b>Tocá para ver el video</b>
+                  <span className="truncate text-[8pt] text-tinta-suave">
+                    {video.link.replace(/^https?:\/\//, "")}
+                  </span>
+                </div>
+              </a>
             </div>
+          ) : (
+            (p.plan_titulo || p.plan_texto) && (
+              <div className="oscura mt-6">
+                <div className="ojo text-tinta-gris">Un plan por etapas</div>
+                {p.plan_titulo && (
+                  <div className="mt-2 text-[11pt] font-semibold">
+                    {p.plan_titulo}
+                  </div>
+                )}
+                {p.plan_texto && (
+                  <p className="apagado mt-1.5 text-[8.5pt]">{p.plan_texto}</p>
+                )}
+              </div>
+            )
           )}
-          <Pie n={++hoja} />
-        </section>
+        </UnaHoja>
       )}
 
       {/* 4 · Qué incluye cada etapa: una sola hoja, una tarjeta por servicio, de a 2 por fila (los abonos, como el hosting, van en el mantenimiento) */}
@@ -336,7 +527,8 @@ export function PropuestaImprimible({ c, videoHub }: { c: ConCliente; /** El vid
           <>
             <div className="ojo">Servicios</div>
             <h2 className="titulo">
-              Qué incluye <span>{etapas.length ? 'cada etapa.' : 'cada servicio.'}</span>
+              Qué incluye{" "}
+              <span>{etapas.length ? "cada etapa." : "cada servicio."}</span>
             </h2>
           </>
         }
@@ -344,22 +536,41 @@ export function PropuestaImprimible({ c, videoHub }: { c: ConCliente; /** El vid
         <div className="mt-[6mm] flex flex-col gap-[3.5mm]">
           <div className="grid grid-cols-2 gap-[3.5mm]">
             {servicios.map((it, k) => (
-              <div key={it.id} className={`tarjeta flex flex-col py-[4mm] ${it.opcional ? 'opcional-tarjeta' : ''}`}>
+              <div
+                key={it.id}
+                className={`tarjeta flex flex-col py-[4mm] ${it.opcional ? "opcional-tarjeta" : ""}`}
+              >
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
                     <div className="ojo">
-                      {it.opcional ? 'Opcional' : dos(k + 1)}
-                      {it.etapa && <span className="ml-1.5 font-semibold tracking-normal text-tinta-suave normal-case">· Etapa {it.etapa}</span>}
+                      {it.opcional ? "Opcional" : dos(k + 1)}
+                      {it.etapa && (
+                        <span className="ml-1.5 font-semibold tracking-normal text-tinta-suave normal-case">
+                          · Etapa {it.etapa}
+                        </span>
+                      )}
                     </div>
-                    <h3 className="mt-1 text-[12pt] leading-tight font-bold">{nombreServicio(it)}</h3>
+                    <h3 className="mt-1 text-[12pt] leading-tight font-bold">
+                      {nombreServicio(it)}
+                    </h3>
                   </div>
                   <div className="precio">
                     <div className="ojo">Inversión</div>
-                    <div className="font-display text-[11.5pt] font-bold whitespace-nowrap">{plata(deItem(it))}</div>
-                    {Number(it.precio_mensual) > 0 && <div className="text-[7pt] whitespace-nowrap text-tinta-suave">+ {plata(mensualDe(it))}/mes</div>}
+                    <div className="font-display text-[11.5pt] font-bold whitespace-nowrap">
+                      {plata(deItem(it))}
+                    </div>
+                    {Number(it.precio_mensual) > 0 && (
+                      <div className="text-[7pt] whitespace-nowrap text-tinta-suave">
+                        + {plata(mensualDe(it))}/mes
+                      </div>
+                    )}
                   </div>
                 </div>
-                {resumenDe(it) && <p className="mt-2 text-[8.5pt] text-tinta-suave">{resumenDe(it)}</p>}
+                {resumenDe(it) && (
+                  <p className="mt-2 text-[8.5pt] text-tinta-suave">
+                    {resumenDe(it)}
+                  </p>
+                )}
                 {!!it.incluye?.length && (
                   <div className="mt-2.5 flex flex-col gap-1.5 text-[8.5pt]">
                     {it.incluye.slice(0, 4).map((x) => (
@@ -369,7 +580,11 @@ export function PropuestaImprimible({ c, videoHub }: { c: ConCliente; /** El vid
                     ))}
                   </div>
                 )}
-                {it.opcional && <p className="aviso mt-2.5 text-[8pt]">Opcional: no está incluido en el total.</p>}
+                {it.opcional && (
+                  <p className="aviso mt-2.5 text-[8pt]">
+                    Opcional: no está incluido en el total.
+                  </p>
+                )}
               </div>
             ))}
           </div>
@@ -377,13 +592,29 @@ export function PropuestaImprimible({ c, videoHub }: { c: ConCliente; /** El vid
             <div>
               <div className="ojo text-tinta-gris">Inversión total</div>
               <div className="mt-1 text-[10pt] font-semibold">
-                {etapas.length ? `Las ${etapas.length} etapas` : 'Todos los servicios'} · {items.some((i) => i.opcional) ? 'sin el opcional' : 'pago por etapa'}
+                {etapas.length
+                  ? `Las ${etapas.length} etapas`
+                  : "Todos los servicios"}{" "}
+                ·{" "}
+                {items.some((i) => i.opcional)
+                  ? "sin el opcional"
+                  : "pago por etapa"}
               </div>
             </div>
             <div className="text-right">
-              {t.acordado != null && <div className="apagado mb-1 text-[8pt] line-through">{plata(t.lista)}</div>}
-              <div className="font-display text-[19pt] leading-none font-bold">{implementacion}</div>
-              {t.mensual > 0 && <div className="apagado mt-1 text-[8pt]">+ {plata(t.mensual)} / mes de mantenimiento</div>}
+              {t.acordado != null && (
+                <div className="apagado mb-1 text-[8pt] line-through">
+                  {plata(t.lista)}
+                </div>
+              )}
+              <div className="font-display text-[19pt] leading-none font-bold">
+                {implementacion}
+              </div>
+              {t.mensual > 0 && (
+                <div className="apagado mt-1 text-[8pt]">
+                  + {plata(t.mensual)} / mes de mantenimiento
+                </div>
+              )}
             </div>
           </div>
         </div>
@@ -399,16 +630,18 @@ export function PropuestaImprimible({ c, videoHub }: { c: ConCliente; /** El vid
           {seguridad.intro && <p className="bajada">{seguridad.intro}</p>}
           <div className="mt-6 grid grid-cols-2 gap-3.5">
             {(seguridad.puntos ?? []).map((x, k) => {
-              const Icono = ICONOS_SEGURIDAD[k % ICONOS_SEGURIDAD.length]
+              const Icono = ICONOS_SEGURIDAD[k % ICONOS_SEGURIDAD.length];
               return (
                 <div key={k} className="tarjeta">
                   <span className="grid size-[8mm] place-items-center rounded-[2.2mm] bg-campo-fondo text-acento">
                     <Icono className="size-[4mm]" />
                   </span>
                   <div className="mt-3 font-semibold">{x.titulo}</div>
-                  <p className="mt-1 text-[8.5pt] text-tinta-suave">{x.detalle}</p>
+                  <p className="mt-1 text-[8.5pt] text-tinta-suave">
+                    {x.detalle}
+                  </p>
                 </div>
-              )
+              );
             })}
           </div>
           {!!seguridad.recomendaciones?.length && (
@@ -444,34 +677,62 @@ export function PropuestaImprimible({ c, videoHub }: { c: ConCliente; /** El vid
             <table>
               <tbody>
                 {/* Implementación: los ítems que son solo mantenimiento van en su fila de abajo */}
-                {items.filter((it) => !soloMensual(it)).map((it, k) => (
-                  <tr key={it.id} className={`${k ? 'border-t border-linea' : ''} ${it.opcional ? 'text-tinta-suave' : ''}`}>
-                    <td>
-                      <span className="mr-3 text-[7.5pt] font-bold text-acento">{it.opcional ? 'OP' : dos(k + 1)}</span>
-                      {nombreServicio(it)}
-                      {it.etapa && <span className="ml-2 text-[7.5pt] text-tinta-suave">· Etapa {it.etapa}</span>}
-                      {it.opcional && <span className="ml-2 text-[7pt] font-semibold text-aviso-papel-texto">Opcional, no suma</span>}
-                    </td>
-                    <td className="text-right font-semibold whitespace-nowrap">{plata(deItem(it))}</td>
-                  </tr>
-                ))}
+                {items
+                  .filter((it) => !soloMensual(it))
+                  .map((it, k) => (
+                    <tr
+                      key={it.id}
+                      className={`${k ? "border-t border-linea" : ""} ${it.opcional ? "text-tinta-suave" : ""}`}
+                    >
+                      <td>
+                        <span className="mr-3 text-[7.5pt] font-bold text-acento">
+                          {it.opcional ? "OP" : dos(k + 1)}
+                        </span>
+                        {nombreServicio(it)}
+                        {it.etapa && (
+                          <span className="ml-2 text-[7.5pt] text-tinta-suave">
+                            · Etapa {it.etapa}
+                          </span>
+                        )}
+                        {it.opcional && (
+                          <span className="ml-2 text-[7pt] font-semibold text-aviso-papel-texto">
+                            Opcional, no suma
+                          </span>
+                        )}
+                      </td>
+                      <td className="text-right font-semibold whitespace-nowrap">
+                        {plata(deItem(it))}
+                      </td>
+                    </tr>
+                  ))}
                 {t.descuento > 0 && (
                   <tr className="border-t border-linea text-tinta-suave">
                     <td>Descuento ({Number(c.descuento_pct)}%)</td>
-                    <td className="text-right whitespace-nowrap">− {plata(t.descuento)}</td>
+                    <td className="text-right whitespace-nowrap">
+                      − {plata(t.descuento)}
+                    </td>
                   </tr>
                 )}
                 {t.acordado != null && (
                   <tr className="border-t border-linea text-tinta-suave">
                     <td>Precio de lista</td>
-                    <td className="text-right whitespace-nowrap line-through">{plata(t.lista)}</td>
+                    <td className="text-right whitespace-nowrap line-through">
+                      {plata(t.lista)}
+                    </td>
                   </tr>
                 )}
                 <tr className="bg-noche text-papel">
                   <td className="font-semibold">
-                    Implementación · {t.acordado != null ? 'precio acordado' : etapas.length ? `${etapas.length} etapas` : 'pago único'}
+                    Implementación ·{" "}
+                    {t.acordado != null
+                      ? "precio acordado"
+                      : etapas.length
+                        ? `${etapas.length} etapas`
+                        : "pago único"}
                   </td>
-                  <td className="text-right font-display text-[13pt] font-bold whitespace-nowrap">{implementacion}</td>
+                  <td className="text-right font-display text-[13pt] font-bold whitespace-nowrap">
+                    {implementacion}
+                  </td>
                 </tr>
               </tbody>
             </table>
@@ -480,39 +741,58 @@ export function PropuestaImprimible({ c, videoHub }: { c: ConCliente; /** El vid
           {/* Forma de pago: que se note que no hay que pagar todo junto */}
           <div className="pago py-[4.5mm]">
             <div className="ojo">Forma de pago · Financiación</div>
-            <div className="mt-1.5 font-display text-[14pt] leading-tight font-bold">{pago}</div>
-            <p className="mt-1.5 text-[8.5pt] text-tinta-suave">{financiacion}</p>
+            <div className="mt-1.5 font-display text-[14pt] leading-tight font-bold">
+              {pago}
+            </div>
+            <p className="mt-1.5 text-[8.5pt] text-tinta-suave">
+              {financiacion}
+            </p>
             {etapas.length > 1 && (
-              <div className="mt-3 grid gap-2" style={{ gridTemplateColumns: `repeat(${Math.min(etapas.length, 4)}, minmax(0, 1fr))` }}>
+              <div
+                className="mt-3 grid gap-2"
+                style={{
+                  gridTemplateColumns: `repeat(${Math.min(etapas.length, 4)}, minmax(0, 1fr))`,
+                }}
+              >
                 {etapas.map((e, n) => {
-                  const total = items.filter((i) => i.etapa === n + 1 && !i.opcional).reduce((a, i) => a + deItem(i), 0)
+                  const total = items
+                    .filter((i) => i.etapa === n + 1 && !i.opcional)
+                    .reduce((a, i) => a + deItem(i), 0);
                   return (
                     <div key={n} className="rounded-[2.5mm] bg-papel px-3 py-2">
-                      <div className="text-[6.5pt] font-bold tracking-[0.15em] text-tinta-suave uppercase">Etapa {n + 1}</div>
-                      <div className="mt-0.5 text-[8pt] leading-snug font-semibold">{e.titulo}</div>
+                      <div className="text-[6.5pt] font-bold tracking-[0.15em] text-tinta-suave uppercase">
+                        Etapa {n + 1}
+                      </div>
+                      <div className="mt-0.5 text-[8pt] leading-snug font-semibold">
+                        {e.titulo}
+                      </div>
                       <div className="mt-0.5 text-[7.5pt] text-tinta-suave">
                         {total > 0
                           ? `2 pagos de ${factorAcordado != null ? plataEn((total * factorAcordado) / 2, t.monedaImplementacion) : plata(total / 2)}`
-                          : 'A definir'}
+                          : "A definir"}
                       </div>
                     </div>
-                  )
+                  );
                 })}
               </div>
             )}
           </div>
 
-          <div className={`grid gap-[4mm] ${p.aviso ? 'grid-cols-2' : 'grid-cols-1'}`}>
+          <div
+            className={`grid gap-[4mm] ${p.aviso ? "grid-cols-2" : "grid-cols-1"}`}
+          >
             <div className="oscura py-[4.5mm]">
               <div className="ojo text-tinta-gris">Mantenimiento mensual</div>
               <div className="mt-1.5 font-display text-[16pt] font-bold">
-                {t.mensual > 0 ? plata(t.mensual) : 'A definir'} <span className="apagado text-[8.5pt] font-normal">/ mes</span>
+                {t.mensual > 0 ? plata(t.mensual) : "A definir"}{" "}
+                <span className="apagado text-[8.5pt] font-normal">/ mes</span>
               </div>
               {/* Los abonos sin etapa (hosting, soporte y mejoras): por cada webapp en línea */}
               {abonos.map((it) => (
                 <div key={it.id} className="mt-1.5 text-[8pt]">
-                  <b>{nombreServicio(it)}</b> · {plata(Number(it.precio_mensual))}/mes
-                  {Number(it.cantidad) > 1 ? ` × ${Number(it.cantidad)}` : ''}
+                  <b>{nombreServicio(it)}</b> ·{" "}
+                  {plata(Number(it.precio_mensual))}/mes
+                  {Number(it.cantidad) > 1 ? ` × ${Number(it.cantidad)}` : ""}
                 </div>
               ))}
               {!!p.mantenimiento?.length && (
@@ -522,12 +802,21 @@ export function PropuestaImprimible({ c, videoHub }: { c: ConCliente; /** El vid
                   ))}
                 </div>
               )}
-              <p className="apagado mt-2 text-[7.5pt]">{abonos.length ? 'Por cada webapp en línea, desde que funciona. ' : 'Desde que cada etapa funciona. '}Sin permanencia mínima.</p>
+              <p className="apagado mt-2 text-[7.5pt]">
+                {abonos.length
+                  ? "Por cada webapp en línea, desde que funciona. "
+                  : "Desde que cada etapa funciona. "}
+                Sin permanencia mínima.
+              </p>
             </div>
             {p.aviso && (
               <div className="aviso">
-                <div className="ojo text-aviso-papel-texto">Para tener en cuenta</div>
-                <div className="mt-1.5 text-[9pt] font-semibold text-tinta">{p.aviso.titulo}</div>
+                <div className="ojo text-aviso-papel-texto">
+                  Para tener en cuenta
+                </div>
+                <div className="mt-1.5 text-[9pt] font-semibold text-tinta">
+                  {p.aviso.titulo}
+                </div>
                 <p className="mt-1 text-[7.5pt]">{p.aviso.texto}</p>
               </div>
             )}
@@ -549,27 +838,42 @@ export function PropuestaImprimible({ c, videoHub }: { c: ConCliente; /** El vid
         fondo={
           <div className="cierre">
             <div className="ojo text-tinta-gris">¿Arrancamos?</div>
-            <div className="mt-2 font-display text-[20pt] leading-tight font-bold">Empecemos por la base.</div>
-            {detalleCierre(p.cierre) && <div className="mt-1 text-[11pt] text-papel/85">{detalleCierre(p.cierre)}</div>}
+            <div className="mt-2 font-display text-[20pt] leading-tight font-bold">
+              Empecemos por la base.
+            </div>
             <div className="mt-5 flex items-end justify-between gap-6 border-t border-tinta-suave/40 pt-4">
-              <div className="apagado text-[9pt]">
-                {p.telefono ? (
-                  <>
-                    Escribinos al <b className="text-papel">{p.telefono}</b> y coordinamos el arranque.
-                  </>
-                ) : (
-                  'Respondé este mensaje y coordinamos el arranque.'
-                )}
-              </div>
+              {linkWhatsapp(p.telefono) ? (
+                <a
+                  href={linkWhatsapp(p.telefono)!}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="flex items-center gap-2.5 text-[10pt] font-semibold text-papel no-underline"
+                >
+                  <span className="grid size-[8mm] flex-none place-items-center whatsapp-icono text-papel">
+                    <IconoWhatsapp className="size-[4.6mm]" />
+                  </span>
+                  Escribinos y coordinamos el arranque.
+                </a>
+              ) : (
+                <div className="apagado text-[9pt]">
+                  Respondé este mensaje y coordinamos el arranque.
+                </div>
+              )}
               <div className="text-right">
                 <Logo className="text-[16pt]" />
-                <div className="apagado mt-1 text-[6.5pt] tracking-[0.2em] uppercase">Soluciones digitales</div>
+                <div className="apagado mt-1 text-[6.5pt] tracking-[0.2em] uppercase">
+                  Soluciones digitales
+                </div>
               </div>
             </div>
           </div>
         }
       >
-        {(p.conclusion || c.introduccion) && <p className="bajada text-[10.5pt] leading-relaxed text-tinta">{p.conclusion || c.introduccion}</p>}
+        {(p.conclusion || c.introduccion) && (
+          <p className="bajada text-[10.5pt] leading-relaxed text-tinta">
+            {p.conclusion || c.introduccion}
+          </p>
+        )}
         {!!p.objetivos?.length && (
           <div className="tarjeta mt-[6mm]">
             <div className="font-semibold">Lo que {cliente} va a lograr:</div>
@@ -588,10 +892,19 @@ export function PropuestaImprimible({ c, videoHub }: { c: ConCliente; /** El vid
             {/* Solo el nombre de cada etapa: el detalle ya está en "Qué incluye cada etapa" */}
             <ol className="mt-2.5 flex flex-col gap-1.5">
               {etapas.map((e, n) => (
-                <li key={n} className={`flex items-center gap-3 rounded-[3mm] border px-4 py-2.5 ${n === 0 ? 'border-acento border-2' : 'border-linea bg-papel'}`}>
-                  <span className="text-[7pt] font-bold tracking-[0.15em] text-acento uppercase whitespace-nowrap">Etapa {n + 1}</span>
+                <li
+                  key={n}
+                  className={`flex items-center gap-3 rounded-[3mm] border px-4 py-2.5 ${n === 0 ? "border-acento border-2" : "border-linea bg-papel"}`}
+                >
+                  <span className="text-[7pt] font-bold tracking-[0.15em] text-acento uppercase whitespace-nowrap">
+                    Etapa {n + 1}
+                  </span>
                   <span className="text-[10pt] font-semibold">{e.titulo}</span>
-                  {n === 0 && <span className="ml-auto text-[7.5pt] font-semibold text-acento">Arrancamos acá</span>}
+                  {n === 0 && (
+                    <span className="ml-auto text-[7.5pt] font-semibold text-acento">
+                      Arrancamos acá
+                    </span>
+                  )}
                 </li>
               ))}
             </ol>
@@ -599,8 +912,20 @@ export function PropuestaImprimible({ c, videoHub }: { c: ConCliente; /** El vid
         )}
         <div className="mt-[6mm] grid grid-cols-2 gap-3">
           {[
-            ['Moneda', p.moneda_texto || (c.moneda === 'USD' ? 'Valores en USD, se pueden abonar en pesos al cambio del día de pago.' : 'Valores en pesos argentinos.')],
-            ['Validez', p.validez ?? (c.valida_hasta ? `Válida hasta el ${formatFechaLarga(c.valida_hasta)}.` : undefined)],
+            [
+              "Moneda",
+              p.moneda_texto ||
+                (c.moneda === "USD"
+                  ? "Valores en USD, se pueden abonar en pesos al cambio del día de pago."
+                  : "Valores en pesos argentinos."),
+            ],
+            [
+              "Validez",
+              p.validez ??
+                (c.valida_hasta
+                  ? `Válida hasta el ${formatFechaLarga(c.valida_hasta)}.`
+                  : undefined),
+            ],
           ]
             .filter(([, v]) => v)
             .map(([k, v]) => (
@@ -612,5 +937,5 @@ export function PropuestaImprimible({ c, videoHub }: { c: ConCliente; /** El vid
         </div>
       </UnaHoja>
     </div>
-  )
+  );
 }

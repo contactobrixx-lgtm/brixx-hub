@@ -714,10 +714,10 @@ function FormInterno({ cotizacion: c, prospectoInicial, prospectos, servicios, t
                   <Textarea {...campoProp('conclusion')} rows={3} />
                 </Field>
                 <Field label="Frase de cierre">
-                  <Input {...campoProp('cierre')} placeholder="Empecemos por las bases: USD 840 + USD 100/mes." />
+                  <Input {...campoProp('cierre')} placeholder="Empecemos por la base." />
                 </Field>
-                <Field label="Teléfono de brixx">
-                  <Input {...campoProp('telefono')} />
+                <Field label="WhatsApp del encargado" ayuda="El botón de WhatsApp del cierre lleva a este número.">
+                  <Input {...campoProp('telefono')} inputMode="tel" placeholder="+549381…" />
                 </Field>
               </div>
             </div>

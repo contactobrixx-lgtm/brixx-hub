@@ -231,3 +231,9 @@
   padding: 2.2mm 4mm;
   font-size: 9pt;
 }
+
+/* Botón de WhatsApp del cierre (verde de WhatsApp, para que se reconozca) */
+.propuesta .whatsapp-icono {
+  background: #25d366;
+  border-radius: 999px;
+}
