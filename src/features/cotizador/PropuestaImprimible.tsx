@@ -161,11 +161,14 @@ const PIE_MM = 22
  * hoja real y se vuelve a medir al cargar las fuentes y si cambia el tamaño.
  */
 function UnaHoja({
+  hoja,
   cabecera,
   n,
   children,
   fondo,
 }: {
+  /** Qué hoja es (data-hoja: la usa "Corregir con IA" para saber dónde está parado el socio) */
+  hoja: string
   cabecera: ReactNode
   n: number
   children: ReactNode
@@ -195,7 +198,7 @@ function UnaHoja({
     return () => ro.disconnect()
   }, [ajustar])
   return (
-    <section ref={hojaRef} className={`hoja ${fondo ? 'con-fondo flex flex-col' : ''}`}>
+    <section ref={hojaRef} data-hoja={hoja} className={`hoja ${fondo ? 'con-fondo flex flex-col' : ''}`}>
       {cabecera}
       <div ref={contenidoRef} className={fondo ? 'flex flex-1 flex-col' : ''} style={{ zoom }}>
         {children}
@@ -285,7 +288,7 @@ export function PropuestaImprimible({
       {/* Hoja A4 sin márgenes también en los navegadores que no respetan @page con nombre (Safari del iPhone) */}
       <style>{'@page { size: A4; margin: 0; }'}</style>
       {/* 1 · Portada */}
-      <section className="hoja portada flex flex-col">
+      <section data-hoja="portada" className="hoja portada flex flex-col">
         <div className="flex items-center justify-between">
           <Logo className="text-[17pt]" />
           <span className="text-[8.5pt] text-tinta-gris">Propuesta comercial · {formatFechaLarga(c.fecha)}</span>
@@ -321,6 +324,7 @@ export function PropuestaImprimible({
       {/* 2 · Punto de partida: dónde está el cliente hoy y, si hay, el video de cómo funcionaría (en lugar del bloque del plan) */}
       {(conPuntos || video) && (
         <UnaHoja
+          hoja="punto"
           n={++hoja}
           cabecera={
             <>
@@ -403,6 +407,7 @@ export function PropuestaImprimible({
 
       {/* 4 · Qué incluye cada etapa: una sola hoja, una tarjeta por servicio, de a 2 por fila (los abonos, como el hosting, van en el mantenimiento) */}
       <UnaHoja
+        hoja="servicios"
         n={++hoja}
         cabecera={
           <>
@@ -465,7 +470,7 @@ export function PropuestaImprimible({
 
       {/* Seguridad: si la propuesta incluye un bot o asistente que va a manejar sus cuentas */}
       {seguridad && (
-        <section className="hoja">
+        <section data-hoja="seguridad" className="hoja">
           <div className="ojo">Seguridad</div>
           <h2 className="titulo">
             Tus cuentas, <span>siempre tuyas.</span>
@@ -503,6 +508,7 @@ export function PropuestaImprimible({
 
       {/* 5 · Resumen de la inversión, forma de pago y mantenimiento: una sola hoja */}
       <UnaHoja
+        hoja="inversion"
         n={++hoja}
         cabecera={
           <>
@@ -621,6 +627,7 @@ export function PropuestaImprimible({
 
       {/* 6 · Conclusión: una sola hoja. Qué logra, las etapas solo por nombre (ya se explican antes), condiciones y el cierre */}
       <UnaHoja
+        hoja="conclusion"
         n={++hoja}
         cabecera={
           <>

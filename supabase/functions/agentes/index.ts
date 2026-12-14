@@ -10,6 +10,9 @@
 //   { accion: "empezar_solucion", prospecto_id, solucion, servicio?, rehacer? } → checklist de implementación ("Empezar") → { fila }
 //   { accion: "textos_propuesta", id, fondo? } → escribe los textos de la propuesta de esa cotización (formato Alcione);
 //                                              con fondo: true responde enseguida y lo hace en segundo plano
+//   { accion: "corregir_propuesta", id, hoja, pedido } → corrige los textos de la propuesta (botón "Corregir con IA",
+//                                              en la hoja donde está el socio) → { respuesta, cambios, antes }
+//   { accion: "restaurar_textos_propuesta", id, textos } → "Deshacer": deja los textos como estaban (`antes`)
 //   { accion: "meta_diagnostico", usuario? } → qué permisos tiene el token, qué ve y si puede leer cuentas (sin mostrar el token)
 //   { accion: "instagram", prospecto_id?, usuario? } → lee la cuenta de Instagram (API de Meta), guarda la foto del momento → { perfil }
 //   { accion: "continuar_contenido", id }     → segundo paso de Competencia y contenido (se llama sola)
@@ -53,6 +56,7 @@ import { correrPostventa } from './postventa.ts'
 import { prepararReunion, proximaReunion, reunionesPorPreparar } from './preparador.ts'
 import { armarPropuesta } from './propuesta.ts'
 import { armarTextosPropuesta, escribirIntroduccion } from './textos.ts'
+import { corregirPropuesta, restaurarTextos } from './corregir.ts'
 import { empezarSolucion, verFlujo } from './soluciones.ts'
 import { armarContenido, empezarContenido, leerParametrosContenido } from './contenido.ts'
 import { diagnosticoMeta, ErrorMeta, metaConfigurado, usuarioInstagram } from '../asistente/meta.ts'
@@ -313,6 +317,21 @@ Deno.serve(async (req) => {
         return json({ ok: true })
       }
       await trabajo
+      return json({ ok: true })
+    }
+
+    if (body.accion === 'corregir_propuesta') {
+      const b = body as { id?: string; hoja?: unknown; pedido?: unknown }
+      const pedido = typeof b.pedido === 'string' ? b.pedido.trim().slice(0, 1500) : ''
+      if (!llamador.socio || !b.id || !pedido) return json({ error: 'Pedido inválido.' }, 400)
+      if (!hayClaude()) return json({ error: 'Falta cargar la clave de Anthropic.', falta: 'anthropic' }, 503)
+      return json(await corregirPropuesta(ctx, b.id, typeof b.hoja === 'string' ? b.hoja : '', pedido))
+    }
+
+    if (body.accion === 'restaurar_textos_propuesta') {
+      const b = body as { id?: string; textos?: unknown }
+      if (!llamador.socio || !b.id) return json({ error: 'Pedido inválido.' }, 400)
+      await restaurarTextos(ctx, b.id, b.textos)
       return json({ ok: true })
     }
 

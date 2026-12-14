@@ -3,6 +3,7 @@ import { useParams } from 'react-router-dom'
 import { Loader2, Printer, Sparkles } from 'lucide-react'
 import { armarTextosPropuesta, sinTextosPropuesta, useCotizacionCompleta, useVideoPropuesta } from '../features/cotizador/useCotizador'
 import { PropuestaImprimible } from '../features/cotizador/PropuestaImprimible'
+import { CorregirPropuesta } from '../features/cotizador/CorregirPropuesta'
 import { Button } from '../components/ui/Button'
 import { PantallaCarga } from '../components/ui/Spinner'
 
@@ -10,7 +11,8 @@ import { PantallaCarga } from '../components/ui/Spinner'
  * La propuesta lista para imprimir o guardar como PDF: siempre con el formato de la propuesta de Alcione (hojas A4:
  * portada, video, punto de partida, servicios e inversión). Si le faltan los textos, Claude los escribe con la
  * carpeta del cliente la primera vez que se abre (sin tocar precios). El video es el link cargado o el último
- * video guardado del cliente.
+ * video guardado del cliente. Los cambios se piden con "Corregir con IA" (botón flotante que sabe en qué hoja estás);
+ * ahí mismo está "Rehacer todo con la carpeta".
  */
 export function CotizacionImprimiblePage() {
   const { id } = useParams()
@@ -19,7 +21,6 @@ export function CotizacionImprimiblePage() {
   const [escribiendo, setEscribiendo] = useState(false)
   const [errorTextos, setErrorTextos] = useState<string | null>(null)
   const pedido = useRef(false)
-  const [confirmar, setConfirmar] = useState(false)
 
   const escribir = async () => {
     if (!c) return
@@ -55,25 +56,17 @@ export function CotizacionImprimiblePage() {
         ) : (
           errorTextos && <span className="mr-auto text-sm text-peligro">{errorTextos}</span>
         )}
-        <Button
-          variant="secundario"
-          onClick={() => {
-            // Rehacer pisa los textos que ya tiene: se confirma con un segundo toque
-            if (!sinTextosPropuesta(c) && !confirmar) return setConfirmar(true)
-            setConfirmar(false)
-            escribir()
-          }}
-          disabled={escribiendo}
-          title="Reescribe los textos con la carpeta del cliente (no toca precios)"
-        >
-          <Sparkles className="size-[18px]" />{' '}
-          {sinTextosPropuesta(c) ? 'Armar los textos' : confirmar ? 'Reemplaza los textos actuales: tocá de nuevo' : 'Rehacer los textos'}
-        </Button>
+        {sinTextosPropuesta(c) && (
+          <Button variant="secundario" onClick={escribir} disabled={escribiendo} title="Claude escribe los textos con la carpeta del cliente (no toca precios)">
+            <Sparkles className="size-[18px]" /> Armar los textos
+          </Button>
+        )}
         <Button onClick={() => window.print()} disabled={escribiendo}>
           <Printer className="size-[18px]" /> Imprimir / guardar PDF
         </Button>
       </div>
       <PropuestaImprimible c={c} videoHub={videoHub} />
+      {!sinTextosPropuesta(c) && <CorregirPropuesta id={c.id} recargar={recargar} rehacerTodo={escribir} ocupado={escribiendo} />}
     </div>
   )
 }

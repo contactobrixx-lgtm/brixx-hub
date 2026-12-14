@@ -90,6 +90,34 @@ export async function armarTextosPropuesta(id: string): Promise<void> {
   throw new Error(error.message)
 }
 
+/** Lo que devuelve "Corregir con IA": qué cambió y los textos de antes (para Deshacer) */
+export interface CorreccionPropuesta {
+  respuesta: string
+  cambios: string[]
+  antes: unknown | null
+}
+
+/** Llama a la función agentes y devuelve el error legible si falla */
+async function llamarAgentes<T>(body: Record<string, unknown>): Promise<T> {
+  const { data, error } = await supabase.functions.invoke('agentes', { body })
+  if (!error) return data as T
+  if (error instanceof FunctionsHttpError) {
+    const cuerpo = await error.context.json().catch(() => null)
+    throw new Error(cuerpo?.error ?? `La función respondió ${error.context.status}.`)
+  }
+  throw new Error(error.message)
+}
+
+/**
+ * "Corregir con IA": Claude cambia solo lo que se pide en los textos de la propuesta, sabiendo en qué hoja está
+ * parado el socio (portada, punto, servicios, seguridad, inversion, conclusion). Nunca toca precios ni servicios.
+ */
+export const corregirPropuesta = (id: string, hoja: string, pedido: string) =>
+  llamarAgentes<CorreccionPropuesta>({ accion: 'corregir_propuesta', id, hoja, pedido })
+
+/** Deshace la última corrección: vuelve a dejar los textos como estaban */
+export const restaurarTextosPropuesta = (id: string, textos: unknown) => llamarAgentes<{ ok: boolean }>({ accion: 'restaurar_textos_propuesta', id, textos })
+
 /**
  * Claude escribe solo la introducción de una propuesta (todavía sin guardar) con la carpeta del cliente
  * y las etapas marcadas. No guarda nada: el texto vuelve al formulario, que sigue editable.
