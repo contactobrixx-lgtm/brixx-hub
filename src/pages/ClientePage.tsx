@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { ArrowLeft, CalendarPlus, IdCard, ListChecks, PackageCheck, Pencil, RefreshCw, Sparkles, X } from 'lucide-react'
 import { FichasCliente } from '../features/fichas/FichasCliente'
-import type { Sintesis } from '../types/db'
+import { ETAPAS_GANADAS, type Sintesis } from '../types/db'
 import { useAuth } from '../auth/AuthProvider'
 import { actualizarProspecto, useMiembros, useProspectos } from '../features/pipeline/useProspectos'
 import { ProspectoForm } from '../features/pipeline/ProspectoForm'
@@ -16,6 +16,8 @@ import { actualizarSintesis, dominio, guardarSoluciones, useHistoriaClientes, us
 import { LinksCliente } from '../features/clientes/LinksCliente'
 import { Entregables } from '../features/clientes/Entregables'
 import { SolucionesEtapas, sinEtapa } from '../features/clientes/SolucionesEtapas'
+import { AccionesSolucion } from '../features/clientes/AccionesSolucion'
+import { useSoluciones } from '../features/clientes/useSoluciones'
 import { InstagramCliente } from '../features/clientes/InstagramCliente'
 import { AgentesCliente } from '../features/agentes/AgentesCliente'
 import { VideosCliente } from '../features/videos/VideosCliente'
@@ -61,6 +63,7 @@ export function ClientePage() {
   const miembros = useMiembros()
   const demos = useDemosParaSelector()
   const armadas = useDemosCliente(id)
+  const soluciones = useSoluciones(id)
   const [materialDe, setMaterialDe] = useState<string | null>(null)
   const demoMaterial = armadas.demos.find((d) => d.id === materialDe)
 
@@ -265,15 +268,25 @@ export function ClientePage() {
                     <div className="mt-2 flex flex-wrap items-center gap-2 text-sm">
                       <Badge tono={cat ? 'acento' : 'neutro'}>{cat?.nombre ?? x.servicio}</Badge>
                       {cat && precioServicio(cat) && <span className="text-tenue">{precioServicio(cat)}</span>}
-                      <span className="ml-auto">
-                        <BotonDemo
-                          demo={demo}
-                          onMaterial={() => setMaterialDe(demo?.id ?? null)}
-                          onArmar={() =>
-                            armadas.armar(x.solucion, cat?.nombre ?? x.servicio ?? null).catch((e) => {
-                              setMensaje({ tipo: 'error', texto: e instanceof Error ? e.message : 'No se pudo armar la demo.' })
-                            })
-                          }
+                      <span className="ml-auto flex flex-wrap items-center justify-end gap-0.5">
+                        {/* "Armar demo" solo para los servicios con demo web (o si ya tiene una); el resto, "Ver" el flujo */}
+                        {cat?.demo || demo ? (
+                          <BotonDemo
+                            demo={demo}
+                            onMaterial={() => setMaterialDe(demo?.id ?? null)}
+                            onArmar={() =>
+                              armadas.armar(x.solucion, cat?.nombre ?? x.servicio ?? null).catch((e) => {
+                                setMensaje({ tipo: 'error', texto: e instanceof Error ? e.message : 'No se pudo armar la demo.' })
+                              })
+                            }
+                          />
+                        ) : null}
+                        <AccionesSolucion
+                          solucion={sinEtapa(x.solucion)}
+                          servicio={cat?.nombre ?? x.servicio ?? null}
+                          ver={!(cat?.demo || demo)}
+                          empezar={ETAPAS_GANADAS.includes(p.etapa)}
+                          soluciones={soluciones}
                         />
                       </span>
                     </div>

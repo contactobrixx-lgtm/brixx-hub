@@ -151,6 +151,8 @@ export interface Servicio {
   precio_mensual: number
   activo: boolean
   orden: number
+  /** Lleva "Armar demo" en la carpeta (demo web: tienda, sistema de gestión, bot con chat, landing); si no, "Ver" (0064) */
+  demo: boolean
 }
 export type ServicioInput = Omit<Servicio, 'id'>
 
@@ -823,6 +825,8 @@ export interface ContenidoDemo {
     despues: string[]
     mensaje_whatsapp: string
   } | null
+  /** Bot o asistente de WhatsApp: charlas de ejemplo (las demos viejas no lo traen) */
+  chat?: { titulo: string; texto: string; contacto: string; conversaciones: { titulo: string; mensajes: { de: 'cliente' | 'bot' | 'vendedor'; texto: string }[] }[] } | null
   catalogo: { titulo: string; texto: string; moneda: string; categorias: { nombre: string; items: { nombre: string; descripcion: string; precio: number | null }[] }[] } | null
   pasos: { titulo: string; items: { titulo: string; texto: string }[] }
   preguntas: { titulo: string; items: { pregunta: string; respuesta: string }[] }
@@ -1078,4 +1082,19 @@ export interface CartaPublica {
   campana?: { clave: string; ancha: string | null; alta: string | null }[]
   diseno?: DisenoTienda
   looks?: LookTienda[]
+}
+
+/** "Ver" y "Empezar" de una solución de la carpeta (0064): el flujo paso a paso y el checklist de implementación */
+export type QuienSolucion = 'cliente' | 'brixx' | 'sistema' | 'equipo'
+export interface SolucionTrabajo {
+  id: string
+  prospecto_id: string
+  /** El texto de la solución sin "Etapa N:" */
+  solucion: string
+  servicio: string | null
+  flujo: { resumen: string; pasos: { titulo: string; detalle: string; quien: QuienSolucion }[]; resultado: string } | null
+  checklist: { tarea: string; detalle: string; quien: QuienSolucion; plazo: string; hecho: boolean }[] | null
+  creado_por: string | null
+  created_at: string
+  updated_at: string
 }

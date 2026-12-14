@@ -3,6 +3,7 @@ import { videosVisibles, type ContenidoDemo, type EstiloDemo, type MaterialDemo,
 import { urlDemos } from './useDemos'
 import { Medio, plata, Titulo } from './piezas'
 import { Avance, Obras, Unidades } from './Inmuebles'
+import { ChatDemo } from './ChatDemo'
 import './demo.css'
 
 // El mapa (MapLibre) pesa: se carga solo si la demo tiene mapa
@@ -26,12 +27,13 @@ export function DemoArmada({ c, material = [], videos: todos = [] }: { c: Conten
     c.obras?.items.length && { id: 'obras', label: c.obras.titulo },
     c.unidades?.items.length && { id: 'unidades', label: c.unidades.titulo },
     c.avance?.etapas.length && { id: 'avance', label: c.avance.titulo },
+    c.chat?.conversaciones.length && { id: 'chat', label: c.chat.titulo },
     c.mapa && { id: 'mapa', label: c.mapa.titulo },
     c.reservas && { id: 'reservas', label: c.reservas.titulo },
     c.catalogo && { id: 'catalogo', label: c.catalogo.titulo },
     { id: 'pasos', label: c.pasos.titulo },
   ].filter(Boolean) as { id: string; label: string }[]
-  const destino = c.reservas ? '#reservas' : c.catalogo ? '#catalogo' : '#contacto'
+  const destino = c.reservas ? '#reservas' : c.catalogo ? '#catalogo' : c.chat?.conversaciones.length ? '#chat' : '#contacto'
 
   // Material del cliente (0039/0040): fotos y videos elegidos por Claude y videos 3D listos
   const foto = (path: string | null | undefined, i: number | null | undefined) =>
@@ -229,6 +231,15 @@ export function DemoArmada({ c, material = [], videos: todos = [] }: { c: Conten
       )}
 
       {!!c.avance?.etapas.length && <Avance c={c} n={numero()} />}
+
+      {!!c.chat?.conversaciones.length && (
+        <section className="demo-bloque" id="chat">
+          <div className="demo-ancho">
+            <Titulo n={numero()} titulo={c.chat.titulo} texto={c.chat.texto} />
+            <ChatDemo chat={c.chat} />
+          </div>
+        </section>
+      )}
 
       {c.mapa && (
         <section className="demo-bloque" id="mapa">

@@ -408,3 +408,25 @@
 .demo-unidad-precio { font-size: 22px; }
 .demo-ficha-texto .demo-estado { align-self: flex-start; }
 .demo-ficha-datos dt::first-letter { text-transform: uppercase; }
+
+/* Bot de WhatsApp: charlas de ejemplo dentro de un celular (ChatDemo) */
+.demo-chat { display: grid; justify-items: center; gap: 16px; }
+.demo-chat-tabs { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.demo-chat-tabs button { border: 1px solid var(--d-borde); background: transparent; color: var(--d-texto); border-radius: 999px; padding: 8px 14px; font: inherit; font-size: 14px; cursor: pointer; }
+.demo-chat-tabs button.activa { background: var(--d-primario); border-color: var(--d-primario); color: #fff; }
+.demo-celular { width: min(380px, 100%); border-radius: 34px; border: 10px solid #1b1d22; background: #efeae2; overflow: hidden; box-shadow: 0 24px 60px rgba(0,0,0,.18); }
+.demo-celular-barra { display: flex; align-items: center; gap: 10px; padding: 12px 14px; background: #075e54; color: #fff; font-size: 15px; }
+.demo-celular-avatar { width: 32px; height: 32px; border-radius: 50%; background: var(--d-acento); display: grid; place-items: center; font-weight: 700; font-size: 14px; }
+.demo-celular-chat { height: 440px; overflow-y: auto; padding: 14px 10px; display: flex; flex-direction: column; gap: 6px; scrollbar-width: none; }
+.demo-burbuja { max-width: 82%; padding: 7px 10px 18px; border-radius: 10px; background: #fff; color: #111b21; font-size: 14.5px; line-height: 1.35; position: relative; align-self: flex-start; box-shadow: 0 1px 1px rgba(0,0,0,.08); animation: demo-entra .25s ease-out; white-space: pre-line; }
+.demo-burbuja.propia { align-self: flex-end; background: #d9fdd3; }
+.demo-burbuja.vendedor { border-left: 3px solid var(--d-acento); }
+.demo-burbuja small { position: absolute; right: 8px; bottom: 3px; font-size: 10.5px; color: #667781; }
+.demo-tildes { color: #53bdeb; margin-left: 3px; letter-spacing: -2px; }
+.demo-escribiendo { display: flex; gap: 4px; padding: 10px 12px; }
+.demo-escribiendo i { width: 6px; height: 6px; border-radius: 50%; background: #8696a0; animation: demo-punto 1s infinite ease-in-out; }
+.demo-escribiendo i:nth-child(2) { animation-delay: .15s; }
+.demo-escribiendo i:nth-child(3) { animation-delay: .3s; }
+@keyframes demo-entra { from { opacity: 0; transform: translateY(6px); } }
+@keyframes demo-punto { 0%, 80%, 100% { opacity: .3; } 40% { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .demo-burbuja, .demo-escribiendo i { animation: none; } }

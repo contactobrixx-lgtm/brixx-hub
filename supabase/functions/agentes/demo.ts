@@ -102,6 +102,15 @@ export const ESQUEMA_DEMO = objeto({
       mensaje_whatsapp: T,
     }),
   ),
+  // Bot o asistente de WhatsApp: charlas de ejemplo con el negocio (null si la solución no es un bot)
+  chat: oNulo(
+    objeto({
+      titulo: T,
+      texto: T,
+      contacto: T,
+      conversaciones: lista(objeto({ titulo: T, mensajes: lista(objeto({ de: { type: 'string', enum: ['cliente', 'bot', 'vendedor'] }, texto: T })) })),
+    }),
+  ),
   catalogo: oNulo(objeto({ titulo: T, texto: T, moneda: T, categorias: lista(objeto({ nombre: T, items: lista(objeto({ nombre: T, descripcion: T, precio: oNulo(N) })) })) })),
   pasos: objeto({ titulo: T, items: lista(objeto({ titulo: T, texto: T })) }),
   preguntas: objeto({ titulo: T, items: lista(objeto({ pregunta: T, respuesta: T })) }),
@@ -207,6 +216,11 @@ existan, estado ahora/proximo/pronto, fechas o horario y cómo llegar.
 (por ejemplo [1, 2, 3]). preparacion: si antes del primer turno hace falta algo (calentar, limpiar), con su etiqueta corta; si \
 no, null. precio realista para el lugar, moneda (EUR, USD, ARS…), capacidad, 2 o 3 extras, métodos de pago que use o le \
 convengan, "despues": 3 cosas que pasan después de pagar (confirmación, recordatorio, acceso) y el WhatsApp de confirmación.
+  · chat: SOLO si la solución es un bot o asistente de WhatsApp (o Instagram); si no, null. contacto: el nombre que ve su \
+cliente ("Asistente de {marca}"). 2 o 3 conversaciones típicas del rubro (título corto: "Consulta de precio", "Pedido \
+mayorista", "Fuera de horario"), de 4 a 8 mensajes cortos como en WhatsApp: "cliente" pregunta, "bot" responde rápido y con \
+datos del negocio (productos, precios y horarios inventados creíbles), y en al menos una el bot deriva a una persona del \
+equipo ("vendedor", que se presenta con su nombre) para cerrar. Si hay chat, la portada y los pasos cuentan el bot.
   · catalogo: si vende productos o servicios con precio (carta, menú, tratamientos). 2 a 4 categorías con 3 a 5 ítems, moneda (ARS, EUR, USD…).
 - pasos: 3 o 4 pasos de cómo funciona para su cliente final. preguntas: 3 o 4 preguntas frecuentes reales del rubro.
 - contacto: invitación a escribir, con el texto del botón.
