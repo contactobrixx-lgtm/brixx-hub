@@ -1,5 +1,5 @@
 -- =====================================================================
--- Brixx Hub — 0067: cartas digitales en el catálogo + propuesta de Eddie's
+-- Brixx Hub — 0068: cartas digitales en el catálogo + propuesta de Eddie's
 --
 -- 1. Catálogo (si no están): tres planes de carta digital y el plato extra en 3D.
 --      Carta digital            USD 250 + 25/mes
