@@ -33,8 +33,10 @@ Qué devolver (español rioplatense, con voseo, sin markdown):
 - situacion: en UNA oración, en qué punto estamos con él (qué pasó último y qué está pendiente de quién).
 - objetivos: de 1 a 4 objetivos del cliente (el resultado que busca para su negocio, no el servicio), cortos.
 - soluciones: de 1 a 8 soluciones digitales que brixx le propone según esos objetivos, una por servicio. En "servicio" el servicio \
-del catálogo que la resuelve y en servicio_id su "id" exacto (null si no está en el catálogo). Si hay un plan por etapas, cada \
-solución empieza con "Etapa N: " y van en orden de etapa (dos servicios de la misma etapa llevan el mismo número). \
+del catálogo que la resuelve y en servicio_id su "id" exacto (null si no está en el catálogo). SIEMPRE como un plan por etapas: \
+cada solución empieza con "Etapa N: " y van en orden de etapa (dos servicios de la misma etapa llevan el mismo número; si es \
+un solo servicio, "Etapa 1: "). Las etapas salen de las intervenciones: primero lo que el cliente pidió arrancar o lo que más \
+rápido se nota, después lo que se apoya en eso. \
 Los servicios que se alimentan entre sí van en la misma etapa, el que recibe después del que alimenta (por ejemplo, el CRM de \
 quienes cotizaron va en la etapa del catálogo o cotizador que genera esas cotizaciones, no en la siguiente); cada etapa \
 tiene que funcionar sola y dejar armado lo que usa la próxima. Hosting, soporte y mantenimiento NO son una \
