@@ -1,7 +1,7 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
-import { FileText, Link2, Loader2, Plus, Sparkles, Trash2 } from 'lucide-react'
-import { armarTextosPropuesta, linkPublicoPropuesta, sinTextosPropuesta } from './useCotizador'
+import { FileText, Link2, Loader2, Plus, RefreshCw, Sparkles, Trash2 } from 'lucide-react'
+import { armarTextosPropuesta, escribirIntroduccion, linkPublicoPropuesta, sinTextosPropuesta } from './useCotizador'
 import { useVideos } from '../videos/useVideos'
 import type {
   ContenidoPropuesta,
@@ -171,6 +171,40 @@ function FormInterno({ cotizacion: c, prospectoInicial, prospectos, servicios, t
   const [guardando, setGuardando] = useState(false)
   const [confirmar, setConfirmar] = useState(false)
   const [link, setLink] = useState<string | null>(null)
+  // Introducción automática: Claude la escribe con la carpeta del cliente y las etapas marcadas.
+  // Se rehace sola mientras nadie la toque; si el socio la edita (o ya venía guardada), no se pisa.
+  const [introAuto, setIntroAuto] = useState<string | null>(null)
+  const [escribiendoIntro, setEscribiendoIntro] = useState(false)
+  const [errorIntro, setErrorIntro] = useState<string | null>(null)
+  const pedidoIntro = useRef(0)
+  const titulosEtapas = etapas.map((e) => e.titulo.trim()).filter(Boolean)
+  const claveIntro = `${prospectoId}|${titulosEtapas.join('|')}`
+  const introTocada = introduccion.trim() !== '' && introduccion !== introAuto
+  const pedirIntro = async (forzar = false) => {
+    if (!prospectoId) return
+    const n = ++pedidoIntro.current
+    setEscribiendoIntro(true)
+    setErrorIntro(null)
+    try {
+      const texto = await escribirIntroduccion(prospectoId, titulosEtapas)
+      if (n !== pedidoIntro.current || !texto) return
+      setIntroduccion((actual) => (forzar || actual.trim() === '' || actual === introAutoRef.current ? texto : actual))
+      setIntroAuto(texto)
+    } catch (err) {
+      if (n === pedidoIntro.current) setErrorIntro(err instanceof Error ? err.message : 'No se pudo escribir la introducción.')
+    } finally {
+      if (n === pedidoIntro.current) setEscribiendoIntro(false)
+    }
+  }
+  const introAutoRef = useRef<string | null>(null)
+  introAutoRef.current = introAuto
+  useEffect(() => {
+    if (!prospectoId || introTocada) return
+    const t = window.setTimeout(() => void pedirIntro(), 900)
+    return () => window.clearTimeout(t)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [claveIntro])
+
   const { videos } = useVideos({ prospecto_id: prospectoId || null })
   const videosCliente = videos.filter((v) => v.estado === 'listo' && v.enfoque !== 'interno')
 
@@ -497,7 +531,35 @@ function FormInterno({ cotizacion: c, prospectoInicial, prospectos, servicios, t
               : 'Guardala y después Claude puede escribir los textos con la carpeta del cliente (también se escriben solos al abrir el PDF).'}
           </p>
           <Field label="Introducción" ayuda="Primera hoja del PDF: para quién es y qué resuelve.">
-            <Textarea value={introduccion} onChange={(e) => setIntroduccion(e.target.value)} rows={4} />
+            <Textarea
+              value={introduccion}
+              onChange={(e) => setIntroduccion(e.target.value)}
+              rows={4}
+              placeholder={prospectoId ? (escribiendoIntro ? 'Escribiendo con la carpeta del cliente…' : '') : 'Elegí el cliente y se completa sola con su carpeta.'}
+            />
+            {prospectoId && (
+              <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-tenue">
+                {escribiendoIntro ? (
+                  <span className="inline-flex items-center gap-1.5">
+                    <Loader2 className="size-3.5 animate-spin" /> Escribiendo con la carpeta y las etapas…
+                  </span>
+                ) : errorIntro ? (
+                  <span className="text-peligro">{errorIntro}</span>
+                ) : introTocada ? (
+                  <span>Editada a mano: ya no se reescribe sola.</span>
+                ) : introAuto ? (
+                  <span>Escrita con la carpeta del cliente. Se actualiza sola al cambiar las etapas mientras no la edites.</span>
+                ) : null}
+                <button
+                  type="button"
+                  onClick={() => void pedirIntro(true)}
+                  disabled={escribiendoIntro}
+                  className="inline-flex cursor-pointer items-center gap-1 font-semibold text-acento-texto hover:underline disabled:cursor-default disabled:opacity-50"
+                >
+                  <RefreshCw className="size-3.5" /> {introduccion.trim() ? 'Rehacer con la carpeta' : 'Escribir con la carpeta'}
+                </button>
+              </div>
+            )}
           </Field>
           <Field label="Video del hub" ayuda="Va en la segunda hoja. Solo los videos ya guardados (abrilo y tocá Descargar una vez). En el PDF queda como link a la propuesta.">
             <Select value={videoSel} onChange={(e) => setVideoSel(e.target.value)}>

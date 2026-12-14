@@ -90,6 +90,22 @@ export async function armarTextosPropuesta(id: string): Promise<void> {
   throw new Error(error.message)
 }
 
+/**
+ * Claude escribe solo la introducción de una propuesta (todavía sin guardar) con la carpeta del cliente
+ * y las etapas marcadas. No guarda nada: el texto vuelve al formulario, que sigue editable.
+ */
+export async function escribirIntroduccion(prospectoId: string, etapas: string[]): Promise<string> {
+  const { data, error } = await supabase.functions.invoke('agentes', { body: { accion: 'introduccion_propuesta', prospecto_id: prospectoId, etapas } })
+  if (error) {
+    if (error instanceof FunctionsHttpError) {
+      const cuerpo = await error.context.json().catch(() => null)
+      throw new Error(cuerpo?.error ?? `La función respondió ${error.context.status}.`)
+    }
+    throw new Error(error.message)
+  }
+  return String((data as { introduccion?: string } | null)?.introduccion ?? '').trim()
+}
+
 export interface VideoPropuesta {
   src: string
   /** A dónde lleva el video en el PDF (el link público de la propuesta) */
