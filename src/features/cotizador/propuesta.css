@@ -219,3 +219,22 @@
 .propuesta .cierre .apagado {
   color: var(--gris);
 }
+
+/* Hoja oculta donde se miden los bloques de las secciones paginadas (Paginado) */
+.propuesta .hoja.medidor {
+  position: absolute;
+  left: -10000px;
+  top: 0;
+  height: auto;
+  visibility: hidden;
+  pointer-events: none;
+}
+/* La última hoja con cierre: el pie queda abajo y el cierre arriba de él */
+.propuesta .hoja.con-fondo {
+  padding-bottom: 22mm;
+}
+@media print {
+  .propuesta .hoja.medidor {
+    display: none;
+  }
+}

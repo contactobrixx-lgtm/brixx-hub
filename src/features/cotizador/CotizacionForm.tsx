@@ -53,29 +53,30 @@ interface EtapaEditable {
 }
 
 /**
- * Una solución de la carpeta ("Soluciones que le proponemos") como etapa posible de la propuesta.
- * "Etapa 2: catálogo online con…" → título = el servicio ("Tienda online"), detalle = el texto sin "Etapa 2:".
+ * Una etapa de la carpeta ("Soluciones que le proponemos") como etapa posible de la propuesta. Las soluciones con el
+ * mismo "Etapa N:" van juntas: título = sus servicios ("Tienda online + Meta Ads"), detalle = sus textos sin "Etapa N:",
+ * y entran todos sus servicios del catálogo. Las soluciones sin etapa van una por una.
  */
 interface EtapaSugerida {
   titulo: string
   detalle: string
-  servicio_id: string | null
+  servicio_ids: string[]
 }
 function etapasSugeridas(p: Prospecto | undefined): EtapaSugerida[] {
-  const vistas = new Set<string>()
-  return (p?.sintesis?.soluciones ?? [])
-    .map((s) => {
-      const detalle = s.solucion.replace(/^\s*etapa\s*\d+\s*(\([^)]*\))?\s*[:.\-–—]\s*/i, '').trim()
-      const sinServicio = detalle.split(/[,:.(]/)[0].trim()
-      const titulo = (s.servicio?.trim() || sinServicio).slice(0, 80)
-      return { titulo, detalle: detalle.charAt(0).toUpperCase() + detalle.slice(1), servicio_id: s.servicio_id }
-    })
-    .filter((e) => {
-      const k = e.titulo.toLowerCase()
-      if (!e.titulo || vistas.has(k)) return false
-      vistas.add(k)
-      return true
-    })
+  const grupos: { clave: string; titulos: string[]; detalles: string[]; ids: string[] }[] = []
+  for (const s of p?.sintesis?.soluciones ?? []) {
+    const m = /^\s*etapa\s*(\d+)\s*(\([^)]*\))?\s*[:.\-–—]\s*/i.exec(s.solucion)
+    const detalle = s.solucion.slice(m ? m[0].length : 0).trim()
+    const titulo = (s.servicio?.trim() || detalle.split(/[,:.(]/)[0].trim()).slice(0, 80)
+    if (!titulo) continue
+    const clave = m ? `etapa-${m[1]}` : `suelta-${titulo.toLowerCase()}`
+    let g = grupos.find((x) => x.clave === clave)
+    if (!g) grupos.push((g = { clave, titulos: [], detalles: [], ids: [] }))
+    if (!g.titulos.some((t) => t.toLowerCase() === titulo.toLowerCase())) g.titulos.push(titulo)
+    g.detalles.push(detalle.charAt(0).toUpperCase() + detalle.slice(1))
+    if (s.servicio_id) g.ids.push(s.servicio_id)
+  }
+  return grupos.map((g) => ({ titulo: g.titulos.join(' + ').slice(0, 120), detalle: g.detalles.join(' '), servicio_ids: g.ids }))
 }
 
 interface Props {
@@ -286,27 +287,30 @@ function FormInterno({ cotizacion: c, prospectoInicial, prospectos, servicios, t
     if (ya) return quitarEtapa(ya.key)
     const numero = etapas.length + 1
     setEtapas((l) => [...l, { key: nuevaKey(), titulo: s.titulo, detalle: s.detalle, plazo: '' }])
-    // Su servicio del catálogo entra como ítem de esa etapa (si no estaba ya)
-    const serv = s.servicio_id ? servicios.find((x) => x.id === s.servicio_id) : undefined
-    if (serv && !items.some((it) => it.servicio_id === serv.id)) {
-      setItems((l) => [
-        ...l,
-        {
-          key: nuevaKey(),
-          servicio_id: serv.id,
-          descripcion: serv.descripcion ? `${serv.nombre} — ${serv.descripcion}` : serv.nombre,
-          cantidad: '1',
-          impl: String(convertir(Number(serv.precio_implementacion))),
-          mensual: String(convertir(Number(serv.precio_mensual))),
-          etapa: String(numero),
-          opcional: false,
-          resumen: '',
-          incluye: '',
-          entregable: '',
-        },
-      ])
-    } else if (serv) {
-      setItems((l) => l.map((it) => (it.servicio_id === serv.id && !it.etapa ? { ...it, etapa: String(numero) } : it)))
+    // Sus servicios del catálogo entran como ítems de esa etapa (los que no estaban ya)
+    for (const id of s.servicio_ids) {
+      const serv = servicios.find((x) => x.id === id)
+      if (!serv) continue
+      if (!items.some((it) => it.servicio_id === serv.id)) {
+        setItems((l) => [
+          ...l,
+          {
+            key: nuevaKey(),
+            servicio_id: serv.id,
+            descripcion: serv.descripcion ? `${serv.nombre} — ${serv.descripcion}` : serv.nombre,
+            cantidad: '1',
+            impl: String(convertir(Number(serv.precio_implementacion))),
+            mensual: String(convertir(Number(serv.precio_mensual))),
+            etapa: String(numero),
+            opcional: false,
+            resumen: '',
+            incluye: '',
+            entregable: '',
+          },
+        ])
+      } else {
+        setItems((l) => l.map((it) => (it.servicio_id === serv.id && !it.etapa ? { ...it, etapa: String(numero) } : it)))
+      }
     }
   }
 
@@ -582,7 +586,7 @@ function FormInterno({ cotizacion: c, prospectoInicial, prospectos, servicios, t
               <div className="mb-3 rounded-xl bg-superficie p-3 ring-1 ring-borde">
                 <div className="text-sm font-semibold">De "Soluciones que le proponemos"</div>
                 <p className="mt-0.5 text-xs text-tenue">
-                  Marcá las que van en esta propuesta: cada una entra como etapa, en el orden en que las marcás, con su servicio del catálogo.
+                  Marcá las que van en esta propuesta: cada etapa de la carpeta entra como una etapa, en el orden en que las marcás, con todos sus servicios del catálogo.
                 </p>
                 <div className="mt-2 flex flex-col gap-1.5">
                   {sugeridas.map((s) => {

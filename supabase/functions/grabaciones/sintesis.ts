@@ -37,7 +37,8 @@ del catálogo que la resuelve y en servicio_id su "id" exacto (null si no está 
 solución empieza con "Etapa N: " y van en orden de etapa (dos servicios de la misma etapa llevan el mismo número). \
 Los servicios que se alimentan entre sí van en la misma etapa, el que recibe después del que alimenta (por ejemplo, el CRM de \
 quienes cotizaron va en la etapa del catálogo o cotizador que genera esas cotizaciones, no en la siguiente); cada etapa \
-tiene que funcionar sola y dejar armado lo que usa la próxima. Si \
+tiene que funcionar sola y dejar armado lo que usa la próxima. Hosting, soporte y mantenimiento NO son una \
+solución ni una etapa (es el abono de las webapps que quedan en línea): no los pongas en soluciones. Si \
 <carpeta_actual> ya tiene las etapas, respetá su número y su orden: los socios las reordenan a mano. Si ya tiene una \
 cotización aceptada, enfocate en lo que sigue (mantenimiento, ampliaciones). No inventes precios.
 - hacer_ahora: de 1 a 3 acciones concretas para los socios, la más urgente primero. Verbo al principio \
