@@ -252,3 +252,15 @@
   color: var(--gris);
   font-weight: 700;
 }
+
+/* "Corregir con IA": la hoja donde está parado el socio (solo en pantalla) */
+.hoja.hoja-activa {
+  outline: 2px solid #2d61fe;
+  outline-offset: 6px;
+  transition: outline-color 0.2s;
+}
+@media print {
+  .hoja.hoja-activa {
+    outline: none;
+  }
+}
