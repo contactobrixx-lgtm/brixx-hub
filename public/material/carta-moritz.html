@@ -953,11 +953,27 @@ function abrirReserva(ev){
 $('#ovRs').addEventListener('click',e=>{if(e.target.id==='ovRs')e.currentTarget.classList.remove('on')});
 document.querySelectorAll('[data-rsv]').forEach(b=>b.onclick=e=>{e.preventDefault();abrirReserva(null)});
 
+/* escena de estudio del 3D (three.js, carta-moritz/estudio.js = src/features/cartas/estudio.ts compilado con npm run build:estudio):
+   luz de estudio, sombra en la mesa, vuelo de cámara, vistas y fondos. model-viewer queda invisible solo para "Ver en tu mesa". */
+let estudio=null,estMod=null;
+const FONDOS_EST=[{fondo:null,oscuro:true},{fondo:'#efebe4',oscuro:false},{fondo:'#d9c3a5',oscuro:false}];
+function cerrarEstudio(){if(estudio){estudio.destruir();estudio=null}}
+function abrirEstudio(it){
+  if(estudio)return;const caja=$('#pvEst'),pv=$('#pv');if(!caja)return;
+  pv.classList.add('estcarga');
+  (estMod||(estMod=import('./carta-moritz/estudio.js'))).then(m=>{
+    if(!$('#ovPv').classList.contains('on')||$('#pvEst')!==caja)return;
+    estudio=m.crearEstudio(caja,{src:'carta-moritz/'+it.model+'.glb',ambiente:FONDOS_EST[0],onListo:()=>pv.classList.remove('estcarga'),onError:()=>{pv.classList.remove('estcarga');toast('No se pudo cargar el 3D')}});
+  });
+  $('#estVistas').onclick=e=>{const b=e.target.closest('[data-v]');if(!b||!estudio)return;$('#estVistas').querySelectorAll('.estv').forEach(x=>x.classList.toggle('on',x===b));estudio.vista(b.dataset.v)};
+  $('#estFondos').onclick=e=>{const b=e.target.closest('[data-f]');if(!b||!estudio)return;$('#estFondos').querySelectorAll('.estf').forEach(x=>x.classList.toggle('on',x===b));const f=FONDOS_EST[+b.dataset.f];pv.classList.toggle('estclaro',!f.oscuro);estudio.ambiente(f)};
+}
+new MutationObserver(()=>{if(!$('#ovPv').classList.contains('on'))cerrarEstudio()}).observe(document.getElementById('ovPv'),{attributes:true,attributeFilter:['class']});
 /* modelo 3D (model-viewer, se carga solo al abrir un plato con 3D) */
 let mvCarga=null;
 function cargarMV(){return mvCarga||(mvCarga=new Promise((ok,mal)=>{const s=document.createElement('script');s.type='module';s.src='carta-moritz/model-viewer.min.js';s.onload=ok;s.onerror=mal;document.head.appendChild(s)}).then(()=>customElements.whenDefined('model-viewer')).then(()=>{customElements.get('model-viewer').minimumRenderScale=1}))}
 /* product view */
-function openPv(id){
+function openPv(id){cerrarEstudio();
   const it=ALL[id]; if(it.out) return;
   let rot=0, drag=false;
   const OG=[...(it.milk?[{k:'Leche',c:['Entera','Descremada','Deslactosada','Almendras (adicional)','Avena (adicional)']}]:[]),...(it.opts||[])];
@@ -965,7 +981,7 @@ function openPv(id){
   const bgImg=it.img?IMG[it.img]:IMG.int_bar;
   $('#pv').className='ovin pv'+(it.model?' m3d':'')+(it.hs?' hs':'')+(String(it.img).startsWith('il_')?' il':'');
   $('#pv').innerHTML=`
-    <div class="stage"><div class="bg"><img id="pvImg" src="${bgImg}" alt="">${it.model?`<model-viewer id="pvMv" src="carta-moritz/${it.model}.glb" ios-src="carta-moritz/${it.model}.usdz" ar ar-modes="webxr scene-viewer quick-look" ar-scale="fixed" camera-controls touch-action="pan-y" auto-rotate auto-rotate-delay="0" rotation-per-second="18deg" shadow-intensity="1.1" shadow-softness="0.8" exposure="1.05" environment-image="neutral" camera-orbit="${it.cam?it.cam[0]:'25deg 72deg 0.55m'}" max-camera-orbit="auto auto ${it.cam?it.cam[1]:'0.8m'}" min-camera-orbit="auto auto 0.25m" camera-target="auto ${it.cam?it.cam[2]:'0.05m'} auto" field-of-view="26deg" interaction-prompt="none" alt="${it.n} en 3D"></model-viewer><div class="m3dbar"><button class="vfoto" id="fotoBtn" aria-label="Ver la foto"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="5" width="18" height="14" rx="2.5"/><circle cx="9" cy="10" r="1.8"/><path d="m21 16-5-5-9 8"/></svg></button><button class="v3d" id="v3dBtn"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M12 3 4 7.5v9L12 21l8-4.5v-9z"/><path d="M4 7.5 12 12l8-4.5M12 12v9"/></svg>Ver en 3D</button><button class="arpill m" id="arBtn"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M12 3 4 7.5v9L12 21l8-4.5v-9z"/><path d="M4 7.5 12 12l8-4.5M12 12v9"/></svg><span><b>Ver en tu mesa</b><small>Realidad aumentada · tamaño real</small></span></button></div>`:''}${it.video?`<video src="${VID[it.video]}" poster="${IMG[it.img]}" autoplay muted loop playsinline style="position:absolute;inset:0"></video>`:''}</div>
+    <div class="stage"><div class="bg"><img id="pvImg" src="${bgImg}" alt="">${it.model?`<model-viewer id="pvMv" src="carta-moritz/${it.model}.glb" ios-src="carta-moritz/${it.model}.usdz" ar ar-modes="webxr scene-viewer quick-look" ar-scale="fixed" loading="eager" shadow-intensity="1.1" shadow-softness="0.8" exposure="1.05" environment-image="neutral" camera-orbit="${it.cam?it.cam[0]:'25deg 72deg 0.55m'}" max-camera-orbit="auto auto ${it.cam?it.cam[1]:'0.8m'}" min-camera-orbit="auto auto 0.25m" camera-target="auto ${it.cam?it.cam[2]:'0.05m'} auto" field-of-view="26deg" interaction-prompt="none" alt="${it.n} en 3D"></model-viewer><div class="est" id="pvEst"></div><div class="estbar"><span class="estg" id="estFondos"><button class="estf on" data-f="0" aria-label="Carta"><i style="background:#2a100f"></i></button><button class="estf" data-f="1" aria-label="Estudio"><i style="background:#efebe4"></i></button><button class="estf" data-f="2" aria-label="Arena"><i style="background:#d9c3a5"></i></button></span><span class="estg" id="estVistas"><button class="estv on" data-v="general">General</button><button class="estv" data-v="frente">Frente</button><button class="estv" data-v="detalle">Detalle</button></span></div><div class="m3dbar"><button class="vfoto" id="fotoBtn" aria-label="Ver la foto"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="5" width="18" height="14" rx="2.5"/><circle cx="9" cy="10" r="1.8"/><path d="m21 16-5-5-9 8"/></svg></button><button class="v3d" id="v3dBtn"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M12 3 4 7.5v9L12 21l8-4.5v-9z"/><path d="M4 7.5 12 12l8-4.5M12 12v9"/></svg>Ver en 3D</button><button class="arpill m" id="arBtn"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M12 3 4 7.5v9L12 21l8-4.5v-9z"/><path d="M4 7.5 12 12l8-4.5M12 12v9"/></svg><span><b>Ver en tu mesa</b><small>Realidad aumentada · tamaño real</small></span></button></div>`:''}${it.video?`<video src="${VID[it.video]}" poster="${IMG[it.img]}" autoplay muted loop playsinline style="position:absolute;inset:0"></video>`:''}</div>
     <div class="tint"></div>
     ${it.hs?`<div class="hsbox"><div class="hsmap" style="--ar:${IAR[it.img]||1}"><svg viewBox="0 0 100 100" preserveAspectRatio="none">${it.hs.map((h,i)=>`<line x1="${h[2]}" y1="${h[3]}" x2="${h[0]}" y2="${h[1]}" pathLength="1" style="animation-delay:${.15+i*.12}s"/>`).join('')}</svg>${it.hs.map((h,i)=>`<i class="hdot" style="left:${h[0]}%;top:${h[1]}%;animation-delay:${.5+i*.12}s"></i><span class="hlab" style="left:${h[2]}%;top:${h[3]}%;animation-delay:${.05+i*.12}s">${h[4]}</span>`).join('')}</div></div>`:''}</div>
     <div class="top"><button class="round" id="pvX" aria-label="Cerrar"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button><div class="ttl">${it.n}</div><span></span></div>
@@ -985,7 +1001,7 @@ function openPv(id){
     if(!g.max){c=[ci]}else if(c.includes(ci)){c=c.filter(x=>x!==ci)}else{c=[...c,ci];if(c.length>g.max)c.shift()}
     ch[gi]=c;box.querySelectorAll('.opt').forEach(o=>o.classList.toggle('on',c.includes(+o.dataset.c)))});
   if(it.p) $('#addB').onclick=()=>{const x=OG.map((g,gi)=>{const v=ch[gi].map(i=>g.c[i]);if(!v.length||(g.k==='Leche'&&v[0]==='Entera'))return '';return g.k+': '+v.join(' y ')}).filter(Boolean).join(' · ');const f=sel.find(s=>s.id===it.id&&s.x===x);f?f.q++:sel.push({id:it.id,q:1,x});updCnt();toast(`${it.n} sumado a tu selección`)};
-  if(it.model){cargarMV();const mv=$('#pvMv'),pv=$('#pv');$('#v3dBtn').onclick=()=>pv.classList.add('ver3d');$('#fotoBtn').onclick=()=>pv.classList.remove('ver3d');$('#arBtn').onclick=async()=>{await cargarMV();if(mv.canActivateAR)mv.activateAR();else toast('Abrí la carta en el celular, en Safari o Chrome, para verla en tu mesa')};return}
+  if(it.model){cargarMV();const mv=$('#pvMv'),pv=$('#pv');$('#v3dBtn').onclick=()=>{pv.classList.add('ver3d');abrirEstudio(it)};$('#fotoBtn').onclick=()=>pv.classList.remove('ver3d');$('#arBtn').onclick=async()=>{await cargarMV();if(mv.canActivateAR)mv.activateAR();else toast('Abrí la carta en el celular, en Safari o Chrome, para verla en tu mesa')};return}
   const ar=$('#arBtn'); if(ar){
     const plate=$('#plate'); let pos={x:0,y:0}, st=null;
     const place=()=>plate.style.transform=`translate(${pos.x}px,${pos.y}px) rotate(${rot}deg)`;
@@ -1735,7 +1751,26 @@ renderPane(); playAll(document);
 .pv.m3d model-viewer{position:absolute;inset:0;width:100%;height:100%;background:transparent;--poster-color:transparent;--progress-bar-color:#C9A06A}
 .pv.m3d .arpill.m{position:static!important;transform:none!important}
 .m3d #pvImg{transition:opacity .6s ease,transform .8s ease}
-.m3d model-viewer{opacity:0;pointer-events:none;transition:opacity .6s ease .15s}
+.m3d model-viewer{opacity:0!important;pointer-events:none!important;width:2px!important;height:2px!important;inset:auto auto 0 0!important}
+.m3d model-viewer[ar-status=session-started],.m3d model-viewer[ar-status=object-placed]{position:fixed!important;inset:0!important;width:100vw!important;height:100dvh!important;opacity:1!important;pointer-events:auto!important;z-index:60}
+.m3d .est{position:absolute;inset:0;opacity:0;pointer-events:none;transition:opacity .7s ease .15s;touch-action:none}
+.m3d .est canvas{position:absolute;inset:0;width:100%!important;height:100%!important;display:block}
+.m3d.ver3d .est{opacity:1;pointer-events:auto}
+.m3d.ver3d.estcarga .est{opacity:0}
+.m3d.ver3d.estcarga .bg::after{content:'';position:absolute;left:50%;top:50%;width:34px;height:34px;margin:-17px;border-radius:50%;border:2px solid rgba(201,160,106,.25);border-top-color:#C9A06A;animation:estgira 1s linear infinite}
+@keyframes estgira{to{transform:rotate(360deg)}}
+.estbar{position:absolute;left:14px;right:14px;top:calc(64px + env(safe-area-inset-top));z-index:5;display:none;flex-wrap:wrap;gap:8px;pointer-events:none}
+.m3d.ver3d .estbar{display:flex}
+.estbar .estg{display:flex;align-items:center;gap:2px;padding:4px;border-radius:999px;background:rgba(24,8,8,.72);border:1px solid rgba(201,160,106,.3);pointer-events:auto;transition:background .6s}
+.estclaro .estbar .estg{background:rgba(255,255,255,.85);border-color:rgba(0,0,0,.08)}
+.estbar .estf{width:30px;height:30px;padding:3px;border-radius:50%;border:2px solid transparent;background:none}
+.estbar .estf i{display:block;width:100%;height:100%;border-radius:50%;box-shadow:inset 0 0 0 1px rgba(201,160,106,.5)}
+.estbar .estf.on{border-color:#C9A06A}
+.estbar .estv{height:30px;padding:0 11px;border-radius:999px;border:0;background:none;color:#E9D9BD;font:600 12.5px 'DM Sans',sans-serif}
+.estclaro .estbar .estv{color:#2A0F0E}
+.estbar .estv.on{background:linear-gradient(180deg,#E2C48F,#C49A5E);color:#2A0F0E}
+.m3d.ver3d.estclaro .tint{opacity:0}
+.m3d.ver3d.estclaro .ttl{color:#2A0F0E;transition:color .6s}
 .m3d.ver3d #pvImg{opacity:0;transform:scale(1.06)}
 .m3d.ver3d model-viewer{opacity:1;pointer-events:auto}
 .m3d:not(.ver3d) .tint{background:linear-gradient(180deg,rgba(24,8,8,.7) 0,rgba(24,8,8,0) 22%,rgba(24,8,8,0) 62%,rgba(24,8,8,.55))!important}

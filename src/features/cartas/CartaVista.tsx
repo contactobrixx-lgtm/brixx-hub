@@ -152,6 +152,7 @@ function Detalle({ p, c, onCerrar }: { p: PlatoPublico; c: CartaPublica; onCerra
               alt={p.nombre}
               textoAR={w.verAR}
               medida={c.tipo === 'tienda' ? p.medida : null}
+              oscuro={esOscuro(c.paleta[0] || '#141110')}
               textoSinAR={`Para verlo ${w.donde}, abrí ${c.tipo === 'tienda' ? 'la tienda' : 'la carta'} en Safari o Chrome`}
             />
           ) : vista === 'video' && p.video ? (
@@ -187,4 +188,13 @@ function Detalle({ p, c, onCerrar }: { p: PlatoPublico; c: CartaPublica; onCerra
       </div>
     </div>
   )
+}
+
+/** El fondo de la carta es oscuro (luminancia baja): la escena 3D ofrece fondos claros como alternativa */
+function esOscuro(hex: string) {
+  const m = /^#?([0-9a-f]{6})$/i.exec(hex.trim())
+  if (!m) return true
+  const n = parseInt(m[1], 16)
+  const [r, g, b] = [(n >> 16) & 255, (n >> 8) & 255, n & 255]
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b < 140
 }
