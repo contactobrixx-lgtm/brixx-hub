@@ -87,8 +87,18 @@ export interface Sintesis {
   situacion: string
   objetivos: string[]
   soluciones: { solucion: string; servicio_id: string | null; servicio: string }[]
-  hacer_ahora: { accion: string; fecha: string | null }[]
+  hacer_ahora: TareaCarpeta[]
   falta_saber: string[]
+}
+
+/** Una tarea de "Hacé ahora" (checklist de la carpeta): `hecho`, `nota` y `propia` los ponen los socios */
+export interface TareaCarpeta {
+  accion: string
+  fecha: string | null
+  hecho?: boolean
+  nota?: string
+  /** La agregó un socio a mano (se mantiene al rearmar la carpeta y se puede sacar) */
+  propia?: boolean
 }
 
 export type ProspectoInput = Omit<
