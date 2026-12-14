@@ -953,7 +953,7 @@ function abrirReserva(ev){
 $('#ovRs').addEventListener('click',e=>{if(e.target.id==='ovRs')e.currentTarget.classList.remove('on')});
 document.querySelectorAll('[data-rsv]').forEach(b=>b.onclick=e=>{e.preventDefault();abrirReserva(null)});
 
-/* escena de estudio del 3D (three.js, carta-moritz/estudio.js = src/features/cartas/estudio.ts compilado con npm run build:estudio):
+/* escena de estudio del 3D (three.js, comun/estudio.js = src/features/cartas/estudio.ts compilado con npm run build:estudio):
    luz de estudio, sombra en la mesa, vuelo de cámara, vistas y fondos. model-viewer queda invisible solo para "Ver en tu mesa". */
 let estudio=null,estMod=null;
 const FONDOS_EST=[{fondo:null,oscuro:true},{fondo:'#efebe4',oscuro:false},{fondo:'#d9c3a5',oscuro:false}];
@@ -961,7 +961,7 @@ function cerrarEstudio(){if(estudio){estudio.destruir();estudio=null}}
 function abrirEstudio(it){
   if(estudio)return;const caja=$('#pvEst'),pv=$('#pv');if(!caja)return;
   pv.classList.add('estcarga');
-  (estMod||(estMod=import('./carta-moritz/estudio.js'))).then(m=>{
+  (estMod||(estMod=import('./comun/estudio.js'))).then(m=>{
     if(!$('#ovPv').classList.contains('on')||$('#pvEst')!==caja)return;
     estudio=m.crearEstudio(caja,{src:'carta-moritz/'+it.model+'.glb',ambiente:FONDOS_EST[0],onListo:()=>pv.classList.remove('estcarga'),onError:()=>{pv.classList.remove('estcarga');toast('No se pudo cargar el 3D')}});
   });
@@ -971,7 +971,7 @@ function abrirEstudio(it){
 new MutationObserver(()=>{if(!$('#ovPv').classList.contains('on'))cerrarEstudio()}).observe(document.getElementById('ovPv'),{attributes:true,attributeFilter:['class']});
 /* modelo 3D (model-viewer, se carga solo al abrir un plato con 3D) */
 let mvCarga=null;
-function cargarMV(){return mvCarga||(mvCarga=new Promise((ok,mal)=>{const s=document.createElement('script');s.type='module';s.src='carta-moritz/model-viewer.min.js';s.onload=ok;s.onerror=mal;document.head.appendChild(s)}).then(()=>customElements.whenDefined('model-viewer')).then(()=>{customElements.get('model-viewer').minimumRenderScale=1}))}
+function cargarMV(){return mvCarga||(mvCarga=new Promise((ok,mal)=>{const s=document.createElement('script');s.type='module';s.src='comun/model-viewer.min.js';s.onload=ok;s.onerror=mal;document.head.appendChild(s)}).then(()=>customElements.whenDefined('model-viewer')).then(()=>{customElements.get('model-viewer').minimumRenderScale=1}))}
 /* product view */
 function openPv(id){cerrarEstudio();
   const it=ALL[id]; if(it.out) return;
