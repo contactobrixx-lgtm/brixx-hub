@@ -249,9 +249,10 @@ async function pedirMeshy(imagen: string): Promise<string> {
   const r = await fetch('https://api.meshy.ai/openapi/v1/image-to-3d', {
     method: 'POST',
     headers: { Authorization: `Bearer ${Deno.env.get('MESHY_API_KEY')?.trim()}`, 'content-type': 'application/json' },
-    // Sin remesh, Meshy devuelve modelos de ~90 MB (no entran en el bucket, tope 50 MB, y tardan en abrir en el celular):
-    // se pide rehecho a 50.000 triángulos, que alcanza para un producto o un plato visto de cerca
-    body: JSON.stringify({ image_url: imagen, enable_pbr: true, should_remesh: true, topology: 'triangle', target_polycount: 50_000, should_texture: true }),
+    // Sin remesh, Meshy devuelve modelos de ~90 MB; rehecho a 50.000 triángulos y con PBR seguía en 62 MB (el bucket acepta
+    // 50 MB y en el celular tarda en abrir). Lo que pesa son las texturas: sin PBR va solo la de color (las de metal,
+    // rugosidad y relieve no se notan en ropa ni en comida) y con 30.000 triángulos alcanza para verlo de cerca.
+    body: JSON.stringify({ image_url: imagen, enable_pbr: false, should_remesh: true, topology: 'triangle', target_polycount: 30_000, should_texture: true }),
     signal: AbortSignal.timeout(20_000),
   })
   const j = await r.json().catch(() => ({}))
