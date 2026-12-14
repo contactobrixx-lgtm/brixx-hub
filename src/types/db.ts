@@ -215,6 +215,8 @@ export interface ContenidoPropuesta {
   punto_texto?: string
   puntos?: { titulo: string; detalle: string }[]
   objetivos?: string[]
+  /** Conclusión: "Antes" y "Después" lado a lado (si falta, antes = los puntos y después = los objetivos) */
+  comparacion?: { antes: string; despues: string }[]
   plan_titulo?: string
   plan_texto?: string
   mantenimiento?: string[]
