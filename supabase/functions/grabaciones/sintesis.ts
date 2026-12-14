@@ -32,9 +32,11 @@ Sé muy concreto, frases cortas, y no repitas la misma idea en dos campos.
 Qué devolver (español rioplatense, con voseo, sin markdown):
 - situacion: en UNA oración, en qué punto estamos con él (qué pasó último y qué está pendiente de quién).
 - objetivos: de 1 a 4 objetivos del cliente (el resultado que busca para su negocio, no el servicio), cortos.
-- soluciones: de 1 a 4 soluciones digitales que brixx le propone según esos objetivos. En "servicio" el servicio del catálogo \
-que la resuelve y en servicio_id su "id" exacto (null si no está en el catálogo). Si ya tiene una cotización aceptada, \
-enfocate en lo que sigue (mantenimiento, ampliaciones). No inventes precios.
+- soluciones: de 1 a 8 soluciones digitales que brixx le propone según esos objetivos, una por servicio. En "servicio" el servicio \
+del catálogo que la resuelve y en servicio_id su "id" exacto (null si no está en el catálogo). Si hay un plan por etapas, cada \
+solución empieza con "Etapa N: " y van en orden de etapa (dos servicios de la misma etapa llevan el mismo número). Si \
+<carpeta_actual> ya tiene las etapas, respetá su número y su orden: los socios las reordenan a mano. Si ya tiene una \
+cotización aceptada, enfocate en lo que sigue (mantenimiento, ampliaciones). No inventes precios.
 - hacer_ahora: de 1 a 3 acciones concretas para los socios, la más urgente primero. Verbo al principio \
 ("Mandarle…", "Llamarlo para…"). "fecha" AAAA-MM-DD si hay un plazo claro (resolvé "el viernes" respecto de hoy), si no null.
 - falta_saber: hasta 3 preguntas cortas que destraban la venta o el proyecto. Lista vacía si no falta nada.
