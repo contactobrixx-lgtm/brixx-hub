@@ -2,7 +2,7 @@
 // intervenciones y los servicios de la cotización, Claude escribe la portada, el punto de partida, las etapas,
 // la tarjeta de cada servicio y las condiciones. No toca precios ni servicios: solo los textos.
 // Lo usan el botón "Armar los textos con Claude" (formulario y vista de la propuesta) y el agente "propuesta".
-import { nombreCliente, pensarJSON, type Contexto, type Fila } from './comun.ts'
+import { MODELO_RAPIDO, nombreCliente, pensarJSON, type Contexto, type Fila } from './comun.ts'
 
 const TEXTO = { type: 'string' }
 const LISTA = { type: 'array', items: TEXTO }
@@ -209,4 +209,34 @@ ${c.notas ? `Notas de la cotización: ${c.notas}` : ''}
       if (error) throw new Error(error.message)
     }),
   )
+}
+
+/**
+ * Solo la introducción de una propuesta nueva (antes de guardarla): con la carpeta del cliente y las etapas que
+ * el socio marcó, una oración con lo que va a lograr, en el tono del modelo de Alcione. No guarda nada.
+ */
+export async function escribirIntroduccion(ctx: Contexto, prospectoId: string, etapas: string[]): Promise<string> {
+  const { data: p, error } = await ctx.db.from('prospectos').select('*').eq('id', prospectoId).maybeSingle()
+  if (error) throw new Error(error.message)
+  if (!p) throw new Error('No encontré esa carpeta.')
+  const cliente = nombreCliente(p as Fila)
+  const carpeta = await ctx.hub.clientes({ texto: cliente, tipo: 'todos' })
+  const lista = etapas.map((e) => e.trim()).filter(Boolean).slice(0, 6)
+  const r = await pensarJSON<{ introduccion: string }>(ctx, {
+    modelo: MODELO_RAPIDO,
+    esquema: { type: 'object', properties: { introduccion: TEXTO }, required: ['introduccion'], additionalProperties: false },
+    maxTokens: 600,
+    timeoutMs: 40_000,
+    sistema: `Escribís la introducción de una propuesta comercial de brixx (primera hoja del PDF): UNA oración larga, \
+cálida y concreta, en voseo rioplatense, que le dice al dueño lo que va a lograr ${lista.length ? `con las ${lista.length} etapas` : 'con la propuesta'} \
+(no la lista de servicios). Seguí el tono y el largo del modelo. No inventes cifras, nombres de sistemas ni datos que no estén en la carpeta. \
+Texto plano, sin comillas, asteriscos ni emojis.
+
+Modelo (de otro cliente, NO copies sus datos): "Una propuesta en tres etapas para que Alcione atienda y venda a toda hora, opere su tienda online \
+sin cargar nada a mano y tenga el control de ventas, stock y caja desde el celular, sin sumar personal."`,
+    pedido: `<cliente>${cliente}${p.rubro ? ` · ${p.rubro}` : ''}</cliente>
+<etapas_de_la_propuesta>\n${lista.length ? lista.map((e, i) => `${i + 1}. ${e}`).join('\n') : '(todavía sin etapas)'}\n</etapas_de_la_propuesta>
+<carpeta>\n${carpeta}\n</carpeta>`,
+  })
+  return r.introduccion.trim()
 }

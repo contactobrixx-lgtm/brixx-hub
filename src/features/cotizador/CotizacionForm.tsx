@@ -1,7 +1,7 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
-import { FileText, Link2, Loader2, Plus, Sparkles, Trash2 } from 'lucide-react'
-import { armarTextosPropuesta, linkPublicoPropuesta, sinTextosPropuesta } from './useCotizador'
+import { FileText, Link2, Loader2, Plus, RefreshCw, Sparkles, Trash2 } from 'lucide-react'
+import { armarTextosPropuesta, escribirIntroduccion, linkPublicoPropuesta, sinTextosPropuesta } from './useCotizador'
 import { useVideos } from '../videos/useVideos'
 import type {
   ContenidoPropuesta,
@@ -50,6 +50,32 @@ interface EtapaEditable {
   titulo: string
   detalle: string
   plazo: string
+}
+
+/**
+ * Una solución de la carpeta ("Soluciones que le proponemos") como etapa posible de la propuesta.
+ * "Etapa 2: catálogo online con…" → título = el servicio ("Tienda online"), detalle = el texto sin "Etapa 2:".
+ */
+interface EtapaSugerida {
+  titulo: string
+  detalle: string
+  servicio_id: string | null
+}
+function etapasSugeridas(p: Prospecto | undefined): EtapaSugerida[] {
+  const vistas = new Set<string>()
+  return (p?.sintesis?.soluciones ?? [])
+    .map((s) => {
+      const detalle = s.solucion.replace(/^\s*etapa\s*\d+\s*(\([^)]*\))?\s*[:.\-–—]\s*/i, '').trim()
+      const sinServicio = detalle.split(/[,:.(]/)[0].trim()
+      const titulo = (s.servicio?.trim() || sinServicio).slice(0, 80)
+      return { titulo, detalle: detalle.charAt(0).toUpperCase() + detalle.slice(1), servicio_id: s.servicio_id }
+    })
+    .filter((e) => {
+      const k = e.titulo.toLowerCase()
+      if (!e.titulo || vistas.has(k)) return false
+      vistas.add(k)
+      return true
+    })
 }
 
 interface Props {
@@ -145,6 +171,40 @@ function FormInterno({ cotizacion: c, prospectoInicial, prospectos, servicios, t
   const [guardando, setGuardando] = useState(false)
   const [confirmar, setConfirmar] = useState(false)
   const [link, setLink] = useState<string | null>(null)
+  // Introducción automática: Claude la escribe con la carpeta del cliente y las etapas marcadas.
+  // Se rehace sola mientras nadie la toque; si el socio la edita (o ya venía guardada), no se pisa.
+  const [introAuto, setIntroAuto] = useState<string | null>(null)
+  const [escribiendoIntro, setEscribiendoIntro] = useState(false)
+  const [errorIntro, setErrorIntro] = useState<string | null>(null)
+  const pedidoIntro = useRef(0)
+  const titulosEtapas = etapas.map((e) => e.titulo.trim()).filter(Boolean)
+  const claveIntro = `${prospectoId}|${titulosEtapas.join('|')}`
+  const introTocada = introduccion.trim() !== '' && introduccion !== introAuto
+  const pedirIntro = async (forzar = false) => {
+    if (!prospectoId) return
+    const n = ++pedidoIntro.current
+    setEscribiendoIntro(true)
+    setErrorIntro(null)
+    try {
+      const texto = await escribirIntroduccion(prospectoId, titulosEtapas)
+      if (n !== pedidoIntro.current || !texto) return
+      setIntroduccion((actual) => (forzar || actual.trim() === '' || actual === introAutoRef.current ? texto : actual))
+      setIntroAuto(texto)
+    } catch (err) {
+      if (n === pedidoIntro.current) setErrorIntro(err instanceof Error ? err.message : 'No se pudo escribir la introducción.')
+    } finally {
+      if (n === pedidoIntro.current) setEscribiendoIntro(false)
+    }
+  }
+  const introAutoRef = useRef<string | null>(null)
+  introAutoRef.current = introAuto
+  useEffect(() => {
+    if (!prospectoId || introTocada) return
+    const t = window.setTimeout(() => void pedirIntro(), 900)
+    return () => window.clearTimeout(t)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [claveIntro])
+
   const { videos } = useVideos({ prospecto_id: prospectoId || null })
   const videosCliente = videos.filter((v) => v.estado === 'listo' && v.enfoque !== 'interno')
 
@@ -203,6 +263,51 @@ function FormInterno({ cotizacion: c, prospectoInicial, prospectos, servicios, t
         entregable: '',
       },
     ])
+  }
+
+  // Etapas posibles: las soluciones de la carpeta del cliente. Se marcan las que van en esta propuesta.
+  const sugeridas = etapasSugeridas(prospectos.find((p) => p.id === prospectoId))
+  const mismaEtapa = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase()
+  const quitarEtapa = (key: string) => {
+    const n = etapas.findIndex((x) => x.key === key)
+    if (n < 0) return
+    setEtapas((l) => l.filter((x) => x.key !== key))
+    // Los ítems de esta etapa quedan sin etapa; los de las siguientes bajan un número
+    setItems((l) =>
+      l.map((it) => {
+        const k = Number(it.etapa)
+        if (!k) return it
+        return { ...it, etapa: k === n + 1 ? '' : k > n + 1 ? String(k - 1) : it.etapa }
+      }),
+    )
+  }
+  const alternarSugerida = (s: EtapaSugerida) => {
+    const ya = etapas.find((e) => mismaEtapa(e.titulo, s.titulo))
+    if (ya) return quitarEtapa(ya.key)
+    const numero = etapas.length + 1
+    setEtapas((l) => [...l, { key: nuevaKey(), titulo: s.titulo, detalle: s.detalle, plazo: '' }])
+    // Su servicio del catálogo entra como ítem de esa etapa (si no estaba ya)
+    const serv = s.servicio_id ? servicios.find((x) => x.id === s.servicio_id) : undefined
+    if (serv && !items.some((it) => it.servicio_id === serv.id)) {
+      setItems((l) => [
+        ...l,
+        {
+          key: nuevaKey(),
+          servicio_id: serv.id,
+          descripcion: serv.descripcion ? `${serv.nombre} — ${serv.descripcion}` : serv.nombre,
+          cantidad: '1',
+          impl: String(convertir(Number(serv.precio_implementacion))),
+          mensual: String(convertir(Number(serv.precio_mensual))),
+          etapa: String(numero),
+          opcional: false,
+          resumen: '',
+          incluye: '',
+          entregable: '',
+        },
+      ])
+    } else if (serv) {
+      setItems((l) => l.map((it) => (it.servicio_id === serv.id && !it.etapa ? { ...it, etapa: String(numero) } : it)))
+    }
   }
 
   const cambiar = (key: string, campo: Exclude<keyof ItemEditable, 'opcional' | 'key'>, valor: string) =>
@@ -426,7 +531,35 @@ function FormInterno({ cotizacion: c, prospectoInicial, prospectos, servicios, t
               : 'Guardala y después Claude puede escribir los textos con la carpeta del cliente (también se escriben solos al abrir el PDF).'}
           </p>
           <Field label="Introducción" ayuda="Primera hoja del PDF: para quién es y qué resuelve.">
-            <Textarea value={introduccion} onChange={(e) => setIntroduccion(e.target.value)} rows={4} />
+            <Textarea
+              value={introduccion}
+              onChange={(e) => setIntroduccion(e.target.value)}
+              rows={4}
+              placeholder={prospectoId ? (escribiendoIntro ? 'Escribiendo con la carpeta del cliente…' : '') : 'Elegí el cliente y se completa sola con su carpeta.'}
+            />
+            {prospectoId && (
+              <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-tenue">
+                {escribiendoIntro ? (
+                  <span className="inline-flex items-center gap-1.5">
+                    <Loader2 className="size-3.5 animate-spin" /> Escribiendo con la carpeta y las etapas…
+                  </span>
+                ) : errorIntro ? (
+                  <span className="text-peligro">{errorIntro}</span>
+                ) : introTocada ? (
+                  <span>Editada a mano: ya no se reescribe sola.</span>
+                ) : introAuto ? (
+                  <span>Escrita con la carpeta del cliente. Se actualiza sola al cambiar las etapas mientras no la edites.</span>
+                ) : null}
+                <button
+                  type="button"
+                  onClick={() => void pedirIntro(true)}
+                  disabled={escribiendoIntro}
+                  className="inline-flex cursor-pointer items-center gap-1 font-semibold text-acento-texto hover:underline disabled:cursor-default disabled:opacity-50"
+                >
+                  <RefreshCw className="size-3.5" /> {introduccion.trim() ? 'Rehacer con la carpeta' : 'Escribir con la carpeta'}
+                </button>
+              </div>
+            )}
           </Field>
           <Field label="Video del hub" ayuda="Va en la segunda hoja. Solo los videos ya guardados (abrilo y tocá Descargar una vez). En el PDF queda como link a la propuesta.">
             <Select value={videoSel} onChange={(e) => setVideoSel(e.target.value)}>
@@ -445,6 +578,43 @@ function FormInterno({ cotizacion: c, prospectoInicial, prospectos, servicios, t
           </Field>
           <div>
             <div className="mb-2 text-sm font-semibold">Etapas</div>
+            {sugeridas.length > 0 && (
+              <div className="mb-3 rounded-xl bg-superficie p-3 ring-1 ring-borde">
+                <div className="text-sm font-semibold">De "Soluciones que le proponemos"</div>
+                <p className="mt-0.5 text-xs text-tenue">
+                  Marcá las que van en esta propuesta: cada una entra como etapa, en el orden en que las marcás, con su servicio del catálogo.
+                </p>
+                <div className="mt-2 flex flex-col gap-1.5">
+                  {sugeridas.map((s) => {
+                    const n = etapas.findIndex((e) => mismaEtapa(e.titulo, s.titulo))
+                    const marcada = n >= 0
+                    return (
+                      <button
+                        key={s.titulo}
+                        type="button"
+                        onClick={() => alternarSugerida(s)}
+                        aria-pressed={marcada}
+                        className={`flex min-h-11 w-full min-w-0 cursor-pointer items-start gap-2.5 rounded-[10px] px-3 py-2 text-left ring-1 transition-colors ${
+                          marcada ? 'bg-acento-tenue ring-acento' : 'ring-borde hover:bg-elevada'
+                        }`}
+                      >
+                        <span
+                          className={`mt-0.5 grid size-5 shrink-0 place-items-center rounded-md text-[11px] font-bold ${
+                            marcada ? 'bg-acento text-white' : 'ring-1 ring-borde-fuerte'
+                          }`}
+                        >
+                          {marcada ? n + 1 : ''}
+                        </span>
+                        <span className="min-w-0 flex-1">
+                          <span className="block text-sm font-semibold">{s.titulo}</span>
+                          <span className="line-clamp-2 block text-xs text-tenue">{s.detalle}</span>
+                        </span>
+                      </button>
+                    )
+                  })}
+                </div>
+              </div>
+            )}
             <div className="flex flex-col gap-2">
               {etapas.map((e, n) => (
                 <div key={e.key} className="rounded-xl bg-superficie p-3 ring-1 ring-borde">
@@ -460,17 +630,7 @@ function FormInterno({ cotizacion: c, prospectoInicial, prospectos, servicios, t
                       variant="fantasma"
                       size="icono"
                       className="size-11 text-peligro"
-                      onClick={() => {
-                        setEtapas((l) => l.filter((x) => x.key !== e.key))
-                        // Los ítems de esta etapa quedan sin etapa; los de las siguientes bajan un número
-                        setItems((l) =>
-                          l.map((it) => {
-                            const k = Number(it.etapa)
-                            if (!k) return it
-                            return { ...it, etapa: k === n + 1 ? '' : k > n + 1 ? String(k - 1) : it.etapa }
-                          }),
-                        )
-                      }}
+                      onClick={() => quitarEtapa(e.key)}
                       aria-label={`Quitar la etapa ${n + 1}`}
                     >
                       <Trash2 className="size-4" />
