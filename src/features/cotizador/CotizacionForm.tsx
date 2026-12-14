@@ -52,6 +52,32 @@ interface EtapaEditable {
   plazo: string
 }
 
+/**
+ * Una solución de la carpeta ("Soluciones que le proponemos") como etapa posible de la propuesta.
+ * "Etapa 2: catálogo online con…" → título = el servicio ("Tienda online"), detalle = el texto sin "Etapa 2:".
+ */
+interface EtapaSugerida {
+  titulo: string
+  detalle: string
+  servicio_id: string | null
+}
+function etapasSugeridas(p: Prospecto | undefined): EtapaSugerida[] {
+  const vistas = new Set<string>()
+  return (p?.sintesis?.soluciones ?? [])
+    .map((s) => {
+      const detalle = s.solucion.replace(/^\s*etapa\s*\d+\s*(\([^)]*\))?\s*[:.\-–—]\s*/i, '').trim()
+      const sinServicio = detalle.split(/[,:.(]/)[0].trim()
+      const titulo = (s.servicio?.trim() || sinServicio).slice(0, 80)
+      return { titulo, detalle: detalle.charAt(0).toUpperCase() + detalle.slice(1), servicio_id: s.servicio_id }
+    })
+    .filter((e) => {
+      const k = e.titulo.toLowerCase()
+      if (!e.titulo || vistas.has(k)) return false
+      vistas.add(k)
+      return true
+    })
+}
+
 interface Props {
   abierto: boolean
   cotizacion: Cotizacion | null
@@ -203,6 +229,51 @@ function FormInterno({ cotizacion: c, prospectoInicial, prospectos, servicios, t
         entregable: '',
       },
     ])
+  }
+
+  // Etapas posibles: las soluciones de la carpeta del cliente. Se marcan las que van en esta propuesta.
+  const sugeridas = etapasSugeridas(prospectos.find((p) => p.id === prospectoId))
+  const mismaEtapa = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase()
+  const quitarEtapa = (key: string) => {
+    const n = etapas.findIndex((x) => x.key === key)
+    if (n < 0) return
+    setEtapas((l) => l.filter((x) => x.key !== key))
+    // Los ítems de esta etapa quedan sin etapa; los de las siguientes bajan un número
+    setItems((l) =>
+      l.map((it) => {
+        const k = Number(it.etapa)
+        if (!k) return it
+        return { ...it, etapa: k === n + 1 ? '' : k > n + 1 ? String(k - 1) : it.etapa }
+      }),
+    )
+  }
+  const alternarSugerida = (s: EtapaSugerida) => {
+    const ya = etapas.find((e) => mismaEtapa(e.titulo, s.titulo))
+    if (ya) return quitarEtapa(ya.key)
+    const numero = etapas.length + 1
+    setEtapas((l) => [...l, { key: nuevaKey(), titulo: s.titulo, detalle: s.detalle, plazo: '' }])
+    // Su servicio del catálogo entra como ítem de esa etapa (si no estaba ya)
+    const serv = s.servicio_id ? servicios.find((x) => x.id === s.servicio_id) : undefined
+    if (serv && !items.some((it) => it.servicio_id === serv.id)) {
+      setItems((l) => [
+        ...l,
+        {
+          key: nuevaKey(),
+          servicio_id: serv.id,
+          descripcion: serv.descripcion ? `${serv.nombre} — ${serv.descripcion}` : serv.nombre,
+          cantidad: '1',
+          impl: String(convertir(Number(serv.precio_implementacion))),
+          mensual: String(convertir(Number(serv.precio_mensual))),
+          etapa: String(numero),
+          opcional: false,
+          resumen: '',
+          incluye: '',
+          entregable: '',
+        },
+      ])
+    } else if (serv) {
+      setItems((l) => l.map((it) => (it.servicio_id === serv.id && !it.etapa ? { ...it, etapa: String(numero) } : it)))
+    }
   }
 
   const cambiar = (key: string, campo: Exclude<keyof ItemEditable, 'opcional' | 'key'>, valor: string) =>
@@ -445,6 +516,43 @@ function FormInterno({ cotizacion: c, prospectoInicial, prospectos, servicios, t
           </Field>
           <div>
             <div className="mb-2 text-sm font-semibold">Etapas</div>
+            {sugeridas.length > 0 && (
+              <div className="mb-3 rounded-xl bg-superficie p-3 ring-1 ring-borde">
+                <div className="text-sm font-semibold">De "Soluciones que le proponemos"</div>
+                <p className="mt-0.5 text-xs text-tenue">
+                  Marcá las que van en esta propuesta: cada una entra como etapa, en el orden en que las marcás, con su servicio del catálogo.
+                </p>
+                <div className="mt-2 flex flex-col gap-1.5">
+                  {sugeridas.map((s) => {
+                    const n = etapas.findIndex((e) => mismaEtapa(e.titulo, s.titulo))
+                    const marcada = n >= 0
+                    return (
+                      <button
+                        key={s.titulo}
+                        type="button"
+                        onClick={() => alternarSugerida(s)}
+                        aria-pressed={marcada}
+                        className={`flex min-h-11 w-full min-w-0 cursor-pointer items-start gap-2.5 rounded-[10px] px-3 py-2 text-left ring-1 transition-colors ${
+                          marcada ? 'bg-acento-tenue ring-acento' : 'ring-borde hover:bg-elevada'
+                        }`}
+                      >
+                        <span
+                          className={`mt-0.5 grid size-5 shrink-0 place-items-center rounded-md text-[11px] font-bold ${
+                            marcada ? 'bg-acento text-white' : 'ring-1 ring-borde-fuerte'
+                          }`}
+                        >
+                          {marcada ? n + 1 : ''}
+                        </span>
+                        <span className="min-w-0 flex-1">
+                          <span className="block text-sm font-semibold">{s.titulo}</span>
+                          <span className="line-clamp-2 block text-xs text-tenue">{s.detalle}</span>
+                        </span>
+                      </button>
+                    )
+                  })}
+                </div>
+              </div>
+            )}
             <div className="flex flex-col gap-2">
               {etapas.map((e, n) => (
                 <div key={e.key} className="rounded-xl bg-superficie p-3 ring-1 ring-borde">
@@ -460,17 +568,7 @@ function FormInterno({ cotizacion: c, prospectoInicial, prospectos, servicios, t
                       variant="fantasma"
                       size="icono"
                       className="size-11 text-peligro"
-                      onClick={() => {
-                        setEtapas((l) => l.filter((x) => x.key !== e.key))
-                        // Los ítems de esta etapa quedan sin etapa; los de las siguientes bajan un número
-                        setItems((l) =>
-                          l.map((it) => {
-                            const k = Number(it.etapa)
-                            if (!k) return it
-                            return { ...it, etapa: k === n + 1 ? '' : k > n + 1 ? String(k - 1) : it.etapa }
-                          }),
-                        )
-                      }}
+                      onClick={() => quitarEtapa(e.key)}
                       aria-label={`Quitar la etapa ${n + 1}`}
                     >
                       <Trash2 className="size-4" />
