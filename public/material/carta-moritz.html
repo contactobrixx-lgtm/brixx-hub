@@ -221,6 +221,8 @@ a{color:var(--gold2)}
 .hero .wm{font-size:86px}
 .hero .sc{font-size:62px;margin-top:-6px}
 .hero p{margin:18px auto 22px;max-width:290px}
+.mini .im .v3{position:absolute;left:50%;bottom:8px;transform:translateX(-50%);display:inline-flex;align-items:center;gap:5px;padding:5px 10px 5px 8px;border-radius:999px;background:rgba(24,8,8,.72);border:1px solid rgba(229,200,147,.6);color:#E5C893;font:700 10.5px 'DM Sans',sans-serif;font-style:normal;letter-spacing:.04em;white-space:nowrap}
+.mini .im .v3 svg{width:13px;height:13px}
 .hdr .mini-wm{line-height:1}
 .hdr .mini-wm .wm{font-size:24px}
 .hdr .mini-wm .sc{font-size:17px;margin-top:-2px}
@@ -786,7 +788,7 @@ TABS.forEach(t=>t.groups.forEach(g=>g.items.forEach(a=>{
 })));
 const IAR={hamburguesa:1,frenchtoast:1.5,flatwhite:1,coldbrew:1,matcha:1,chai:1,croissant:1,cheesecake:1,bife:1,aperol:1,latte:1280/674};
 const byName=n=>ALL.find(i=>i.n.toLowerCase()===n.toLowerCase());
-const FEAT=['Bife con papas rústicas','Aperol Spritz','Hamburguesa Moritz','Croissant de pistacho','French Toast','Cheesecake','Cold Brew','Croissant de almendras','Latte','Matcha Latte','Flat White'].map(byName);
+const FEAT=['Hamburguesa Moritz','Bife con papas rústicas','Aperol Spritz','Croissant de pistacho','French Toast','Cheesecake','Cold Brew','Croissant de almendras','Latte','Matcha Latte','Flat White'].map(byName);
 
 const $=s=>document.querySelector(s);
 const fmt=n=>'$'+n.toLocaleString('es-AR');
@@ -803,7 +805,7 @@ document.documentElement.style.setProperty('--marble',`url(${IMG.marmol})`);
 $('#goMenu').onclick=e=>{e.preventDefault();$('#menuTop').scrollIntoView({behavior:'smooth'})};//.scrollIntoView({behavior:'smooth'});
 
 /* favorites rail */
-$('#rail').innerHTML=FEAT.map(it=>`<button class="mini" data-id="${it.id}"><div class="im"><img src="${IMG[it.img]}" alt="${it.n}" loading="lazy" decoding="async">${it.model?`<span class="v">${cubeIc}</span>`:it.video?`<span class="v">${playIc}</span>`:''}</div><b>${it.n}</b><span>${price(it)}</span><i class="add" aria-hidden="true">+</i></button>`).join('');
+$('#rail').innerHTML=FEAT.map(it=>`<button class="mini" data-id="${it.id}"><div class="im"><img src="${IMG[it.img]}" alt="${it.n}" loading="lazy" decoding="async">${it.model?`<span class="v3">${cubeIc}Ver en 3D</span>`:it.video?`<span class="v">${playIc}</span>`:''}</div><b>${it.n}</b><span>${price(it)}</span><i class="add" aria-hidden="true">+</i></button>`).join('');
 
 /* tabs + menu */
 let tab='manana';
