@@ -44,7 +44,12 @@ export function Visor3D({
   useEffect(() => setEscala(ESCALAS.get(clave) ?? null), [clave])
   useEffect(() => {
     let vivo = true
-    import('@google/model-viewer').then(() => vivo && setListo(true))
+    import('@google/model-viewer').then(({ ModelViewerElement }) => {
+      // Si la compu tarda en dibujar (gira todo el tiempo), model-viewer baja la resolución hasta la mitad
+      // y el modelo se ve pixelado: siempre a resolución completa
+      ModelViewerElement.minimumRenderScale = 1
+      if (vivo) setListo(true)
+    })
     return () => {
       vivo = false
     }
