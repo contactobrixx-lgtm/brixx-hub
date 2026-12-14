@@ -1,24 +1,41 @@
-import { createElement, useCallback, useEffect, useState } from 'react'
+import { createElement, useEffect, useRef, useState } from 'react'
+import type { Ambiente, Estudio, Vista } from './estudio'
 
 /**
- * Modelo 3D del plato con <model-viewer> (se carga solo cuando hace falta: trae three.js).
- * Se gira con el dedo y, en el celular, "Ver en tu mesa" lo pone sobre la mesa con realidad aumentada
- * (Android: Scene Viewer / WebXR; iPhone: Quick Look, con el .usdz si el proveedor lo dio o generado al vuelo).
+ * Modelo 3D del plato o producto en una **escena de estudio** propia (three.js, `estudio.ts`, se carga solo cuando hace
+ * falta): luz de estudio, sombra suave en el piso, cámara que entra con un vuelo y gira sola, vistas General / Frente /
+ * Detalle y tres fondos (el de la carta o tienda + dos más).
+ *
+ * "Ver en tu mesa / casa" (solo en celular o tablet) lo sigue dando <model-viewer>, montado invisible cuando la escena
+ * ya cargó: Android usa WebXR o Scene Viewer; iPhone, Quick Look con el .usdz del proveedor o, si hubo que cambiar la
+ * escala, uno generado al vuelo desde el modelo achicado (Quick Look no respeta `scale`). model-viewer 4.4 falla si
+ * `scale` cambia con el modelo ya cargado: se monta con la escala que midió la escena.
  *
  * Tamaño real: con `medida` (cm, el lado más largo del producto de una tienda) se lleva a esa medida. Si no, los modelos
- * hechos con IA (Meshy, Tripo) vienen de ~2 m de ancho: si mide más de 60 cm se lleva a ~20 cm (una tabla o un plato) con `scale`. model-viewer 4.4 falla si `scale` cambia con el modelo ya cargado, así que se
- * mide una vez y el visor se vuelve a armar con la escala puesta desde el principio (queda recordada por URL).
- * Con la escala cambiada no se usa el .usdz del proveedor (Quick Look no respeta `scale`): el del iPhone se
- * genera al vuelo desde el modelo ya achicado.
+ * hechos con IA (Meshy, Tripo) vienen de ~2 m: si miden más de 60 cm se llevan a ~20 cm (`escalaReal`).
  */
-const MAXIMO = 0.6
-const PLATO = 0.2
-const ESCALAS = new Map<string, number>()
 
-type ModelViewer = HTMLElement & { getDimensions?: () => { x: number; y: number; z: number }; canActivateAR?: boolean }
+type ModelViewer = HTMLElement & { canActivateAR?: boolean; activateAR?: () => Promise<void> }
 
 /** Celular o tablet (donde tendría sentido la realidad aumentada) */
 const tactil = () => typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)').matches
+
+type Fondo = Ambiente & { nombre: string; muestra: string }
+const FONDOS_CLARO: Fondo[] = [
+  { nombre: 'Tienda', fondo: null, oscuro: false, muestra: 'var(--t-gris, #f1f1f1)' },
+  { nombre: 'Arena', fondo: '#d9c3a5', oscuro: false, muestra: '#d9c3a5' },
+  { nombre: 'Noche', fondo: '#18181a', oscuro: true, muestra: '#18181a' },
+]
+const FONDOS_OSCURO: Fondo[] = [
+  { nombre: 'Carta', fondo: null, oscuro: true, muestra: 'var(--c-fondo, #141110)' },
+  { nombre: 'Estudio', fondo: '#efebe4', oscuro: false, muestra: '#efebe4' },
+  { nombre: 'Arena', fondo: '#d9c3a5', oscuro: false, muestra: '#d9c3a5' },
+]
+const VISTAS: [Vista, string][] = [
+  ['general', 'General'],
+  ['frente', 'Frente'],
+  ['detalle', 'Detalle'],
+]
 
 export function Visor3D({
   src,
@@ -27,6 +44,7 @@ export function Visor3D({
   alt,
   textoAR,
   medida,
+  oscuro = false,
   textoSinAR = 'Para verlo en tu mesa, abrí la carta en Safari o Chrome',
 }: {
   src: string
@@ -36,89 +54,152 @@ export function Visor3D({
   textoAR: string
   /** El lado más largo del objeto real, en cm */
   medida?: number | null
+  /** La página es oscura (cartas de bares): cambia los fondos que se ofrecen y la luz */
+  oscuro?: boolean
   textoSinAR?: string
 }) {
-  const [listo, setListo] = useState(false)
-  const clave = `${src}|${medida ?? ''}`
-  const [escala, setEscala] = useState<number | null>(() => ESCALAS.get(clave) ?? null)
-  useEffect(() => setEscala(ESCALAS.get(clave) ?? null), [clave])
+  const fondos = oscuro ? FONDOS_OSCURO : FONDOS_CLARO
+  const caja = useRef<HTMLDivElement>(null)
+  const estudio = useRef<Estudio | null>(null)
+  const [progreso, setProgreso] = useState(0)
+  const [escala, setEscala] = useState<number | null>(null)
+  const [error, setError] = useState(false)
+  const [vista, setVista] = useState<Vista>('general')
+  const [fondo, setFondo] = useState(0)
+  const [tocado, setTocado] = useState(false)
+
   useEffect(() => {
+    const el = caja.current
+    if (!el) return
     let vivo = true
-    import('@google/model-viewer').then(({ ModelViewerElement }) => {
-      // Si la compu tarda en dibujar (gira todo el tiempo), model-viewer baja la resolución hasta la mitad
-      // y el modelo se ve pixelado: siempre a resolución completa
-      ModelViewerElement.minimumRenderScale = 1
-      if (vivo) setListo(true)
+    setEscala(null)
+    setProgreso(0)
+    setError(false)
+    setVista('general')
+    setFondo(0)
+    setTocado(false)
+    import('./estudio').then(({ crearEstudio }) => {
+      if (!vivo) return
+      estudio.current = crearEstudio(el, {
+        src,
+        medida,
+        ambiente: fondos[0],
+        onProgreso: (p) => vivo && setProgreso(p),
+        onListo: (e) => vivo && setEscala(e),
+        onError: () => vivo && setError(true),
+        onInteraccion: () => vivo && setTocado(true),
+      })
     })
     return () => {
       vivo = false
+      estudio.current?.destruir()
+      estudio.current = null
     }
-  }, [])
+    // `fondos` sale de `oscuro`
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [src, medida, oscuro])
 
-  // En un celular que no deja usar la realidad aumentada (navegador de Instagram o WhatsApp), se avisa
-  const [sinAR, setSinAR] = useState(false)
+  // Realidad aumentada: model-viewer invisible, solo en celular y con la escala ya medida
+  const [mvListo, setMvListo] = useState(false)
+  useEffect(() => {
+    if (escala == null || !tactil()) return
+    let vivo = true
+    import('@google/model-viewer').then(() => vivo && setMvListo(true))
+    return () => {
+      vivo = false
+    }
+  }, [escala])
+  const mv = useRef<ModelViewer | null>(null)
+  const [ar, setAr] = useState<'esperando' | 'si' | 'no'>('esperando')
+  useEffect(() => setAr('esperando'), [src, escala])
+  const conectar = (el: ModelViewer | null) => {
+    mv.current = el
+    if (!el) return
+    el.addEventListener('load', () => setAr(el.canActivateAR ? 'si' : 'no'), { once: true })
+  }
 
-  // Al cargar: ¿se puede ver en la mesa? Y, en la primera carga sin escala, mide el modelo (en metros) y decide
-  const medir = useCallback(
-    (el: ModelViewer | null) => {
-      if (!el) return
-      el.addEventListener('load', () => setSinAR(tactil() && el.canActivateAR === false), { once: true })
-      if (escala != null) return
-      el.addEventListener(
-        'load',
-        () => {
-          const d = el.getDimensions?.()
-          if (!d) return
-          const lado = Math.max(d.x, d.y, d.z)
-          if (!lado) return
-          const e = medida ? medida / 100 / lado : lado > MAXIMO ? PLATO / lado : 1
-          // Menos de 1% de diferencia: se deja tal cual
-          const final = Math.abs(e - 1) < 0.01 ? 1 : e
-          ESCALAS.set(clave, final)
-          setEscala(final)
-        },
-        { once: true },
-      )
-    },
-    [escala, clave, medida],
-  )
-
-  if (!listo) return <div className="carta3d-visor carta3d-cargando">Cargando 3D…</div>
   const achicado = escala != null && escala !== 1
-  const visor = createElement(
-    'model-viewer',
-    {
-      // Cambia de elemento cuando cambia la escala, así `scale` está puesto antes de cargar el modelo
-      key: achicado ? `e-${escala}` : 'tal-cual',
-      ref: medir,
-      class: 'carta3d-visor',
-      src,
-      'ios-src': achicado ? undefined : ios || undefined,
-      ...(achicado ? { scale: `${escala} ${escala} ${escala}` } : {}),
-      poster: poster || undefined,
-      alt,
-      'camera-controls': '',
-      'auto-rotate': '',
-      'auto-rotate-delay': '0',
-      'rotation-per-second': '24deg',
-      'interaction-prompt': 'none',
-      // Booleano de verdad: React 19 asigna la propiedad y `ar = ''` la deja apagada
-      ar: true,
-      'ar-modes': 'webxr scene-viewer quick-look',
-      'ar-scale': 'fixed',
-      'shadow-intensity': '1',
-      'shadow-softness': '0.8',
-      exposure: '1.05',
-      'environment-image': 'neutral',
-      'touch-action': 'pan-y',
-    },
-    createElement('button', { slot: 'ar-button', className: 'carta3d-ar' }, textoAR),
-  )
-  if (!sinAR) return visor
+  const visorAR =
+    mvListo && escala != null
+      ? createElement('model-viewer', {
+          key: `${src}|${escala}`,
+          ref: conectar,
+          class: 'estudio3d-ar',
+          src,
+          'ios-src': achicado ? undefined : ios || undefined,
+          ...(achicado ? { scale: `${escala} ${escala} ${escala}` } : {}),
+          alt,
+          loading: 'eager',
+          // Booleano de verdad: React 19 asigna la propiedad y `ar = ''` la deja apagada
+          ar: true,
+          'ar-modes': 'webxr scene-viewer quick-look',
+          'ar-scale': 'fixed',
+          'environment-image': 'neutral',
+          'shadow-intensity': '1',
+          'interaction-prompt': 'none',
+        })
+      : null
+
+  const cargando = escala == null && !error
   return (
-    <>
-      {visor}
-      <p className="carta3d-sin-ar">{textoSinAR}</p>
-    </>
+    <div ref={caja} className={`estudio3d${oscuro ? ' oscuro' : ''}${fondos[fondo].oscuro ? ' fondo-oscuro' : ''}`}>
+      {cargando && (
+        <div className="estudio3d-carga" aria-label="Cargando 3D">
+          {poster && <img src={poster} alt="" />}
+          <div className="estudio3d-progreso">
+            <i style={{ width: `${Math.round(progreso * 100)}%` }} />
+          </div>
+        </div>
+      )}
+      {error && <div className="estudio3d-carga estudio3d-error">No se pudo cargar el 3D</div>}
+      {escala != null && (
+        <>
+          <div className="estudio3d-barra">
+            <div className="estudio3d-grupo" role="radiogroup" aria-label="Fondo">
+              {fondos.map((f, i) => (
+                <button
+                  key={f.nombre}
+                  role="radio"
+                  aria-checked={fondo === i}
+                  title={f.nombre}
+                  aria-label={f.nombre}
+                  className={`estudio3d-fondo${fondo === i ? ' activo' : ''}`}
+                  onClick={() => {
+                    setFondo(i)
+                    estudio.current?.ambiente(f)
+                  }}
+                >
+                  <i style={{ background: f.muestra }} />
+                </button>
+              ))}
+            </div>
+            <div className="estudio3d-grupo" role="tablist" aria-label="Vista">
+              {VISTAS.map(([v, nombre]) => (
+                <button
+                  key={v}
+                  role="tab"
+                  aria-selected={vista === v}
+                  className={`estudio3d-vista${vista === v ? ' activa' : ''}`}
+                  onClick={() => {
+                    setVista(v)
+                    estudio.current?.vista(v)
+                  }}
+                >
+                  {nombre}
+                </button>
+              ))}
+            </div>
+          </div>
+          {!tocado && <p className="estudio3d-ayuda">Arrastrá para girar · pellizcá para acercar</p>}
+        </>
+      )}
+      {visorAR}
+      {ar === 'si' && (
+        <button className="carta3d-ar" onClick={() => mv.current?.activateAR?.()}>
+          {textoAR}
+        </button>
+      )}
+      {ar === 'no' && <p className="carta3d-sin-ar">{textoSinAR}</p>}
+    </div>
   )
 }
