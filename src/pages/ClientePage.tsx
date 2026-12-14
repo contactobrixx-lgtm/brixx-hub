@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { ArrowLeft, CalendarPlus, IdCard, ListChecks, PackageCheck, Pencil, RefreshCw, Sparkles, X } from 'lucide-react'
+import { ArrowLeft, IdCard, PackageCheck, Pencil, RefreshCw, Sparkles, X } from 'lucide-react'
 import { FichasCliente } from '../features/fichas/FichasCliente'
 import { ETAPAS_GANADAS, type Sintesis } from '../types/db'
 import { useAuth } from '../auth/AuthProvider'
@@ -16,6 +16,7 @@ import { actualizarSintesis, dominio, guardarSoluciones, useHistoriaClientes, us
 import { LinksCliente } from '../features/clientes/LinksCliente'
 import { Entregables } from '../features/clientes/Entregables'
 import { SolucionesEtapas, sinEtapa } from '../features/clientes/SolucionesEtapas'
+import { HacerAhora } from '../features/clientes/HacerAhora'
 import { AccionesSolucion } from '../features/clientes/AccionesSolucion'
 import { useSoluciones } from '../features/clientes/useSoluciones'
 import { InstagramCliente } from '../features/clientes/InstagramCliente'
@@ -334,43 +335,33 @@ export function ClientePage() {
       </div>
 
       {/* Lo que sigue: Hacé ahora a la izquierda y Falta saber a la derecha en la compu, arriba de los entregables */}
-      {s && (s.hacer_ahora.length > 0 || s.falta_saber.length > 0) && (
-        <div className={`mb-4 grid grid-cols-1 items-start gap-4 ${s.hacer_ahora.length > 0 && s.falta_saber.length > 0 ? 'lg:grid-cols-2' : ''}`}>
-        {s.hacer_ahora.length > 0 && (
-          <Bloque titulo="Hacé ahora">
-            <ul className="flex flex-col gap-2">
-              {s.hacer_ahora.map((h, i) => (
-                <li key={i} className="flex flex-col gap-1.5 rounded-xl bg-elevada p-3 sm:flex-row sm:items-center sm:gap-2">
-                  <span className="min-w-0 leading-snug sm:flex-1">
-                    {h.accion}
-                    {h.fecha && <span className="text-tenue"> · {formatFecha(h.fecha)}</span>}
-                  </span>
-                  {/* En el celular los botones van abajo del texto (al lado lo dejaban en una columnita) */}
-                  <span className="-ml-2 flex shrink-0 flex-wrap gap-1 sm:ml-0">
-                  <Button size="sm" variant="fantasma" onClick={() => aPipeline(h.accion, h.fecha)}>
-                    <ListChecks className="size-4" /> Al pipeline
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="fantasma"
-                    onClick={() =>
-                      navigate(`/calendario?${new URLSearchParams({ agendar: '1', titulo: h.accion, fecha: h.fecha ?? hoyISO(), prospecto: p.id })}`)
-                    }
-                  >
-                    <CalendarPlus className="size-4" /> Agendar
-                  </Button>
-                  </span>
-                </li>
-              ))}
-            </ul>
-          </Bloque>
-        )}
+      {s && (
+        <div className={`mb-4 grid grid-cols-1 items-start gap-4 ${s.falta_saber.length > 0 ? 'lg:grid-cols-2' : ''}`}>
+        <Bloque titulo="Hacé ahora">
+          <HacerAhora
+            tareas={s.hacer_ahora}
+            guardar={async (hacer_ahora) => {
+              const nueva = { ...s, hacer_ahora }
+              setSintesisNueva(nueva)
+              await guardarSoluciones(p.id, nueva)
+            }}
+            alPipeline={(h) => aPipeline(h.accion, h.fecha)}
+            agendar={(h) =>
+              navigate(`/calendario?${new URLSearchParams({ agendar: '1', titulo: h.accion, fecha: h.fecha ?? hoyISO(), prospecto: p.id })}`)
+            }
+          />
+        </Bloque>
 
         {s.falta_saber.length > 0 && (
           <Bloque titulo="Falta saber">
-            <ul className="flex flex-col gap-1.5 text-suave">
+            {/* Solo preguntas para el cliente: las tareas nuestras van en "Hacé ahora" */}
+            <p className="mb-2 text-xs text-tenue">Preguntas para {p.empresa || p.nombre}</p>
+            <ul className="flex flex-col gap-2 text-suave">
               {s.falta_saber.map((f, i) => (
-                <li key={i}>· {f}</li>
+                <li key={i} className="flex gap-2.5 leading-snug">
+                  <span className="mt-0.5 grid size-5 shrink-0 place-items-center rounded-full bg-acento-tenue text-[11px] font-bold text-acento-texto">?</span>
+                  <span className="min-w-0">{f}</span>
+                </li>
               ))}
             </ul>
           </Bloque>

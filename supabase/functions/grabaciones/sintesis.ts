@@ -43,9 +43,17 @@ tiene que funcionar sola y dejar armado lo que usa la próxima. Hosting, soporte
 solución ni una etapa (es el abono de las webapps que quedan en línea): no los pongas en soluciones. Si \
 <carpeta_actual> ya tiene las etapas, respetá su número y su orden: los socios las reordenan a mano. Si ya tiene una \
 cotización aceptada, enfocate en lo que sigue (mantenimiento, ampliaciones). No inventes precios.
-- hacer_ahora: de 1 a 3 acciones concretas para los socios, la más urgente primero. Verbo al principio \
-("Mandarle…", "Llamarlo para…"). "fecha" AAAA-MM-DD si hay un plazo claro (resolvé "el viernes" respecto de hoy), si no null.
-- falta_saber: hasta 3 preguntas cortas que destraban la venta o el proyecto. Lista vacía si no falta nada.
+- hacer_ahora: de 1 a 4 TAREAS concretas para los socios (lo que tenemos que HACER nosotros: mandar, armar, llamar, \
+revisar), la más urgente primero. Verbo al principio ("Mandarle…", "Armar…"). "fecha" AAAA-MM-DD si hay un plazo claro \
+(resolvé "el viernes" respecto de hoy), si no null. Es un checklist: cada tarea, una sola cosa que se puede tildar.
+- falta_saber: hasta 4 PREGUNTAS cortas que todavía no sabemos y destraban la venta o el proyecto (datos del cliente, \
+decisiones suyas). Lista vacía si no falta nada.
+- Las dos secciones NO se repiten: una pregunta va solo en falta_saber, nunca también como tarea. Si hay que llamarlo o \
+escribirle para preguntar, la tarea dice "Llamarlo para resolver lo de Falta saber" (sin repetir las preguntas). Un tema \
+que es a la vez duda y tarea va en un solo lugar: si depende de lo que decida el cliente, en falta_saber; si depende de nosotros, en hacer_ahora.
+- En <carpeta_actual>, las tareas marcadas [hecha] ya se hicieron: no las vuelvas a poner. Las que siguen pendientes \
+mantenelas con el MISMO texto (los socios les tildan y les anotan cosas), salvo que lo nuevo las cambie o resuelva; \
+las [agregada por un socio] mantenelas siempre igual mientras estén pendientes. Lo que diga una [nota: …] es información de los socios.
 
 Cómo fusionar (la carpeta se rearma con cada intervención nueva; lo nuevo se SUMA, no tapa lo anterior):
 - <carpeta_actual> es lo que ya sabíamos del cliente. Mantené de ahí y de las intervenciones viejas todo lo que siga vigente \
@@ -61,9 +69,12 @@ type SintesisGuardada = {
   situacion?: string
   objetivos?: string[]
   soluciones?: { solucion: string; servicio?: string }[]
-  hacer_ahora?: { accion: string; fecha?: string | null }[]
+  hacer_ahora?: Tarea[]
   falta_saber?: string[]
 }
+
+/** Una tarea de "Hacé ahora" (checklist): `hecho`, `nota` y `propia` los ponen los socios desde la carpeta */
+type Tarea = { accion: string; fecha?: string | null; hecho?: boolean; nota?: string; propia?: boolean }
 
 /** La carpeta ya armada, en texto, para que lo nuevo se fusione con lo que ya sabíamos. */
 export function sintesisComoTexto(s: unknown): string {
@@ -73,7 +84,18 @@ export function sintesisComoTexto(s: unknown): string {
     x.situacion ? `Situación: ${x.situacion}` : '',
     x.objetivos?.length ? `Objetivos: ${x.objetivos.join('; ')}` : '',
     x.soluciones?.length ? `Soluciones propuestas: ${x.soluciones.map((y) => `${y.solucion}${y.servicio ? ` (${y.servicio})` : ''}`).join('; ')}` : '',
-    x.hacer_ahora?.length ? `Hacé ahora: ${x.hacer_ahora.map((y) => y.accion + (y.fecha ? ` (${y.fecha})` : '')).join('; ')}` : '',
+    x.hacer_ahora?.length
+      ? `Hacé ahora: ${x.hacer_ahora
+          .map(
+            (y) =>
+              y.accion +
+              (y.fecha ? ` (${y.fecha})` : '') +
+              (y.hecho ? ' [hecha]' : '') +
+              (y.propia ? ' [agregada por un socio]' : '') +
+              (y.nota?.trim() ? ` [nota: ${y.nota.trim()}]` : ''),
+          )
+          .join('; ')}`
+      : '',
     x.falta_saber?.length ? `Faltaba saber: ${x.falta_saber.join('; ')}` : '',
   ]
     .filter(Boolean)
@@ -209,9 +231,36 @@ export async function sintetizar(db: SupabaseClient, prospectoId: string): Promi
   return { sintesis: JSON.parse(bloque.text), modelo: response.model }
 }
 
+const comparable = (t: string) =>
+  t
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim()
+
+/**
+ * El checklist de "Hacé ahora" sobrevive al rearmar la carpeta: a cada tarea nueva que es la misma que una anterior
+ * le pasa su tilde y su nota; las que agregó un socio y siguen pendientes se mantienen aunque Claude no las repita.
+ */
+export function conservarChecklist(anterior: unknown, nueva: { hacer_ahora?: Tarea[] }) {
+  const previas = (((anterior ?? {}) as SintesisGuardada).hacer_ahora ?? []).filter((t) => t && typeof t.accion === 'string')
+  const porTexto = new Map(previas.map((t) => [comparable(t.accion), t]))
+  const tareas: Tarea[] = (nueva.hacer_ahora ?? []).map((t) => {
+    const p = porTexto.get(comparable(t.accion))
+    return p ? { ...t, hecho: Boolean(p.hecho), nota: p.nota ?? '', propia: Boolean(p.propia) } : { ...t, hecho: false, nota: '' }
+  })
+  const estan = new Set(tareas.map((t) => comparable(t.accion)))
+  for (const p of previas) if (p.propia && !p.hecho && !estan.has(comparable(p.accion))) tareas.push({ ...p })
+  nueva.hacer_ahora = tareas
+  return nueva
+}
+
 /** Arma la síntesis y la guarda en el prospecto. */
 export async function sintetizarYGuardar(db: SupabaseClient, prospectoId: string) {
+  const { data: previa } = await db.from('prospectos').select('sintesis').eq('id', prospectoId).maybeSingle()
   const { sintesis } = await sintetizar(db, prospectoId)
+  conservarChecklist(previa?.sintesis, sintesis as { hacer_ahora?: Tarea[] })
   const { error } = await db.from('prospectos').update({ sintesis, sintesis_at: new Date().toISOString() }).eq('id', prospectoId)
   if (error) throw new Error(`No se pudo guardar el resumen: ${error.message}`)
   return sintesis
