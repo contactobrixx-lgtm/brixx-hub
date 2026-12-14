@@ -87,117 +87,16 @@ function detalleCierre(cierre?: string | null): string {
   return resto ? resto.charAt(0).toUpperCase() + resto.slice(1) : ''
 }
 
-interface Bloque {
-  id: string
-  nodo: ReactNode
-  /** Espacio arriba del bloque, en mm */
-  antes: number
-  /** El cierre: en la última hoja va pegado abajo (arriba del pie) */
-  alFondo?: boolean
-}
-
 /** Alto de la hoja y lugar que se deja libre abajo para el pie (mm) */
 const HOJA_MM = 296
 const PIE_MM = 22
-
-/**
- * Una sección que ocupa las hojas que haga falta. Se dibuja y se revisa cada hoja REAL: si un bloque termina más
- * abajo del lugar del pie, ese bloque y los que siguen pasan a la hoja siguiente (con la cabecera de "sigue"). Se
- * mide sobre la hoja misma (su alto son 296 mm), así da igual el zoom del celular o el navegador. Al cambiar los
- * bloques o terminar de cargar las fuentes, se vuelve a repartir desde cero.
- */
-function Paginado({
-  id,
-  cabecera,
-  continuacion,
-  bloques,
-  desde,
-  onPaginas,
-}: {
-  id: string
-  cabecera: ReactNode
-  continuacion: ReactNode
-  bloques: Bloque[]
-  desde: number
-  onPaginas: (id: string, n: number) => void
-}) {
-  const todos = useCallback(() => [bloques.map((_, i) => i)], [bloques])
-  const firma = bloques.map((b) => b.id).join('|')
-  const [cortes, setCortes] = useState<number[][]>(todos)
-  const hojasRef = useRef<(HTMLElement | null)[]>([])
-
-  // Bloques nuevos o fuentes ya cargadas: se reparte de nuevo desde una sola hoja
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  useLayoutEffect(() => setCortes(todos()), [firma])
-  useEffect(() => {
-    let vivo = true
-    void document.fonts?.ready.then(() => vivo && setCortes(todos()))
-    return () => {
-      vivo = false
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
-
-  // Revisa las hojas dibujadas: lo que se pasa del lugar del pie va a la hoja siguiente
-  useLayoutEffect(() => {
-    for (let k = 0; k < cortes.length; k++) {
-      const hoja = hojasRef.current[k]
-      if (!hoja) continue
-      const r = hoja.getBoundingClientRect()
-      if (!r.height) continue
-      const limite = r.top + ((HOJA_MM - PIE_MM) / HOJA_MM) * r.height + 0.5
-      const els = [...hoja.querySelectorAll<HTMLElement>(':scope > [data-bloque]')]
-      const j = els.findIndex((el, i) => i > 0 && el.getBoundingClientRect().bottom > limite)
-      if (j < 0) continue
-      setCortes((prev) => {
-        const nuevas = prev.map((x) => [...x])
-        const mover = nuevas[k].splice(j)
-        if (nuevas[k + 1]) nuevas[k + 1].unshift(...mover)
-        else nuevas.push(mover)
-        return nuevas
-      })
-      return
-    }
-  })
-  useEffect(() => onPaginas(id, cortes.length), [id, cortes.length, onPaginas])
-
-  // Por las dudas: índices viejos se descartan y lo que falte va a la última hoja
-  const validos = cortes.map((x) => x.filter((i) => i < bloques.length)).filter((x) => x.length)
-  const usados = new Set(validos.flat())
-  const faltan = bloques.map((_, i) => i).filter((i) => !usados.has(i))
-  const hojas = validos.length ? validos.map((x, k) => (k === validos.length - 1 ? [...x, ...faltan] : x)) : [faltan]
-
-  return (
-    <>
-      {hojas.map((indices, k) => {
-        const conFondo = k === hojas.length - 1 && indices.some((i) => bloques[i].alFondo)
-        return (
-          <section key={k} ref={(el) => void (hojasRef.current[k] = el)} className={`hoja ${conFondo ? 'con-fondo flex flex-col' : ''}`}>
-            {k === 0 ? cabecera : continuacion}
-            {indices.map((i) => (
-              <div
-                key={bloques[i].id}
-                data-bloque
-                className={`flow-root ${bloques[i].alFondo ? 'mt-auto' : ''}`}
-                style={{ paddingTop: `${bloques[i].antes}mm` }}
-              >
-                {bloques[i].nodo}
-              </div>
-            ))}
-            <Pie n={desde + k} />
-          </section>
-        )
-      })}
-    </>
-  )
-}
 
 /**
  * Una sección que va SIEMPRE en una sola hoja. El contenido se diseña compacto; si igual no entra (textos largos,
  * muchos servicios), se achica entero con `zoom` lo justo para que termine arriba del lugar del pie. Se mide sobre la
  * hoja real y se vuelve a medir al cargar las fuentes y si cambia el tamaño.
  */
-function UnaHoja({ cabecera, n, children }: { cabecera: ReactNode; n: number; children: ReactNode }) {
+function UnaHoja({ cabecera, n, children, fondo }: { cabecera: ReactNode; n: number; children: ReactNode; /** Va pegado abajo, arriba del pie (el cierre) */ fondo?: ReactNode }) {
   const hojaRef = useRef<HTMLElement>(null)
   const contenidoRef = useRef<HTMLDivElement>(null)
   const [zoom, setZoom] = useState(1)
@@ -210,7 +109,7 @@ function UnaHoja({ cabecera, n, children }: { cabecera: ReactNode; n: number; ch
     const c = el.getBoundingClientRect()
     if (!r.height || !c.height) return
     const disponible = r.top + ((HOJA_MM - PIE_MM) / HOJA_MM) * r.height - c.top
-    const z = c.height > disponible ? Math.max(0.6, (disponible / c.height) * 0.98) : 1
+    const z = c.height > disponible + 1 ? Math.max(0.6, (disponible / c.height) * 0.98) : 1
     el.style.zoom = String(z)
     setZoom(z)
   }, [])
@@ -222,10 +121,11 @@ function UnaHoja({ cabecera, n, children }: { cabecera: ReactNode; n: number; ch
     return () => ro.disconnect()
   }, [ajustar])
   return (
-    <section ref={hojaRef} className="hoja">
+    <section ref={hojaRef} className={`hoja ${fondo ? 'con-fondo flex flex-col' : ''}`}>
       {cabecera}
-      <div ref={contenidoRef} style={{ zoom }}>
+      <div ref={contenidoRef} className={fondo ? 'flex flex-1 flex-col' : ''} style={{ zoom }}>
         {children}
+        {fondo && <div className="mt-auto pt-[5mm]">{fondo}</div>}
       </div>
       <Pie n={n} />
     </section>
@@ -292,15 +192,7 @@ export function PropuestaImprimible({ c, videoHub }: { c: ConCliente; /** El vid
     }),
     { clave: 'sin', titulo: etapas.length ? 'Además' : '', plazo: '', items: servicios.filter((it) => !it.etapa || it.etapa > etapas.length), opcional: false, total: 0 },
   ].filter((g) => g.items.length)
-  // Hojas que ocupa cada sección paginada (se miden al dibujar)
-  const [paginas, setPaginas] = useState<Record<string, number>>({})
-  const alPaginar = useCallback((id: string, n: number) => setPaginas((x) => (x[id] === n ? x : { ...x, [id]: n })), [])
   let hoja = 1
-  const reservar = (id: string) => {
-    const desde = hoja + 1
-    hoja += paginas[id] ?? 1
-    return desde
-  }
 
   return (
     <div className="propuesta" style={{ '--escala': escala } as React.CSSProperties}>
@@ -642,7 +534,7 @@ export function PropuestaImprimible({ c, videoHub }: { c: ConCliente; /** El vid
                   ))}
                 </div>
               )}
-              {p.mantenimiento_nota && <p className="apagado mt-1.5 text-[7pt]">{p.mantenimiento_nota}</p>}
+              <p className="apagado mt-2 text-[7.5pt]">{abonos.length ? 'Por cada webapp en línea, desde que funciona. ' : 'Desde que cada etapa funciona. '}Sin permanencia mínima.</p>
             </div>
             {p.aviso && (
               <div className="aviso">
@@ -655,121 +547,82 @@ export function PropuestaImprimible({ c, videoHub }: { c: ConCliente; /** El vid
         </div>
       </UnaHoja>
 
-      {/* 6 · Conclusión: qué logra, el plan por etapas, condiciones y el cierre */}
-      <Paginado
-        id="conclusion"
-        desde={reservar('conclusion')}
-        onPaginas={alPaginar}
+      {/* 6 · Conclusión: una sola hoja. Qué logra, las etapas solo por nombre (ya se explican antes), condiciones y el cierre */}
+      <UnaHoja
+        n={++hoja}
         cabecera={
           <>
             <div className="ojo">Cierre de la propuesta</div>
             <h2 className="titulo">
               Conclusión <span>de la propuesta.</span>
             </h2>
-            {(p.conclusion || c.introduccion) && <p className="bajada text-[10.5pt] leading-relaxed text-tinta">{p.conclusion || c.introduccion}</p>}
           </>
         }
-        continuacion={
-          <h2 className="titulo">
-            Conclusión <span>de la propuesta (sigue).</span>
-          </h2>
+        fondo={
+          <div className="cierre">
+            <div className="ojo text-tinta-gris">¿Arrancamos?</div>
+            <div className="mt-2 font-display text-[20pt] leading-tight font-bold">Empecemos por la base.</div>
+            {detalleCierre(p.cierre) && <div className="mt-1 text-[11pt] text-papel/85">{detalleCierre(p.cierre)}</div>}
+            <div className="mt-5 flex items-end justify-between gap-6 border-t border-tinta-suave/40 pt-4">
+              <div className="apagado text-[9pt]">
+                {p.telefono ? (
+                  <>
+                    Escribinos al <b className="text-papel">{p.telefono}</b> y coordinamos el arranque.
+                  </>
+                ) : (
+                  'Respondé este mensaje y coordinamos el arranque.'
+                )}
+              </div>
+              <div className="text-right">
+                <Logo className="text-[16pt]" />
+                <div className="apagado mt-1 text-[6.5pt] tracking-[0.2em] uppercase">Soluciones digitales</div>
+              </div>
+            </div>
+          </div>
         }
-        bloques={[
-          ...(p.objetivos?.length
-            ? [
-                {
-                  id: 'objetivos',
-                  antes: 6,
-                  nodo: (
-                    <div className="tarjeta">
-                      <div className="font-semibold">Lo que {cliente} va a lograr:</div>
-                      <div className="mt-3 grid grid-cols-2 gap-x-6 gap-y-2.5 text-[9pt]">
-                        {p.objetivos.map((o) => (
-                          <div key={o} className="check">
-                            {o}
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  ),
-                },
-              ]
-            : []),
-          ...(etapas.length
-            ? [
-                {
-                  id: 'plan',
-                  antes: 7,
-                  nodo: (
-                    <>
-                      <div className="ojo">Cómo crece el plan</div>
-                      <div className={`mt-3 grid gap-3 ${etapas.length === 4 ? 'grid-cols-2' : etapas.length >= 3 ? 'grid-cols-3' : 'grid-cols-2'}`}>
-                        {etapas.map((e, n) => (
-                          <div key={n} className={`tarjeta ${n === 0 ? 'border-2 border-acento' : ''}`}>
-                            <div className="ojo">
-                              Etapa {n + 1}
-                              {n === 0 ? ' · Primero' : ''}
-                            </div>
-                            <div className="mt-1 font-semibold">{e.titulo}</div>
-                            {e.plazo && <div className="mt-1 text-[8pt] text-tinta-suave">{e.plazo}</div>}
-                            {e.detalle && <p className="mt-1.5 text-[8pt] text-tinta-suave">{e.detalle}</p>}
-                          </div>
-                        ))}
-                      </div>
-                    </>
-                  ),
-                },
-              ]
-            : []),
-          {
-            id: 'condiciones',
-            antes: 4,
-            nodo: (
-              <div className="grid grid-cols-2 gap-3">
-                {[
-                  ['Moneda', p.moneda_texto || (c.moneda === 'USD' ? 'Valores en USD, se pueden abonar en pesos al cambio del día de pago.' : 'Valores en pesos argentinos.')],
-                  ['Validez', p.validez ?? (c.valida_hasta ? `Válida hasta el ${formatFechaLarga(c.valida_hasta)}.` : undefined)],
-                ]
-                  .filter(([, v]) => v)
-                  .map(([k, v]) => (
-                    <div key={k} className="tarjeta">
-                      <div className="ojo text-tinta-suave">{k}</div>
-                      <p className="mt-1.5 text-[8.5pt]">{v}</p>
-                    </div>
-                  ))}
-              </div>
-            ),
-          },
-          {
-            id: 'cierre',
-            antes: 6,
-            alFondo: true,
-            nodo: (
-              /* Cierre: en la última hoja queda abajo, arriba del pie, nunca encima */
-              <div className="cierre">
-                <div className="ojo text-tinta-gris">¿Arrancamos?</div>
-                <div className="mt-2 font-display text-[20pt] leading-tight font-bold">Empecemos por la base.</div>
-                {detalleCierre(p.cierre) && <div className="mt-1 text-[11pt] text-papel/85">{detalleCierre(p.cierre)}</div>}
-                <div className="mt-5 flex items-end justify-between gap-6 border-t border-tinta-suave/40 pt-4">
-                  <div className="apagado text-[9pt]">
-                    {p.telefono ? (
-                      <>
-                        Escribinos al <b className="text-papel">{p.telefono}</b> y coordinamos el arranque.
-                      </>
-                    ) : (
-                      'Respondé este mensaje y coordinamos el arranque.'
-                    )}
-                  </div>
-                  <div className="text-right">
-                    <Logo className="text-[16pt]" />
-                    <div className="apagado mt-1 text-[6.5pt] tracking-[0.2em] uppercase">Soluciones digitales</div>
-                  </div>
+      >
+        {(p.conclusion || c.introduccion) && <p className="bajada text-[10.5pt] leading-relaxed text-tinta">{p.conclusion || c.introduccion}</p>}
+        {!!p.objetivos?.length && (
+          <div className="tarjeta mt-[6mm]">
+            <div className="font-semibold">Lo que {cliente} va a lograr:</div>
+            <div className="mt-3 grid grid-cols-2 gap-x-6 gap-y-2 text-[9pt]">
+              {p.objetivos.map((o) => (
+                <div key={o} className="check">
+                  {o}
                 </div>
+              ))}
+            </div>
+          </div>
+        )}
+        {etapas.length > 0 && (
+          <div className="mt-[6mm]">
+            <div className="ojo">Cómo crece el plan</div>
+            {/* Solo el nombre de cada etapa: el detalle ya está en "Qué incluye cada etapa" */}
+            <ol className="mt-2.5 flex flex-col gap-1.5">
+              {etapas.map((e, n) => (
+                <li key={n} className={`flex items-center gap-3 rounded-[3mm] border px-4 py-2.5 ${n === 0 ? 'border-acento border-2' : 'border-linea bg-papel'}`}>
+                  <span className="text-[7pt] font-bold tracking-[0.15em] text-acento uppercase whitespace-nowrap">Etapa {n + 1}</span>
+                  <span className="text-[10pt] font-semibold">{e.titulo}</span>
+                  {n === 0 && <span className="ml-auto text-[7.5pt] font-semibold text-acento">Arrancamos acá</span>}
+                </li>
+              ))}
+            </ol>
+          </div>
+        )}
+        <div className="mt-[6mm] grid grid-cols-2 gap-3">
+          {[
+            ['Moneda', p.moneda_texto || (c.moneda === 'USD' ? 'Valores en USD, se pueden abonar en pesos al cambio del día de pago.' : 'Valores en pesos argentinos.')],
+            ['Validez', p.validez ?? (c.valida_hasta ? `Válida hasta el ${formatFechaLarga(c.valida_hasta)}.` : undefined)],
+          ]
+            .filter(([, v]) => v)
+            .map(([k, v]) => (
+              <div key={k} className="tarjeta py-[3.5mm]">
+                <div className="ojo text-tinta-suave">{k}</div>
+                <p className="mt-1 text-[8.5pt]">{v}</p>
               </div>
-            ),
-          },
-        ]}
-      />
+            ))}
+        </div>
+      </UnaHoja>
     </div>
   )
 }
