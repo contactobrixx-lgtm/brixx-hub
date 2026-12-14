@@ -32,9 +32,19 @@ import { ErrorBox } from '../components/ui/ErrorBox'
 import { PantallaCarga, Spinner } from '../components/ui/Spinner'
 import { ETAPA_LABEL, formatFecha, formatMonto, hoyISO, normalizarUrl, precioServicio } from '../lib/format'
 
-function Bloque({ titulo, children, acciones }: { titulo: string; children: React.ReactNode; acciones?: React.ReactNode }) {
+function Bloque({
+  titulo,
+  children,
+  acciones,
+  className = '',
+}: {
+  titulo: string
+  children: React.ReactNode
+  acciones?: React.ReactNode
+  className?: string
+}) {
   return (
-    <section className="rounded-2xl border border-borde bg-superficie p-4 sm:p-5">
+    <section className={`rounded-2xl border border-borde bg-superficie p-4 sm:p-5 ${className}`}>
       <div className="mb-3 flex items-center gap-2">
         <h2 className="min-w-0 flex-1 text-[19px] font-bold">{titulo}</h2>
         {acciones}
@@ -247,8 +257,12 @@ export function ClientePage() {
           </div>
         )}
         {s ? (
-          <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+          // En la compu: Objetivos, Hacé ahora y Falta saber apilados a la izquierda (así ocupan el lugar que dejaba el
+          // bloque de objetivos, que es corto) y las soluciones a la derecha, a todo el alto. La última fila (1fr) se
+          // lleva el alto que sobra, así los de la izquierda quedan pegados. En el celular, uno abajo del otro.
+          <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2 lg:grid-rows-[auto_auto_1fr]">
             <Bloque
+              className="lg:col-start-1"
               titulo="Objetivos del cliente"
               acciones={
                 <Button size="sm" variant="fantasma" onClick={rearmar} disabled={actualizando} title="Volver a armar con todo lo del cliente">
@@ -265,7 +279,7 @@ export function ClientePage() {
                 ))}
               </ul>
             </Bloque>
-            <Bloque titulo="Soluciones que le proponemos">
+            <Bloque titulo="Soluciones que le proponemos" className="lg:col-start-2 lg:row-span-3 lg:row-start-1">
               <SolucionesEtapas
                 soluciones={s.soluciones}
                 onReordenar={async (soluciones) => {
@@ -312,6 +326,35 @@ export function ClientePage() {
                 }}
               />
             </Bloque>
+            <Bloque titulo="Hacé ahora" className="lg:col-start-1">
+              <HacerAhora
+                tareas={s.hacer_ahora}
+                guardar={async (hacer_ahora) => {
+                  const nueva = { ...s, hacer_ahora }
+                  setSintesisNueva(nueva)
+                  await guardarSoluciones(p.id, nueva)
+                }}
+                alPipeline={(h) => aPipeline(h.accion, h.fecha)}
+                agendar={(h) =>
+                  navigate(`/calendario?${new URLSearchParams({ agendar: '1', titulo: h.accion, fecha: h.fecha ?? hoyISO(), prospecto: p.id })}`)
+                }
+              />
+            </Bloque>
+
+            {s.falta_saber.length > 0 && (
+              <Bloque titulo="Falta saber" className="lg:col-start-1">
+                {/* Solo preguntas para el cliente: las tareas nuestras van en "Hacé ahora" */}
+                <p className="mb-2 text-xs text-tenue">Preguntas para {p.empresa || p.nombre}</p>
+                <ul className="flex flex-col gap-2 text-suave">
+                  {s.falta_saber.map((f, i) => (
+                    <li key={i} className="flex gap-2.5 leading-snug">
+                      <span className="mt-0.5 grid size-5 shrink-0 place-items-center rounded-full bg-acento-tenue text-[11px] font-bold text-acento-texto">?</span>
+                      <span className="min-w-0">{f}</span>
+                    </li>
+                  ))}
+                </ul>
+              </Bloque>
+            )}
           </div>
         ) : (
           <section className="rounded-2xl border border-dashed border-borde-fuerte px-6 py-8 text-center">
@@ -333,41 +376,6 @@ export function ClientePage() {
           </section>
         )}
       </div>
-
-      {/* Lo que sigue: Hacé ahora a la izquierda y Falta saber a la derecha en la compu, arriba de los entregables */}
-      {s && (
-        <div className={`mb-4 grid grid-cols-1 items-start gap-4 ${s.falta_saber.length > 0 ? 'lg:grid-cols-2' : ''}`}>
-        <Bloque titulo="Hacé ahora">
-          <HacerAhora
-            tareas={s.hacer_ahora}
-            guardar={async (hacer_ahora) => {
-              const nueva = { ...s, hacer_ahora }
-              setSintesisNueva(nueva)
-              await guardarSoluciones(p.id, nueva)
-            }}
-            alPipeline={(h) => aPipeline(h.accion, h.fecha)}
-            agendar={(h) =>
-              navigate(`/calendario?${new URLSearchParams({ agendar: '1', titulo: h.accion, fecha: h.fecha ?? hoyISO(), prospecto: p.id })}`)
-            }
-          />
-        </Bloque>
-
-        {s.falta_saber.length > 0 && (
-          <Bloque titulo="Falta saber">
-            {/* Solo preguntas para el cliente: las tareas nuestras van en "Hacé ahora" */}
-            <p className="mb-2 text-xs text-tenue">Preguntas para {p.empresa || p.nombre}</p>
-            <ul className="flex flex-col gap-2 text-suave">
-              {s.falta_saber.map((f, i) => (
-                <li key={i} className="flex gap-2.5 leading-snug">
-                  <span className="mt-0.5 grid size-5 shrink-0 place-items-center rounded-full bg-acento-tenue text-[11px] font-bold text-acento-texto">?</span>
-                  <span className="min-w-0">{f}</span>
-                </li>
-              ))}
-            </ul>
-          </Bloque>
-        )}
-        </div>
-      )}
 
       {/* Entregables: todo lo que le armamos al cliente, a todo el ancho. Un bloque por tipo, repartidos en
           columnas sin huecos (3 en la compu, 2 en tablet; en el celular, deslizando) y arrastrables (Entregables.tsx). */}
