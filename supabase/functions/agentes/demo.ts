@@ -34,7 +34,21 @@ const T = { type: 'string' }
 const N = { type: 'number' }
 const lista = (items: unknown) => ({ type: 'array', items })
 const objeto = (properties: Record<string, unknown>) => ({ type: 'object', properties, required: Object.keys(properties), additionalProperties: false })
-const oNulo = (x: unknown) => ({ anyOf: [x, { type: 'null' }] })
+/**
+ * Sin uniones con null ni enum: con muchas, Anthropic rechaza el esquema ("compiled grammar is too large").
+ * Cada módulo opcional lleva `usar` (false = no va), los índices sin imagen van en -1 y las opciones como texto
+ * con la lista en la descripción; `normalizarDemo()` lo deja como lo espera la página (null, valores válidos).
+ */
+const opcional = (properties: Record<string, unknown>) => objeto({ usar: { type: 'boolean' }, ...properties })
+const uno = (opciones: readonly string[]) => ({ type: 'string', description: `Una de: ${opciones.join(', ')}.` })
+const INDICE = { type: 'integer', description: 'Posición en el material (desde 0); -1 si no hay.' }
+const ESTILOS = ['montana', 'mar', 'ciudad', 'calido', 'natural', 'minimal'] as const
+const ESTADOS_LUGAR = ['ahora', 'proximo', 'pronto'] as const
+const PRECIO_POR = ['grupo', 'persona'] as const
+const DE_CHAT = ['cliente', 'bot', 'vendedor'] as const
+const ESTADOS_UNIDAD = ['disponible', 'reservada', 'vendida'] as const
+const ESTADOS_AVANCE = ['hecho', 'en_curso', 'pendiente'] as const
+const MODULOS = ['mapa', 'reservas', 'chat', 'catalogo', 'unidades', 'avance', 'obras'] as const
 
 /** Las etiquetas de la interfaz, en el idioma de la demo */
 const TEXTOS = [
@@ -72,59 +86,57 @@ export const ESQUEMA_DEMO = objeto({
   titulo: T,
   marca: objeto({ nombre: T, eslogan: T }),
   paleta: objeto({ primario: T, acento: T, fondo: T, texto: T }),
-  estilo: { type: 'string', enum: ['montana', 'mar', 'ciudad', 'calido', 'natural', 'minimal'] },
+  estilo: uno(ESTILOS),
   hero: objeto({ titulo: T, subtitulo: T, pastillas: lista(T), boton_principal: T, boton_secundario: T }),
   textos: objeto(Object.fromEntries(TEXTOS.map((k) => [k, T]))),
-  mapa: oNulo(
-    objeto({
+  mapa: opcional({
       titulo: T,
       texto: T,
       lugares: lista(
-        objeto({ nombre: T, detalle: T, lat: N, lng: N, estado: { type: 'string', enum: ['ahora', 'proximo', 'pronto'] }, fechas: T, como_llegar: T }),
+        objeto({ nombre: T, detalle: T, lat: N, lng: N, estado: uno(ESTADOS_LUGAR), fechas: T, como_llegar: T }),
       ),
-    }),
-  ),
-  reservas: oNulo(
-    objeto({
+  }),
+  reservas: opcional({
       titulo: T,
       texto: T,
       duraciones: lista({ type: 'integer' }),
       desde: { type: 'integer' },
       hasta: { type: 'integer' },
-      preparacion: oNulo(objeto({ etiqueta: T, explicacion: T })),
+      preparacion: objeto({ etiqueta: T, explicacion: T }),
       precio: N,
       moneda: T,
-      precio_por: { type: 'string', enum: ['grupo', 'persona'] },
+      precio_por: uno(PRECIO_POR),
       capacidad: { type: 'integer' },
       extras: lista(objeto({ nombre: T, detalle: T, precio: N, por_persona: { type: 'boolean' } })),
       metodos_pago: lista(T),
       despues: lista(T),
       mensaje_whatsapp: T,
-    }),
-  ),
+  }),
   // Bot o asistente de WhatsApp: charlas de ejemplo con el negocio (null si la solución no es un bot)
-  chat: oNulo(
-    objeto({
+  chat: opcional({
       titulo: T,
       texto: T,
       contacto: T,
-      conversaciones: lista(objeto({ titulo: T, mensajes: lista(objeto({ de: { type: 'string', enum: ['cliente', 'bot', 'vendedor'] }, texto: T })) })),
-    }),
-  ),
-  catalogo: oNulo(objeto({ titulo: T, texto: T, moneda: T, categorias: lista(objeto({ nombre: T, items: lista(objeto({ nombre: T, descripcion: T, precio: oNulo(N) })) })) })),
+      conversaciones: lista(objeto({ titulo: T, mensajes: lista(objeto({ de: uno(DE_CHAT), texto: T })) })),
+  }),
+  catalogo: opcional({
+    titulo: T,
+    texto: T,
+    moneda: T,
+    categorias: lista(objeto({ nombre: T, items: lista(objeto({ nombre: T, descripcion: T, precio: { type: 'number', description: '-1 = a consultar.' } })) })),
+  }),
   pasos: objeto({ titulo: T, items: lista(objeto({ titulo: T, texto: T })) }),
   preguntas: objeto({ titulo: T, items: lista(objeto({ pregunta: T, respuesta: T })) }),
   contacto: objeto({ titulo: T, texto: T, boton: T }),
   // Con material del cliente: qué foto va en la portada y cuáles en la galería (índices del material, desde 0)
-  portada: oNulo({ type: 'integer' }),
+  portada: INDICE,
   // Banda de cifras bajo la portada y secciones editoriales (imagen o video del material + texto)
   numeros: lista(objeto({ valor: T, etiqueta: T })),
-  secciones: lista(objeto({ titulo: T, texto: T, puntos: lista(objeto({ titulo: T, texto: T })), etiquetas: lista(T), indice: oNulo({ type: 'integer' }) })),
+  secciones: lista(objeto({ titulo: T, texto: T, puntos: lista(objeto({ titulo: T, texto: T })), etiquetas: lista(T), indice: INDICE })),
   galeria_titulo: T,
   galeria: lista(objeto({ indice: { type: 'integer' }, titulo: T, texto: T })),
   // Inmuebles y arquitectura (null en el resto). Imágenes por índice del material; -1 = sin imagen.
-  unidades: oNulo(
-    objeto({
+  unidades: opcional({
       titulo: T,
       texto: T,
       moneda: T,
@@ -140,18 +152,40 @@ export const ESQUEMA_DEMO = objeto({
           piso: T,
           orientacion: T,
           precio: N,
-          estado: { type: 'string', enum: ['disponible', 'reservada', 'vendida'] },
-          indice: { type: 'integer' },
-          plano: { type: 'integer' },
+          estado: uno(ESTADOS_UNIDAD),
+          indice: INDICE,
+          plano: INDICE,
         }),
       ),
-    }),
-  ),
-  avance: oNulo(
-    objeto({ titulo: T, texto: T, entrega: T, etapas: lista(objeto({ nombre: T, estado: { type: 'string', enum: ['hecho', 'en_curso', 'pendiente'] }, fecha: T, porcentaje: { type: 'integer' } })) }),
-  ),
-  obras: oNulo(objeto({ titulo: T, texto: T, items: lista(objeto({ nombre: T, lugar: T, anio: T, tipo: T, texto: T, indice: { type: 'integer' } })) })),
+  }),
+  avance: opcional({ titulo: T, texto: T, entrega: T, etapas: lista(objeto({ nombre: T, estado: uno(ESTADOS_AVANCE), fecha: T, porcentaje: { type: 'integer' } })) }),
+  obras: opcional({ titulo: T, texto: T, items: lista(objeto({ nombre: T, lugar: T, anio: T, tipo: T, texto: T, indice: INDICE })) }),
 })
+
+const valorDe = <T extends string>(v: unknown, opciones: readonly T[], porDefecto: T): T =>
+  opciones.includes(String(v ?? '').trim().toLowerCase() as T) ? (String(v).trim().toLowerCase() as T) : porDefecto
+
+/** Deja la salida del esquema como la espera la página: módulos sin usar en null, -1 en null y opciones válidas */
+// deno-lint-ignore no-explicit-any
+function normalizarDemo(r: any): Salida {
+  for (const k of MODULOS) {
+    if (!r[k] || r[k].usar !== true) r[k] = null
+    else delete r[k].usar
+  }
+  r.estilo = valorDe(r.estilo, ESTILOS, 'minimal')
+  if (typeof r.portada !== 'number' || r.portada < 0) r.portada = null
+  for (const x of r.secciones ?? []) if (typeof x.indice !== 'number' || x.indice < 0) x.indice = null
+  for (const l of r.mapa?.lugares ?? []) l.estado = valorDe(l.estado, ESTADOS_LUGAR, 'ahora')
+  if (r.reservas) {
+    r.reservas.precio_por = valorDe(r.reservas.precio_por, PRECIO_POR, 'grupo')
+    if (!String(r.reservas.preparacion?.etiqueta ?? '').trim()) r.reservas.preparacion = null
+  }
+  for (const cv of r.chat?.conversaciones ?? []) for (const m of cv.mensajes ?? []) m.de = valorDe(m.de, DE_CHAT, 'bot')
+  for (const cat of r.catalogo?.categorias ?? []) for (const it of cat.items ?? []) if (typeof it.precio !== 'number' || it.precio < 0) it.precio = null
+  for (const u of r.unidades?.items ?? []) u.estado = valorDe(u.estado, ESTADOS_UNIDAD, 'disponible')
+  for (const e of r.avance?.etapas ?? []) e.estado = valorDe(e.estado, ESTADOS_AVANCE, 'pendiente')
+  return r
+}
 
 /** Las reglas de cada variante (van después de las reglas generales) */
 const REGLAS_PLANTILLA: Record<Plantilla, string> = {
@@ -209,7 +243,9 @@ tipologías, los espacios comunes, la ubicación y el entorno, la terminación).
 acompaña (si hay; no repitas la de la portada si podés), si no null.
 - Arquitectos, estudios, desarrolladoras e inmobiliarias: la demo vende el PROYECTO como si ya existiera. Usá el material \
 (renders, planos, bocetos, fotos de obra) en portada y secciones; lo demás lo dicen las reglas de la variante (al final).
-- Módulos: completá SOLO los que muestran la solución; el resto en null.
+- Módulos: completá SOLO los que muestran la solución, con usar: true; el resto con usar: false y sus campos vacíos (cuando \
+estas reglas dicen que algo va "en null", es eso). Los índices de imagen que no van (portada, secciones) son -1; un precio a \
+consultar, -1; una preparacion que no hace falta, con etiqueta vacía.
   · mapa: si el negocio tiene uno o varios lugares (o se mueve). 2 a 4 lugares con lat/lng reales y precisos de lugares que \
 existan, estado ahora/proximo/pronto, fechas o horario y cómo llegar.
   · reservas: si se toman turnos u horas. desde/hasta = primera hora de inicio y hora de cierre (0-24). duraciones en horas \
@@ -340,7 +376,7 @@ export async function armarDemo(ctx: Contexto, id: string, o: OpcionesDemo = {})
       maxTokens: 10000,
       sistema: `${SISTEMA}\n\n${REGLAS_PLANTILLA[plantilla]}`,
       pedido: material.length ? pedido : texto,
-    })
+    }).then(normalizarDemo)
     // Índices fuera de rango (por las dudas) se descartan
     const valido = (i: unknown) => typeof i === 'number' && i >= 0 && i < material.length
     r.portada = valido(r.portada) ? r.portada : null
