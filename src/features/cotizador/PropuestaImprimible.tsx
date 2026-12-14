@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { BarChart3, Clock, Database, KeyRound, LifeBuoy, MessageCircle, PackageOpen, Play, Power, ShieldCheck, Smartphone, Wallet, type LucideIcon } from 'lucide-react'
 import type { Cotizacion, CotizacionItem } from '../../types/db'
 import { LogoMark } from '../../components/layout/Logo'
@@ -78,6 +78,113 @@ function Pie({ n }: { n: number }) {
   )
 }
 
+interface Bloque {
+  id: string
+  nodo: ReactNode
+  /** Espacio arriba del bloque, en mm */
+  antes: number
+  /** El cierre: en la última hoja va pegado abajo (arriba del pie) */
+  alFondo?: boolean
+}
+
+/** Alto útil de una hoja: 296 mm − margen de arriba (17) − lugar del pie (22) */
+const UTIL_MM = 296 - 17 - 22
+
+/**
+ * Una sección que ocupa las hojas que haga falta: mide cada bloque en una hoja oculta y, si no entran, pasa los que
+ * sobran a una hoja nueva (con la cabecera de "continuación"), así nada queda cortado ni encima del pie.
+ */
+function Paginado({
+  id,
+  cabecera,
+  continuacion,
+  bloques,
+  desde,
+  onPaginas,
+}: {
+  id: string
+  cabecera: ReactNode
+  continuacion: ReactNode
+  bloques: Bloque[]
+  desde: number
+  onPaginas: (id: string, n: number) => void
+}) {
+  const medidor = useRef<HTMLDivElement>(null)
+  const [cortes, setCortes] = useState<number[][]>([bloques.map((_, i) => i)])
+
+  const calcular = useCallback(() => {
+    const el = medidor.current
+    if (!el) return
+    const alto = (x: Element | null) => (x ? x.getBoundingClientRect().height : 0)
+    const mm = alto(el.querySelector('[data-mm]')) / 100
+    if (!mm) return
+    const util = UTIL_MM * mm
+    const hijos = [...el.querySelectorAll('[data-bloque]')].map(alto)
+    const paginas: number[][] = [[]]
+    let usado = alto(el.querySelector('[data-cabecera]'))
+    hijos.forEach((h, i) => {
+      if (paginas[paginas.length - 1].length && usado + h > util + 0.5) {
+        paginas.push([])
+        usado = alto(el.querySelector('[data-continuacion]'))
+      }
+      paginas[paginas.length - 1].push(i)
+      usado += h
+    })
+    setCortes((prev) => (JSON.stringify(prev) === JSON.stringify(paginas) ? prev : paginas))
+  }, [])
+
+  useLayoutEffect(calcular)
+  useEffect(() => {
+    void document.fonts?.ready.then(calcular)
+    const el = medidor.current
+    if (!el) return
+    const ro = new ResizeObserver(calcular)
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [calcular])
+  useEffect(() => onPaginas(id, cortes.length), [id, cortes.length, onPaginas])
+
+  // Los índices pueden quedar viejos un render si cambian los bloques: se descartan los que no existen
+  const validos = cortes.map((p) => p.filter((i) => i < bloques.length)).filter((p) => p.length)
+  const usados = new Set(validos.flat())
+  const faltan = bloques.map((_, i) => i).filter((i) => !usados.has(i))
+  const hojas = validos.length ? validos.map((p, k) => (k === validos.length - 1 ? [...p, ...faltan] : p)) : [faltan]
+
+  return (
+    <>
+      {/* Hoja oculta donde se mide cada bloque (no se imprime; va antes, así la última hoja sigue siendo la última) */}
+      <div ref={medidor} className="hoja medidor" aria-hidden>
+        <div data-mm style={{ height: '100mm', position: 'absolute', width: 1 }} />
+        <div data-cabecera className="flow-root">
+          {cabecera}
+        </div>
+        <div data-continuacion className="flow-root">
+          {continuacion}
+        </div>
+        {bloques.map((b) => (
+          <div key={b.id} data-bloque className="flow-root" style={{ paddingTop: `${b.antes}mm` }}>
+            {b.nodo}
+          </div>
+        ))}
+      </div>
+      {hojas.map((indices, k) => {
+        const conFondo = k === hojas.length - 1 && indices.some((i) => bloques[i].alFondo)
+        return (
+          <section key={k} className={`hoja ${conFondo ? 'con-fondo flex flex-col' : ''}`}>
+            {k === 0 ? cabecera : continuacion}
+            {indices.map((i) => (
+              <div key={bloques[i].id} className={`flow-root ${bloques[i].alFondo ? 'mt-auto' : ''}`} style={{ paddingTop: `${bloques[i].antes}mm` }}>
+                {bloques[i].nodo}
+              </div>
+            ))}
+            <Pie n={desde + k} />
+          </section>
+        )
+      })}
+    </>
+  )
+}
+
 /**
  * Propuesta comercial en hojas A4 (el diseño de la propuesta de Nova): portada, el video de cómo funcionaría,
  * dónde está el cliente hoy, qué incluye cada servicio y el resumen de la inversión con las etapas y condiciones.
@@ -127,7 +234,19 @@ export function PropuestaImprimible({ c, videoHub }: { c: ConCliente; /** El vid
         ? seguridadPorDefecto(cliente)
         : null
   const conPuntos = !!(p.punto_texto || p.puntos?.length || p.objetivos?.length)
+  // Abonos sin etapa (hosting, soporte y mejoras): no son una etapa; van en el mantenimiento mensual
+  const esAbono = (it: CotizacionItem) => soloMensual(it) && !it.etapa
+  const servicios = items.filter((it) => !esAbono(it))
+  const abonos = items.filter(esAbono)
+  // Hojas que ocupa cada sección paginada (se miden al dibujar)
+  const [paginas, setPaginas] = useState<Record<string, number>>({})
+  const alPaginar = useCallback((id: string, n: number) => setPaginas((x) => (x[id] === n ? x : { ...x, [id]: n })), [])
   let hoja = 1
+  const reservar = (id: string) => {
+    const desde = hoja + 1
+    hoja += paginas[id] ?? 1
+    return desde
+  }
 
   return (
     <div className="propuesta" style={{ '--escala': escala } as React.CSSProperties}>
@@ -272,71 +391,97 @@ export function PropuestaImprimible({ c, videoHub }: { c: ConCliente; /** El vid
         </section>
       )}
 
-      {/* 4 · Qué incluye cada servicio */}
-      <section className="hoja">
-        <div className="ojo">Servicios</div>
-        <h2 className="titulo">
-          Qué incluye <span>{etapas.length ? 'cada etapa.' : 'cada servicio.'}</span>
-        </h2>
-        <div className="mt-6 grid grid-cols-2 gap-3.5">
-          {items.map((it, k) => {
-            const e = etapaDe(it)
-            return (
-              <div key={it.id} className={`tarjeta flex flex-col ${it.opcional ? 'opcional-tarjeta' : ''}`}>
-                <div className="flex items-start justify-between gap-3">
-                  <div className="min-w-0">
-                    <div className="ojo">
-                      {it.opcional ? 'Opcional' : dos(k + 1)}
-                      {e && <span className="ml-1.5 font-semibold tracking-normal text-tinta-suave normal-case">· Etapa {it.etapa}</span>}
+      {/* 4 · Qué incluye cada etapa (los abonos sin etapa, como el hosting, van en el mantenimiento) */}
+      <Paginado
+        id="servicios"
+        desde={reservar('servicios')}
+        onPaginas={alPaginar}
+        cabecera={
+          <>
+            <div className="ojo">Servicios</div>
+            <h2 className="titulo">
+              Qué incluye <span>{etapas.length ? 'cada etapa.' : 'cada servicio.'}</span>
+            </h2>
+          </>
+        }
+        continuacion={
+          <h2 className="titulo">
+            Qué incluye <span>{etapas.length ? 'cada etapa (sigue).' : 'cada servicio (sigue).'}</span>
+          </h2>
+        }
+        bloques={[
+          ...Array.from({ length: Math.ceil(servicios.length / 2) }, (_, f) => ({
+            id: `fila-${f}`,
+            antes: f === 0 ? 6 : 3.5,
+            nodo: (
+              <div className="grid grid-cols-2 gap-3.5">
+                {servicios.slice(f * 2, f * 2 + 2).map((it, j) => {
+                  const k = f * 2 + j
+                  const e = etapaDe(it)
+                  return (
+                    <div key={it.id} className={`tarjeta flex flex-col ${it.opcional ? 'opcional-tarjeta' : ''}`}>
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="min-w-0">
+                          <div className="ojo">
+                            {it.opcional ? 'Opcional' : dos(k + 1)}
+                            {e && <span className="ml-1.5 font-semibold tracking-normal text-tinta-suave normal-case">· Etapa {it.etapa}</span>}
+                          </div>
+                          <h3 className="mt-1 text-[12.5pt] leading-tight font-bold">{nombreServicio(it)}</h3>
+                        </div>
+                        <div className="precio">
+                          <div className="ojo">{soloMensual(it) ? 'Mensual' : 'Inversión'}</div>
+                          <div className="font-display text-[12pt] font-bold whitespace-nowrap">
+                            {soloMensual(it) ? `${plata(mensualDe(it))}/mes` : plata(deItem(it))}
+                          </div>
+                          {!soloMensual(it) && Number(it.precio_mensual) > 0 && (
+                            <div className="text-[7pt] whitespace-nowrap text-tinta-suave">+ {plata(mensualDe(it))}/mes</div>
+                          )}
+                        </div>
+                      </div>
+                      {resumenDe(it) && <p className="mt-3 text-[8.5pt] text-tinta-suave">{resumenDe(it)}</p>}
+                      {!!it.incluye?.length && (
+                        <div className="mt-3 flex flex-col gap-1.5 text-[8.5pt]">
+                          {it.incluye.map((x) => (
+                            <div key={x} className="check">
+                              {x}
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                      {it.opcional && <p className="aviso mt-3 text-[8pt]">Opcional: no está incluido en el total.{it.etapa ? ` Lo vemos juntos en la etapa ${it.etapa}.` : ' Lo vemos juntos.'}</p>}
+                      {it.entregable && (
+                        <p className="mt-auto border-t border-linea pt-3 text-[8pt] text-tinta-suave">
+                          <b className="text-tinta">Entregable:</b> {it.entregable}
+                        </p>
+                      )}
                     </div>
-                    <h3 className="mt-1 text-[12.5pt] leading-tight font-bold">{nombreServicio(it)}</h3>
-                  </div>
-                  <div className="precio">
-                    <div className="ojo">{soloMensual(it) ? 'Mensual' : 'Inversión'}</div>
-                    <div className="font-display text-[12pt] font-bold whitespace-nowrap">
-                      {soloMensual(it) ? `${plata(mensualDe(it))}/mes` : plata(deItem(it))}
-                    </div>
-                    {!soloMensual(it) && Number(it.precio_mensual) > 0 && (
-                      <div className="text-[7pt] whitespace-nowrap text-tinta-suave">+ {plata(Number(it.cantidad) * Number(it.precio_mensual))}/mes</div>
-                    )}
+                  )
+                })}
+              </div>
+            ),
+          })),
+          {
+            id: 'total',
+            antes: 5,
+            nodo: (
+              <div className="oscura flex items-center justify-between">
+                <div>
+                  <div className="ojo text-tinta-gris">Inversión total</div>
+                  <div className="mt-1 text-[11pt] font-semibold">
+                    {etapas.length ? `Las ${etapas.length} etapas` : 'Todos los servicios'} · {items.some((i) => i.opcional) ? 'sin el opcional' : 'pago único'}
                   </div>
                 </div>
-                {resumenDe(it) && <p className="mt-3 text-[8.5pt] text-tinta-suave">{resumenDe(it)}</p>}
-                {!!it.incluye?.length && (
-                  <div className="mt-3 flex flex-col gap-1.5 text-[8.5pt]">
-                    {it.incluye.map((x) => (
-                      <div key={x} className="check">
-                        {x}
-                      </div>
-                    ))}
-                  </div>
-                )}
-                {it.opcional && <p className="aviso mt-3 text-[8pt]">Opcional: no está incluido en el total.{it.etapa ? ` Lo vemos juntos en la etapa ${it.etapa}.` : ' Lo vemos juntos.'}</p>}
-                {it.entregable && (
-                  <p className="mt-auto border-t border-linea pt-3 text-[8pt] text-tinta-suave">
-                    <b className="text-tinta">Entregable:</b> {it.entregable}
-                  </p>
-                )}
+                <div className="text-right">
+                  {t.acordado != null && <div className="apagado mb-1 text-[8pt] line-through">{plata(t.lista)}</div>}
+                  <div className="font-display text-[22pt] leading-none font-bold">{implementacion}</div>
+                  <div className="apagado mt-1 text-[8pt]">{t.acordado != null ? 'implementación, precio acordado' : 'de implementación'}</div>
+                  {t.mensual > 0 && <div className="apagado mt-0.5 text-[8pt]">+ {plata(t.mensual)} / mes de mantenimiento</div>}
+                </div>
               </div>
-            )
-          })}
-        </div>
-        <div className="oscura mt-5 flex items-center justify-between">
-          <div>
-            <div className="ojo text-tinta-gris">Inversión total</div>
-            <div className="mt-1 text-[11pt] font-semibold">
-              {etapas.length ? `Las ${etapas.length} etapas` : 'Todos los servicios'} · {items.some((i) => i.opcional) ? 'sin el opcional' : 'pago único'}
-            </div>
-          </div>
-          <div className="text-right">
-            {t.acordado != null && <div className="apagado mb-1 text-[8pt] line-through">{plata(t.lista)}</div>}
-            <div className="font-display text-[22pt] leading-none font-bold">{implementacion}</div>
-            <div className="apagado mt-1 text-[8pt]">{t.acordado != null ? 'implementación, precio acordado' : 'de implementación'}</div>
-            {t.mensual > 0 && <div className="apagado mt-0.5 text-[8pt]">+ {plata(t.mensual)} / mes de mantenimiento</div>}
-          </div>
-        </div>
-        <Pie n={++hoja} />
-      </section>
+            ),
+          },
+        ]}
+      />
 
       {/* Seguridad: si la propuesta incluye un bot o asistente que va a manejar sus cuentas */}
       {seguridad && (
@@ -377,184 +522,261 @@ export function PropuestaImprimible({ c, videoHub }: { c: ConCliente; /** El vid
       )}
 
       {/* 5 · Resumen de la inversión y forma de pago (con financiación, en grande) */}
-      <section className="hoja">
-        <div className="ojo">Inversión</div>
-        <h2 className="titulo">
-          Resumen <span>de la propuesta.</span>
-        </h2>
-        <div className="tarjeta mt-6 overflow-hidden p-0">
-          <table>
-            <thead>
-              <tr className="text-[6.5pt] font-bold tracking-[0.18em] text-tinta-suave uppercase">
-                <th>Servicio</th>
-                <th className="text-right">Inversión</th>
-              </tr>
-            </thead>
-            <tbody>
-              {/* Implementación: los ítems que son solo mantenimiento van en su fila de abajo */}
-              {items.filter((it) => !soloMensual(it)).map((it, k) => (
-                <tr key={it.id} className={`border-t border-linea ${it.opcional ? 'text-tinta-suave' : ''}`}>
-                  <td>
-                    <span className="mr-3 text-[8pt] font-bold text-acento">{it.opcional ? 'OP' : dos(k + 1)}</span>
-                    {nombreServicio(it)}
-                    {it.etapa && <span className="ml-2 text-[8pt] text-tinta-suave">· Etapa {it.etapa}</span>}
-                    {it.opcional && <span className="ml-2 text-[7.5pt] font-semibold text-aviso-papel-texto">Opcional, no suma</span>}
-                  </td>
-                  <td className="text-right font-semibold whitespace-nowrap">{plata(deItem(it))}</td>
-                </tr>
-              ))}
-              {t.descuento > 0 && (
-                <tr className="border-t border-linea text-tinta-suave">
-                  <td>Descuento ({Number(c.descuento_pct)}%)</td>
-                  <td className="text-right whitespace-nowrap">− {plata(t.descuento)}</td>
-                </tr>
-              )}
-              {t.acordado != null && (
-                <tr className="border-t border-linea text-tinta-suave">
-                  <td>Precio de lista</td>
-                  <td className="text-right whitespace-nowrap line-through">{plata(t.lista)}</td>
-                </tr>
-              )}
-              <tr className="bg-noche text-papel">
-                <td className="font-semibold">
-                  Implementación · {t.acordado != null ? 'precio acordado' : etapas.length ? `${etapas.length} etapas` : 'pago único'}
-                </td>
-                <td className="text-right font-display text-[14pt] font-bold whitespace-nowrap">{implementacion}</td>
-              </tr>
-              {t.mensual > 0 && (
-                <tr className="border-t border-linea">
-                  <td className="font-semibold">Mantenimiento mensual</td>
-                  <td className="text-right font-semibold whitespace-nowrap">{plata(t.mensual)} / mes</td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
-
-        {/* Forma de pago en grande: que se note que no hay que pagar todo junto */}
-        <div className="pago mt-5">
-          <div className="ojo">Forma de pago · Financiación</div>
-          <div className="mt-2 font-display text-[17pt] leading-tight font-bold">{pago}</div>
-          <p className="mt-2.5 text-[9.5pt] text-tinta-suave">{financiacion}</p>
-          {etapas.length > 1 && (
-            <div className={`mt-4 grid gap-2.5 ${etapas.length >= 3 ? 'grid-cols-3' : 'grid-cols-2'}`}>
-              {etapas.map((e, n) => {
-                const total = items.filter((i) => i.etapa === n + 1 && !i.opcional).reduce((a, i) => a + deItem(i), 0)
-                return (
-                  <div key={n} className="rounded-[3mm] bg-papel px-3.5 py-2.5">
-                    <div className="text-[7pt] font-bold tracking-[0.15em] text-tinta-suave uppercase">Etapa {n + 1}</div>
-                    <div className="mt-0.5 text-[8.5pt] leading-snug font-semibold">{e.titulo}</div>
-                    {total > 0 && (
-                      <div className="mt-1 text-[8pt] text-tinta-suave">
-                        2 pagos de {factorAcordado != null ? plataEn((total * factorAcordado) / 2, t.monedaImplementacion) : plata(total / 2)}
-                      </div>
+      <Paginado
+        id="resumen"
+        desde={reservar('resumen')}
+        onPaginas={alPaginar}
+        cabecera={
+          <>
+            <div className="ojo">Inversión</div>
+            <h2 className="titulo">
+              Resumen <span>de la propuesta.</span>
+            </h2>
+          </>
+        }
+        continuacion={
+          <h2 className="titulo">
+            Resumen <span>de la propuesta (sigue).</span>
+          </h2>
+        }
+        bloques={[
+          {
+            id: 'tabla',
+            antes: 6,
+            nodo: (
+              <div className="tarjeta overflow-hidden p-0">
+                <table>
+                  <thead>
+                    <tr className="text-[6.5pt] font-bold tracking-[0.18em] text-tinta-suave uppercase">
+                      <th>Servicio</th>
+                      <th className="text-right">Inversión</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {/* Implementación: los ítems que son solo mantenimiento van en su fila de abajo */}
+                    {items.filter((it) => !soloMensual(it)).map((it, k) => (
+                      <tr key={it.id} className={`border-t border-linea ${it.opcional ? 'text-tinta-suave' : ''}`}>
+                        <td>
+                          <span className="mr-3 text-[8pt] font-bold text-acento">{it.opcional ? 'OP' : dos(k + 1)}</span>
+                          {nombreServicio(it)}
+                          {it.etapa && <span className="ml-2 text-[8pt] text-tinta-suave">· Etapa {it.etapa}</span>}
+                          {it.opcional && <span className="ml-2 text-[7.5pt] font-semibold text-aviso-papel-texto">Opcional, no suma</span>}
+                        </td>
+                        <td className="text-right font-semibold whitespace-nowrap">{plata(deItem(it))}</td>
+                      </tr>
+                    ))}
+                    {t.descuento > 0 && (
+                      <tr className="border-t border-linea text-tinta-suave">
+                        <td>Descuento ({Number(c.descuento_pct)}%)</td>
+                        <td className="text-right whitespace-nowrap">− {plata(t.descuento)}</td>
+                      </tr>
                     )}
-                  </div>
-                )
-              })}
-            </div>
-          )}
-        </div>
-
-        <div className="mt-4 grid grid-cols-2 gap-3.5">
-          <div className="oscura">
-            <div className="ojo text-tinta-gris">Mantenimiento mensual</div>
-            <div className="mt-2 font-display text-[18pt] font-bold">
-              {t.mensual > 0 ? plata(t.mensual) : 'A definir'} <span className="apagado text-[9pt] font-normal">/ mes</span>
-            </div>
-            {!!p.mantenimiento?.length && (
-              <div className="mt-2 flex flex-col gap-1 text-[8pt]">
-                {p.mantenimiento.map((m) => (
-                  <div key={m}>— {m}</div>
-                ))}
+                    {t.acordado != null && (
+                      <tr className="border-t border-linea text-tinta-suave">
+                        <td>Precio de lista</td>
+                        <td className="text-right whitespace-nowrap line-through">{plata(t.lista)}</td>
+                      </tr>
+                    )}
+                    <tr className="bg-noche text-papel">
+                      <td className="font-semibold">
+                        Implementación · {t.acordado != null ? 'precio acordado' : etapas.length ? `${etapas.length} etapas` : 'pago único'}
+                      </td>
+                      <td className="text-right font-display text-[14pt] font-bold whitespace-nowrap">{implementacion}</td>
+                    </tr>
+                    {t.mensual > 0 && (
+                      <tr className="border-t border-linea">
+                        <td className="font-semibold">Mantenimiento mensual</td>
+                        <td className="text-right font-semibold whitespace-nowrap">{plata(t.mensual)} / mes</td>
+                      </tr>
+                    )}
+                  </tbody>
+                </table>
               </div>
-            )}
-            {p.mantenimiento_nota && <p className="apagado mt-2 text-[7.5pt]">{p.mantenimiento_nota}</p>}
-          </div>
-          {p.aviso && (
-            <div className="aviso">
-              <div className="ojo text-aviso-papel-texto">Para tener en cuenta</div>
-              <div className="mt-2 font-semibold text-tinta">{p.aviso.titulo}</div>
-              <p className="mt-1.5 text-[8pt]">{p.aviso.texto}</p>
-            </div>
-          )}
-        </div>
-        <Pie n={++hoja} />
-      </section>
+            ),
+          },
+          {
+            id: 'pago',
+            antes: 5,
+            nodo: (
+              /* Forma de pago en grande: que se note que no hay que pagar todo junto */
+              <div className="pago">
+                <div className="ojo">Forma de pago · Financiación</div>
+                <div className="mt-2 font-display text-[17pt] leading-tight font-bold">{pago}</div>
+                <p className="mt-2.5 text-[9.5pt] text-tinta-suave">{financiacion}</p>
+                {etapas.length > 1 && (
+                  <div className={`mt-4 grid gap-2.5 ${etapas.length === 4 ? 'grid-cols-2' : etapas.length >= 3 ? 'grid-cols-3' : 'grid-cols-2'}`}>
+                    {etapas.map((e, n) => {
+                      const total = items.filter((i) => i.etapa === n + 1 && !i.opcional).reduce((a, i) => a + deItem(i), 0)
+                      return (
+                        <div key={n} className="rounded-[3mm] bg-papel px-3.5 py-2.5">
+                          <div className="text-[7pt] font-bold tracking-[0.15em] text-tinta-suave uppercase">Etapa {n + 1}</div>
+                          <div className="mt-0.5 text-[8.5pt] leading-snug font-semibold">{e.titulo}</div>
+                          {total > 0 && (
+                            <div className="mt-1 text-[8pt] text-tinta-suave">
+                              2 pagos de {factorAcordado != null ? plataEn((total * factorAcordado) / 2, t.monedaImplementacion) : plata(total / 2)}
+                            </div>
+                          )}
+                        </div>
+                      )
+                    })}
+                  </div>
+                )}
+              </div>
+            ),
+          },
+          {
+            id: 'mantenimiento',
+            antes: 4,
+            nodo: (
+              <div className="grid grid-cols-2 gap-3.5">
+                <div className="oscura">
+                  <div className="ojo text-tinta-gris">Mantenimiento mensual</div>
+                  <div className="mt-2 font-display text-[18pt] font-bold">
+                    {t.mensual > 0 ? plata(t.mensual) : 'A definir'} <span className="apagado text-[9pt] font-normal">/ mes</span>
+                  </div>
+                  {/* Los abonos sin etapa (hosting, soporte y mejoras): por cada webapp en línea */}
+                  {abonos.map((it) => (
+                    <div key={it.id} className="mt-2 text-[8pt]">
+                      <b>{nombreServicio(it)}</b> · {plata(Number(it.precio_mensual))}/mes
+                      {Number(it.cantidad) > 1 ? ` × ${Number(it.cantidad)}` : ''}
+                    </div>
+                  ))}
+                  {!!p.mantenimiento?.length && (
+                    <div className="mt-2 flex flex-col gap-1 text-[8pt]">
+                      {p.mantenimiento.map((m) => (
+                        <div key={m}>— {m}</div>
+                      ))}
+                    </div>
+                  )}
+                  {p.mantenimiento_nota && <p className="apagado mt-2 text-[7.5pt]">{p.mantenimiento_nota}</p>}
+                </div>
+                {p.aviso && (
+                  <div className="aviso">
+                    <div className="ojo text-aviso-papel-texto">Para tener en cuenta</div>
+                    <div className="mt-2 font-semibold text-tinta">{p.aviso.titulo}</div>
+                    <p className="mt-1.5 text-[8pt]">{p.aviso.texto}</p>
+                  </div>
+                )}
+              </div>
+            ),
+          },
+        ]}
+      />
 
       {/* 6 · Conclusión: qué logra, el plan por etapas, condiciones y el cierre */}
-      <section className="hoja flex flex-col">
-        <div className="ojo">Cierre de la propuesta</div>
-        <h2 className="titulo">
-          Conclusión <span>de la propuesta.</span>
-        </h2>
-        {(p.conclusion || c.introduccion) && <p className="bajada text-[10.5pt] leading-relaxed text-tinta">{p.conclusion || c.introduccion}</p>}
-        {!!p.objetivos?.length && (
-          <div className="tarjeta mt-6">
-            <div className="font-semibold">Lo que {cliente} va a lograr:</div>
-            <div className="mt-3 grid grid-cols-2 gap-x-6 gap-y-2.5 text-[9pt]">
-              {p.objetivos.map((o) => (
-                <div key={o} className="check">
-                  {o}
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
-        {etapas.length > 0 && (
+      <Paginado
+        id="conclusion"
+        desde={reservar('conclusion')}
+        onPaginas={alPaginar}
+        cabecera={
           <>
-            <div className="ojo mt-7">Cómo crece el plan</div>
-            <div className={`mt-3 grid gap-3 ${etapas.length >= 3 ? 'grid-cols-3' : 'grid-cols-2'}`}>
-              {etapas.map((e, n) => (
-                <div key={n} className={`tarjeta ${n === 0 ? 'border-2 border-acento' : ''}`}>
-                  <div className="ojo">
-                    Etapa {n + 1}
-                    {n === 0 ? ' · Primero' : ''}
-                  </div>
-                  <div className="mt-1 font-semibold">{e.titulo}</div>
-                  {e.plazo && <div className="mt-1 text-[8pt] text-tinta-suave">{e.plazo}</div>}
-                  {e.detalle && <p className="mt-1.5 text-[8pt] text-tinta-suave">{e.detalle}</p>}
-                </div>
-              ))}
-            </div>
+            <div className="ojo">Cierre de la propuesta</div>
+            <h2 className="titulo">
+              Conclusión <span>de la propuesta.</span>
+            </h2>
+            {(p.conclusion || c.introduccion) && <p className="bajada text-[10.5pt] leading-relaxed text-tinta">{p.conclusion || c.introduccion}</p>}
           </>
-        )}
-        <div className="mt-4 grid grid-cols-2 gap-3">
-          {[
-            ['Moneda', p.moneda_texto || (c.moneda === 'USD' ? 'Valores en USD, se pueden abonar en pesos al cambio del día de pago.' : 'Valores en pesos argentinos.')],
-            ['Validez', p.validez ?? (c.valida_hasta ? `Válida hasta el ${formatFechaLarga(c.valida_hasta)}.` : undefined)],
-          ]
-            .filter(([, v]) => v)
-            .map(([k, v]) => (
-              <div key={k} className="tarjeta">
-                <div className="ojo text-tinta-suave">{k}</div>
-                <p className="mt-1.5 text-[8.5pt]">{v}</p>
+        }
+        continuacion={
+          <h2 className="titulo">
+            Conclusión <span>de la propuesta (sigue).</span>
+          </h2>
+        }
+        bloques={[
+          ...(p.objetivos?.length
+            ? [
+                {
+                  id: 'objetivos',
+                  antes: 6,
+                  nodo: (
+                    <div className="tarjeta">
+                      <div className="font-semibold">Lo que {cliente} va a lograr:</div>
+                      <div className="mt-3 grid grid-cols-2 gap-x-6 gap-y-2.5 text-[9pt]">
+                        {p.objetivos.map((o) => (
+                          <div key={o} className="check">
+                            {o}
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  ),
+                },
+              ]
+            : []),
+          ...(etapas.length
+            ? [
+                {
+                  id: 'plan',
+                  antes: 7,
+                  nodo: (
+                    <>
+                      <div className="ojo">Cómo crece el plan</div>
+                      <div className={`mt-3 grid gap-3 ${etapas.length === 4 ? 'grid-cols-2' : etapas.length >= 3 ? 'grid-cols-3' : 'grid-cols-2'}`}>
+                        {etapas.map((e, n) => (
+                          <div key={n} className={`tarjeta ${n === 0 ? 'border-2 border-acento' : ''}`}>
+                            <div className="ojo">
+                              Etapa {n + 1}
+                              {n === 0 ? ' · Primero' : ''}
+                            </div>
+                            <div className="mt-1 font-semibold">{e.titulo}</div>
+                            {e.plazo && <div className="mt-1 text-[8pt] text-tinta-suave">{e.plazo}</div>}
+                            {e.detalle && <p className="mt-1.5 text-[8pt] text-tinta-suave">{e.detalle}</p>}
+                          </div>
+                        ))}
+                      </div>
+                    </>
+                  ),
+                },
+              ]
+            : []),
+          {
+            id: 'condiciones',
+            antes: 4,
+            nodo: (
+              <div className="grid grid-cols-2 gap-3">
+                {[
+                  ['Moneda', p.moneda_texto || (c.moneda === 'USD' ? 'Valores en USD, se pueden abonar en pesos al cambio del día de pago.' : 'Valores en pesos argentinos.')],
+                  ['Validez', p.validez ?? (c.valida_hasta ? `Válida hasta el ${formatFechaLarga(c.valida_hasta)}.` : undefined)],
+                ]
+                  .filter(([, v]) => v)
+                  .map(([k, v]) => (
+                    <div key={k} className="tarjeta">
+                      <div className="ojo text-tinta-suave">{k}</div>
+                      <p className="mt-1.5 text-[8.5pt]">{v}</p>
+                    </div>
+                  ))}
               </div>
-            ))}
-        </div>
-
-        {/* Cierre: queda arriba del pie, nunca encima */}
-        <div className="cierre mt-auto mb-[16mm]">
-          <div className="ojo text-tinta-gris">¿Arrancamos?</div>
-          <div className="mt-2 font-display text-[20pt] leading-tight font-bold">{p.cierre || 'Empecemos por las bases.'}</div>
-          <div className="mt-5 flex items-end justify-between gap-6 border-t border-tinta-suave/40 pt-4">
-            <div className="apagado text-[9pt]">
-              {p.telefono ? (
-                <>
-                  Escribinos al <b className="text-papel">{p.telefono}</b> y coordinamos el arranque.
-                </>
-              ) : (
-                'Respondé este mensaje y coordinamos el arranque.'
-              )}
-            </div>
-            <div className="text-right">
-              <Logo className="text-[16pt]" />
-              <div className="apagado mt-1 text-[6.5pt] tracking-[0.2em] uppercase">Soluciones digitales</div>
-            </div>
-          </div>
-        </div>
-        <Pie n={++hoja} />
-      </section>
+            ),
+          },
+          {
+            id: 'cierre',
+            antes: 6,
+            alFondo: true,
+            nodo: (
+              /* Cierre: en la última hoja queda abajo, arriba del pie, nunca encima */
+              <div className="cierre">
+                <div className="ojo text-tinta-gris">¿Arrancamos?</div>
+                <div className="mt-2 font-display text-[20pt] leading-tight font-bold">{p.cierre || 'Empecemos por las bases.'}</div>
+                <div className="mt-5 flex items-end justify-between gap-6 border-t border-tinta-suave/40 pt-4">
+                  <div className="apagado text-[9pt]">
+                    {p.telefono ? (
+                      <>
+                        Escribinos al <b className="text-papel">{p.telefono}</b> y coordinamos el arranque.
+                      </>
+                    ) : (
+                      'Respondé este mensaje y coordinamos el arranque.'
+                    )}
+                  </div>
+                  <div className="text-right">
+                    <Logo className="text-[16pt]" />
+                    <div className="apagado mt-1 text-[6.5pt] tracking-[0.2em] uppercase">Soluciones digitales</div>
+                  </div>
+                </div>
+              </div>
+            ),
+          },
+        ]}
+      />
     </div>
   )
 }

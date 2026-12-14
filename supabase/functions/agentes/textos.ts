@@ -115,13 +115,23 @@ Si algo no se sabe, escribilo en general sin inventar nombres de sistemas, cifra
 Reglas:
 - introduccion: 1 oración larga con lo que va a lograr el cliente (no la lista de servicios). subtitulo: la segunda línea gris de la portada, \
 corta, en minúscula y con punto ("en automatización y gestión.").
-- etapas: agrupá los servicios en etapas que tengan sentido (1 a 4; si hay un solo servicio, una sola etapa). Cada una con titulo corto, \
-detalle de una oración y plazo realista ("3 a 4 semanas"). El orden: primero lo que más rápido se nota.
-- items: UNA entrada por cada servicio de la cotización, con su id exacto, la etapa (número desde 1) a la que pertenece, resumen (una oración), \
-incluye (3 o 4 puntos concretos para ESTE cliente) y entregable (en minúscula, sin punto inicial, con punto final).
+- etapas: si te paso <etapas_de_la_carpeta>, usá EXACTAMENTE esas etapas, con ese número y en ese orden (son las que acordamos \
+con el cliente en su carpeta). Si no, agrupá los servicios en etapas que tengan sentido (1 a 4; si hay un solo servicio, una sola \
+etapa; primero lo que más rápido se nota). Los servicios que se alimentan entre sí van en la misma etapa. Cada etapa con titulo corto, \
+detalle de una oración y plazo realista ("3 a 4 semanas").
+- items: UNA entrada por cada servicio de la cotización, con su id exacto, la etapa (número desde 1) a la que pertenece (si el ítem \
+dice "hoy en la etapa N", mantenela), resumen (una oración), incluye (3 o 4 puntos concretos para ESTE cliente) y entregable \
+(en minúscula, sin punto inicial, con punto final).
+- Hosting, soporte y mejoras (o cualquier ítem que sea SOLO abono mensual, sin implementación) NO es una etapa: va con etapa 0. Es un \
+abono por cada webapp o sistema que tenemos en línea: empieza cuando la primera queda funcionando (la etapa que la entrega) y crece \
+con las que se sumen después. Contalo en mantenimiento y mantenimiento_nota (cuánto es por cada una, desde qué etapa y cuáles se \
+suman más adelante), no en las etapas.
+- Un servicio que se cobra por la entrega (por ejemplo herramientas o material para que el equipo del cliente lo use) no tiene abono: \
+no lo cuentes en el mantenimiento.
 - punto_texto (2 oraciones), puntos (exactamente 4 dolores concretos del cliente, título corto + detalle de una oración) y objetivos (exactamente 4).
 - plan_titulo y plan_texto: por qué arrancamos por la primera etapa.
-- mantenimiento: 3 cosas que cubre el abono. mantenimiento_nota: cuándo empieza el abono (con el monto real de la primera etapa si tiene) y "Sin permanencia mínima."
+- mantenimiento: 3 cosas que cubre el abono. mantenimiento_nota: cuándo empieza el abono (con el monto real; si es por webapp, \
+desde qué etapa y cómo crece) y "Sin permanencia mínima."
 - aviso: costos de terceros que paga el cliente directo al proveedor (mensajes de WhatsApp de Meta, consumo de IA, plataformas que ya usa) si aplica.
 - pago: "50% al aprobar cada etapa y 50% a la entrega." (si hay varias etapas, agregá que cada una se aprueba y paga por separado).
 - cierre: SIEMPRE empieza con "Empecemos por las bases" y sigue con la inversión real de la primera etapa (implementación + abono) tal cual figura abajo.
@@ -133,6 +143,26 @@ ${MODELO_ALCIONE}
 </modelo_alcione>`
 
 const plata = (moneda: string, n: number) => `${moneda} ${Math.round(n).toLocaleString('es-AR')}`
+
+/**
+ * Las etapas de "Soluciones que le proponemos" de la carpeta ("Etapa 2: … (Tienda online)"), agrupadas:
+ * "Etapa 2: Tienda online · Meta Ads". Null si la carpeta no tiene un plan por etapas.
+ */
+export function etapasDeLaCarpeta(p: Fila | null): string | null {
+  const soluciones = ((p?.sintesis as Fila | null)?.soluciones ?? []) as { solucion: string; servicio?: string }[]
+  const grupos = new Map<number, string[]>()
+  for (const s of soluciones) {
+    const m = /^\s*etapa\s+(\d+)\s*[:.\-–—]\s*(.*)$/is.exec(s.solucion ?? '')
+    if (!m) continue
+    const n = Number(m[1])
+    grupos.set(n, [...(grupos.get(n) ?? []), `${s.servicio || 'Servicio'}: ${m[2].trim()}`])
+  }
+  if (!grupos.size) return null
+  return [...grupos.entries()]
+    .sort((a, b) => a[0] - b[0])
+    .map(([, xs], i) => `Etapa ${i + 1}:\n${xs.map((x) => `  - ${x}`).join('\n')}`)
+    .join('\n')
+}
 
 /** Escribe los textos de la propuesta de una cotización y los guarda (no toca precios ni servicios). */
 export async function armarTextosPropuesta(ctx: Contexto, cotizacionId: string): Promise<void> {
@@ -152,6 +182,7 @@ export async function armarTextosPropuesta(ctx: Contexto, cotizacionId: string):
   const [carpeta, grabaciones] = p
     ? await Promise.all([ctx.hub.clientes({ texto: cliente, tipo: 'todos' }), ctx.hub.buscarGrabaciones({ cliente, limite: 6 })])
     : ['', '']
+  const etapasCarpeta = etapasDeLaCarpeta(p)
 
   const r = await pensarJSON<Salida>(ctx, {
     esquema: ESQUEMA,
@@ -168,11 +199,11 @@ ${items
   .join('\n')}
 ${c.notas ? `Notas de la cotización: ${c.notas}` : ''}
 </cotizacion>
-<carpeta>\n${carpeta}\n</carpeta>
+${etapasCarpeta ? `<etapas_de_la_carpeta>\n${etapasCarpeta}\n</etapas_de_la_carpeta>\n` : ''}<carpeta>\n${carpeta}\n</carpeta>
 <intervenciones_y_reuniones>\n${grabaciones}\n</intervenciones_y_reuniones>`,
   })
 
-  const etapas = r.etapas.filter((e) => e.titulo.trim()).slice(0, 4)
+  const etapas = r.etapas.filter((e) => e.titulo.trim()).slice(0, 6)
   const previa = (c.propuesta ?? {}) as Fila
   const propuesta: Fila = {
     ...previa,

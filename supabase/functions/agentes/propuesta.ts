@@ -36,6 +36,25 @@ interface Salida {
   mensaje: string
 }
 
+const comparable = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]/g, '')
+
+/**
+ * El plan de la carpeta: las soluciones con "Etapa N:" y un servicio del catálogo, en el orden de sus etapas
+ * (renumeradas 1, 2, 3… sin huecos). Vacío si la carpeta no tiene un plan por etapas.
+ */
+function planDeLaCarpeta(sintesis: Fila | null, catalogo: Fila[]): { servicio_id: string; etapa: number; para_que: string }[] {
+  const ids = new Set(catalogo.map((s) => String(s.id)))
+  const filas = ((sintesis?.soluciones ?? []) as { solucion: string; servicio_id?: string | null }[])
+    .map((s) => ({ m: /^\s*etapa\s+(\d+)\s*[:.\-–—]\s*(.*)$/is.exec(s.solucion ?? ''), id: s.servicio_id ?? '' }))
+    .filter((x) => x.m && ids.has(x.id))
+  const numeros = [...new Set(filas.map((x) => Number(x.m![1])))].sort((a, b) => a - b)
+  const vistos = new Set<string>()
+  return filas
+    .sort((a, b) => Number(a.m![1]) - Number(b.m![1]))
+    .filter((x) => (vistos.has(x.id) ? false : (vistos.add(x.id), true)))
+    .map((x) => ({ servicio_id: x.id, etapa: numeros.indexOf(Number(x.m![1])) + 1, para_que: x.m![2].trim() }))
+}
+
 const usd = (n: number) => `US$ ${Math.round(n).toLocaleString('es-AR')}`
 
 /** Arma la propuesta de un cliente (y, si viene, a partir de una intervención puntual). */
@@ -53,13 +72,17 @@ export async function armarPropuesta(
   if (!id) throw new Error('No se pudo crear el informe.')
 
   const trabajo = conInforme(ctx, id, async () => {
-    const [{ data: catalogo }, carpeta, grabaciones, intervencion] = await Promise.all([
-      ctx.db.from('servicios').select('id, nombre, descripcion, precio_implementacion, precio_mensual').eq('activo', true).order('orden'),
+    const [{ data: catalogo }, { data: conSintesis }, carpeta, grabaciones, intervencion] = await Promise.all([
+      ctx.db.from('servicios').select('id, nombre, descripcion, precio_implementacion, precio_mensual, demo').eq('activo', true).order('orden'),
+      ctx.db.from('prospectos').select('sintesis').eq('id', prospectoId).maybeSingle(),
       ctx.hub.clientes({ texto: cliente, tipo: 'todos' }),
       ctx.hub.buscarGrabaciones({ cliente, limite: 6 }),
       grabacionId ? ctx.hub.leerGrabacion(grabacionId, false) : Promise.resolve(''),
     ])
     if (!catalogo?.length) throw new Error('El catálogo de servicios está vacío: cargá servicios en Propuestas.')
+    // Si la carpeta tiene el plan por etapas ("Soluciones que le proponemos"), la propuesta lo sigue tal cual
+    const plan = planDeLaCarpeta((conSintesis?.sintesis ?? null) as Fila | null, catalogo as Fila[])
+    const nombreDe = (id: string) => String((catalogo as Fila[]).find((x) => x.id === id)?.nombre ?? '')
 
     const r = await pensarJSON<Salida>(ctx, {
       esquema: ESQUEMA,
@@ -67,7 +90,9 @@ export async function armarPropuesta(
       sistema: `Sos el agente que arma propuestas comerciales de brixx. Con lo que se sabe del cliente, elegí del catálogo SOLO los servicios \
 que resuelven sus dolores concretos (normalmente 1 a 3; no infles la propuesta). Usá el servicio_id exacto del catálogo.
 - titulo: nombre corto de la propuesta (ej. "Bot de WhatsApp y tienda online").
-- items: cada servicio con cantidad y para_que (una oración: qué problema del cliente resuelve).
+- items: cada servicio con cantidad y para_que (una oración: qué problema del cliente resuelve). Si te paso <plan_de_la_carpeta>, \
+los servicios ya están elegidos: devolvé exactamente esos, en ese orden.
+- Hosting, soporte y mejoras no es una etapa ni un servicio para elegir: lo sumamos solos como abono por cada webapp en línea.
 - por_que: 2 a 4 oraciones con la lógica de la propuesta, para los socios.
 - descuento_pct: 0 salvo que haya un motivo claro en lo que se sabe (por ejemplo, lo pidió o se acordó); máximo 15.
 - notas: condiciones para la cotización (forma de pago sugerida: 50% de anticipo y 50% contra entrega, plazos estimados).
@@ -76,16 +101,19 @@ que resuelven sus dolores concretos (normalmente 1 a 3; no infles la propuesta).
       pedido: `<cliente>${cliente}</cliente>
 <carpeta>\n${carpeta}\n</carpeta>
 <intervenciones_y_reuniones>\n${grabaciones}\n</intervenciones_y_reuniones>
-${intervencion ? `<intervencion_elegida>\n${intervencion}\n</intervencion_elegida>\n` : ''}<catalogo>
+${plan.length ? `<plan_de_la_carpeta>\n${plan.map((x) => `Etapa ${x.etapa} · servicio_id ${x.servicio_id} · ${nombreDe(x.servicio_id)}: ${x.para_que}`).join('\n')}\n</plan_de_la_carpeta>\n` : ''}${intervencion ? `<intervencion_elegida>\n${intervencion}\n</intervencion_elegida>\n` : ''}<catalogo>
 ${catalogo.map((s) => `- servicio_id ${s.id} · ${s.nombre}: ${s.descripcion ?? ''} (implementación US$ ${s.precio_implementacion}, abono US$ ${s.precio_mensual}/mes)`).join('\n')}
 </catalogo>`,
     })
 
     // Ítems con el precio del catálogo (snapshot, como en el cotizador)
     const porId = new Map(catalogo.map((s) => [s.id as string, s]))
-    const elegidos = r.items.filter((i) => porId.has(i.servicio_id))
+    const elegidos = plan.length
+      ? plan.map((x) => ({ servicio_id: x.servicio_id, cantidad: 1, para_que: r.items.find((i) => i.servicio_id === x.servicio_id)?.para_que || x.para_que }))
+      : r.items.filter((i) => porId.has(i.servicio_id) && !comparable(String(porId.get(i.servicio_id)?.nombre)).startsWith('hosting'))
     if (!elegidos.length) throw new Error('No eligió servicios del catálogo.')
-    const items = elegidos.map((i, orden) => {
+    const etapaDe = new Map(plan.map((x) => [x.servicio_id, x.etapa]))
+    const items: Fila[] = elegidos.map((i, orden) => {
       const s = porId.get(i.servicio_id) as Fila
       return {
         servicio_id: s.id,
@@ -94,14 +122,33 @@ ${catalogo.map((s) => `- servicio_id ${s.id} · ${s.nombre}: ${s.descripcion ?? 
         precio_implementacion: Number(s.precio_implementacion) || 0,
         precio_mensual: Number(s.precio_mensual) || 0,
         orden,
+        etapa: etapaDe.get(i.servicio_id) ?? null,
       }
     })
+    // Hosting, soporte y mejoras: si se entrega alguna webapp, va como abono sin etapa (uno por cada webapp en línea)
+    const hosting = (catalogo as Fila[]).find((s) => comparable(String(s.nombre)).startsWith('hosting') && Number(s.precio_mensual) > 0)
+    if (hosting && elegidos.some((i) => (porId.get(i.servicio_id) as Fila)?.demo))
+      items.push({
+        servicio_id: hosting.id,
+        descripcion: hosting.descripcion ? `${hosting.nombre} — ${hosting.descripcion}` : String(hosting.nombre),
+        cantidad: 1,
+        precio_implementacion: 0,
+        precio_mensual: Number(hosting.precio_mensual) || 0,
+        orden: items.length,
+        etapa: null,
+      })
+    // Las etapas del plan (los textos las terminan de escribir Claude con la carpeta)
+    const etapas = [...new Set(plan.map((x) => x.etapa))].map((n) => ({
+      titulo: plan.filter((x) => x.etapa === n).map((x) => nombreDe(x.servicio_id)).join(' + '),
+      detalle: '',
+      plazo: '',
+    }))
     const descuento = Math.min(15, Math.max(0, Number(r.descuento_pct) || 0))
     const hoy = new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Argentina/Buenos_Aires' })
     const vence = new Date(Date.now() + 15 * 864e5).toLocaleDateString('sv-SE', { timeZone: 'America/Argentina/Buenos_Aires' })
     const { data: cot, error } = await ctx.db
       .from('cotizaciones')
-      .insert({ prospecto_id: prospectoId, titulo: r.titulo, estado: 'borrador', fecha: hoy, valida_hasta: vence, moneda: 'USD', descuento_pct: descuento, notas: r.notas })
+      .insert({ prospecto_id: prospectoId, titulo: r.titulo, estado: 'borrador', fecha: hoy, valida_hasta: vence, moneda: 'USD', descuento_pct: descuento, notas: r.notas, etapas })
       .select('id, numero')
       .single()
     if (error) throw new Error(error.message)
@@ -113,8 +160,8 @@ ${catalogo.map((s) => `- servicio_id ${s.id} · ${s.nombre}: ${s.descripcion ?? 
 
     await textos?.(cot.id).catch((e) => console.error('Textos de la propuesta:', e))
 
-    const impl = items.reduce((t, x) => t + x.precio_implementacion * x.cantidad, 0) * (1 - descuento / 100)
-    const mes = items.reduce((t, x) => t + x.precio_mensual * x.cantidad, 0)
+    const impl = items.reduce((t, x) => t + Number(x.precio_implementacion) * Number(x.cantidad), 0) * (1 - descuento / 100)
+    const mes = items.reduce((t, x) => t + Number(x.precio_mensual) * Number(x.cantidad), 0)
     const numero = `COT-${String(cot.numero).padStart(4, '0')}`
     await marcarCorrida(ctx, 'propuesta', `${numero} para ${cliente}.`)
     return {
