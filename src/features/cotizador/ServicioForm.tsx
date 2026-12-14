@@ -26,6 +26,7 @@ function FormInterno({ servicio: s, siguienteOrden, onCerrar, onGuardar, onElimi
   const [impl, setImpl] = useState(s ? String(s.precio_implementacion) : '')
   const [mensual, setMensual] = useState(s ? String(s.precio_mensual) : '')
   const [activo, setActivo] = useState(s?.activo ?? true)
+  const [demo, setDemo] = useState(s?.demo ?? false)
   const [error, setError] = useState<string | null>(null)
   const [guardando, setGuardando] = useState(false)
   const [confirmar, setConfirmar] = useState(false)
@@ -46,6 +47,7 @@ function FormInterno({ servicio: s, siguienteOrden, onCerrar, onGuardar, onElimi
           precio_implementacion: pi,
           precio_mensual: pm,
           activo,
+          demo,
           orden: s?.orden ?? siguienteOrden,
         },
         s?.id ?? null,
@@ -111,6 +113,15 @@ function FormInterno({ servicio: s, siguienteOrden, onCerrar, onGuardar, onElimi
         <label className="flex min-h-10 cursor-pointer items-center gap-2.5 text-[15px]">
           <input type="checkbox" checked={activo} onChange={(e) => setActivo(e.target.checked)} className="size-[18px] accent-acento" />
           Activo (aparece al armar cotizaciones)
+        </label>
+        <label className="flex min-h-10 cursor-pointer items-start gap-2.5 text-[15px]">
+          <input type="checkbox" checked={demo} onChange={(e) => setDemo(e.target.checked)} className="mt-0.5 size-[18px] accent-acento" />
+          <span>
+            Tiene demo web
+            <span className="block text-sm text-tenue">
+              En la carpeta del cliente lleva "Armar demo" (tienda, sistema de gestión, bot con chat, landing). Si no, "Ver" con el flujo paso a paso.
+            </span>
+          </span>
         </label>
         {error && <ErrorBox mensaje={error} />}
       </form>

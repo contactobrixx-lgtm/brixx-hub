@@ -6,6 +6,8 @@
 //   { accion: "correr", agente, reunion_id?, prospecto_id?, grabacion_id?, parametros? }
 //                                              → corre un agente ya (a pedido de un socio) → { ok, id?, resumen? }
 //   { accion: "introduccion_propuesta", prospecto_id, etapas? } → solo la introducción de una propuesta nueva (no guarda) → { introduccion }
+//   { accion: "flujo_solucion", prospecto_id, solucion, servicio?, rehacer? } → flujo paso a paso de la solución ("Ver") → { fila }
+//   { accion: "empezar_solucion", prospecto_id, solucion, servicio?, rehacer? } → checklist de implementación ("Empezar") → { fila }
 //   { accion: "textos_propuesta", id, fondo? } → escribe los textos de la propuesta de esa cotización (formato Alcione);
 //                                              con fondo: true responde enseguida y lo hace en segundo plano
 //   { accion: "meta_diagnostico", usuario? } → qué permisos tiene el token, qué ve y si puede leer cuentas (sin mostrar el token)
@@ -51,6 +53,7 @@ import { correrPostventa } from './postventa.ts'
 import { prepararReunion, proximaReunion, reunionesPorPreparar } from './preparador.ts'
 import { armarPropuesta } from './propuesta.ts'
 import { armarTextosPropuesta, escribirIntroduccion } from './textos.ts'
+import { empezarSolucion, verFlujo } from './soluciones.ts'
 import { armarContenido, empezarContenido, leerParametrosContenido } from './contenido.ts'
 import { diagnosticoMeta, ErrorMeta, metaConfigurado, usuarioInstagram } from '../asistente/meta.ts'
 import { auditar } from './auditor.ts'
@@ -288,6 +291,17 @@ Deno.serve(async (req) => {
       const etapas = Array.isArray(b.etapas) ? b.etapas.filter((x): x is string => typeof x === 'string').slice(0, 6) : []
       const introduccion = await escribirIntroduccion(ctx, b.prospecto_id, etapas)
       return json({ introduccion })
+    }
+
+    if (body.accion === 'flujo_solucion' || body.accion === 'empezar_solucion') {
+      const b = body as { prospecto_id?: string; solucion?: unknown; servicio?: unknown; rehacer?: unknown }
+      const solucion = typeof b.solucion === 'string' ? b.solucion.trim().slice(0, 600) : ''
+      if (!llamador.socio || !b.prospecto_id || !solucion) return json({ error: 'Pedido inválido.' }, 400)
+      if (!hayClaude()) return json({ error: 'Falta cargar la clave de Anthropic.', falta: 'anthropic' }, 503)
+      const servicio = typeof b.servicio === 'string' && b.servicio.trim() ? b.servicio.trim().slice(0, 120) : null
+      const hacer = body.accion === 'flujo_solucion' ? verFlujo : empezarSolucion
+      const fila = await hacer(ctx, b.prospecto_id, solucion, servicio, b.rehacer === true)
+      return json({ fila })
     }
 
     if (body.accion === 'textos_propuesta') {
