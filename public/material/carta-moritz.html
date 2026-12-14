@@ -565,7 +565,7 @@ html{scroll-behavior:smooth}
       <img class="poster" id="heroPoster" alt="" src="carta-moritz/int-bar.jpg">
       <div class="sh"></div>
       <header class="hdr">
-        <a class="loc" href="https://www.instagram.com/moritzedition/" target="_blank" rel="noopener" style="text-decoration:none;color:inherit"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="18" height="18" rx="5"></rect><circle cx="12" cy="12" r="4"></circle><circle cx="17.5" cy="6.5" r="1" fill="currentColor" stroke="none"></circle></svg>@moritzedition</a>
+        <a class="loc" href="https://www.instagram.com/moritzthesocialclub/" target="_blank" rel="noopener" style="text-decoration:none;color:inherit"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="18" height="18" rx="5"></rect><circle cx="12" cy="12" r="4"></circle><circle cx="17.5" cy="6.5" r="1" fill="currentColor" stroke="none"></circle></svg>@moritzthesocialclub</a>
         <span class="loc"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 21s-7-6.5-7-12a7 7 0 0 1 14 0c0 5.5-7 12-7 12z"></path><circle cx="12" cy="9" r="2.5"></circle></svg>Yerba Buena</span>
       </header>
       <div class="txt">
@@ -586,7 +586,7 @@ html{scroll-behavior:smooth}
     </div></div>
 
     <section class="agenda" id="agenda" hidden><div class="sh2"><h2>Agenda <em>cultural</em></h2><span id="agMes"></span></div>
-    <p class="agint">Música, catas y encuentros en Moritz. Agendalo y venite.</p>
+    <p class="agint">Jazz, DJ y música en vivo todas las semanas en Moritz. Agendalo y venite.</p>
     <div class="agchips" id="agChips"></div>
     <div class="agrail" id="agRail"></div></section>
 
@@ -788,31 +788,37 @@ function updCnt(){const n=sel.reduce((a,s)=>a+s.q,0);const c=$('#selCnt');c.hidd
 
 
 
-/* agenda cultural: para cambiar los eventos, editar solo EVENTOS (fecha AAAA-MM-DD, hora 24 h) */
+/* agenda cultural: para cambiar los eventos, editar solo EVENTOS.
+   dia = semanal (0 dom … 6 sáb, se muestran las próximas 2 semanas) · f = fecha puntual AAAA-MM-DD · hora 24 h */
 const EVENTOS=[
- {f:'2026-12-17',h:'21:30',t:'Jazz en vivo',d:'Trío de jazz con standards y bossa, entre tragos de autor.',tipo:'Música',img:'carta-moritz/int-bar.jpg'},
- {f:'2026-12-18',h:'23:00',t:'Noche de vinilos',d:'DJ set con vinilos de soul, funk y disco hasta el cierre.',tipo:'Música',img:'carta-moritz/aperol.jpg'},
- {f:'2026-12-19',h:'20:00',t:'Cata de vinos del Norte',d:'Cinco vinos de altura de Tucumán y Salta con tabla de quesos.',tipo:'Gastronomía',img:'carta-moritz/mesa.jpg'},
- {f:'2026-12-20',h:'11:00',t:'Brunch acústico',d:'Brunch de domingo con guitarra y voz en vivo.',tipo:'Gastronomía',img:'carta-moritz/frenchtoast.jpg'},
- {f:'2026-12-22',h:'19:00',t:'Muestra de fotografía',d:'Fotógrafos tucumanos exponen en el salón. Entrada libre.',tipo:'Arte',img:'carta-moritz/int-plantas.jpg'},
- {f:'2026-12-30',h:'21:00',t:'Brindis de fin de año',d:'Despedimos el año con DJ, espumante y menú especial.',tipo:'Especial',img:'carta-moritz/int-pared.jpg'}
+ {dia:4,h:'21:30',t:'Dúo de jazz',sub:'Saxo y piano',d:'Maxi Lamadrid y Nico Tula, saxo y piano en vivo entre tragos de autor.',tipo:'Jazz',img:'carta-moritz/int-bar.jpg'},
+ {dia:5,h:'21:00',t:'Noche de DJ',sub:'DJ set',d:'DJ en vivo para arrancar el fin de semana.',tipo:'DJ',img:'carta-moritz/aperol.jpg'},
+ {dia:6,h:'10:30',t:'Violinista',sub:'Eugenia Haro',d:'Eugenia Haro en violín, para acompañar el desayuno del sábado.',tipo:'Clásica',img:'carta-moritz/int-plantas.jpg'},
+ {dia:6,h:'22:00',t:'Jazz clásico',sub:'Jazz de New Orleans',d:'Jazz clásico de New Orleans en vivo para cerrar la semana.',tipo:'Jazz',img:'carta-moritz/int-pared.jpg'}
 ];
+/* días sin programa semanal (feriados, cierres): MM-DD o AAAA-MM-DD */
+const SIN_EVENTOS=['12-24','12-25','12-31','01-01'];
 (function(){
   const DIAS=['Dom','Lun','Mar','Mié','Jue','Vie','Sáb'], MESES=['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
   const hoy=new Date(); hoy.setHours(0,0,0,0);
-  const fecha=e=>{const [a,m,d]=e.f.split('-').map(Number);return new Date(a,m-1,d)};
-  const prox=EVENTOS.filter(e=>fecha(e)>=hoy).sort((a,b)=>fecha(a)-fecha(b)); if(!prox.length) return;
+  const iso=x=>x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0');
+  const prox=[];
+  EVENTOS.forEach(e=>{
+    if(e.f){const [a,m,d]=e.f.split('-').map(Number),x=new Date(a,m-1,d); if(x>=hoy) prox.push({...e,x}); return;}
+    for(let k=0;k<14;k++){const x=new Date(hoy);x.setDate(hoy.getDate()+k); if(x.getDay()===e.dia&&!SIN_EVENTOS.some(z=>iso(x).endsWith(z))) prox.push({...e,x,f:iso(x)});}
+  });
+  prox.sort((a,b)=>a.x-b.x||a.h.localeCompare(b.h)); if(!prox.length) return;
   $('#agenda').hidden=false;
-  const meses=[...new Set(prox.map(e=>MESES[fecha(e).getMonth()]))]; $('#agMes').textContent=meses.slice(0,2).join(' · ');
+  const meses=[...new Set(prox.map(e=>MESES[e.x.getMonth()]))]; $('#agMes').textContent=meses.slice(0,2).join(' · ');
   const tipos=['Todo',...new Set(prox.map(e=>e.tipo))]; let f='Todo';
   const ics=e=>{const d=e.f.replace(/-/g,''),t=e.h.replace(':','')+'00',[hh,mm]=e.h.split(':').map(Number),fin=String((hh+3)%24).padStart(2,'0')+String(mm).padStart(2,'0')+'00';
-    return 'data:text/calendar;charset=utf-8,'+encodeURIComponent(['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Moritz//Agenda//ES','BEGIN:VEVENT','UID:'+d+t+'@moritz','DTSTAMP:'+d+'T000000','DTSTART:'+d+'T'+t,'DTEND:'+d+'T'+fin,'SUMMARY:'+e.t+' · Moritz Social Club','DESCRIPTION:'+e.d,'LOCATION:Moritz Lounge Bar, Yerba Buena','END:VEVENT','END:VCALENDAR'].join('\r\n'))};
+    return 'data:text/calendar;charset=utf-8,'+encodeURIComponent(['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Moritz//Agenda//ES','BEGIN:VEVENT','UID:'+d+t+'@moritz','DTSTAMP:'+d+'T000000','DTSTART:'+d+'T'+t,'DTEND:'+d+'T'+fin,'SUMMARY:'+e.t+' · Moritz Social Club','DESCRIPTION:'+e.d,'LOCATION:Moritz · Alter Point Lifestyle Center, Yerba Buena','END:VEVENT','END:VCALENDAR'].join('\r\n'))};
   const pintar=()=>{
     $('#agChips').innerHTML=tipos.map(t=>`<button class="${t===f?'on':''}" data-t="${t}">${t}</button>`).join('');
-    $('#agRail').innerHTML=prox.filter(e=>f==='Todo'||e.tipo===f).map(e=>{const x=fecha(e),esHoy=+x===+hoy;return `<article class="ev${esHoy?' hoy':''}"><div class="ei"><img src="${e.img}" alt="" loading="lazy" decoding="async"><div class="fe"><b>${x.getDate()}</b><small>${esHoy?'Hoy':DIAS[x.getDay()]}</small></div><span class="tg">${e.tipo}</span></div><div class="eb"><h4 class="et">${e.t}</h4><div class="eh">${DIAS[x.getDay()]} ${x.getDate()} de ${MESES[x.getMonth()].toLowerCase()} · ${e.h} h</div><p class="ed">${e.d}</p><div class="ea"><a href="https://www.instagram.com/moritzedition/" target="_blank" rel="noopener">Más info</a><button data-ics="${EVENTOS.indexOf(e)}">Agendar</button></div></div></article>`}).join('');
+    $('#agRail').innerHTML=prox.map((e,i)=>[e,i]).filter(([e])=>f==='Todo'||e.tipo===f).map(([e,i])=>{const x=e.x,esHoy=+x===+hoy;return `<article class="ev${esHoy?' hoy':''}"><div class="ei"><img src="${e.img}" alt="" loading="lazy" decoding="async"><div class="fe"><b>${x.getDate()}</b><small>${esHoy?'Hoy':DIAS[x.getDay()]}</small></div><span class="tg">${e.tipo}</span></div><div class="eb"><h4 class="et">${e.t}</h4><div class="eh">${DIAS[x.getDay()]} ${x.getDate()} de ${MESES[x.getMonth()].toLowerCase()} · ${e.h} h${e.sub?' · '+e.sub:''}</div><p class="ed">${e.d}</p><div class="ea"><a href="https://www.instagram.com/moritzthesocialclub/" target="_blank" rel="noopener">Más info</a><button data-ics="${i}">Agendar</button></div></div></article>`}).join('');
   };
   $('#agChips').onclick=ev=>{const b=ev.target.closest('[data-t]');if(!b)return;f=b.dataset.t;pintar();$('#agRail').scrollTo({left:0,behavior:'smooth'})};
-  $('#agRail').onclick=ev=>{const b=ev.target.closest('[data-ics]');if(!b)return;const e=EVENTOS[+b.dataset.ics];const a=document.createElement('a');a.href=ics(e);a.download=e.t.replace(/\s+/g,'-').toLowerCase()+'.ics';document.body.appendChild(a);a.click();a.remove();toast('Listo, se agrega a tu calendario')};
+  $('#agRail').onclick=ev=>{const b=ev.target.closest('[data-ics]');if(!b)return;const e=prox[+b.dataset.ics];const a=document.createElement('a');a.href=ics(e);a.download=e.t.replace(/\s+/g,'-').toLowerCase()+'.ics';document.body.appendChild(a);a.click();a.remove();toast('Listo, se agrega a tu calendario')};
   pintar();
 })();
 
