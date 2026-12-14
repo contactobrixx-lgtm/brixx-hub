@@ -1,5 +1,5 @@
 -- =====================================================================
--- Brixx Hub — 0068: "Catálogo digital con cotizador automático" (Hernán)
+-- Brixx Hub — 0069: "Catálogo digital con cotizador automático" (Hernán)
 --
 -- · Catálogo: servicio nuevo "Catálogo digital con cotizador automático" (con demo web), con los precios de
 --   "Tienda online" (el mismo trabajo, sin pagos online). Más adelante se puede transformar en tienda online.
@@ -54,7 +54,7 @@ begin
    where prospecto_id = v_prospecto and estado <> 'rechazada'
    order by created_at desc limit 1;
   if v_cot is null then
-    raise notice '0068: Hernán no tiene propuesta';
+    raise notice '0069: Hernán no tiene propuesta';
     return;
   end if;
 
@@ -75,5 +75,5 @@ begin
          from jsonb_array_elements(c.etapas) with ordinality t(e, o))
    where c.id = v_cot and jsonb_typeof(c.etapas) = 'array' and jsonb_array_length(c.etapas) > 0;
 
-  raise notice '0068: catálogo digital % en la propuesta %', v_id, v_cot;
+  raise notice '0069: catálogo digital % en la propuesta %', v_id, v_cot;
 end $$;
