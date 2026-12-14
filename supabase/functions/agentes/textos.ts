@@ -208,6 +208,12 @@ ${etapasCarpeta ? `<etapas_de_la_carpeta>\n${etapasCarpeta}\n</etapas_de_la_carp
 
   const etapas = r.etapas.filter((e) => e.titulo.trim()).slice(0, 6)
   const previa = (c.propuesta ?? {}) as Fila
+  // WhatsApp del encargado del cliente (el socio responsable de la carpeta); si no tiene, el que ya estaba o el de brixx
+  let telEncargado: string | null = null
+  if (p?.responsable) {
+    const { data: m } = await ctx.db.from('miembros').select('telefono').eq('email', String(p.responsable)).maybeSingle()
+    telEncargado = (m?.telefono as string | null) ?? null
+  }
   const propuesta: Fila = {
     ...previa,
     subtitulo: r.subtitulo,
@@ -222,7 +228,7 @@ ${etapasCarpeta ? `<etapas_de_la_carpeta>\n${etapasCarpeta}\n</etapas_de_la_carp
     cierre: r.cierre,
     conclusion: r.conclusion,
     moneda_texto: previa.moneda_texto ?? (moneda === 'USD' ? 'Valores en USD, se pueden abonar en pesos al cambio del día de pago.' : 'Valores en pesos argentinos.'),
-    telefono: previa.telefono ?? '+54 9 381 582-3919',
+    telefono: telEncargado ?? previa.telefono ?? '+54 9 381 582-3919',
   }
   if (r.aviso_titulo.trim() && r.aviso_texto.trim()) propuesta.aviso = { titulo: r.aviso_titulo, texto: r.aviso_texto }
   else delete propuesta.aviso
