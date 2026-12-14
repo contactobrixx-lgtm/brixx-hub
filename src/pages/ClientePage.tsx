@@ -75,8 +75,25 @@ export function ClientePage() {
   const [datosAbierto, setDatosAbierto] = useState(false)
   const datosRef = useRef<HTMLDivElement>(null)
 
+  // Carpetas armadas antes del plan por etapas: si alguna solución no tiene "Etapa N:", la síntesis se rearma sola
+  // una vez (Claude las ordena y agrupa por etapa según las intervenciones), así todas se ven por etapas
+  const ordenando = useRef<string | null>(null)
+  useEffect(() => {
+    const q = prospectos.find((x) => x.id === id)
+    const sol = q?.sintesis?.soluciones ?? []
+    if (!q || cargandoHistoria || sintesisNueva || ordenando.current === q.id) return
+    if (!sol.length || sol.every((x) => /^\s*etapa\s+\d+/i.test(x.solucion))) return
+    ordenando.current = q.id
+    setActualizando(true)
+    actualizarSintesis(q.id)
+      .then(setSintesisNueva)
+      .catch(() => {}) // si falla (por ejemplo sin crédito de Claude), queda como estaba
+      .finally(() => setActualizando(false))
+  }, [id, prospectos, cargandoHistoria, sintesisNueva])
+
   // El box de datos se cierra con Esc, tocando afuera o al cambiar de cliente
   useEffect(() => setDatosAbierto(false), [id])
+  useEffect(() => setSintesisNueva(null), [id]) // la síntesis recién rearmada es de este cliente, no del siguiente
   useEffect(() => {
     if (!datosAbierto) return
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setDatosAbierto(false)
