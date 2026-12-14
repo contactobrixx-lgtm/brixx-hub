@@ -78,6 +78,15 @@ function Pie({ n }: { n: number }) {
   )
 }
 
+/**
+ * El cierre siempre dice el slogan de brixx, "Empecemos por la base."; de lo que escribió Claude queda solo el resto
+ * (la inversión de la primera etapa), sin repetir el slogan.
+ */
+function detalleCierre(cierre?: string | null): string {
+  const resto = (cierre ?? '').replace(/^\s*empecemos por (la|las) bases?\s*[:.,—–-]?\s*/i, '').trim()
+  return resto ? resto.charAt(0).toUpperCase() + resto.slice(1) : ''
+}
+
 interface Bloque {
   id: string
   nodo: ReactNode
@@ -87,12 +96,15 @@ interface Bloque {
   alFondo?: boolean
 }
 
-/** Alto útil de una hoja: 296 mm − margen de arriba (17) − lugar del pie (22) */
-const UTIL_MM = 296 - 17 - 22
+/** Alto de la hoja y lugar que se deja libre abajo para el pie (mm) */
+const HOJA_MM = 296
+const PIE_MM = 22
 
 /**
- * Una sección que ocupa las hojas que haga falta: mide cada bloque en una hoja oculta y, si no entran, pasa los que
- * sobran a una hoja nueva (con la cabecera de "continuación"), así nada queda cortado ni encima del pie.
+ * Una sección que ocupa las hojas que haga falta. Se dibuja y se revisa cada hoja REAL: si un bloque termina más
+ * abajo del lugar del pie, ese bloque y los que siguen pasan a la hoja siguiente (con la cabecera de "sigue"). Se
+ * mide sobre la hoja misma (su alto son 296 mm), así da igual el zoom del celular o el navegador. Al cambiar los
+ * bloques o terminar de cargar las fuentes, se vuelve a repartir desde cero.
  */
 function Paginado({
   id,
@@ -109,71 +121,66 @@ function Paginado({
   desde: number
   onPaginas: (id: string, n: number) => void
 }) {
-  const medidor = useRef<HTMLDivElement>(null)
-  const [cortes, setCortes] = useState<number[][]>([bloques.map((_, i) => i)])
+  const todos = useCallback(() => [bloques.map((_, i) => i)], [bloques])
+  const firma = bloques.map((b) => b.id).join('|')
+  const [cortes, setCortes] = useState<number[][]>(todos)
+  const hojasRef = useRef<(HTMLElement | null)[]>([])
 
-  const calcular = useCallback(() => {
-    const el = medidor.current
-    if (!el) return
-    const alto = (x: Element | null) => (x ? x.getBoundingClientRect().height : 0)
-    const mm = alto(el.querySelector('[data-mm]')) / 100
-    if (!mm) return
-    const util = UTIL_MM * mm
-    const hijos = [...el.querySelectorAll('[data-bloque]')].map(alto)
-    const paginas: number[][] = [[]]
-    let usado = alto(el.querySelector('[data-cabecera]'))
-    hijos.forEach((h, i) => {
-      if (paginas[paginas.length - 1].length && usado + h > util + 0.5) {
-        paginas.push([])
-        usado = alto(el.querySelector('[data-continuacion]'))
-      }
-      paginas[paginas.length - 1].push(i)
-      usado += h
-    })
-    setCortes((prev) => (JSON.stringify(prev) === JSON.stringify(paginas) ? prev : paginas))
+  // Bloques nuevos o fuentes ya cargadas: se reparte de nuevo desde una sola hoja
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useLayoutEffect(() => setCortes(todos()), [firma])
+  useEffect(() => {
+    let vivo = true
+    void document.fonts?.ready.then(() => vivo && setCortes(todos()))
+    return () => {
+      vivo = false
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  useLayoutEffect(calcular)
-  useEffect(() => {
-    void document.fonts?.ready.then(calcular)
-    const el = medidor.current
-    if (!el) return
-    const ro = new ResizeObserver(calcular)
-    ro.observe(el)
-    return () => ro.disconnect()
-  }, [calcular])
+  // Revisa las hojas dibujadas: lo que se pasa del lugar del pie va a la hoja siguiente
+  useLayoutEffect(() => {
+    for (let k = 0; k < cortes.length; k++) {
+      const hoja = hojasRef.current[k]
+      if (!hoja) continue
+      const r = hoja.getBoundingClientRect()
+      if (!r.height) continue
+      const limite = r.top + ((HOJA_MM - PIE_MM) / HOJA_MM) * r.height + 0.5
+      const els = [...hoja.querySelectorAll<HTMLElement>(':scope > [data-bloque]')]
+      const j = els.findIndex((el, i) => i > 0 && el.getBoundingClientRect().bottom > limite)
+      if (j < 0) continue
+      setCortes((prev) => {
+        const nuevas = prev.map((x) => [...x])
+        const mover = nuevas[k].splice(j)
+        if (nuevas[k + 1]) nuevas[k + 1].unshift(...mover)
+        else nuevas.push(mover)
+        return nuevas
+      })
+      return
+    }
+  })
   useEffect(() => onPaginas(id, cortes.length), [id, cortes.length, onPaginas])
 
-  // Los índices pueden quedar viejos un render si cambian los bloques: se descartan los que no existen
-  const validos = cortes.map((p) => p.filter((i) => i < bloques.length)).filter((p) => p.length)
+  // Por las dudas: índices viejos se descartan y lo que falte va a la última hoja
+  const validos = cortes.map((x) => x.filter((i) => i < bloques.length)).filter((x) => x.length)
   const usados = new Set(validos.flat())
   const faltan = bloques.map((_, i) => i).filter((i) => !usados.has(i))
-  const hojas = validos.length ? validos.map((p, k) => (k === validos.length - 1 ? [...p, ...faltan] : p)) : [faltan]
+  const hojas = validos.length ? validos.map((x, k) => (k === validos.length - 1 ? [...x, ...faltan] : x)) : [faltan]
 
   return (
     <>
-      {/* Hoja oculta donde se mide cada bloque (no se imprime; va antes, así la última hoja sigue siendo la última) */}
-      <div ref={medidor} className="hoja medidor" aria-hidden>
-        <div data-mm style={{ height: '100mm', position: 'absolute', width: 1 }} />
-        <div data-cabecera className="flow-root">
-          {cabecera}
-        </div>
-        <div data-continuacion className="flow-root">
-          {continuacion}
-        </div>
-        {bloques.map((b) => (
-          <div key={b.id} data-bloque className="flow-root" style={{ paddingTop: `${b.antes}mm` }}>
-            {b.nodo}
-          </div>
-        ))}
-      </div>
       {hojas.map((indices, k) => {
         const conFondo = k === hojas.length - 1 && indices.some((i) => bloques[i].alFondo)
         return (
-          <section key={k} className={`hoja ${conFondo ? 'con-fondo flex flex-col' : ''}`}>
+          <section key={k} ref={(el) => void (hojasRef.current[k] = el)} className={`hoja ${conFondo ? 'con-fondo flex flex-col' : ''}`}>
             {k === 0 ? cabecera : continuacion}
             {indices.map((i) => (
-              <div key={bloques[i].id} className={`flow-root ${bloques[i].alFondo ? 'mt-auto' : ''}`} style={{ paddingTop: `${bloques[i].antes}mm` }}>
+              <div
+                key={bloques[i].id}
+                data-bloque
+                className={`flow-root ${bloques[i].alFondo ? 'mt-auto' : ''}`}
+                style={{ paddingTop: `${bloques[i].antes}mm` }}
+              >
                 {bloques[i].nodo}
               </div>
             ))}
@@ -234,8 +241,8 @@ export function PropuestaImprimible({ c, videoHub }: { c: ConCliente; /** El vid
         ? seguridadPorDefecto(cliente)
         : null
   const conPuntos = !!(p.punto_texto || p.puntos?.length || p.objetivos?.length)
-  // Abonos sin etapa (hosting, soporte y mejoras): no son una etapa; van en el mantenimiento mensual
-  const esAbono = (it: CotizacionItem) => soloMensual(it) && !it.etapa
+  // Abonos (hosting, soporte y mejoras: solo mensual, sin implementación): no son una etapa; van en el mantenimiento mensual
+  const esAbono = (it: CotizacionItem) => soloMensual(it)
   const servicios = items.filter((it) => !esAbono(it))
   const abonos = items.filter(esAbono)
   // Hojas que ocupa cada sección paginada (se miden al dibujar)
@@ -756,7 +763,8 @@ export function PropuestaImprimible({ c, videoHub }: { c: ConCliente; /** El vid
               /* Cierre: en la última hoja queda abajo, arriba del pie, nunca encima */
               <div className="cierre">
                 <div className="ojo text-tinta-gris">¿Arrancamos?</div>
-                <div className="mt-2 font-display text-[20pt] leading-tight font-bold">{p.cierre || 'Empecemos por las bases.'}</div>
+                <div className="mt-2 font-display text-[20pt] leading-tight font-bold">Empecemos por la base.</div>
+                {detalleCierre(p.cierre) && <div className="mt-1 text-[11pt] text-papel/85">{detalleCierre(p.cierre)}</div>}
                 <div className="mt-5 flex items-end justify-between gap-6 border-t border-tinta-suave/40 pt-4">
                   <div className="apagado text-[9pt]">
                     {p.telefono ? (

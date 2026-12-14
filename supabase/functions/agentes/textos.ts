@@ -96,7 +96,7 @@ const MODELO_ALCIONE = `{
   "aviso_titulo": "Costos de terceros, a cargo de Alcione",
   "aviso_texto": "Los mensajes que cobra Meta por WhatsApp y el consumo de la IA (unos USD 20 a 60 por mes, según el volumen) y las plataformas que ya usan (Tienda Negocio, Dispac, Dragonfish) se pagan directamente a cada proveedor. Antes de arrancar les pasamos una estimación.",
   "pago": "50% al aprobar cada etapa y 50% a la entrega. Cada etapa se aprueba y se paga por separado.",
-  "cierre": "Empecemos por las bases: USD 840 + USD 100/mes.",
+  "cierre": "Empecemos por la base: USD 840 + USD 100/mes.",
   "conclusion": "Con las tres etapas, Alcione atiende y vende a toda hora, opera su tienda online sin cargar nada a mano y maneja ventas, stock y caja desde el celular, sin sumar personal. Arrancamos por las bases, el asistente de WhatsApp, y con eso andando sumamos la tienda y la gestión.",
   "items": [
     {"etapa": 1, "resumen": "Un asistente que atiende y vende a toda hora.", "incluye": ["Entrenado con los chats y el catálogo de Alcione.", "Consulta el stock y manda el link del producto.", "Sugiere combinaciones y avisa del envío gratis.", "Deriva al equipo los pedidos especiales."], "entregable": "asistente activo en el WhatsApp de Alcione."},
@@ -131,10 +131,12 @@ no lo cuentes en el mantenimiento.
 - punto_texto (2 oraciones), puntos (exactamente 4 dolores concretos del cliente, título corto + detalle de una oración) y objetivos (exactamente 4).
 - plan_titulo y plan_texto: por qué arrancamos por la primera etapa.
 - mantenimiento: 3 cosas que cubre el abono. mantenimiento_nota: cuándo empieza el abono (con el monto real; si es por webapp, \
-desde qué etapa y cómo crece) y "Sin permanencia mínima."
+desde qué etapa y cómo crece) y "Sin permanencia mínima." en 2 oraciones como máximo (≤ 220 caracteres): tiene que entrar \
+en la hoja sin cortarse.
 - aviso: costos de terceros que paga el cliente directo al proveedor (mensajes de WhatsApp de Meta, consumo de IA, plataformas que ya usa) si aplica.
 - pago: "50% al aprobar cada etapa y 50% a la entrega." (si hay varias etapas, agregá que cada una se aprueba y paga por separado).
-- cierre: SIEMPRE empieza con "Empecemos por las bases" y sigue con la inversión real de la primera etapa (implementación + abono) tal cual figura abajo.
+- cierre: SIEMPRE empieza con "Empecemos por la base" (el slogan de brixx) y sigue con la inversión real de la primera etapa (implementación + abono) tal cual figura abajo, corto (≤ 70 caracteres).
+- aviso_texto: 2 oraciones como máximo (≤ 300 caracteres).
 - conclusion: el párrafo de la última hoja (2 oraciones): qué logra el cliente con todo el plan y que arrancamos por las bases (la primera etapa).
 - Montos: solo los que figuran en la cotización, nunca otros. Texto plano, sin asteriscos ni emojis.
 
@@ -232,7 +234,9 @@ ${etapasCarpeta ? `<etapas_de_la_carpeta>\n${etapasCarpeta}\n</etapas_de_la_carp
     items.map(async (it) => {
       const x = porId.get(String(it.id))
       if (!x) return
-      const etapa = x.etapa >= 1 && x.etapa <= etapas.length ? x.etapa : null
+      // Lo que es solo abono (hosting, soporte y mejoras) nunca es una etapa, diga lo que diga Claude
+      const soloAbono = !Number(it.precio_implementacion) && Number(it.precio_mensual) > 0
+      const etapa = !soloAbono && x.etapa >= 1 && x.etapa <= etapas.length ? x.etapa : null
       const { error } = await ctx.db
         .from('cotizacion_items')
         .update({ etapa, resumen: x.resumen || null, incluye: x.incluye.slice(0, 5), entregable: x.entregable || null })
