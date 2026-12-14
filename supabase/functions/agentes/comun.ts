@@ -67,7 +67,10 @@ export async function empezarInforme(ctx: Contexto, agente: string, clave: strin
 }
 
 export async function terminarInforme(ctx: Contexto, id: string, informe: Informe) {
-  await ctx.db.from('agentes_informes').update({ estado: 'lista', error: null, ...informe }).eq('id', id)
+  await ctx.db
+    .from('agentes_informes')
+    .update({ estado: 'lista', error: null, ...informe })
+    .eq('id', id)
 }
 
 export async function fallarInforme(ctx: Contexto, id: string, e: unknown) {
@@ -88,27 +91,63 @@ export async function conInforme(ctx: Contexto, id: string, trabajo: () => Promi
 }
 
 export async function marcarCorrida(ctx: Contexto, agente: string, estado: string) {
-  await ctx.db.from('agentes_config').update({ ultima_corrida: new Date().toISOString(), ultimo_estado: estado.slice(0, 300) }).eq('agente', agente)
+  await ctx.db
+    .from('agentes_config')
+    .update({ ultima_corrida: new Date().toISOString(), ultimo_estado: estado.slice(0, 300) })
+    .eq('agente', agente)
 }
 
-/** Pide una respuesta JSON con esquema (sin herramientas). */
-/** `pedido` puede llevar imágenes (bloques de contenido) además de texto, por ejemplo el material de un cliente */
-export async function pensarJSON<T>(ctx: Contexto, o: { modelo?: string; sistema: string; pedido: string | Anthropic.Beta.BetaContentBlockParam[]; esquema: Fila; maxTokens?: number; timeoutMs?: number }): Promise<T> {
+/** ¿Anthropic rechazó el esquema por grande? ("The compiled grammar is too large…") */
+const esGramaticaGrande = (e: unknown) => /compiled grammar is too large/i.test(e instanceof Error ? e.message : String(e))
+
+/** El JSON de una respuesta en texto libre (por si viene con texto o ``` alrededor) */
+function sacarJSON(texto: string): unknown {
+  const desde = texto.indexOf('{')
+  const hasta = texto.lastIndexOf('}')
+  if (desde < 0 || hasta <= desde) throw new Error('Claude no devolvió un JSON.')
+  return JSON.parse(texto.slice(desde, hasta + 1))
+}
+
+/**
+ * Pide una respuesta JSON con esquema (sin herramientas). `pedido` puede llevar imágenes (bloques de contenido)
+ * además de texto, por ejemplo el material de un cliente.
+ * Si Anthropic rechaza el esquema por grande ("compiled grammar is too large"), lo vuelve a pedir sin salida
+ * estructurada, con el esquema en el system, y lee el JSON del texto: así un esquema grande nunca deja al agente sin respuesta.
+ */
+export async function pensarJSON<T>(
+  ctx: Contexto,
+  o: { modelo?: string; sistema: string; pedido: string | Anthropic.Beta.BetaContentBlockParam[]; esquema: Fila; maxTokens?: number; timeoutMs?: number },
+): Promise<T> {
   const rapido = o.modelo === MODELO_RAPIDO
-  const r = await ctx.ia.beta.messages.create(
-    {
-      model: o.modelo ?? MODELO,
-      max_tokens: o.maxTokens ?? 6000,
-      ...(rapido ? {} : { betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default', thinking: { type: 'between_tools' } }),
-      output_config: { effort: 'low', format: { type: 'json_schema', schema: o.esquema } },
-      system: `${o.sistema}\n\n${CONTEXTO_ESTUDIO}`,
-      messages: [{ role: 'user', content: o.pedido }],
-    } as Anthropic.Beta.MessageCreateParamsNonStreaming,
-    { signal: AbortSignal.timeout(o.timeoutMs ?? 90_000) },
-  )
+  const pedir = (conEsquema: boolean) =>
+    ctx.ia.beta.messages.create(
+      {
+        model: o.modelo ?? MODELO,
+        max_tokens: o.maxTokens ?? 6000,
+        ...(rapido ? {} : { betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default', thinking: { type: 'between_tools' } }),
+        output_config: conEsquema ? { effort: 'low', format: { type: 'json_schema', schema: o.esquema } } : { effort: 'low' },
+        system: conEsquema
+          ? `${o.sistema}\n\n${CONTEXTO_ESTUDIO}`
+          : `${o.sistema}\n\n${CONTEXTO_ESTUDIO}\n\nFormato: respondé SOLO con un objeto JSON válido, sin texto antes ni después y sin \`\`\`, \
+que cumpla exactamente este JSON Schema (todas las propiedades, con esos nombres):\n${JSON.stringify(o.esquema)}`,
+        messages: [{ role: 'user', content: o.pedido }],
+      } as Anthropic.Beta.MessageCreateParamsNonStreaming,
+      { signal: AbortSignal.timeout(o.timeoutMs ?? 90_000) },
+    )
+  let conEsquema = true
+  let r
+  try {
+    r = await pedir(true)
+  } catch (e) {
+    if (!esGramaticaGrande(e)) throw e
+    console.warn('pensarJSON: esquema demasiado grande, se pide sin salida estructurada')
+    conEsquema = false
+    r = await pedir(false)
+  }
   const bloque = r.content.find((b) => b.type === 'text')
   if (r.stop_reason === 'refusal' || !bloque || bloque.type !== 'text') throw new Error('Claude no devolvió una respuesta.')
-  return JSON.parse(bloque.text) as T
+  if (r.stop_reason === 'max_tokens') throw new Error('La respuesta de Claude quedó cortada (demasiado larga).')
+  return (conEsquema ? JSON.parse(bloque.text) : sacarJSON(bloque.text)) as T
 }
 
 /**
@@ -141,7 +180,11 @@ export async function investigar(ctx: Contexto, o: { sistema: string; pedido: st
       } as Anthropic.Beta.MessageCreateParamsNonStreaming,
       { signal: AbortSignal.timeout(Math.max(10_000, quedan())) },
     )
-    texto = r.content.map((b) => (b.type === 'text' ? b.text : '')).join('').trim() || texto
+    texto =
+      r.content
+        .map((b) => (b.type === 'text' ? b.text : ''))
+        .join('')
+        .trim() || texto
     if (r.stop_reason === 'pause_turn') {
       mensajes.push({ role: 'assistant', content: r.content })
       continue
