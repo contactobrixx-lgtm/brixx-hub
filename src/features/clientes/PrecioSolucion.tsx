@@ -6,7 +6,8 @@ const monto = (p: Precio) => `USD ${p.implementacion.toLocaleString('es-AR')}${p
 
 /**
  * El costo de una solución en la carpeta: lo estima el hub (con el mercado y el tipo de intervención) y se puede editar
- * tocándolo. Editado a mano queda fijo (el hub ya no lo vuelve a estimar); "Que lo estime el hub" lo devuelve al agente.
+ * tocándolo. Editado a mano queda fijo (el hub ya no lo vuelve a estimar) y pasa a las propuestas abiertas del cliente;
+ * "Que lo estime el hub" lo devuelve al agente.
  */
 export function PrecioSolucion({
   precio,
@@ -74,7 +75,7 @@ export function PrecioSolucion({
         type="button"
         onClick={abrir}
         className="group inline-flex cursor-pointer items-center gap-1 whitespace-nowrap rounded-md px-1 text-suave hover:bg-superficie hover:text-texto"
-        title={precio ? `${precio.manual ? 'Puesto a mano' : 'Estimado por el hub'}${precio.razon ? `: ${precio.razon}` : ''}. Tocá para editar.` : 'Tocá para poner el costo'}
+        title={precio ? `${precio.manual ? 'Puesto a mano' : 'Estimado por el hub'} · tocá para editar` : 'Tocá para poner el costo'}
       >
         {precio ? monto(precio) : <span className="text-tenue">{catalogo ? `${catalogo} (catálogo)` : 'Sin costo'}</span>}
         {precio && !precio.manual && <Sparkles className="size-3 text-acento-texto opacity-70" aria-label="Estimado por el hub" />}
@@ -104,12 +105,6 @@ export function PrecioSolucion({
               />
             </label>
           </span>
-          {precio?.razon && (
-            <span className="mt-2 block text-xs leading-snug text-tenue">
-              {precio.manual ? 'Antes: ' : 'Por qué: '}
-              {precio.razon}
-            </span>
-          )}
           {error && <span className="mt-2 block text-xs text-peligro">{error}</span>}
           <span className="mt-3 flex items-center justify-between gap-2">
             <button

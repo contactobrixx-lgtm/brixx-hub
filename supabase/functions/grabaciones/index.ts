@@ -21,7 +21,7 @@ import { assemblyConfigurado, consultarTranscripcion, enviarATranscribir, type R
 import { analizar, claudeConfigurado, MODELO } from './analisis.ts'
 import { analizarIntervencion, carpetaDelCliente, linksDeUrls } from './intervencion.ts'
 import { sintetizarYGuardar } from './sintesis.ts'
-import { pedirVideosAutomaticos } from '../videos/auto.ts'
+import { pedirPreciosAutomaticos, pedirVideosAutomaticos } from '../videos/auto.ts'
 import { textoError } from '../asistente/errores.ts'
 
 declare const EdgeRuntime: { waitUntil(p: Promise<unknown>): void } | undefined
@@ -128,7 +128,9 @@ async function actualizar(id: string) {
 async function actualizarSintesis(prospectoId: string | null) {
   if (!prospectoId) return
   try {
-    await sintetizarYGuardar(admin, prospectoId)
+    const sintesis = await sintetizarYGuardar(admin, prospectoId)
+    // Las soluciones nuevas (sin costo) las estima el hub solo; las que ya tenían costo lo conservan
+    if ((sintesis as { soluciones?: { precio?: unknown }[] }).soluciones?.some((x) => !x.precio)) await pedirPreciosAutomaticos(prospectoId)
   } catch (e) {
     console.error('No se pudo actualizar la síntesis del cliente:', e)
   }
