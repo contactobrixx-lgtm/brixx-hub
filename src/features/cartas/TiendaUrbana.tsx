@@ -42,12 +42,15 @@ export function TiendaUrbana({ c, inicial }: { c: CartaPublica; inicial?: string
   const fotosPortada = portada ? [] : looks.slice(0, 3).map((l) => l.foto!)
   const conPortada = !!portada || fotosPortada.length > 0
   const refPortada = useRef<HTMLElement>(null)
+  const refTextoPortada = useRef<HTMLDivElement>(null)
   const [sobre, setSobre] = useState(conPortada)
   useEffect(() => {
     if (!conPortada) return setSobre(false)
     const medir = () => {
-      const el = refPortada.current
-      setSobre(!!el && el.getBoundingClientRect().bottom > 70)
+      // La barra es transparente mientras el texto de la portada (con la marca en grande) está más abajo; cuando
+      // llega a la barra, se vuelve sólida y lo tapa, así no se ven las dos marcas encimadas al bajar.
+      const el = refTextoPortada.current ?? refPortada.current
+      setSobre(!!el && el.getBoundingClientRect().top > 64)
     }
     medir()
     window.addEventListener('scroll', medir, { passive: true })
@@ -124,7 +127,7 @@ export function TiendaUrbana({ c, inicial }: { c: CartaPublica; inicial?: string
               ))}
             </div>
           )}
-          <div className="urbana-portada-texto">
+          <div ref={refTextoPortada} className="urbana-portada-texto">
             <p>{c.subtitulo ? `Nueva colección · ${c.subtitulo}` : 'Nueva colección'}</p>
             <h2>{c.titulo}</h2>
             <div className="urbana-portada-botones">
