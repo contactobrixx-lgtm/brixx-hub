@@ -6,10 +6,10 @@ import { Button } from '../../components/ui/Button'
 import { ErrorBox } from '../../components/ui/ErrorBox'
 import { cn } from '../../components/ui/cn'
 import { errorLegible } from '../../lib/format'
+import { BotonIcono } from '../../components/ui/BotonIcono'
 import type { useSoluciones } from './useSoluciones'
 
 const QUIEN: Record<QuienSolucion, string> = { cliente: 'Cliente', brixx: 'brixx', sistema: 'Automático', equipo: 'Su equipo' }
-const clase = 'inline-flex min-h-8 cursor-pointer items-center gap-1.5 rounded-lg px-2 text-[13px] font-semibold transition-colors'
 
 /**
  * Botones "Ver" (flujo paso a paso) y "Empezar" (checklist de implementación, solo con la propuesta aceptada) de una
@@ -55,14 +55,14 @@ export function AccionesSolucion({
     <>
       <span className="flex items-center gap-0.5">
         {ver && (
-          <button type="button" onClick={() => abrir('ver')} className={`${clase} text-acento-texto hover:bg-acento-tenue`} title="Cómo funciona esta solución, paso a paso">
-            <Eye className="size-3.5" /> Ver
-          </button>
+          <BotonIcono nombre="Ver" onClick={() => abrir('ver')}>
+            <Eye className="size-4" />
+          </BotonIcono>
         )}
         {empezar && (
-          <button type="button" onClick={() => abrir('empezar')} className={`${clase} text-ok hover:bg-ok-tenue`} title="Checklist para implementarla">
-            <Play className="size-3.5" /> {total ? `Empezar · ${hecho}/${total}` : 'Empezar'}
-          </button>
+          <BotonIcono nombre={total ? `Empezar · ${hecho}/${total}` : 'Empezar'} tono="ok" onClick={() => abrir('empezar')}>
+            <Play className="size-4" />
+          </BotonIcono>
         )}
       </span>
 
