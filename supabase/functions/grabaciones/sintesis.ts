@@ -256,11 +256,31 @@ export function conservarChecklist(anterior: unknown, nueva: { hacer_ahora?: Tar
   return nueva
 }
 
+/**
+ * El costo de cada solución sobrevive al rearmar la carpeta: pasa a la solución con el mismo texto (sin "Etapa N:")
+ * o, si no, a la única con el mismo servicio del catálogo. Las que quedan sin costo las estima el hub al abrir la carpeta.
+ */
+export function conservarPrecios(anterior: unknown, nueva: { soluciones?: { solucion: string; servicio_id?: string | null; precio?: unknown }[] }) {
+  type S = { solucion: string; servicio_id?: string | null; precio?: unknown }
+  const previas = (((anterior ?? {}) as { soluciones?: S[] }).soluciones ?? []).filter((s) => s && s.precio && typeof s.solucion === 'string')
+  if (!previas.length) return nueva
+  const sinEtapa = (t: string) => comparable(t.replace(/^\s*etapa\s*\d+\s*(\([^)]*\))?\s*[:.\-–—]\s*/i, ''))
+  const porTexto = new Map(previas.map((s) => [sinEtapa(s.solucion), s.precio]))
+  const porServicio = new Map<string, unknown>()
+  for (const s of previas) if (s.servicio_id) porServicio.set(s.servicio_id, previas.filter((x) => x.servicio_id === s.servicio_id).length === 1 ? s.precio : undefined)
+  nueva.soluciones = (nueva.soluciones ?? []).map((s) => {
+    const precio = porTexto.get(sinEtapa(s.solucion)) ?? (s.servicio_id ? porServicio.get(s.servicio_id) : undefined)
+    return precio ? { ...s, precio } : s
+  })
+  return nueva
+}
+
 /** Arma la síntesis y la guarda en el prospecto. */
 export async function sintetizarYGuardar(db: SupabaseClient, prospectoId: string) {
   const { data: previa } = await db.from('prospectos').select('sintesis').eq('id', prospectoId).maybeSingle()
   const { sintesis } = await sintetizar(db, prospectoId)
   conservarChecklist(previa?.sintesis, sintesis as { hacer_ahora?: Tarea[] })
+  conservarPrecios(previa?.sintesis, sintesis as { soluciones?: { solucion: string; servicio_id?: string | null }[] })
   const { error } = await db.from('prospectos').update({ sintesis, sintesis_at: new Date().toISOString() }).eq('id', prospectoId)
   if (error) throw new Error(`No se pudo guardar el resumen: ${error.message}`)
   return sintesis

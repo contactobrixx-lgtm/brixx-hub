@@ -61,9 +61,11 @@ interface EtapaSugerida {
   titulo: string
   detalle: string
   servicio_ids: string[]
+  /** Costo de cada servicio en la carpeta (por servicio_id), si lo tiene */
+  precios: Record<string, { implementacion: number; mensual: number }>
 }
 function etapasSugeridas(p: Prospecto | undefined): EtapaSugerida[] {
-  const grupos: { clave: string; titulos: string[]; detalles: string[]; ids: string[] }[] = []
+  const grupos: { clave: string; titulos: string[]; detalles: string[]; ids: string[]; precios: Record<string, { implementacion: number; mensual: number }> }[] = []
   for (const s of p?.sintesis?.soluciones ?? []) {
     const m = /^\s*etapa\s*(\d+)\s*(\([^)]*\))?\s*[:.\-–—]\s*/i.exec(s.solucion)
     const detalle = s.solucion.slice(m ? m[0].length : 0).trim()
@@ -71,12 +73,14 @@ function etapasSugeridas(p: Prospecto | undefined): EtapaSugerida[] {
     if (!titulo) continue
     const clave = m ? `etapa-${m[1]}` : `suelta-${titulo.toLowerCase()}`
     let g = grupos.find((x) => x.clave === clave)
-    if (!g) grupos.push((g = { clave, titulos: [], detalles: [], ids: [] }))
+    if (!g) grupos.push((g = { clave, titulos: [], detalles: [], ids: [], precios: {} }))
     if (!g.titulos.some((t) => t.toLowerCase() === titulo.toLowerCase())) g.titulos.push(titulo)
     g.detalles.push(detalle.charAt(0).toUpperCase() + detalle.slice(1))
     if (s.servicio_id) g.ids.push(s.servicio_id)
+    // El costo de la solución en la carpeta (estimado por el hub o puesto por un socio) manda sobre el del catálogo
+    if (s.servicio_id && s.precio) g.precios[s.servicio_id] = s.precio
   }
-  return grupos.map((g) => ({ titulo: g.titulos.join(' + ').slice(0, 120), detalle: g.detalles.join(' '), servicio_ids: g.ids }))
+  return grupos.map((g) => ({ titulo: g.titulos.join(' + ').slice(0, 120), detalle: g.detalles.join(' '), servicio_ids: g.ids, precios: g.precios }))
 }
 
 interface Props {
@@ -300,8 +304,8 @@ function FormInterno({ cotizacion: c, prospectoInicial, prospectos, servicios, t
             servicio_id: serv.id,
             descripcion: serv.descripcion ? `${serv.nombre} — ${serv.descripcion}` : serv.nombre,
             cantidad: '1',
-            impl: String(convertir(Number(serv.precio_implementacion))),
-            mensual: String(convertir(Number(serv.precio_mensual))),
+            impl: String(convertir(Number(s.precios[serv.id]?.implementacion ?? serv.precio_implementacion))),
+            mensual: String(convertir(Number(s.precios[serv.id]?.mensual ?? serv.precio_mensual))),
             etapa: String(numero),
             opcional: false,
             resumen: '',

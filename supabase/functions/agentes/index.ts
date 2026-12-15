@@ -10,6 +10,8 @@
 //   { accion: "empezar_solucion", prospecto_id, solucion, servicio?, rehacer? } → checklist de implementación ("Empezar") → { fila }
 //   { accion: "textos_propuesta", id, fondo? } → escribe los textos de la propuesta de esa cotización (formato Alcione);
 //                                              con fondo: true responde enseguida y lo hace en segundo plano
+//   { accion: "estimar_precios", prospecto_id, todas? } → estima en segundo plano el costo de las soluciones de la carpeta
+//                                              (mercado + tipo de intervención); responde enseguida { estimando }
 //   { accion: "corregir_propuesta", id, hoja, pedido } → corrige los textos de la propuesta (botón "Corregir con IA",
 //                                              en la hoja donde está el socio) → { respuesta, cambios, antes }
 //   { accion: "restaurar_textos_propuesta", id, textos } → "Deshacer": deja los textos como estaban (`antes`)
@@ -57,6 +59,7 @@ import { prepararReunion, proximaReunion, reunionesPorPreparar } from './prepara
 import { armarPropuesta } from './propuesta.ts'
 import { armarTextosPropuesta, escribirIntroduccion } from './textos.ts'
 import { corregirPropuesta, restaurarTextos } from './corregir.ts'
+import { estimarPrecios, marcarEstimando } from './precios.ts'
 import { empezarSolucion, verFlujo } from './soluciones.ts'
 import { armarContenido, empezarContenido, leerParametrosContenido } from './contenido.ts'
 import { diagnosticoMeta, ErrorMeta, metaConfigurado, usuarioInstagram } from '../asistente/meta.ts'
@@ -318,6 +321,21 @@ Deno.serve(async (req) => {
       }
       await trabajo
       return json({ ok: true })
+    }
+
+    if (body.accion === 'estimar_precios') {
+      const b = body as { prospecto_id?: string; todas?: boolean }
+      if (!llamador.socio || !b.prospecto_id) return json({ error: 'Pedido inválido.' }, 400)
+      if (!hayClaude()) return json({ error: 'Falta cargar la clave de Anthropic.', falta: 'anthropic' }, 503)
+      const id = b.prospecto_id
+      if (!(await marcarEstimando(ctx, id, true))) return json({ estimando: true })
+      enSegundoPlano(
+        estimarPrecios(ctx, id, { todas: b.todas === true }).catch(async (e) => {
+          await marcarEstimando(ctx, id, false)
+          throw e
+        }),
+      )
+      return json({ estimando: true })
     }
 
     if (body.accion === 'corregir_propuesta') {
