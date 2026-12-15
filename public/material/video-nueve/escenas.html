@@ -1,0 +1,415 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="robots" content="noindex" />
+<title>Video de propuesta · Nueve Accesorios (escenas)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700;12..96,800&family=Figtree:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+<!--
+  Fuente del video de la propuesta de Nueve Accesorios, con la identidad de brixx.
+  Cada cuadro es una función pura del tiempo: render(t) deja la escena como se ve en el segundo t.
+  ?formato=vertical arma la versión 9:16 (1080×1920); sin nada, la horizontal 16:9 (1920×1080).
+  ?play la reproduce en el navegador. Los tiempos de cada palabra salen de tiempos.json (voz de ElevenLabs);
+  sin ese archivo se estiman. Para armar el MP4: scripts de render en el PR que lo agregó.
+-->
+<style>
+:root {
+  --fondo: #121316; --superficie: #1b1d22; --elevada: #24262c; --borde: #33363e; --borde-fuerte: #454952;
+  --texto: #f2f3f5; --tenue: #a2a6af; --acento: #2d61fe; --acento-fuerte: #4a77ff; --acento-texto: #9db2ff;
+  --acento-claro: #c4cffe; --acento-tenue: #1a2547; --ok: #3ccf8e; --wa: #25d366; --alerta: #ff8a3d;
+  --display: 'Bricolage Grotesque', system-ui, sans-serif; --sans: 'Figtree', system-ui, sans-serif; --mono: 'JetBrains Mono', ui-monospace, monospace;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { background: #000; overflow: hidden; }
+#lienzo { position: relative; width: 1920px; height: 1080px; overflow: hidden; background: var(--fondo); color: var(--texto); font-family: var(--sans); }
+.vertical #lienzo { width: 1080px; height: 1920px; }
+/* fondo: resplandor azul que respira + grilla de puntos */
+#glow { position: absolute; inset: -20%; background: radial-gradient(40% 35% at 50% 55%, rgba(45,97,254,.28), transparent 70%), radial-gradient(30% 30% at 80% 15%, rgba(196,207,254,.08), transparent 70%); }
+#puntos { position: absolute; inset: 0; background-image: radial-gradient(rgba(255,255,255,.07) 1.4px, transparent 1.6px); background-size: 34px 34px; mask-image: radial-gradient(70% 70% at 50% 50%, #000, transparent); }
+#vineta { position: absolute; inset: 0; background: radial-gradient(90% 80% at 50% 50%, transparent 55%, rgba(0,0,0,.55)); pointer-events: none; }
+
+/* subtítulos arriba: la palabra que se dice va dentro de un recuadro azul */
+#sub { position: absolute; left: 0; right: 0; top: 64px; display: flex; justify-content: center; flex-wrap: wrap; gap: 0 14px; padding: 0 160px; font: 700 50px/1.25 var(--display); letter-spacing: -.01em; color: rgba(242,243,245,.55); text-align: center; z-index: 5; }
+.vertical #sub { top: 150px; padding: 0 70px; font-size: 58px; }
+#sub span { position: relative; padding: 2px 10px; border-radius: 10px; transition: none; }
+#sub span.dicha { color: #fff; }
+#sub span.ahora { color: #fff; background: rgba(45,97,254,.22); box-shadow: inset 0 0 0 3px var(--acento); }
+
+/* escenario: la tarjeta central de cada escena */
+.escena { position: absolute; left: 50%; top: 56%; width: 1480px; height: 720px; margin: -360px 0 0 -740px; transform-origin: 50% 50%; will-change: transform, opacity, filter; }
+.vertical .escena { width: 940px; height: 1320px; margin: -660px 0 0 -470px; top: 55%; }
+.tarjeta { position: absolute; inset: 0; border-radius: 34px; background: linear-gradient(180deg, #1d2026, #17191d); box-shadow: 0 0 0 1.5px var(--borde), 0 40px 120px rgba(0,0,0,.55), 0 0 140px rgba(45,97,254,.16); overflow: hidden; }
+.cabeza { position: absolute; left: 36px; right: 36px; top: 28px; display: flex; align-items: center; justify-content: space-between; font: 700 20px var(--mono); letter-spacing: .14em; text-transform: uppercase; color: var(--acento-texto); }
+.cabeza i { font-style: normal; display: inline-flex; align-items: center; gap: 10px; color: var(--tenue); }
+.cabeza i::before { content: ""; width: 12px; height: 12px; border-radius: 50%; background: var(--acento); box-shadow: 0 0 16px var(--acento); }
+.cuerpo { position: absolute; inset: 86px 36px 36px; display: flex; gap: 32px; }
+.vertical .cuerpo { flex-direction: column; }
+
+[data-in] { will-change: transform, opacity, filter; }
+.sello { position: absolute; z-index: 4; padding: 14px 28px; border-radius: 16px; background: var(--acento); color: #fff; font: 800 38px var(--display); letter-spacing: -.01em; box-shadow: 0 18px 50px rgba(45,97,254,.55), inset 0 0 0 2px rgba(255,255,255,.25); white-space: nowrap; display: inline-flex; align-items: center; gap: 12px; }
+.sello svg { width: 34px; height: 34px; }
+.chip { display: inline-flex; align-items: center; gap: 10px; padding: 12px 22px; border-radius: 999px; background: var(--elevada); box-shadow: inset 0 0 0 1.5px var(--borde-fuerte); font: 600 28px var(--sans); white-space: nowrap; }
+.chip.azul { background: var(--acento-tenue); box-shadow: inset 0 0 0 1.5px var(--acento); color: var(--acento-claro); }
+.panel { position: relative; border-radius: 24px; background: var(--superficie); box-shadow: inset 0 0 0 1.5px var(--borde); overflow: hidden; }
+.titulo { font: 800 64px/1.02 var(--display); letter-spacing: -.03em; }
+.tenue { color: var(--tenue); }
+.mono { font-family: var(--mono); }
+
+/* marca brixx abajo + avance de las etapas */
+#pie { position: absolute; left: 56px; right: 56px; bottom: 40px; display: flex; align-items: center; justify-content: space-between; z-index: 5; }
+.vertical #pie { bottom: 90px; left: 60px; right: 60px; }
+#marca { display: flex; align-items: center; gap: 12px; font: 700 28px var(--sans); }
+#marca svg { width: 30px; height: 30px; }
+#etapas { display: flex; gap: 10px; align-items: center; font: 700 18px var(--mono); letter-spacing: .12em; color: var(--tenue); }
+#etapas b { display: inline-grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; background: var(--superficie); box-shadow: inset 0 0 0 1.5px var(--borde); color: var(--tenue); font-weight: 700; }
+#etapas b.on { background: var(--acento); box-shadow: 0 0 24px rgba(45,97,254,.6); color: #fff; }
+#etapas b.ya { background: var(--acento-tenue); box-shadow: inset 0 0 0 1.5px var(--acento); color: var(--acento-claro); }
+
+/* --- piezas de las escenas --- */
+.buscador { display: flex; align-items: center; gap: 18px; height: 92px; padding: 0 30px; border-radius: 46px; background: #fff; color: #15171b; font: 500 34px var(--sans); }
+.buscador svg { width: 34px; height: 34px; flex: none; }
+.cursor { display: inline-block; width: 3px; height: 38px; background: var(--acento); vertical-align: middle; margin-left: 2px; }
+.resultado { display: flex; align-items: center; gap: 20px; padding: 20px 26px; border-radius: 20px; background: var(--elevada); box-shadow: inset 0 0 0 1.5px var(--borde); font: 600 28px var(--sans); }
+.resultado .av { width: 54px; height: 54px; border-radius: 14px; background: #3a3d45; flex: none; }
+.resultado small { display: block; font: 500 22px var(--sans); color: var(--tenue); margin-top: 2px; }
+.foto { position: relative; border-radius: 24px; overflow: hidden; }
+.modulo { position: absolute; left: 50%; top: 50%; width: 44%; aspect-ratio: 9 / 18.5; transform: translate(-50%, -50%); border-radius: 26px; background: #0b0c0e; box-shadow: 0 0 0 5px #2a2d33, inset 0 0 0 3px #1a1c20; }
+.modulo::after { content: ""; position: absolute; inset: 7% 6% 6%; border-radius: 14px; background: linear-gradient(140deg, #1f2b4f, #0f1220 55%, #24345f); }
+.modulo::before { content: ""; position: absolute; left: 50%; top: 2.4%; width: 26%; height: 2.4%; transform: translateX(-50%); border-radius: 9px; background: #000; z-index: 1; }
+.barra { height: 22px; border-radius: 11px; background: var(--elevada); overflow: hidden; }
+.barra i { display: block; height: 100%; border-radius: 11px; background: var(--acento); }
+.fila { display: flex; align-items: center; gap: 16px; padding: 16px 20px; border-radius: 16px; background: var(--elevada); font: 600 26px var(--sans); }
+.check { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; background: var(--acento); flex: none; }
+.check svg { width: 20px; height: 20px; }
+.prod { border-radius: 20px; background: #f4f4f1; color: #0a0a0b; padding: 14px; display: flex; flex-direction: column; gap: 6px; }
+.prod .img { position: relative; aspect-ratio: 1; border-radius: 14px; background: #fff; display: grid; place-items: center; }
+.prod .img svg { width: 46%; height: 46%; }
+.prod b { font: 600 20px/1.15 var(--sans); }
+.prod .pr { position: relative; height: 34px; font: 700 26px var(--mono); }
+.prod .pr span { position: absolute; left: 0; top: 0; }
+.seg { display: inline-flex; padding: 6px; border-radius: 999px; background: #fff; gap: 4px; font: 600 24px var(--sans); color: #6b6b70; position: relative; }
+.seg span { position: relative; z-index: 1; padding: 12px 22px; border-radius: 999px; }
+.seg .pastilla { position: absolute; z-index: 0; top: 6px; bottom: 6px; border-radius: 999px; background: #0a0a0b; }
+.burbuja { max-width: 78%; padding: 16px 22px; border-radius: 22px; font: 500 28px/1.35 var(--sans); }
+.burbuja.cli { align-self: flex-end; background: var(--acento); color: #fff; border-bottom-right-radius: 6px; }
+.burbuja.bot { align-self: flex-start; background: var(--elevada); box-shadow: inset 0 0 0 1.5px var(--borde); border-bottom-left-radius: 6px; }
+.burbuja small { display: block; font: 700 18px var(--mono); letter-spacing: .1em; color: var(--acento-texto); margin-bottom: 6px; }
+.kpi { flex: 1; padding: 22px 24px; border-radius: 20px; background: var(--elevada); box-shadow: inset 0 0 0 1.5px var(--borde); }
+.kpi small { display: block; font: 700 17px var(--mono); letter-spacing: .12em; color: var(--tenue); text-transform: uppercase; }
+.kpi b { display: block; margin-top: 8px; font: 800 52px var(--display); letter-spacing: -.02em; }
+.nodo { display: flex; flex-direction: column; align-items: center; gap: 14px; text-align: center; width: 25%; font: 600 26px/1.2 var(--sans); }
+.nodo .n { width: 96px; height: 96px; border-radius: 26px; display: grid; place-items: center; background: var(--acento); font: 800 44px var(--display); box-shadow: 0 0 40px rgba(45,97,254,.55); }
+.vertical .prod .img { aspect-ratio: 4 / 3; }
+.vertical .kpi { flex: 1 1 40%; }
+.flecha { position: absolute; height: 4px; background: linear-gradient(90deg, var(--acento), var(--acento-claro)); border-radius: 2px; transform-origin: 0 50%; }
+</style>
+</head>
+<body>
+<div id="lienzo">
+  <div id="glow"></div><div id="puntos"></div>
+  <div id="escenas"></div>
+  <div id="sub"></div>
+  <div id="pie">
+    <div id="marca"><svg viewBox="0 0 176 168"><rect x="97" y="0" width="79" height="74" rx="17" fill="#fff"/><rect x="0" y="90" width="79" height="78" rx="17" fill="#2d61fe"/><rect x="97" y="90" width="79" height="78" rx="17" fill="#c4cffe"/></svg>brixx</div>
+    <div id="etapas"><span>ETAPA</span><b>1</b><b>2</b><b>3</b><b>4</b></div>
+  </div>
+  <div id="vineta"></div>
+</div>
+<script>
+const P = new URLSearchParams(location.search);
+const VERTICAL = P.get('formato') === 'vertical';
+if (VERTICAL) document.documentElement.classList.add('vertical');
+
+// ---------- íconos ----------
+const IC = {
+  lupa: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>',
+  ok: '<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>',
+  wa: '<svg viewBox="0 0 24 24" fill="#fff"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2Zm5.3 14.1c-.2.6-1.3 1.2-1.8 1.2-.5.1-1 .2-3.3-.7-2.8-1.1-4.5-4-4.7-4.2-.1-.2-1.1-1.5-1.1-2.8 0-1.3.7-2 1-2.3.2-.2.5-.3.7-.3h.5c.2 0 .4 0 .6.5l.8 2c.1.2.1.4 0 .5l-.4.6-.4.4c-.1.1-.3.3-.1.6.2.3.8 1.3 1.7 2.1 1.2 1 2.1 1.3 2.4 1.5.3.1.5.1.6-.1l.9-1c.2-.3.4-.2.6-.1l1.9.9c.3.1.5.2.5.3.1.2.1.7-.1 1.4Z"/></svg>',
+  cel: '<svg viewBox="0 0 48 48" fill="none" stroke="#0A0A0B" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="13" y="4" width="22" height="40" rx="4"/><rect x="16" y="9" width="16" height="27" rx="1.5"/><path d="M21 40h6"/></svg>',
+  bat: '<svg viewBox="0 0 48 48" fill="none" stroke="#0A0A0B" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="12" y="8" width="24" height="36" rx="3"/><path d="M19 4h10v4H19z"/><path d="m25 17-5 9h8l-5 9"/></svg>',
+  cargador: '<svg viewBox="0 0 48 48" fill="none" stroke="#0A0A0B" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="14" y="6" width="20" height="18" rx="4"/><path d="M20 6V2M28 6V2M24 24v8c0 4 3 6 6 6h6"/></svg>',
+  auri: '<svg viewBox="0 0 48 48" fill="none" stroke="#0A0A0B" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 30v-6a16 16 0 0 1 32 0v6"/><rect x="6" y="28" width="8" height="12" rx="3"/><rect x="34" y="28" width="8" height="12" rx="3"/></svg>',
+  funda: '<svg viewBox="0 0 48 48" fill="none" stroke="#0A0A0B" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="12" y="4" width="24" height="40" rx="6"/><path d="m18 14 12-4M18 22l12-4"/></svg>',
+  pava: '<svg viewBox="0 0 48 48" fill="none" stroke="#0A0A0B" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 16h20l-2 26H16z"/><path d="M34 20h4a3 3 0 0 1 0 12h-5"/><path d="M18 10h12M24 4v6"/></svg>',
+};
+const okSello = (txt) => `<span class="sello">${IC.ok}${txt}</span>`;
+
+// ---------- narración (la misma que se manda a ElevenLabs) ----------
+const NARRACION = [
+  'Nueve Accesorios vende repuestos y accesorios a técnicos, mayoristas y consumidor final. Pero hoy, el que no te conoce, no te encuentra.',
+  'Por eso arrancamos por la base: el contenido. Nati saca una foto del producto con el celular, y en minutos tiene una foto de estudio lista para publicar. Además, un estudio de la competencia le dice qué publicar cada semana.',
+  'En la etapa dos llega el catálogo digital: stock y precios siempre al día. Con un toque cambia de consumidor final a técnicos y mayoristas, el precio baja solo por cantidad, y el pedido sale por WhatsApp al vendedor que el cliente elige.',
+  'Con lo que mejor funcionó en redes, lanzamos campañas de prueba que llevan gente al catálogo. Y quien cotizó y no compró queda anotado, para volver a escribirle.',
+  'En la etapa tres, un asistente en WhatsApp responde a cualquier hora, manda el cotizador y le pasa la charla al vendedor. El trato personal no se pierde.',
+  'Y en la etapa cuatro, todo en un solo panel: ventas mayoristas y minoristas, stock, vendedores y caja, conectado al catálogo y al asistente.',
+  'Cada etapa funciona sola y deja lista la siguiente. Empecemos por la base.',
+];
+// qué etapa se ilumina abajo en cada escena (0 = ninguna)
+const ETAPA = [0, 1, 2, 2, 3, 4, 0];
+
+// ---------- escenas: HTML + qué pasa en cada momento ----------
+// data-in="@palabra+0.2" aparece cuando se dice esa palabra (la primera después de la anterior marca), o "1.5" a los segundos.
+// data-out igual, para que se vaya. data-n="de,a,@cuando,dur,prefijo" cuenta números.
+const PRODUCTOS = [
+  ['Módulo Samsung A32 OLED', 'cel', 47400, 33800], ['Batería iPhone 11', 'bat', 22300, 15900], ['Cargador 20W USB-C', 'cargador', 6900, 4900],
+  ['Auriculares TWS', 'auri', 11100, 7900], ['Templado 9D Samsung', 'funda', 1300, 900], ['Pava eléctrica 1,8 L', 'pava', 22100, 15800],
+];
+const $p = (n) => '$' + Math.round(n).toLocaleString('es-AR');
+
+const ESCENAS = [
+  // 0 · el problema: no aparecen
+  () => `<div class="tarjeta"><div class="cabeza"><span>Nueve Accesorios · hoy</span><i>Tucumán</i></div>
+    <div class="cuerpo" style="${VERTICAL ? '' : 'align-items:center'}">
+      <div style="flex:1;display:flex;flex-direction:column;gap:22px;justify-content:center">
+        <div class="titulo" data-in="0.1">Repuestos y accesorios<br><span style="color:var(--acento-texto)">para todos.</span></div>
+        <div style="display:flex;gap:14px;flex-wrap:wrap">
+          <span class="chip azul" data-in="@técnicos">Técnicos</span><span class="chip azul" data-in="@mayoristas">Mayoristas</span><span class="chip azul" data-in="@consumidor">Consumidor final</span>
+        </div>
+      </div>
+      <div style="flex:1;display:flex;flex-direction:column;gap:18px;justify-content:center" data-in="@Pero">
+        <div class="buscador">${IC.lupa}<span data-tipeo="repuestos celular tucumán|@Pero+0.3|1.4"></span><i class="cursor"></i></div>
+        <div class="resultado" data-in="@hoy+0.2"><span class="av"></span><div>Repuestos del Centro<small>Ver catálogo · 4,8 ★</small></div></div>
+        <div class="resultado" data-in="@hoy+0.45"><span class="av"></span><div>CeluParts Tucumán<small>Precios online · 4,6 ★</small></div></div>
+        <div class="resultado" data-in="@hoy+0.7" style="opacity:.55"><span class="av"></span><div>Tecno Repuestos<small>Stock al día · 4,5 ★</small></div></div>
+      </div>
+    </div>
+    <span class="sello" data-in="@encuentra" style="right:60px;bottom:56px;background:#2a2d33;box-shadow:inset 0 0 0 2px var(--alerta);color:#ffd2b3">Nueve no aparece</span></div>`,
+
+  // 1 · etapa 1: fotos de estudio + estudio de la competencia
+  () => `<div class="tarjeta"><div class="cabeza"><span>Etapa 1 · Contenido</span><i>Herramientas para Nati</i></div>
+    <div class="cuerpo">
+      <div class="panel" style="flex:1.1;display:flex;gap:18px;padding:20px">
+        <div class="foto" style="flex:1;background:linear-gradient(160deg,#5c544a,#3d3832)" data-in="@foto">
+          <div class="modulo" style="transform:translate(-50%,-50%) rotate(-9deg) scale(.86);filter:brightness(.7) saturate(.6)"></div>
+          <span class="chip" style="position:absolute;left:16px;top:16px;font-size:22px;padding:8px 16px">Foto del celular</span>
+        </div>
+        <div class="foto" style="flex:1;background:radial-gradient(70% 60% at 50% 40%,#2f3c63,#11141c)" data-in="@minutos" data-escaneo="@minutos|1.2">
+          <div class="modulo" style="box-shadow:0 0 0 5px #3a3f48,0 40px 60px rgba(0,0,0,.6),0 0 80px rgba(45,97,254,.35)"></div>
+          <span class="chip azul" style="position:absolute;left:16px;top:16px;font-size:22px;padding:8px 16px">Foto de estudio</span>
+        </div>
+      </div>
+      <div class="panel" style="flex:.9;padding:28px;display:flex;flex-direction:column;gap:16px" data-in="@Además">
+        <div class="mono" style="font-size:19px;letter-spacing:.12em;color:var(--acento-texto)">ESTUDIO DE LA COMPETENCIA</div>
+        ${[['Repuestos del Centro', 82], ['CeluParts', 64], ['Nueve', 18]].map(([n, v], i) => `<div data-in="@competencia+${0.15 * i}"><div style="display:flex;justify-content:space-between;font:600 24px var(--sans);margin-bottom:8px"><span>${n}</span><span class="tenue mono" data-n="0,${v},@competencia+${0.15 * i},1.1,,">0</span></div><div class="barra"><i data-ancho="${v}|@competencia+${0.15 * i}|1.1" style="${n === 'Nueve' ? 'background:var(--alerta)' : ''}"></i></div></div>`).join('')}
+        <div class="mono" style="font-size:19px;letter-spacing:.12em;color:var(--acento-texto);margin-top:8px" data-in="@publicar+0">ESTA SEMANA PUBLICÁ</div>
+        ${['Antes y después: módulo cambiado', 'Reel: 3 cargadores que no fallan', 'Promo técnicos: baterías x 10'].map((x, i) => `<div class="fila" data-in="@semana+${0.25 * i}"><span class="check">${IC.ok}</span>${x}</div>`).join('')}
+      </div>
+    </div>
+    <span data-in="@publicar" style="position:absolute;left:${VERTICAL ? 300 : 420}px;top:${VERTICAL ? 540 : 470}px">${okSello('Lista para publicar')}</span></div>`,
+
+  // 2 · etapa 2: catálogo digital
+  () => `<div class="tarjeta"><div class="cabeza"><span>Etapa 2 · Catálogo digital</span><i>Stock y precios al día</i></div>
+    <div class="cuerpo" style="flex-direction:column;gap:22px">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:20px;flex-wrap:wrap" data-in="0.2">
+        <div style="font:800 46px var(--display);letter-spacing:-.02em">nueve<span style="color:var(--acento)">.</span> <span class="tenue" style="font:600 22px var(--mono);letter-spacing:.2em">CATÁLOGO</span></div>
+        <div class="seg" data-in="@toque"><i class="pastilla" data-pastilla="@técnicos"></i><span data-segon="0">Consumidor final</span><span data-segon="1">Técnicos y mayoristas</span></div>
+      </div>
+      <div style="display:grid;grid-template-columns:repeat(${VERTICAL ? 2 : 6},1fr);gap:16px">
+        ${PRODUCTOS.slice(0, VERTICAL ? 4 : 6).map(([n, ic, pm, pM], i) => `<div class="prod" data-in="@digital+${0.08 * i}"><div class="img">${IC[ic]}</div><b>${n}</b>
+          <div class="pr"><span data-out="@técnicos">${$p(pm)}</span><span data-in="@técnicos+${0.05 * i}" style="color:#15803d">${$p(pM)}</span></div></div>`).join('')}
+      </div>
+      <div style="display:flex;gap:18px;align-items:stretch;${VERTICAL ? 'flex-direction:column' : ''}">
+        <div class="panel" style="flex:1;padding:20px 24px;display:flex;align-items:center;gap:16px;flex-wrap:wrap" data-in="@cantidad">
+          <span class="mono tenue" style="font-size:20px;letter-spacing:.1em">POR CANTIDAD</span>
+          ${[['10 u.', '-3%'], ['25 u.', '-5%'], ['50 u.', '-8%']].map(([q, d], i) => `<span class="chip" data-in="@cantidad+${0.2 + 0.2 * i}" ${i === 2 ? 'data-brillo="@cantidad+1"' : ''}>${q} <b style="color:var(--ok)">${d}</b></span>`).join('')}
+        </div>
+        <div class="panel" style="flex:.8;padding:20px 24px;display:flex;align-items:center;justify-content:space-between;gap:12px;background:#0f5132;box-shadow:inset 0 0 0 1.5px var(--wa)" data-in="@WhatsApp">
+          <span style="display:flex;align-items:center;gap:12px;font:700 28px var(--sans)"><span style="width:48px;height:48px;border-radius:50%;background:var(--wa);display:grid;place-items:center">${IC.wa}</span>Pedido a Matías</span>
+          <span class="mono" style="font-size:28px" data-n="0,248300,@WhatsApp,1,$,">$0</span>
+        </div>
+      </div>
+    </div>
+    <span data-in="@elige" style="position:absolute;right:60px;top:${VERTICAL ? 300 : 120}px">${okSello('Pedido enviado')}</span></div>`,
+
+  // 3 · etapa 2: campañas + seguimiento de los que cotizaron
+  () => `<div class="tarjeta"><div class="cabeza"><span>Etapa 2 · Campañas y seguimiento</span><i>Meta Ads + CRM</i></div>
+    <div class="cuerpo" style="align-items:stretch">
+      <div class="panel" style="flex:${VERTICAL ? 'none' : '.85'};${VERTICAL ? 'height:600px;' : ''}padding:0;display:flex;flex-direction:column" data-in="@campañas">
+        <div style="display:flex;align-items:center;gap:14px;padding:18px 22px"><span style="width:52px;height:52px;border-radius:50%;background:linear-gradient(135deg,#ff8a3d,#d6249f,#285aeb)"></span><div style="font:700 24px var(--sans)">accesoriosnueve<small class="tenue" style="display:block;font:500 20px var(--sans)">Publicidad</small></div></div>
+        <div style="flex:1;margin:0 22px;border-radius:18px;background:radial-gradient(70% 60% at 50% 40%,#2f3c63,#11141c);position:relative;min-height:240px"><div class="modulo" style="width:${VERTICAL ? 22 : 30}%"></div></div>
+        <div style="margin:18px 22px 22px;padding:16px;border-radius:14px;background:var(--acento);text-align:center;font:700 28px var(--sans)" data-in="@llevan" data-brillo="@catálogo">Ver catálogo →</div>
+      </div>
+      <div class="panel" style="flex:1.15;padding:26px;display:flex;flex-direction:column;gap:14px" data-in="@cotizó">
+        <div class="mono" style="font-size:19px;letter-spacing:.12em;color:var(--acento-texto)">COTIZARON Y NO COMPRARON</div>
+        ${[['Servicio técnico Celutec', '12 módulos A32'], ['Lucía Ferreyra', 'Planchita cerámica'], ['FixCell Yerba Buena', '30 templados']].map(([n, q], i) => `<div class="fila" data-in="@cotizó+${0.2 + 0.25 * i}" style="justify-content:space-between"><span>${n}<small class="tenue" style="display:block;font:500 21px var(--sans)">${q}</small></span>
+          <span style="position:relative;display:inline-block;width:170px;height:48px"><span class="chip" style="position:absolute;right:0;font-size:22px;padding:8px 16px" data-out="@escribirle+${0.2 * i}">Pendiente</span><span class="chip azul" style="position:absolute;right:0;font-size:22px;padding:8px 16px" data-in="@escribirle+${0.2 * i}">Escribirle</span></span></div>`).join('')}
+      </div>
+    </div></div>`,
+
+  // 4 · etapa 3: asistente de WhatsApp
+  () => `<div class="tarjeta"><div class="cabeza"><span>Etapa 3 · Asistente de WhatsApp</span><i>24 h</i></div>
+    <div class="cuerpo">
+      <div class="panel" style="flex:1.2;padding:26px;display:flex;flex-direction:column;gap:14px;justify-content:flex-end">
+        <div class="burbuja cli" data-in="@asistente">¿Tenés módulo A32 OLED? Soy técnico, llevo 10 🙌</div>
+        <div class="burbuja bot" data-in="@responde"><small>ASISTENTE · 23:47</small>¡Sí! Hay 14 en stock. Por 10 unidades te queda a $32.800 c/u.</div>
+        <div class="burbuja bot" data-in="@cotizador" style="display:flex;align-items:center;gap:16px"><span style="width:60px;height:60px;border-radius:14px;background:#f4f4f1;display:grid;place-items:center;flex:none">${IC.cel}</span><span>Cotizador de Nueve<small style="margin:4px 0 0;color:var(--tenue)">nueve.app/catalogo</small></span></div>
+        <div class="burbuja bot" data-in="@vendedor" style="background:var(--acento-tenue);box-shadow:inset 0 0 0 1.5px var(--acento)">Te paso con <b>Matías</b>, tu vendedor, para cerrar el pedido 🤝</div>
+      </div>
+      <div style="flex:.8;display:flex;flex-direction:column;gap:16px;justify-content:center">
+        ${[['Responde', 'a cualquier hora'], ['Manda', 'el cotizador'], ['Deriva', 'al vendedor elegido']].map(([a, b], i) => `<div class="panel" style="padding:24px 28px" data-in="@${['hora', 'cotizador', 'vendedor'][i]}+0.15"><div style="font:800 40px var(--display)">${a}</div><div class="tenue" style="font:500 26px var(--sans)">${b}</div></div>`).join('')}
+      </div>
+    </div>
+    <span data-in="@personal" style="position:absolute;left:${VERTICAL ? 180 : 470}px;top:${VERTICAL ? 260 : 120}px">${okSello('Trato personal')}</span></div>`,
+
+  // 5 · etapa 4: sistema de gestión
+  () => `<div class="tarjeta"><div class="cabeza"><span>Etapa 4 · Gestión integral</span><i>Un solo panel</i></div>
+    <div class="cuerpo" style="flex-direction:row;gap:22px">
+      ${VERTICAL ? '' : `<div class="panel" style="width:250px;padding:22px;display:flex;flex-direction:column;gap:10px" data-in="@panel">${['Ventas', 'Stock', 'Vendedores', 'Caja', 'Catálogo', 'Asistente'].map((x, i) => `<div class="fila" style="font-size:24px;${i === 0 ? 'background:var(--acento-tenue);color:var(--acento-claro)' : 'background:transparent'}">${x}</div>`).join('')}</div>`}
+      <div style="flex:1;display:flex;flex-direction:column;gap:18px">
+        <div style="display:flex;gap:16px;flex-wrap:wrap">
+          <div class="kpi" data-in="@ventas"><small>Ventas hoy</small><b data-n="0,1846000,@ventas,1.4,$,">$0</b></div>
+          <div class="kpi" data-in="@stock"><small>Productos</small><b data-n="0,853,@stock,1.2,,">0</b></div>
+          <div class="kpi" data-in="@vendedores"><small>Vendedores</small><b data-n="0,4,@vendedores,.8,,">0</b></div>
+          <div class="kpi" data-in="@caja"><small>Caja</small><b style="color:var(--ok);white-space:nowrap">Al día</b></div>
+        </div>
+        <div class="panel" style="flex:1;padding:22px;display:flex;flex-direction:column;gap:12px" data-in="@mayoristas">
+          ${[['Celutec', 'Mayorista', 'Matías', '$226.500'], ['Lucía F.', 'Minorista', 'Nati', '$19.500'], ['FixCell', 'Técnico', 'Matías', '$61.200'], ['Juan P.', 'Minorista', 'Hernán', '$8.900']].map((r, i) => `<div class="fila" data-in="@mayoristas+${0.15 * i}" style="justify-content:space-between;font-size:24px"><b style="flex:1">${r[0]}</b><span class="tenue" style="flex:1">${r[1]}</span><span class="tenue" style="flex:1">${r[2]}</span><span class="mono">${r[3]}</span></div>`).join('')}
+        </div>
+        <div style="display:flex;gap:14px;flex-wrap:wrap" data-in="@conectado"><span class="chip azul">↔ Catálogo</span><span class="chip azul">↔ Asistente</span><span class="chip azul">↔ Campañas</span></div>
+      </div>
+    </div></div>`,
+
+  // 6 · cierre: las 4 etapas
+  () => `<div class="tarjeta" style="background:transparent;box-shadow:none">
+    <div class="cuerpo" style="inset:40px;flex-direction:column;justify-content:center;align-items:center;gap:${VERTICAL ? 70 : 60}px">
+      <div style="position:relative;display:flex;width:100%;${VERTICAL ? 'flex-wrap:wrap;row-gap:50px' : ''}">
+        ${[['1', 'Contenido'], ['2', 'Catálogo, campañas y CRM'], ['3', 'Asistente de WhatsApp'], ['4', 'Gestión integral']].map(([n, t], i) => `<div class="nodo" style="${VERTICAL ? 'width:50%' : ''}" data-in="${0.2 + 0.35 * i}"><span class="n">${n}</span>${t}</div>`).join('')}
+      </div>
+      <div class="titulo" style="font-size:${VERTICAL ? 96 : 110}px;text-align:center" data-in="@Empecemos">Empecemos<br>por la base<span style="color:var(--acento)">.</span></div>
+    </div></div>`,
+];
+
+// ---------- tiempos ----------
+let T = null; // [{inicio, fin, palabras: [{w, t0, t1}]}] en segundos del video
+const PAUSA = 0.35; // silencio entre escenas
+function estimar() {
+  let t = 0.6; const out = [];
+  for (const txt of NARRACION) {
+    const ws = txt.split(/\s+/); const pal = []; let x = t;
+    for (const w of ws) { const d = 0.075 * w.length + 0.1 + (/[.,:]$/.test(w) ? 0.25 : 0); pal.push({ w, t0: x, t1: x + d }); x += d; }
+    out.push({ inicio: t, fin: x, palabras: pal }); t = x + PAUSA;
+  }
+  return out;
+}
+const DURACION = () => T[T.length - 1].fin + 2.4;
+
+// ---------- utilidades de animación ----------
+const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+const easeOut = (x) => 1 - Math.pow(1 - clamp(x), 3);
+const easeInOut = (x) => { x = clamp(x); return x < .5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2; };
+const spring = (x) => { x = clamp(x); return 1 - Math.exp(-6 * x) * Math.cos(9 * x); }; // con rebote
+const norm = (s) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9ñ]/g, '');
+
+// "@palabra+0.3" → segundo absoluto; busca la palabra en la escena, después de la última usada con ese nombre
+function cuando(expr, i) {
+  if (expr == null || expr === '') return null;
+  const e = T[i];
+  const m = String(expr).match(/^@([^+\-]+)([+\-][\d.]+)?$/);
+  if (!m) return e.inicio - 0.3 + parseFloat(expr);
+  const k = norm(m[1]); const off = m[2] ? parseFloat(m[2]) : 0;
+  const w = e.palabras.find(p => norm(p.w).startsWith(k));
+  return (w ? w.t0 : e.inicio) + off;
+}
+
+// ---------- armado ----------
+const capas = [];
+function armar() {
+  const cont = document.getElementById('escenas');
+  ESCENAS.forEach((f, i) => {
+    const d = document.createElement('div'); d.className = 'escena'; d.innerHTML = f(); cont.appendChild(d);
+    const piezas = [...d.querySelectorAll('[data-in],[data-out]')].map(el => ({ el, a: cuando(el.dataset.in, i), b: cuando(el.dataset.out, i) }));
+    const numeros = [...d.querySelectorAll('[data-n]')].map(el => { const [de, a, c, dur, pre] = el.dataset.n.split(','); return { el, de: +de, a: +a, t: cuando(c, i), dur: +dur, pre: pre || '' }; });
+    const anchos = [...d.querySelectorAll('[data-ancho]')].map(el => { const [v, c, dur] = el.dataset.ancho.split('|'); return { el, v: +v, t: cuando(c, i), dur: +dur }; });
+    const tipeos = [...d.querySelectorAll('[data-tipeo]')].map(el => { const [txt, c, dur] = el.dataset.tipeo.split('|'); return { el, txt, t: cuando(c, i), dur: +dur }; });
+    const brillos = [...d.querySelectorAll('[data-brillo]')].map(el => ({ el, t: cuando(el.dataset.brillo, i) }));
+    const escaneos = [...d.querySelectorAll('[data-escaneo]')].map(el => { const [c, dur] = el.dataset.escaneo.split('|'); const l = document.createElement('i'); l.style.cssText = 'position:absolute;left:0;right:0;height:6px;background:linear-gradient(90deg,transparent,#c4cffe,transparent);box-shadow:0 0 30px #2d61fe;z-index:3'; el.appendChild(l); return { el, l, t: cuando(c, i), dur: +dur }; });
+    const pastillas = [...d.querySelectorAll('[data-pastilla]')].map(el => ({ el, t: cuando(el.dataset.pastilla, i), seg: el.parentElement }));
+    capas.push({ d, piezas, numeros, anchos, tipeos, brillos, escaneos, pastillas });
+  });
+}
+
+// ---------- un cuadro ----------
+function render(t) {
+  const lz = document.getElementById('lienzo');
+  // fondo que respira
+  document.getElementById('glow').style.transform = `scale(${1 + 0.04 * Math.sin(t * 0.7)}) translate(${8 * Math.sin(t * 0.3)}px, ${6 * Math.cos(t * 0.4)}px)`;
+  let activa = 0;
+  T.forEach((e, i) => { if (t >= e.inicio - 0.5) activa = i; });
+  capas.forEach((c, i) => {
+    const e = T[i];
+    const entra = e.inicio - 0.55, sale = (T[i + 1] ? T[i + 1].inicio - 0.5 : Infinity);
+    const pin = clamp((t - entra) / 0.6), pout = clamp((t - sale) / 0.5);
+    if (t < entra - 0.05 || t > sale + 0.55) { c.d.style.display = 'none'; return; }
+    c.d.style.display = '';
+    // entrada magnética: llega desde abajo, grande y desenfocada; se va hacia arriba, achicándose
+    const sIn = 1.12 - 0.12 * easeOut(pin), yIn = 90 * (1 - easeOut(pin));
+    const sOut = 1 - 0.1 * easeInOut(pout), yOut = -110 * easeInOut(pout);
+    const push = 1 + 0.025 * clamp((t - e.inicio) / Math.max(1, e.fin - e.inicio)); // la cámara se acerca despacio
+    c.d.style.transform = `translateY(${yIn + yOut}px) scale(${sIn * sOut * push}) rotateX(${8 * (1 - easeOut(pin))}deg)`;
+    c.d.style.opacity = String(easeOut(pin) * (1 - easeInOut(pout)));
+    c.d.style.filter = `blur(${(14 * (1 - easeOut(pin)) + 12 * easeInOut(pout)).toFixed(2)}px)`;
+    c.d.style.zIndex = String(10 + i);
+    for (const p of c.piezas) {
+      let o = 1, s = 1, y = 0, b = 0;
+      if (p.a != null) { const k = (t - p.a) / 0.45; const sp = spring(k); o = clamp(k * 2.2); s = 0.82 + 0.18 * sp; y = 26 * (1 - sp); b = 10 * (1 - clamp(k * 1.6)); }
+      if (p.b != null) { const k = clamp((t - p.b) / 0.3); o *= 1 - k; y -= 18 * k; b += 6 * k; }
+      p.el.style.opacity = o.toFixed(3);
+      p.el.style.transform = `translateY(${y.toFixed(2)}px) scale(${s.toFixed(4)})`;
+      p.el.style.filter = b > 0.05 ? `blur(${b.toFixed(2)}px)` : '';
+    }
+    for (const n of c.numeros) { const k = easeOut((t - n.t) / n.dur); n.el.textContent = n.pre + Math.round(n.de + (n.a - n.de) * k).toLocaleString('es-AR'); }
+    for (const a of c.anchos) a.el.style.width = (a.v * easeOut((t - a.t) / a.dur)).toFixed(2) + '%';
+    for (const tp of c.tipeos) tp.el.textContent = tp.txt.slice(0, Math.round(tp.txt.length * clamp((t - tp.t) / tp.dur)));
+    for (const br of c.brillos) { const k = clamp((t - br.t) / 0.9); const g = Math.sin(Math.PI * k); br.el.style.boxShadow = g > 0 ? `0 0 0 ${3 * g}px #2d61fe, 0 0 ${50 * g}px rgba(45,97,254,.8)` : ''; }
+    for (const es of c.escaneos) { const k = (t - es.t) / es.dur; es.l.style.display = k > 0 && k < 1 ? '' : 'none'; es.l.style.top = (100 * clamp(k)) + '%'; }
+    for (const ps of c.pastillas) {
+      const spans = ps.seg.querySelectorAll('span'); const k = easeInOut((t - ps.t) / 0.45);
+      const r0 = spans[0].offsetLeft, w0 = spans[0].offsetWidth, r1 = spans[1].offsetLeft, w1 = spans[1].offsetWidth;
+      ps.el.style.left = (r0 + (r1 - r0) * k) + 'px'; ps.el.style.width = (w0 + (w1 - w0) * k) + 'px';
+      spans[0].style.color = k < .5 ? '#fff' : ''; spans[1].style.color = k >= .5 ? '#fff' : '';
+    }
+  });
+  // etapas de abajo
+  const et = ETAPA[activa];
+  document.querySelectorAll('#etapas b').forEach((b, i) => { b.className = (i + 1 === et ? 'on' : (activa === T.length - 1 || i + 1 < et) && et !== 0 || activa === T.length - 1 ? 'ya' : ''); });
+  if (activa === T.length - 1) { const k = t - T[activa].inicio; document.querySelectorAll('#etapas b').forEach((b, i) => { b.className = k > 0.2 + 0.35 * i ? 'on' : ''; }); }
+  if (activa === 0) document.querySelectorAll('#etapas b').forEach(b => b.className = '');
+  // subtítulos: la frase actual (hasta 6 palabras o fin de oración) con la palabra que se dice resaltada
+  subtitulos(t);
+}
+
+let fraseActual = null;
+function frases() {
+  const out = [];
+  T.forEach(e => { let f = []; e.palabras.forEach((p, j) => { f.push(p); const fin = /[.,:;?!]$/.test(p.w) || f.length >= (VERTICAL ? 5 : 7); if (fin || j === e.palabras.length - 1) { out.push(f); f = []; } }); });
+  return out;
+}
+let FR = null;
+function subtitulos(t) {
+  const sub = document.getElementById('sub');
+  const f = FR.find((ws, i) => t >= ws[0].t0 - 0.05 && t < (FR[i + 1] ? Math.min(FR[i + 1][0].t0 - 0.05, ws[ws.length - 1].t1 + 1.2) : ws[ws.length - 1].t1 + 1.2));
+  if (f !== fraseActual) { fraseActual = f; sub.innerHTML = f ? f.map(p => `<span>${p.w}</span>`).join(' ') : ''; }
+  if (!f) return;
+  const k = clamp((t - f[0].t0) / 0.25);
+  sub.style.opacity = String(k); sub.style.transform = `translateY(${(1 - easeOut(k)) * 14}px)`;
+  [...sub.children].forEach((s, j) => { const p = f[j]; s.className = t >= p.t0 && t < Math.max(p.t1, (f[j + 1] ? f[j + 1].t0 : p.t1 + 0.4)) ? 'ahora' : t >= p.t0 ? 'dicha' : ''; });
+}
+
+async function iniciar() {
+  try { const r = await fetch('tiempos.json', { cache: 'no-store' }); if (r.ok) T = await r.json(); } catch (e) {}
+  if (!T) T = estimar();
+  await document.fonts.ready;
+  armar(); FR = frases();
+  window.DURACION = DURACION(); window.render = render; window.listo = true;
+  render(0);
+  if (P.has('play')) { const t0 = performance.now(); const loop = () => { const t = (performance.now() - t0) / 1000; render(t % window.DURACION); requestAnimationFrame(loop); }; loop(); }
+}
+// escala para verlo en la ventana del navegador (en el render no se usa)
+if (P.has('play')) { const fit = () => { const lz = document.getElementById('lienzo'); const W = VERTICAL ? 1080 : 1920, H = VERTICAL ? 1920 : 1080; const s = Math.min(innerWidth / W, innerHeight / H); lz.style.transformOrigin = '0 0'; lz.style.transform = `scale(${s})`; }; addEventListener('resize', fit); fit(); }
+iniciar();
+</script>
+</body>
+</html>
