@@ -57,7 +57,7 @@ export async function estimarPrecios(prospectoId: string, todas = false) {
 
 /**
  * Pasa el costo editado de una solución a las propuestas abiertas del cliente (borrador o enviada, en USD y sin precio
- * acordado): cambia el precio de los ítems de ese servicio. Las aceptadas o rechazadas no se tocan. Devuelve los números
+ * acordado): cambia el precio de los ítems de ese servicio que ya tienen precio (los "A definir" no). Las aceptadas o rechazadas no se tocan. Devuelve los números
  * de las propuestas que cambiaron. El pipeline se actualiza solo (trigger de la propuesta vigente).
  */
 export async function precioEnPropuestas(prospectoId: string, servicioId: string, implementacion: number, mensual: number): Promise<number[]> {
@@ -79,6 +79,8 @@ export async function precioEnPropuestas(prospectoId: string, servicioId: string
     )
     .eq('servicio_id', servicioId)
     .eq('opcional', false)
+    // Los "A definir" (etapas que todavía no llevan precio) siguen así: se les pone precio con "Poner precio" en la propuesta
+    .or('precio_implementacion.gt.0,precio_mensual.gt.0')
     .select('cotizacion_id')
   if (e2) throw new Error(e2.message)
   const cambiadas = new Set((items ?? []).map((i) => i.cotizacion_id))

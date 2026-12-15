@@ -218,7 +218,12 @@ ${etapasCarpeta ? `<etapas_de_la_carpeta>\n${etapasCarpeta}\n</etapas_de_la_carp
 <intervenciones_y_reuniones>\n${grabaciones}\n</intervenciones_y_reuniones>`,
   })
 
-  const etapas = r.etapas.filter((e) => e.titulo.trim()).slice(0, 6)
+  // El estado de cada etapa (en implementación o terminada) lo ponen los socios: se conserva por número de etapa
+  const anteriores = ((c.etapas as Fila[] | null) ?? []) as Fila[]
+  const etapas = r.etapas
+    .filter((e) => e.titulo.trim())
+    .slice(0, 6)
+    .map((e, i) => (anteriores[i]?.estado ? { ...e, estado: anteriores[i].estado } : e))
   const previa = (c.propuesta ?? {}) as Fila
   // WhatsApp del encargado del cliente (el socio responsable de la carpeta); si no tiene, el que ya estaba o el de brixx
   let telEncargado: string | null = null

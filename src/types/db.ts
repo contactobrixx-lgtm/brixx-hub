@@ -91,6 +91,8 @@ export interface Sintesis {
   falta_saber: string[]
   /** Desde cuándo el hub está estimando los costos de las soluciones (lo pone y lo saca la función) */
   precios_estimando?: string
+  /** Cuántas etapas (desde la 1) llevan precio en la propuesta: 1 (va de a poco) o 2. Las demás van "A definir" */
+  etapas_con_precio?: number
 }
 
 /** El costo de una solución de la carpeta: lo estima el hub (mercado + tipo de intervención) o lo pone un socio (`manual`) */
@@ -266,7 +268,11 @@ export interface EtapaCotizacion {
   detalle: string
   /** Tiempo estimado ("3 a 4 semanas") */
   plazo?: string | null
+  /** Dónde está la etapa: sin estado = por empezar. En la propuesta, las que están en implementación o terminadas llevan un tilde */
+  estado?: EstadoEtapa | null
 }
+export type EstadoEtapa = 'en_curso' | 'terminada'
+export const ESTADO_ETAPA_LABEL: Record<EstadoEtapa, string> = { en_curso: 'En implementación', terminada: 'Terminada' }
 export type CotizacionInput = Omit<Cotizacion, 'id' | 'numero' | 'created_at' | 'updated_at' | 'cotizacion_items'>
 
 export type ConceptoCobro = 'anticipo' | 'saldo' | 'abono' | 'extra'

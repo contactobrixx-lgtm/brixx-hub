@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import {
   BarChart3,
+  Check,
   Clock,
   Database,
   KeyRound,
@@ -14,7 +15,7 @@ import {
   Wallet,
   type LucideIcon,
 } from 'lucide-react'
-import type { Cotizacion, CotizacionItem } from '../../types/db'
+import { ESTADO_ETAPA_LABEL, type Cotizacion, type CotizacionItem, type EstadoEtapa } from '../../types/db'
 import { LogoMark } from '../../components/layout/Logo'
 import { formatFechaLarga } from '../../lib/format'
 import { totalesCotizacion } from '../finanzas/calculos'
@@ -120,6 +121,19 @@ function Logo({ claro = false, className = '' }: { claro?: boolean; className?: 
   return (
     <span className={`logo ${className}`}>
       <LogoMark sobreClaro={claro} /> brixx
+    </span>
+  )
+}
+
+/* Tilde de una etapa en implementación o terminada (las por empezar no llevan nada) */
+function TildeEtapa({ estado }: { estado?: EstadoEtapa | null }) {
+  if (!estado) return null
+  return (
+    <span className={`tilde-etapa ${estado}`}>
+      <span className="circulo">
+        <Check className="size-[2.6mm]" strokeWidth={3.5} />
+      </span>
+      {ESTADO_ETAPA_LABEL[estado]}
     </span>
   )
 }
@@ -301,11 +315,18 @@ export function PropuestaImprimible({
           </h1>
           {c.introduccion && <p className="mt-6 max-w-[140mm] text-[11pt] leading-relaxed text-linea">{c.introduccion}</p>}
           <div className="mt-6 flex flex-wrap gap-2.5">
-            {[...new Set(etapas.length ? etapas.map((e) => e.titulo) : items.filter((i) => !i.opcional).map(nombreServicio))].map((x) => (
-              <span key={x} className="pastilla">
-                {x}
-              </span>
-            ))}
+            {etapas.length
+              ? etapas.map((e, n) => (
+                  <span key={n} className="pastilla">
+                    {e.titulo}
+                    <TildeEtapa estado={e.estado} />
+                  </span>
+                ))
+              : [...new Set(items.filter((i) => !i.opcional).map(nombreServicio))].map((x) => (
+                  <span key={x} className="pastilla">
+                    {x}
+                  </span>
+                ))}
           </div>
         </div>
         <div className="mt-auto flex items-end justify-between border-t border-tinta-suave/40 pt-6">
@@ -427,6 +448,11 @@ export function PropuestaImprimible({
                     <div className="ojo">
                       {it.opcional ? 'Opcional' : dos(k + 1)}
                       {it.etapa && <span className="ml-1.5 font-semibold tracking-normal text-tinta-suave normal-case">· Etapa {it.etapa}</span>}
+                      {it.etapa && etapas[it.etapa - 1]?.estado && (
+                        <span className="ml-1.5">
+                          <TildeEtapa estado={etapas[it.etapa - 1].estado} />
+                        </span>
+                      )}
                     </div>
                     <h3 className="mt-1 text-[12pt] leading-tight font-bold">{nombreServicio(it)}</h3>
                   </div>
@@ -532,6 +558,11 @@ export function PropuestaImprimible({
                         <span className="mr-3 text-[7.5pt] font-bold text-acento">{it.opcional ? 'OP' : dos(k + 1)}</span>
                         {nombreServicio(it)}
                         {it.etapa && <span className="ml-2 text-[7.5pt] text-tinta-suave">· Etapa {it.etapa}</span>}
+                        {it.etapa && etapas[it.etapa - 1]?.estado && (
+                          <span className="ml-2">
+                            <TildeEtapa estado={etapas[it.etapa - 1].estado} />
+                          </span>
+                        )}
                         {it.opcional && <span className="ml-2 text-[7pt] font-semibold text-aviso-papel-texto">Opcional, no suma</span>}
                       </td>
                       <td className="text-right font-semibold whitespace-nowrap">{plata(deItem(it))}</td>
@@ -575,7 +606,10 @@ export function PropuestaImprimible({
                   const total = items.filter((i) => i.etapa === n + 1 && !i.opcional).reduce((a, i) => a + deItem(i), 0)
                   return (
                     <div key={n} className="rounded-[2.5mm] bg-papel px-3 py-2">
-                      <div className="text-[6.5pt] font-bold tracking-[0.15em] text-tinta-suave uppercase">Etapa {n + 1}</div>
+                      <div className="flex flex-wrap items-center gap-1 text-[6.5pt] font-bold tracking-[0.15em] text-tinta-suave uppercase">
+                        <span className="whitespace-nowrap">Etapa {n + 1}</span>
+                        <TildeEtapa estado={e.estado} />
+                      </div>
                       <div className="mt-0.5 text-[8pt] leading-snug font-semibold">{e.titulo}</div>
                       <div className="mt-0.5 text-[7.5pt] text-tinta-suave">
                         {total > 0
@@ -697,16 +731,27 @@ export function PropuestaImprimible({
             <div className="ojo">Cómo crece el plan</div>
             {/* Solo el nombre de cada etapa: el detalle ya está en "Qué incluye cada etapa" */}
             <ol className="mt-2.5 flex flex-col gap-1.5">
-              {etapas.map((e, n) => (
-                <li
-                  key={n}
-                  className={`flex items-center gap-3 rounded-[3mm] border px-4 py-2.5 ${n === 0 ? 'border-acento border-2' : 'border-linea bg-papel'}`}
-                >
-                  <span className="text-[7pt] font-bold tracking-[0.15em] text-acento uppercase whitespace-nowrap">Etapa {n + 1}</span>
-                  <span className="text-[10pt] font-semibold">{e.titulo}</span>
-                  {n === 0 && <span className="ml-auto text-[7.5pt] font-semibold text-acento">Arrancamos acá</span>}
-                </li>
-              ))}
+              {etapas.map((e, n) => {
+                // Resaltada: la primera que no está terminada ("Arrancamos acá" si todavía no empezó ninguna)
+                const actual = n === Math.max(0, etapas.findIndex((x) => x.estado !== 'terminada'))
+                const ningunaEmpezo = etapas.every((x) => !x.estado)
+                return (
+                  <li
+                    key={n}
+                    className={`flex items-center gap-3 rounded-[3mm] border px-4 py-2.5 ${actual ? 'border-acento border-2' : 'border-linea bg-papel'}`}
+                  >
+                    <span className="text-[7pt] font-bold tracking-[0.15em] text-acento uppercase whitespace-nowrap">Etapa {n + 1}</span>
+                    <span className="text-[10pt] font-semibold">{e.titulo}</span>
+                    <span className="ml-auto">
+                      {e.estado ? (
+                        <TildeEtapa estado={e.estado} />
+                      ) : (
+                        actual && ningunaEmpezo && <span className="text-[7.5pt] font-semibold text-acento">Arrancamos acá</span>
+                      )}
+                    </span>
+                  </li>
+                )
+              })}
             </ol>
           </div>
         )}
