@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { AlertTriangle, Clapperboard, Copy, ExternalLink, FolderDown, ImagePlus, Loader2, RotateCcw, Sparkles, X } from 'lucide-react'
+import { AlertTriangle, Clapperboard, Copy, ExternalLink, FolderDown, ImagePlus, Loader2, RotateCcw, Sofa, Sparkles, X } from 'lucide-react'
 import { Modal } from '../../components/ui/Modal'
 import { Button } from '../../components/ui/Button'
 import { Field, Input, Textarea } from '../../components/ui/Field'
@@ -17,8 +17,26 @@ import {
   type VideoDemo,
 } from '../../types/db'
 import { demoColgada, linkDemo, linkRevision, urlDemos, type useDemosCliente } from './useDemos'
+import { RenderizarDemo } from './RenderizarDemo'
 
-type Acciones = Pick<ReturnType<typeof useDemosCliente>, 'subirMaterial' | 'rehacer' | 'importarDrive' | 'pedirVideo' | 'elegirVideo' | 'proveedoresVideo' | 'quitarArchivo' | 'restaurar'>
+type Acciones = Pick<
+  ReturnType<typeof useDemosCliente>,
+  | 'subirMaterial'
+  | 'rehacer'
+  | 'importarDrive'
+  | 'pedirVideo'
+  | 'elegirVideo'
+  | 'proveedoresVideo'
+  | 'quitarArchivo'
+  | 'restaurar'
+  | 'subirImagen'
+  | 'proveedoresRender'
+  | 'ambientesRender'
+  | 'pedidosRender'
+  | 'renderizar'
+  | 'renderManual'
+  | 'borrarRender'
+>
 
 /** Variantes del servicio de landings premium (en sincronía con PLANTILLAS de la función) */
 const PLANTILLAS: { valor: PlantillaDemo; label: string; ayuda: string }[] = [
@@ -76,6 +94,7 @@ export function MaterialDemoForm({ demo, acciones, onCerrar }: { demo: DemoArmad
   const [prov, setProv] = useState<ProveedoresVideo | null>(null)
   /** Foto cuyo menú de proveedor está abierto (cuando los dos tienen crédito) */
   const [eligiendo, setEligiendo] = useState<string | null>(null)
+  const [renderizando, setRenderizando] = useState(false)
   const archivos = useRef<HTMLInputElement>(null)
   const { proveedoresVideo } = acciones
   useEffect(() => {
@@ -84,7 +103,9 @@ export function MaterialDemoForm({ demo, acciones, onCerrar }: { demo: DemoArmad
   const disponibles = proveedoresDisponibles(prov)
 
   const guardadas = new Set(demo.material.map((m) => m.path))
-  const nuevas = lista.filter((m) => !guardadas.has(m.path))
+  // Los renders tienen su propia lista: sacarlos del material no borra la foto
+  const deRenders = new Set((demo.renders ?? []).map((r) => r.path))
+  const nuevas = lista.filter((m) => !guardadas.has(m.path) && !deRenders.has(m.path))
   const armando = demo.estado === 'armando' && !demoColgada(demo)
 
   const subir = async (files: FileList | null) => {
@@ -107,7 +128,7 @@ export function MaterialDemoForm({ demo, acciones, onCerrar }: { demo: DemoArmad
   const sacar = (m: MaterialDemo) => {
     setLista((l) => l.filter((x) => x.path !== m.path))
     // Las recién subidas se borran ya; las guardadas, cuando se rehace la demo sin ellas
-    if (!guardadas.has(m.path)) acciones.quitarArchivo(m.path, m.video).catch(() => null)
+    if (!guardadas.has(m.path) && !deRenders.has(m.path)) acciones.quitarArchivo(m.path, m.video).catch(() => null)
   }
 
   const cerrar = () => {
@@ -121,7 +142,7 @@ export function MaterialDemoForm({ demo, acciones, onCerrar }: { demo: DemoArmad
     setError(null)
     try {
       await acciones.rehacer(demo.id, lista, instrucciones, plantilla)
-      const quitadas = demo.material.filter((m) => !lista.some((x) => x.path === m.path))
+      const quitadas = demo.material.filter((m) => !lista.some((x) => x.path === m.path) && !deRenders.has(m.path))
       quitadas.forEach((m) => acciones.quitarArchivo(m.path, m.video).catch(() => null))
       onCerrar()
     } catch (e) {
@@ -377,6 +398,29 @@ export function MaterialDemoForm({ demo, acciones, onCerrar }: { demo: DemoArmad
             </button>
           )}
         </div>
+        <div className="flex min-w-0 flex-wrap items-center gap-3 rounded-xl border border-borde bg-superficie p-3.5">
+          <Sofa className="size-5 shrink-0 text-acento-texto" />
+          <div className="min-w-0 flex-1">
+            <p className="text-sm font-semibold">Renders con IA</p>
+            <p className="mt-0.5 text-sm text-tenue">
+              ¿No hay fotos todavía? Subí el plano, un boceto o una foto de obra y la IA hace una foto hiperrealista de cada ambiente.
+              {(demo.renders ?? []).length > 0 && ` Ya hay ${demo.renders.length}.`}
+            </p>
+          </div>
+          <Button size="sm" onClick={() => setRenderizando(true)}>
+            <Sparkles className="size-4" /> Renderizar
+          </Button>
+        </div>
+        {renderizando && (
+          <RenderizarDemo
+            demo={demo}
+            acciones={acciones}
+            enLaDemo={new Set(lista.map((m) => m.path))}
+            onUsar={(m) => setLista((l) => (l.some((x) => x.path === m.path) ? l : [...l, m].slice(0, MAX_MATERIAL)))}
+            onCerrar={() => setRenderizando(false)}
+          />
+        )}
+
         <input ref={archivos} type="file" accept="image/*,video/mp4,video/quicktime,video/webm" multiple hidden onChange={(e) => subir(e.target.files)} />
 
         <Field label="Desde Google Drive" ayuda="Link de una carpeta o archivo compartido como «Cualquier persona con el enlace». Se copian las fotos y videos (hasta 12 por vez).">
