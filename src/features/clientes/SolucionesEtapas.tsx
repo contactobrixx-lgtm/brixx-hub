@@ -115,38 +115,33 @@ export function SolucionesEtapas({
       <ul className="flex flex-col gap-2.5">
         {visibles.map((g) => (
           <BloqueEtapa key={g.id} id={g.id} etiqueta={g.etiqueta} movible={g.numero !== null && numerados.length > 1}>
-            {(asa) =>
-              g.items.map((s, i) => (
-                <div key={i} className={cn(i > 0 && 'mt-3 border-t border-borde pt-3')}>
-                  {/* Línea 1: Etapa N (solo en el primer servicio; en los demás queda el lugar para que todo se alinee),
-                      el servicio con su costo y, a la derecha, los botones. Línea 2: la descripción. */}
-                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5">
-                    <span className={cn('w-[78px] shrink-0 items-center gap-1', i === 0 ? 'flex' : 'hidden sm:flex')}>
-                      {i === 0 && (
-                        <>
-                          {asa}
-                          <span className="text-sm font-semibold whitespace-nowrap text-acento-texto">{g.etiqueta}</span>
-                        </>
-                      )}
-                    </span>
-                    {/* En el celular: Etapa N y los botones arriba, el servicio en su propia línea y después la descripción */}
-                    <span className="order-3 flex min-w-0 basis-full flex-wrap items-center gap-2 text-sm sm:order-none sm:flex-1 sm:basis-auto">
-                      {servicio(s)}
-                    </span>
-                    <span className="order-2 ml-auto flex shrink-0 flex-wrap items-center justify-end gap-0.5 sm:order-none">{acciones(s)}</span>
-                  </div>
-                  <p className="mt-1.5 text-sm leading-snug text-suave sm:pl-[86px]">{conMayuscula(sinEtapa(s.solucion))}</p>
+            {g.items.map((s, i) => (
+              <div key={i} className={cn(i > 0 && 'mt-2.5 border-t border-borde pt-2.5')}>
+                {/* Línea 1: Etapa N (solo en el primer servicio), el servicio con su costo y, a la derecha, los botones.
+                      Línea 2: la descripción, alineada a la izquierda con "Etapa N" (la manija va en el margen). */}
+                {/* En la compu, todo en una sola línea (el servicio se acomoda en su lugar y no empuja los botones abajo);
+                    en el celular, el primero lleva Etapa N y los botones arriba y el servicio debajo. */}
+                <div className={cn('flex items-center gap-x-2.5 gap-y-1', i === 0 && 'flex-wrap sm:flex-nowrap')}>
+                  {i === 0 && <span className="shrink-0 text-sm font-semibold whitespace-nowrap text-acento-texto">{g.etiqueta}</span>}
+                  <span
+                    className={cn(
+                      'flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1 text-sm',
+                      i === 0 && 'order-last basis-full sm:order-none sm:basis-0',
+                    )}
+                  >
+                    {servicio(s)}
+                  </span>
+                  <span className="-mr-1.5 ml-auto flex shrink-0 items-center gap-0.5">{acciones(s)}</span>
                 </div>
-              ))
-            }
+                <p className="mt-1 text-sm leading-snug text-suave">{conMayuscula(sinEtapa(s.solucion))}</p>
+              </div>
+            ))}
           </BloqueEtapa>
         ))}
       </ul>
       <DragOverlay dropAnimation={null}>
         {activo && (
-          <div className="rounded-xl border border-acento bg-elevada px-4 py-3 text-sm font-semibold text-acento-texto shadow-lg">
-            {activo.etiqueta}
-          </div>
+          <div className="rounded-xl border border-acento bg-elevada px-4 py-3 text-sm font-semibold text-acento-texto shadow-lg">{activo.etiqueta}</div>
         )}
       </DragOverlay>
     </DndContext>
@@ -156,44 +151,33 @@ export function SolucionesEtapas({
 /** La descripción sin "Etapa N:" arranca en minúscula: se muestra con la primera letra en mayúscula */
 const conMayuscula = (t: string) => t.charAt(0).toLocaleUpperCase('es') + t.slice(1)
 
-function BloqueEtapa({
-  id,
-  etiqueta,
-  movible,
-  children,
-}: {
-  id: string
-  etiqueta: string
-  movible: boolean
-  /** Recibe la manija para arrastrar la etapa, que va en la primera línea, antes de "Etapa N" */
-  children: (asa: ReactNode) => ReactNode
-}) {
+function BloqueEtapa({ id, etiqueta, movible, children }: { id: string; etiqueta: string; movible: boolean; children: ReactNode }) {
   const drag = useDraggable({ id, disabled: !movible })
   const drop = useDroppable({ id, disabled: !movible })
   return (
     <li
       ref={drop.setNodeRef}
       className={cn(
-        'rounded-xl bg-elevada p-3.5 transition-[opacity,box-shadow]',
+        'relative rounded-xl bg-elevada py-3 pr-3.5 pl-8 transition-[opacity,box-shadow]',
         drag.isDragging && 'opacity-40',
         drop.isOver && !drag.isDragging && 'ring-2 ring-acento',
       )}
     >
-      {children(
-        movible ? (
-          <button
-            ref={drag.setNodeRef}
-            type="button"
-            {...drag.attributes}
-            {...drag.listeners}
-            aria-label={`Mover ${etiqueta}`}
-            title="Arrastrar para cambiar el orden de las etapas"
-            className="-ml-1 flex size-6 shrink-0 cursor-grab touch-none items-center justify-center rounded-md text-tenue hover:bg-superficie hover:text-suave focus-visible:ring-2 focus-visible:ring-acento active:cursor-grabbing"
-          >
-            <GripVertical className="size-4" />
-          </button>
-        ) : null,
+      {/* La manija para arrastrar la etapa va en el margen izquierdo, a la altura de "Etapa N" */}
+      {movible && (
+        <button
+          ref={drag.setNodeRef}
+          type="button"
+          {...drag.attributes}
+          {...drag.listeners}
+          aria-label={`Mover ${etiqueta}`}
+          title="Arrastrar para cambiar el orden de las etapas"
+          className="absolute top-3 left-1.5 flex size-6 shrink-0 cursor-grab touch-none items-center justify-center rounded-md text-tenue hover:bg-superficie hover:text-suave focus-visible:ring-2 focus-visible:ring-acento active:cursor-grabbing"
+        >
+          <GripVertical className="size-4" />
+        </button>
       )}
+      {children}
     </li>
   )
 }
