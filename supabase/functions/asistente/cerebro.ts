@@ -20,6 +20,9 @@ export const MODELO_RAPIDO = 'claude-haiku-5-5' // el día a día: agenda, clien
 export function elegirModelo(pregunta: string): string {
   if ((Deno.env.get('JARVIS_MODELO') ?? '').toLowerCase().includes('sonnet')) return MODELO
   const t = pregunta.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+  const buscaNegocios = /\b(busca(me|r)?|encontra(me)?|donde hay|que hay)\b/.test(t) && /\b(negocios|locales|comercios|en (la zona|yerba buena|tucuman|el centro|barrio)|cerca de)/.test(t)
+  // Sin Google Maps, buscar negocios usa OpenStreetMap y suele hacer falta completar con la web: va al que tiene web
+  if (buscaNegocios && !(Deno.env.get('GOOGLE_MAPS_API_KEY') ?? '').trim()) return MODELO
   // Con Google Maps, buscar negocios por zona es una sola consulta: va al modelo rápido (salvo que pidan internet o un análisis)
   if (
     (Deno.env.get('GOOGLE_MAPS_API_KEY') ?? '').trim() &&
@@ -27,8 +30,10 @@ export function elegirModelo(pregunta: string): string {
     !/\b(internet|web|google|instagram|redes|analiz|investig|competencia|estrategia|que le conviene)/.test(t)
   )
     return MODELO_RAPIDO
+  // Solo lo que de verdad necesita internet o un análisis va al modelo más capaz (y más lento).
+  // Todo lo del hub (agenda, clientes, propuestas, números, acciones, mapa) lo contesta el rápido.
   const investigar =
-    /\b(analiz|investig|averigu|busca(me|lo|la|r)?\b|encontra(me)?\b|negocios|locales|comercios|prospectos en|en la zona|cerca de|internet|google|web|pagina|sitio|instagram|redes|tiktok|facebook|linkedin|competencia|competidor|mercado|tendencia|estrategia|compara|que le conviene|recomenda|recomendacion|propuesta comercial|plan de)/
+    /\b(analiz|investig|averigu|internet|google|instagram|redes sociales|tiktok|facebook|linkedin|competencia|competidor|mercado|tendencia|estrategia|que le conviene|en la web|su web|su pagina|pagina web|sitio web)/
   return investigar.test(t) ? MODELO : MODELO_RAPIDO
 }
 const MAX_VUELTAS = 8 // pedidos a Claude por pregunta (incluye consultas a la base y pausas de la búsqueda web)
@@ -144,6 +149,26 @@ export function armarMensajes(ctx: Omit<Contexto, 'personalidad'>, pregunta: str
   return mensajes
 }
 
+/**
+ * Marca el final de la charla para la caché: en cada vuelta (después de consultar la agenda, un cliente…) Claude
+ * vuelve a leer todo lo anterior; con la caché ese pedazo no se procesa de nuevo y responde antes.
+ * Copia los mensajes: la marca va solo en el último bloque de esta vuelta (la API acepta hasta 4 marcas).
+ */
+export function conCacheAlFinal(mensajes: Anthropic.Beta.BetaMessageParam[]): Anthropic.Beta.BetaMessageParam[] {
+  if (!mensajes.length) return mensajes
+  const copia = mensajes.slice()
+  const ultimo = copia[copia.length - 1]
+  // Solo sobre lo que manda el socio o los resultados de las consultas (no sobre un turno de Claude en pausa)
+  if (ultimo.role !== 'user') return mensajes
+  const bloques: Anthropic.Beta.BetaContentBlockParam[] =
+    typeof ultimo.content === 'string' ? [{ type: 'text', text: ultimo.content }] : ((ultimo.content ?? []) as Anthropic.Beta.BetaContentBlockParam[]).slice()
+  const i = bloques.length - 1
+  if (i < 0) return mensajes
+  bloques[i] = { ...bloques[i], cache_control: { type: 'ephemeral' } } as Anthropic.Beta.BetaContentBlockParam
+  copia[copia.length - 1] = { ...ultimo, content: bloques } as Anthropic.Beta.BetaMessageParam
+  return copia
+}
+
 export interface Resultado {
   respuesta: string
   /** Lo que se lee en voz alta: el principio de la respuesta si es larga */
@@ -211,7 +236,7 @@ export async function responder(
       system,
       // En la última vuelta ya no consulta más: responde con lo que tiene
       tool_choice: ultima ? { type: 'none' as const } : { type: 'auto' as const },
-      messages: mensajes,
+      messages: conCacheAlFinal(mensajes),
     }
     const stream = rapido
       ? client.beta.messages.stream({

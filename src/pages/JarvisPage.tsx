@@ -18,6 +18,7 @@ import {
   Sparkles,
   Zap,
   Maximize2,
+  MessageSquare,
   Minimize2,
   X,
 } from 'lucide-react'
@@ -44,6 +45,7 @@ import { useAgentesActivos, useInformesRecientes } from '../features/agentes/use
 import { DESCRIPCION } from '../features/agentes/catalogo'
 import { ESTADO_DEMO, METRICAS_DEMO, pideDemo, type TipoDemo } from '../features/asistente/demo'
 import { PanelPantalla, type DestinoPantalla } from '../features/asistente/PanelPantalla'
+import { ChatJarvis } from '../features/asistente/ChatJarvis'
 import type { AvisoMapa } from '../types/db'
 import { MapaForm } from '../features/mapa/MapaForm'
 import { useClaveMapa } from '../features/mapa/useMapa'
@@ -67,6 +69,7 @@ const COMANDOS = [
 ]
 
 const CLAVE_VOZ = 'brixx-asistente-voz'
+const CLAVE_CHAT = 'brixx-jarvis-chat'
 
 /** Cómo se llama cada agente en la red */
 const NOMBRE_CORTO: Record<string, string> = {
@@ -201,6 +204,22 @@ export function JarvisPage() {
 
   const [activado, setActivado] = useState(false)
   const [texto, setTexto] = useState('')
+  // La conversación (como en ChatGPT) arriba de la barra; se puede ocultar para ver la red entera
+  const [chatAbierto, setChatAbierto] = useState(() => {
+    try {
+      return localStorage.getItem(CLAVE_CHAT) !== 'no'
+    } catch {
+      return true
+    }
+  })
+  const cambiarChat = (abierto: boolean) => {
+    setChatAbierto(abierto)
+    try {
+      localStorage.setItem(CLAVE_CHAT, abierto ? 'si' : 'no')
+    } catch {
+      /* sin almacenamiento */
+    }
+  }
   const [ahora, setAhora] = useState(new Date())
   const [vozActiva, setVozActiva] = useState(() => {
     try {
@@ -249,6 +268,7 @@ export function JarvisPage() {
     if (demo.activo) demo.salir()
     setTexto('')
     voz.callar()
+    setChatAbierto(true) // la respuesta se ve mientras se escribe
     // La voz arranca con la primera oración, mientras sigue llegando el resto
     const vivo = vozActiva ? voz.enVivo() : null
     await preguntar(pregunta, { alTexto: (d) => vivo?.agregar(d), alReiniciar: () => vivo?.reiniciar(), alMostrar: mostrarPantalla, alMision: misiones.seguir, alMapa: abrirMapa })
@@ -374,6 +394,8 @@ export function JarvisPage() {
   }, [reuniones, Math.floor(ahora.getTime() / 60_000)])
 
   const ultima = [...mensajes].reverse().find((m) => m.rol === 'asistente')
+  // La conversación se ve arriba de la barra (no en el modo tele ni en la demo, que tienen sus subtítulos)
+  const verChat = chatAbierto && !modoTele && !demo.activo && mensajes.length > 0
   const ultimaPregunta = [...mensajes].reverse().find((m) => m.rol === 'usuario')
   const pendientesGrab = (d.pendientes ?? []).length
 
@@ -755,15 +777,32 @@ export function JarvisPage() {
                       <Onda activa={estadoNucleo === 'escuchando' || estadoNucleo === 'hablando'} />
                     </div>
                   )}
+                  {verChat && <ChatJarvis mensajes={mensajes} consultando={consultando} onCerrar={() => cambiarChat(false)} />}
                   {!(modoTele && demo.activo) && (
                     <div className="w-full max-w-3xl rounded-2xl border border-acento/40 bg-superficie/90 p-2.5 shadow-[0_0_40px_-12px_var(--color-acento)] sm:p-3">
                       <div className="mb-2 flex min-h-6 items-start gap-2 text-sm" aria-live="polite">
               <span className="shrink-0 text-[10px] font-bold tracking-[0.2em] text-acento-claro uppercase">Hablá con Jarvis</span>
-              <span className={cn('min-w-0 flex-1 md:whitespace-normal', !pensando && ultima?.error ? 'whitespace-normal text-peligro' : 'truncate text-suave')}>
-                {pensando || ptt.escuchando || manos.estado === 'escuchando_pregunta' || !ultima
+              <span className={cn('min-w-0 flex-1 md:whitespace-normal', !pensando && !verChat && ultima?.error ? 'whitespace-normal text-peligro' : 'truncate text-suave')}>
+                {verChat || ptt.escuchando || manos.estado === 'escuchando_pregunta' || !ultima
                   ? leyenda
-                  : <ConEnlaces texto={`${ultimaPregunta ? `«${ultimaPregunta.texto}» — ` : ''}${ultima.texto}`} />}
+                  : pensando && !ultima.texto
+                    ? leyenda
+                    : <ConEnlaces texto={`${ultimaPregunta ? `«${ultimaPregunta.texto}» — ` : ''}${ultima.texto}`} />}
               </span>
+              {!modoTele && mensajes.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => cambiarChat(!chatAbierto)}
+                  className={cn(
+                    'inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-full px-2 py-0.5 text-xs',
+                    chatAbierto ? 'bg-acento-tenue text-acento-claro' : 'text-tenue hover:text-texto',
+                  )}
+                  aria-pressed={chatAbierto}
+                  title={chatAbierto ? 'Ocultar la conversación' : 'Ver la conversación'}
+                >
+                  <MessageSquare className="size-3.5" /> Chat
+                </button>
+              )}
             </div>
             {(manos.error || ptt.error) && <p className="mb-2 text-xs text-aviso">{manos.error ?? ptt.error}</p>}
             <form onSubmit={enviarTexto} className="flex flex-wrap items-center gap-2 sm:flex-nowrap">

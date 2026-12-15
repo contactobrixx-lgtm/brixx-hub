@@ -56,7 +56,7 @@ type Fila = Record<string, unknown>
 
 /** Contexto compartido por las herramientas de una misma pregunta (se carga una vez). */
 export class Hub {
-  private prospectosCache: Fila[] | null = null
+  private prospectosCache: Promise<Fila[]> | null = null
   constructor(private db: SupabaseClient) {}
 
   // ------------------------------------------------------ redes (API de Meta)
@@ -108,13 +108,13 @@ export class Hub {
   }
 
   async prospectos(): Promise<Fila[]> {
-    if (!this.prospectosCache) {
-      const { data } = await this.db
+    // Se guarda la promesa: dos consultas en paralelo (panorama y números del mes) comparten un solo viaje a la base
+    this.prospectosCache ??= Promise.resolve(
+      this.db
         .from('prospectos')
         .select('*') // incluye la carpeta del cliente (instagram, web, industria, sintesis)
-        .order('updated_at', { ascending: false })
-      this.prospectosCache = data ?? []
-    }
+        .order('updated_at', { ascending: false }),
+    ).then(({ data }) => (data ?? []) as Fila[])
     return this.prospectosCache
   }
 
@@ -598,13 +598,17 @@ export class Hub {
 
   async panorama(nombreUsuario: string): Promise<string> {
     const hoy = hoyAR()
-    const prospectos = await this.prospectos()
     const { ini, fin } = rangoUTC(hoy, hoy)
     const hace7 = new Date(Date.now() - 7 * 864e5).toISOString().slice(0, 10)
-    const [{ data: reunionesHoy }, { data: enviadas }, { data: pendientesGrab }] = await Promise.all([
+    // Todo a la vez: cada consulta es un viaje a la base y, una detrás de otra, sumaban más de un segundo
+    const [prospectos, { data: reunionesHoy }, { data: enviadas }, { data: pendientesGrab }, numeros, misiones, informes] = await Promise.all([
+      this.prospectos(),
       this.db.from('reuniones').select('titulo, inicio, prospecto_id, lugar_o_link').gte('inicio', ini).lt('inicio', fin).order('inicio'),
       this.db.from('cotizaciones').select('numero, prospecto_id, fecha, valida_hasta').eq('estado', 'enviada'),
       this.db.from('grabaciones').select('titulo, estado').in('estado', ['pendiente', 'error']).limit(10),
+      this.numerosMes().catch(() => 'Números del mes: no se pudieron calcular.'),
+      this.misionesRecientes().catch(() => ''),
+      this.informesRecientes().catch(() => ''),
     ])
     const vencidas = prospectos.filter((p) => p.etapa !== 'perdido' && !p.proxima_accion_hecha && p.fecha_proxima_accion && (p.fecha_proxima_accion as string) < hoy)
     const deHoy = prospectos.filter((p) => p.etapa !== 'perdido' && !p.proxima_accion_hecha && p.fecha_proxima_accion === hoy)
@@ -622,9 +626,9 @@ export class Hub {
       `Cotizaciones enviadas sin respuesta hace más de una semana: ${(await Promise.all(sinRespuesta.map(async (c) => `COT-${String(c.numero).padStart(4, '0')} de ${await n(c.prospecto_id)}`))).join('; ') || 'ninguna'}.`,
       `Grabaciones sin procesar o con error: ${(pendientesGrab ?? []).map((g) => `"${g.titulo}" (${g.estado})`).join('; ') || 'ninguna'}.`,
       `Clientes activos: ${prospectos.filter((p) => GANADAS.includes(p.etapa as string)).map((p) => `${p.empresa || p.nombre} (${p.etapa})`).join(', ') || 'ninguno'}.`,
-      await this.numerosMes().catch(() => 'Números del mes: no se pudieron calcular.'),
-      await this.misionesRecientes().catch(() => ''),
-      await this.informesRecientes().catch(() => ''),
+      numeros,
+      misiones,
+      informes,
     ]
     return out.join('\n')
   }
