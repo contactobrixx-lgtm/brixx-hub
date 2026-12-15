@@ -43,16 +43,34 @@ const json = (body: unknown, status = 200) =>
 
 const MAX_PREGUNTA = 2000
 
+/** El mail que trae el token de la sesión (sin validar: lo valida la base al correr es_miembro con ese mismo token). */
+function emailDelToken(auth: string): string {
+  try {
+    const parte = auth.replace(/^Bearer\s+/i, '').split('.')[1] ?? ''
+    const json = atob(parte.replace(/-/g, '+').replace(/_/g, '/').padEnd(Math.ceil(parte.length / 4) * 4, '='))
+    return String((JSON.parse(json) as { email?: unknown }).email ?? '')
+  } catch {
+    return ''
+  }
+}
+
+/**
+ * Valida la sesión en un solo viaje a la base: es_miembro corre con el token del socio (si el token es falso o
+ * venció, la base lo rechaza) y, al mismo tiempo, se lee su nombre con el mail del token.
+ * Antes eran tres viajes (es_miembro, el servidor de Auth y miembros), uno de ellos en serie.
+ */
 async function usuarioMiembro(req: Request): Promise<{ email: string; nombre: string } | null> {
   const auth = req.headers.get('Authorization')
   if (!auth) return null
+  const email = emailDelToken(auth)
+  if (!email) return null
   const cliente = createClient(URL_SUPABASE, ANON, { global: { headers: { Authorization: auth } }, auth: { persistSession: false } })
-  // En paralelo: cada consulta es un viaje a la base
-  const [{ data: esMiembro, error }, { data: user }] = await Promise.all([cliente.rpc('es_miembro'), cliente.auth.getUser()])
-  if (error || esMiembro !== true) return null
-  const email = user.user?.email ?? ''
-  const { data: m } = await admin.from('miembros').select('nombre').ilike('email', email).maybeSingle()
-  return { email, nombre: (m?.nombre as string) ?? email }
+  const [{ data: esMiembro, error }, { data: m }] = await Promise.all([
+    cliente.rpc('es_miembro'),
+    admin.from('miembros').select('nombre').ilike('email', email).maybeSingle(),
+  ])
+  if (error || esMiembro !== true || !m) return null
+  return { email, nombre: (m.nombre as string) || email }
 }
 
 Deno.serve(async (req) => {
@@ -69,6 +87,27 @@ Deno.serve(async (req) => {
   }
   // Solo despierta la función: no lee datos
   if (body.accion === 'calentar') return json({ ok: true })
+
+  // Con una pregunta, el contexto (panorama, memoria, charla, personalidad) se empieza a leer YA, mientras se
+  // valida la sesión: así se ahorra un viaje completo a la base. Si la sesión no es válida, se descarta sin mostrar nada.
+  const hub = new Hub(admin) // consultas de solo lectura
+  const emailPrevio = emailDelToken(req.headers.get('Authorization') ?? '')
+  const NOMBRE = '\u0000nombre\u0000' // el nombre del socio se completa después de validar la sesión
+  const precarga =
+    typeof body.pregunta === 'string' && emailPrevio
+      ? Promise.all([
+          hub.panorama(NOMBRE),
+          new Memoria(admin, { email: emailPrevio, nombre: '' }).notas(),
+          new Memoria(admin, { email: emailPrevio, nombre: '' }).historial(),
+          new Acciones(admin, hub, { email: emailPrevio, nombre: '' }).pendientes(),
+          admin
+            .from('ajustes')
+            .select('*')
+            .maybeSingle()
+            .then(({ data }) => (data?.jarvis_personalidad as string | null) ?? null),
+        ])
+      : null
+  precarga?.catch(() => {}) // si la sesión falla, nadie la espera
 
   const usuario = await usuarioMiembro(req)
   if (!usuario) return json({ error: 'No autorizado' }, 401)
@@ -94,7 +133,6 @@ Deno.serve(async (req) => {
     return json({ error: 'Falta cargar la clave de Anthropic (ANTHROPIC_API_KEY) en Supabase.', falta: 'anthropic' }, 503)
   }
 
-  const hub = new Hub(admin) // consultas de solo lectura
   const memoria = new Memoria(admin, usuario)
 
   /** Arma todo el contexto en paralelo y responde. Devuelve también cuánto tardó cada parte. */
@@ -105,17 +143,19 @@ Deno.serve(async (req) => {
       avisarAfuera?.(e)
     }
     const acciones = new Acciones(admin, hub, usuario, (accion: AccionVisible) => avisar({ tipo: 'accion', accion }))
-    const [panorama, notas, historial, pendientes, personalidad] = await Promise.all([
-      hub.panorama(usuario.nombre),
-      memoria.notas(),
-      memoria.historial(),
-      acciones.pendientes(),
-      admin
-        .from('ajustes')
-        .select('*')
-        .maybeSingle()
-        .then(({ data }) => (data?.jarvis_personalidad as string | null) ?? null),
-    ])
+    const [panoramaBase, notas, historial, pendientes, personalidad] = await (precarga ??
+      Promise.all([
+        hub.panorama(NOMBRE),
+        memoria.notas(),
+        memoria.historial(),
+        acciones.pendientes(),
+        admin
+          .from('ajustes')
+          .select('*')
+          .maybeSingle()
+          .then(({ data }) => (data?.jarvis_personalidad as string | null) ?? null),
+      ]))
+    const panorama = panoramaBase.replace(NOMBRE, usuario.nombre)
     const tContexto = Date.now() - t0
     // Misión: se crea acá y la corre la función "misiones" en segundo plano (con la misma sesión del socio)
     const lanzarMision = async (pedidoMision: string): Promise<string> => {

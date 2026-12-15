@@ -39,7 +39,7 @@ const ERRORES: Record<string, string> = {
   network: 'El reconocimiento de voz necesita internet. Revisá la conexión.',
 }
 
-const SILENCIO_MS = 2500 // si después de hablar pasan 2,5 s sin palabras nuevas, se manda solo
+const SILENCIO_MS = 1500 // si después de hablar pasa 1,5 s sin palabras nuevas, se manda solo (antes 2,5 s: se sentía lento)
 const MAXIMO_MS = 45000 // tope por si el navegador se queda colgado escuchando
 
 /**
