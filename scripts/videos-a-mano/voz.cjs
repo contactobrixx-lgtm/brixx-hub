@@ -3,9 +3,9 @@
 //
 // 1) En Claude Code, con el conector brixx_hub: generar_voz con los textos de NARRACION (en orden) y guardar
 //    el JSON que devuelve en un archivo, por ejemplo voz.json.
-// 2) node scripts/videos-a-mano/voz.js voz.json public/material/<video>/   → baja los MP3, escribe tiempos.json
+// 2) node scripts/videos-a-mano/voz.cjs voz.json public/material/<video>/   → baja los MP3, escribe tiempos.json
 //    en esa carpeta (lo lee escenas.html) y arma voz.wav (todas las escenas con sus pausas) en la carpeta actual.
-// 3) node scripts/videos-a-mano/render.js horizontal sin-audio.mp4  (y vertical) y después ffmpeg para sumar voz.wav.
+// 3) node scripts/videos-a-mano/render.cjs horizontal sin-audio.mp4  (y vertical) y después ffmpeg para sumar voz.wav.
 // Los tiempos tienen que coincidir con estimar() de escenas.html: primera escena en 0,6 s y 0,35 s entre escenas.
 const fs = require('fs'); const { execFileSync } = require('child_process')
 const [entrada, carpeta] = process.argv.slice(2)
@@ -17,9 +17,8 @@ const dur = (f) => +execFileSync('ffprobe', ['-v', 'error', '-show_entries', 'fo
   for (let i = 0; i < escenas.length; i++) {
     const f = `escena-${i}.mp3`
     if (!fs.existsSync(f)) {
-      const r = await fetch(escenas[i].url)
-      if (!r.ok) throw new Error(`No se pudo bajar la escena ${i}: ${r.status}`)
-      fs.writeFileSync(f, Buffer.from(await r.arrayBuffer()))
+      // curl y no fetch: respeta el proxy del entorno (HTTPS_PROXY)
+      execFileSync('curl', ['-sfL', '-m', '60', '-o', f, escenas[i].url])
     }
     const d = dur(f)
     T.push({ inicio: t, fin: t + d, palabras: escenas[i].palabras.map(([w, t0, t1]) => ({ w, t0: t + t0, t1: t + t1 })) })
