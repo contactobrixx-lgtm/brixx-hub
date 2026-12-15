@@ -292,36 +292,43 @@ export function ClientePage() {
                     throw e
                   }
                 }}
-                detalle={(x) => {
+                servicio={(x) => {
+                  const cat = x.servicio_id ? porId.get(x.servicio_id) : undefined
+                  return (
+                    <>
+                      <Badge tono={cat ? 'acento' : 'neutro'} className={`whitespace-normal sm:whitespace-nowrap ${cat ? '' : 'border border-borde'}`}>
+                        {cat?.nombre ?? x.servicio}
+                      </Badge>
+                      {cat && precioServicio(cat) && <span className="whitespace-nowrap text-tenue">{precioServicio(cat)}</span>}
+                    </>
+                  )
+                }}
+                acciones={(x) => {
                   const cat = x.servicio_id ? porId.get(x.servicio_id) : undefined
                   // Las demos se vinculan por el texto de la solución sin "Etapa N:", así no se pierden al renumerar
                   const demo = armadas.demos.find((d) => sinEtapa(d.solucion) === sinEtapa(x.solucion))
                   return (
-                    <div className="mt-2 flex flex-wrap items-center gap-2 text-sm">
-                      <Badge tono={cat ? 'acento' : 'neutro'}>{cat?.nombre ?? x.servicio}</Badge>
-                      {cat && precioServicio(cat) && <span className="text-tenue">{precioServicio(cat)}</span>}
-                      <span className="ml-auto flex flex-wrap items-center justify-end gap-0.5">
-                        {/* "Armar demo" solo para los servicios con demo web (o si ya tiene una); el resto, "Ver" el flujo */}
-                        {cat?.demo || demo ? (
-                          <BotonDemo
-                            demo={demo}
-                            onMaterial={() => setMaterialDe(demo?.id ?? null)}
-                            onArmar={() =>
-                              armadas.armar(x.solucion, cat?.nombre ?? x.servicio ?? null).catch((e) => {
-                                setMensaje({ tipo: 'error', texto: e instanceof Error ? e.message : 'No se pudo armar la demo.' })
-                              })
-                            }
-                          />
-                        ) : null}
-                        <AccionesSolucion
-                          solucion={sinEtapa(x.solucion)}
-                          servicio={cat?.nombre ?? x.servicio ?? null}
-                          ver={!(cat?.demo || demo)}
-                          empezar={ETAPAS_GANADAS.includes(p.etapa)}
-                          soluciones={soluciones}
+                    <>
+                      {/* "Armar demo" solo para los servicios con demo web (o si ya tiene una); el resto, "Ver" el flujo */}
+                      {cat?.demo || demo ? (
+                        <BotonDemo
+                          demo={demo}
+                          onMaterial={() => setMaterialDe(demo?.id ?? null)}
+                          onArmar={() =>
+                            armadas.armar(x.solucion, cat?.nombre ?? x.servicio ?? null).catch((e) => {
+                              setMensaje({ tipo: 'error', texto: e instanceof Error ? e.message : 'No se pudo armar la demo.' })
+                            })
+                          }
                         />
-                      </span>
-                    </div>
+                      ) : null}
+                      <AccionesSolucion
+                        solucion={sinEtapa(x.solucion)}
+                        servicio={cat?.nombre ?? x.servicio ?? null}
+                        ver={!(cat?.demo || demo)}
+                        empezar={ETAPAS_GANADAS.includes(p.etapa)}
+                        soluciones={soluciones}
+                      />
+                    </>
                   )
                 }}
               />
