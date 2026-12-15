@@ -1,8 +1,9 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { ArrowLeft, Download, Loader2, RotateCw, Share2, Trash2 } from 'lucide-react'
-import { Badge } from '../components/ui/Badge'
+import { Badge, Segmentado } from '../components/ui/Badge'
 import { Button } from '../components/ui/Button'
+
 import { ErrorBox } from '../components/ui/ErrorBox'
 import { PantallaCarga } from '../components/ui/Spinner'
 import { ReproductorVideo } from '../features/videos/ReproductorVideo'
@@ -22,6 +23,22 @@ export function VideoPage() {
   const [errorAccion, setErrorAccion] = useState<string | null>(null)
   const [archivoNuevo, setArchivoNuevo] = useState<string | null>(null)
   const [bajando, setBajando] = useState(false)
+  const [vertical, setVertical] = useState(false)
+  const [hayVertical, setHayVertical] = useState(false)
+  const aMano = !!v && !v.guion && !!v.archivo_path?.startsWith('/')
+  const verticalPath = aMano ? v!.archivo_path!.replace(/\.mp4$/, '-vertical.mp4') : null
+
+  // Un video hecho a mano puede tener su versión vertical al lado ("x-vertical.mp4")
+  useEffect(() => {
+    if (!verticalPath) return
+    let vivo = true
+    fetch(verticalPath, { method: 'HEAD' })
+      .then((r) => vivo && setHayVertical(r.ok && (r.headers.get('content-type') ?? '').startsWith('video/')))
+      .catch(() => {})
+    return () => {
+      vivo = false
+    }
+  }, [verticalPath])
 
   if (cargando) return <PantallaCarga />
   if (!v) return <p className="p-10 text-center text-tenue">{error ?? 'No se encontró el video.'}</p>
@@ -30,7 +47,7 @@ export function VideoPage() {
   const armando = (v.estado === 'guion' || v.estado === 'voz') && !cortado
   const volver = v.grabacion_id ? `/grabaciones/${v.grabacion_id}` : v.prospecto_id ? `/clientes/${v.prospecto_id}` : '/clientes'
 
-  const archivo = archivoNuevo ?? v.archivo_path ?? null
+  const archivo = (aMano && vertical && verticalPath) || archivoNuevo || v.archivo_path || null
   const nombre = (v.titulo || 'video').replace(/[\\/:*?"<>|]+/g, '').trim() || 'video'
 
   /** Baja el video guardado; en el celular abre el menú para compartirlo (WhatsApp) */
@@ -51,6 +68,7 @@ export function VideoPage() {
       }
       const a = document.createElement('a')
       a.href = url
+      if (archivo.startsWith('/')) a.download = `${nombre}${vertical ? ' (vertical)' : ''}.mp4`
       a.click()
     } catch (e) {
       setErrorAccion(e instanceof Error ? e.message : 'No se pudo bajar el video.')
@@ -127,6 +145,32 @@ export function VideoPage() {
               {bajando ? <Loader2 className="size-4 animate-spin" /> : <Download className="size-4" />} Bajar
             </Button>
           </div>
+        </div>
+      )}
+
+      {aMano && archivo && (
+        <div className="mb-5">
+          {hayVertical && (
+            <div className="mb-3">
+              <Segmentado
+                valor={vertical ? 'vertical' : 'horizontal'}
+                onChange={(x) => setVertical(x === 'vertical')}
+                opciones={[
+                  { valor: 'horizontal', label: 'Horizontal' },
+                  { valor: 'vertical', label: 'Vertical' },
+                ]}
+              />
+            </div>
+          )}
+          <video
+            key={archivo}
+            src={archivo}
+            poster={archivo.replace(/\.mp4$/, '.jpg')}
+            controls
+            playsInline
+            preload="metadata"
+            className={`rounded-2xl border border-borde bg-black ${vertical ? 'mx-auto max-h-[80vh] w-auto' : 'w-full'}`}
+          />
         </div>
       )}
 
