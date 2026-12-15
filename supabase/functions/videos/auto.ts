@@ -31,3 +31,21 @@ export async function pedirVideosAutomaticos(grabacionId: string) {
     console.error('No se pudieron pedir los videos automáticos:', e)
   }
 }
+
+/**
+ * Pide que el hub estime el costo de las soluciones de una carpeta que todavía no lo tienen (función "agentes",
+ * en segundo plano). La llama "grabaciones" después de rearmar la carpeta con una intervención o reunión. No tira error.
+ */
+export async function pedirPreciosAutomaticos(prospectoId: string) {
+  try {
+    const r = await fetch(`${URL_SUPABASE}/functions/v1/agentes`, {
+      method: 'POST',
+      headers: await cabecerasInternas(),
+      body: JSON.stringify({ accion: 'estimar_precios', prospecto_id: prospectoId }),
+      signal: AbortSignal.timeout(15000),
+    })
+    if (!r.ok) console.error('Costos automáticos:', r.status, (await r.text().catch(() => '')).slice(0, 200))
+  } catch (e) {
+    console.error('No se pudo pedir la estimación de costos:', e)
+  }
+}

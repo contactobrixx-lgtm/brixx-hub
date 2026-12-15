@@ -75,7 +75,10 @@ export async function estimarPrecios(ctx: Contexto, prospectoId: string, o: { to
   const sintesis = (p.sintesis ?? {}) as Fila
   const soluciones = ((sintesis.soluciones ?? []) as Solucion[]).filter((s) => s && typeof s.solucion === 'string')
   const aEstimar = soluciones.map((s, i) => ({ s, i })).filter(({ s }) => !s.precio?.manual && (o.todas || !s.precio))
-  if (!aEstimar.length) return { estimadas: 0 }
+  if (!aEstimar.length) {
+    await marcarEstimando(ctx, prospectoId, false)
+    return { estimadas: 0 }
+  }
 
   const porId = new Map(((catalogo ?? []) as Fila[]).map((s) => [String(s.id), s]))
   const cliente = String(p.empresa || p.nombre || 'el cliente')

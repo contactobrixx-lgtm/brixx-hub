@@ -12,7 +12,7 @@ import { useServicios } from '../features/cotizador/useCotizador'
 import { useGrabaciones } from '../features/grabaciones/useGrabaciones'
 import { IntervencionForm } from '../features/grabaciones/IntervencionForm'
 import { ESTADO_GRABACION, lineaDeAnalisis, ORIGEN_GRABACION } from '../features/grabaciones/estados'
-import { actualizarSintesis, dominio, estimarPrecios, guardarSoluciones, leerSintesis, useHistoriaClientes, usuarioInstagram } from '../features/clientes/useClientes'
+import { actualizarSintesis, dominio, estimarPrecios, guardarSoluciones, leerSintesis, precioEnPropuestas, useHistoriaClientes, usuarioInstagram } from '../features/clientes/useClientes'
 import { PrecioSolucion } from '../features/clientes/PrecioSolucion'
 import { LinksCliente } from '../features/clientes/LinksCliente'
 import { Entregables } from '../features/clientes/Entregables'
@@ -31,7 +31,7 @@ import { Badge } from '../components/ui/Badge'
 import { Button } from '../components/ui/Button'
 import { ErrorBox } from '../components/ui/ErrorBox'
 import { PantallaCarga, Spinner } from '../components/ui/Spinner'
-import { ETAPA_LABEL, formatFecha, formatMonto, hoyISO, normalizarUrl, precioServicio } from '../lib/format'
+import { ETAPA_LABEL, formatFecha, formatMonto, hoyISO, normalizarUrl, numeroCotizacion, precioServicio } from '../lib/format'
 
 function Bloque({
   titulo,
@@ -311,21 +311,6 @@ export function ClientePage() {
             <Bloque
               titulo="Soluciones que le proponemos"
               className="lg:col-start-2 lg:row-span-3 lg:row-start-1"
-              acciones={
-                <Button
-                  size="sm"
-                  variant="fantasma"
-                  disabled={estimando}
-                  title="El hub vuelve a estimar los costos con el mercado y el tipo de intervención (no toca los que pusiste a mano)"
-                  onClick={() =>
-                    estimarPrecios(p.id, true)
-                      .then(() => setEstimando(true))
-                      .catch((e) => setMensaje({ tipo: 'error', texto: e instanceof Error ? e.message : 'No se pudo estimar.' }))
-                  }
-                >
-                  <Sparkles className={`size-4 ${estimando ? 'animate-pulse' : ''}`} /> {estimando ? 'Estimando…' : 'Estimar costos'}
-                </Button>
-              }
             >
               <SolucionesEtapas
                 soluciones={s.soluciones}
@@ -346,6 +331,15 @@ export function ClientePage() {
                     const nueva = { ...s, soluciones: s.soluciones.map((y) => (y.solucion === x.solucion ? { ...y, precio } : y)) }
                     setSintesisNueva(nueva)
                     await guardarSoluciones(p.id, nueva)
+                    // Editado a mano: pasa también a las propuestas abiertas del cliente (borrador o enviada)
+                    if (precio?.manual && x.servicio_id) {
+                      const numeros = await precioEnPropuestas(p.id, x.servicio_id, precio.implementacion, precio.mensual)
+                      if (numeros.length)
+                        setMensaje({
+                          tipo: 'ok',
+                          texto: `Actualicé el precio en ${numeros.length === 1 ? 'la propuesta' : 'las propuestas'} ${numeros.map(numeroCotizacion).join(', ')}.`,
+                        })
+                    }
                   }
                   return (
                     <>

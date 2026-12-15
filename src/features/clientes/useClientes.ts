@@ -55,6 +55,36 @@ export async function estimarPrecios(prospectoId: string, todas = false) {
   }
 }
 
+/**
+ * Pasa el costo editado de una solución a las propuestas abiertas del cliente (borrador o enviada, en USD y sin precio
+ * acordado): cambia el precio de los ítems de ese servicio. Las aceptadas o rechazadas no se tocan. Devuelve los números
+ * de las propuestas que cambiaron. El pipeline se actualiza solo (trigger de la propuesta vigente).
+ */
+export async function precioEnPropuestas(prospectoId: string, servicioId: string, implementacion: number, mensual: number): Promise<number[]> {
+  const { data: cots, error } = await supabase
+    .from('cotizaciones')
+    .select('id, numero')
+    .eq('prospecto_id', prospectoId)
+    .in('estado', ['borrador', 'enviada'])
+    .eq('moneda', 'USD')
+    .is('precio_acordado', null)
+  if (error) throw new Error(error.message)
+  if (!cots?.length) return []
+  const { data: items, error: e2 } = await supabase
+    .from('cotizacion_items')
+    .update({ precio_implementacion: implementacion, precio_mensual: mensual })
+    .in(
+      'cotizacion_id',
+      cots.map((c) => c.id),
+    )
+    .eq('servicio_id', servicioId)
+    .eq('opcional', false)
+    .select('cotizacion_id')
+  if (e2) throw new Error(e2.message)
+  const cambiadas = new Set((items ?? []).map((i) => i.cotizacion_id))
+  return cots.filter((c) => cambiadas.has(c.id)).map((c) => c.numero)
+}
+
 /** Lee de nuevo la carpeta (para seguir la estimación de costos mientras trabaja) */
 export async function leerSintesis(prospectoId: string): Promise<Sintesis | null> {
   const { data, error } = await supabase.from('prospectos').select('sintesis').eq('id', prospectoId).maybeSingle()

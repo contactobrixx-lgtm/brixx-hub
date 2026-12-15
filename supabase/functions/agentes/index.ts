@@ -121,7 +121,11 @@ async function hmac(texto: string): Promise<string> {
 }
 
 /** Quién llama: un socio (con su sesión), el conector de Claude (firmado) o el programador de la base (con el token interno) */
-async function quien(req: Request): Promise<{ socio: string | null } | null> {
+async function quien(req: Request): Promise<{ socio: string | null; interno?: boolean } | null> {
+  // La función "grabaciones", al rearmar una carpeta, pide la estimación de costos sin sesión de socio:
+  // firma interna (la misma de los videos automáticos, videos/auto.ts), que solo tienen las funciones
+  const interno = req.headers.get('x-brixx-interno')
+  if (interno) return interno === (await hmac('brixx:videos-interno')) ? { socio: null, interno: true } : null
   const conector = req.headers.get('x-brixx-conector')
   if (conector) return conector === (await hmac('conector-agentes')) ? { socio: 'Claude (conector)' } : null
   const token = req.headers.get('x-agentes-token')
@@ -325,7 +329,7 @@ Deno.serve(async (req) => {
 
     if (body.accion === 'estimar_precios') {
       const b = body as { prospecto_id?: string; todas?: boolean }
-      if (!llamador.socio || !b.prospecto_id) return json({ error: 'Pedido inválido.' }, 400)
+      if (!(llamador.socio || llamador.interno) || !b.prospecto_id) return json({ error: 'Pedido inválido.' }, 400)
       if (!hayClaude()) return json({ error: 'Falta cargar la clave de Anthropic.', falta: 'anthropic' }, 503)
       const id = b.prospecto_id
       if (!(await marcarEstimando(ctx, id, true))) return json({ estimando: true })
