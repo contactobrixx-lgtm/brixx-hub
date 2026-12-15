@@ -119,19 +119,20 @@ export function SolucionesEtapas({
               <div key={i} className={cn(i > 0 && 'mt-2.5 border-t border-borde pt-2.5')}>
                 {/* Línea 1: Etapa N (solo en el primer servicio), el servicio con su costo y, a la derecha, los botones.
                       Línea 2: la descripción, alineada a la izquierda con "Etapa N" (la manija va en el margen). */}
-                {/* En la compu, todo en una sola línea (el servicio se acomoda en su lugar y no empuja los botones abajo);
-                    en el celular, el primero lleva Etapa N y los botones arriba y el servicio debajo. */}
-                <div className={cn('flex items-center gap-x-2.5 gap-y-1', i === 0 && 'flex-wrap sm:flex-nowrap')}>
-                  {i === 0 && <span className="shrink-0 text-sm font-semibold whitespace-nowrap text-acento-texto">{g.etiqueta}</span>}
+                {/* Línea 1, alineada arriba con la manija: Etapa N, el servicio completo (sin cortes) con su costo y, a la
+                    derecha, los íconos. Si el costo no entra, baja debajo del servicio sin mover "Etapa N" ni los íconos.
+                    Si el bloque es angosto (celular o columna chica; se mide el bloque, no la pantalla), el primero lleva Etapa N y los íconos arriba y el servicio debajo. */}
+                <div className={cn('flex items-start gap-x-2.5 gap-y-1', i === 0 && 'flex-wrap @md:flex-nowrap')}>
+                  {i === 0 && <span className="flex h-7 shrink-0 items-center text-sm font-semibold whitespace-nowrap text-acento-texto">{g.etiqueta}</span>}
                   <span
                     className={cn(
-                      'flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1 text-sm',
-                      i === 0 && 'order-last basis-full sm:order-none sm:basis-0',
+                      'flex min-h-7 min-w-0 flex-[0_1_auto] flex-wrap items-center gap-x-2 gap-y-1 text-sm',
+                      i === 0 && 'order-last basis-full @md:order-none @md:basis-auto',
                     )}
                   >
                     {servicio(s)}
                   </span>
-                  <span className="-mr-1.5 ml-auto flex shrink-0 items-center gap-0.5">{acciones(s)}</span>
+                  <span className="-mr-1 ml-auto flex h-7 shrink-0 items-center gap-0.5">{acciones(s)}</span>
                 </div>
                 <p className="mt-1 text-sm leading-snug text-suave">{conMayuscula(sinEtapa(s.solucion))}</p>
               </div>
@@ -158,7 +159,7 @@ function BloqueEtapa({ id, etiqueta, movible, children }: { id: string; etiqueta
     <li
       ref={drop.setNodeRef}
       className={cn(
-        'relative rounded-xl bg-elevada py-3 pr-3.5 pl-8 transition-[opacity,box-shadow]',
+        '@container relative rounded-xl bg-elevada py-3 pr-3.5 pl-8 transition-[opacity,box-shadow]',
         drag.isDragging && 'opacity-40',
         drop.isOver && !drag.isDragging && 'ring-2 ring-acento',
       )}
@@ -172,7 +173,7 @@ function BloqueEtapa({ id, etiqueta, movible, children }: { id: string; etiqueta
           {...drag.listeners}
           aria-label={`Mover ${etiqueta}`}
           title="Arrastrar para cambiar el orden de las etapas"
-          className="absolute top-3 left-1.5 flex size-6 shrink-0 cursor-grab touch-none items-center justify-center rounded-md text-tenue hover:bg-superficie hover:text-suave focus-visible:ring-2 focus-visible:ring-acento active:cursor-grabbing"
+          className="absolute top-3.5 left-1.5 flex size-6 shrink-0 cursor-grab touch-none items-center justify-center rounded-md text-tenue hover:bg-superficie hover:text-suave focus-visible:ring-2 focus-visible:ring-acento active:cursor-grabbing"
         >
           <GripVertical className="size-4" />
         </button>
