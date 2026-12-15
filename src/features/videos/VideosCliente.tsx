@@ -224,8 +224,11 @@ export function VideosCliente({
                       })}
                       {v.pedido_por === "automático" && " · automático"}
                       {v.estado === "listo" && !v.con_voz && " · sin voz"}
-                      {v.archivo_path && " · guardado"}
-                      {v.base_id && " · versión corregida"}
+                      {v.archivo_path && v.pedido_por !== "brixx" && " · guardado"}
+                      {v.base_id &&
+                        (v.pedido_por === "brixx"
+                          ? " · nueva versión"
+                          : " · versión corregida")}
                     </span>
                   </span>
                   <Badge tono={e.tono}>{e.label}</Badge>

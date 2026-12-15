@@ -114,19 +114,21 @@ export function CorreccionesVideo({ video }: { video: Video }) {
   }
 
   const c = video.correcciones
+  /** Hecho a mano (archivo del sitio, sin guion): no se corrige con Claude, solo se muestra de dónde sale */
+  const aMano = !video.guion
   const hayAlgo = texto.trim() || imagenes.length || /https?:\/\//.test(links)
 
   return (
     <section className="mt-6 rounded-2xl border border-borde bg-superficie p-4 sm:p-5">
       <div className="mb-1 flex items-center gap-2">
         <PencilRuler className="size-5 text-acento-texto" />
-        <h2 className="min-w-0 flex-1 text-[19px] font-bold">Correcciones</h2>
+        <h2 className="min-w-0 flex-1 text-[19px] font-bold">{aMano ? 'Versión' : 'Correcciones'}</h2>
       </div>
 
       {video.base_id && c && (
         <div className="mb-4 rounded-xl bg-elevada p-3.5 text-sm">
           <p className="font-semibold">
-            Versión corregida de{' '}
+            {video.pedido_por === 'brixx' ? 'Nueva versión de' : 'Versión corregida de'}{' '}
             <Link to={`/videos/${video.base_id}`} className="text-acento-texto hover:underline">
               el video anterior
             </Link>
@@ -153,12 +155,13 @@ export function CorreccionesVideo({ video }: { video: Video }) {
 
       {versiones.length > 0 && (
         <div className="mb-4 text-sm">
-          <p className="mb-1 text-tenue">Versiones corregidas de este video:</p>
+          <p className="mb-1 text-tenue">Versiones de este video:</p>
           <ul className="flex flex-col gap-1">
             {versiones.map((x) => (
               <li key={x.id}>
                 <Link to={`/videos/${x.id}`} className="text-acento-texto hover:underline">
                   {new Date(x.created_at).toLocaleString('es-AR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false })}
+                  {x.pedido_por === 'brixx' ? ' · nueva versión' : ''}
                   {x.correcciones?.texto ? ` · ${x.correcciones.texto.slice(0, 70)}${x.correcciones.texto.length > 70 ? '…' : ''}` : ''}
                 </Link>
               </li>
@@ -167,6 +170,8 @@ export function CorreccionesVideo({ video }: { video: Video }) {
         </div>
       )}
 
+      {!aMano && (
+      <>
       <p className="mb-3 text-sm text-tenue">
         Escribí qué cambiar y sumá referencias si querés. Se arma una versión nueva y esta queda guardada. Claude cambia el guion: las
         escenas, los textos, las charlas, el orden y la narración. De los videos de referencia saca {CUADROS_POR_VIDEO} cuadros y los mira.
@@ -213,6 +218,8 @@ export function CorreccionesVideo({ video }: { video: Video }) {
           </Button>
         </div>
       </div>
+      </>
+      )}
     </section>
   )
 }

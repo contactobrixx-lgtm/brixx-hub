@@ -152,7 +152,9 @@ export function useVideoPropuesta(c: Pick<Cotizacion, 'id' | 'video_url' | 'vide
       if (!videoId) return vivo && setVideo(null)
       const { data: v } = await supabase.from('videos').select('archivo_path').eq('id', videoId).maybeSingle()
       if (!v?.archivo_path) return vivo && setVideo(null)
-      const { data } = await supabase.storage.from('videos').createSignedUrl(v.archivo_path, 12 * 3600)
+      const { data } = v.archivo_path.startsWith('/')
+        ? { data: { signedUrl: v.archivo_path } }
+        : await supabase.storage.from('videos').createSignedUrl(v.archivo_path, 12 * 3600)
       if (!data) return
       // En el PDF el video lleva al link público de la propuesta (el link firmado vence)
       const link = await linkPublicoPropuesta(c.id, c.token_publico).catch(() => null)

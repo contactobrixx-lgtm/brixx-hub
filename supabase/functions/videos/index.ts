@@ -63,6 +63,8 @@ async function videoDePropuestaPublica(token: unknown): Promise<string | null> {
   if (!videoId) return null
   const { data: v } = await admin.from('videos').select('archivo_path').eq('id', videoId).maybeSingle()
   if (!v?.archivo_path) return null
+  // Hecho a mano: archivo del sitio (public/material/…), la página lo usa tal cual
+  if (v.archivo_path.startsWith('/')) return v.archivo_path
   const { data } = await admin.storage.from('videos').createSignedUrl(v.archivo_path, 12 * 3600)
   return data?.signedUrl ?? null
 }

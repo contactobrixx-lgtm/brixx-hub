@@ -193,6 +193,8 @@ export async function guardarArchivoVideo(id: string, blob: Blob, ext: 'mp4' | '
 
 /** Link temporal para bajar el video guardado (con nombre de archivo) */
 export async function linkArchivoVideo(path: string, nombre: string): Promise<string> {
+  // Video hecho a mano: es un archivo del sitio (public/material/…), no del bucket
+  if (path.startsWith('/')) return path
   const ext = path.split('.').pop() ?? 'mp4'
   const { data, error } = await supabase.storage.from('videos').createSignedUrl(path, 3600, { download: `${nombre}.${ext}` })
   if (error || !data) throw new Error(error?.message ?? 'No se pudo armar el link del video.')
