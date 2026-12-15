@@ -119,6 +119,21 @@ export function RenderizarDemo({
     }
   }
 
+  /** Con un plano ya cargado: Claude dice qué ambientes hay (se suman los que faltan) */
+  const leerAmbientes = async () => {
+    if (!base) return
+    setOcupado('ambientes')
+    setError(null)
+    try {
+      const ambientes = await acciones.ambientesRender(demo.id, base)
+      setFilas((f) => [...f, ...ambientes.filter((a) => !f.some((x) => x.nombre.toLowerCase() === a.nombre.toLowerCase())).map((a) => ({ ...a, elegido: true }))])
+    } catch (e) {
+      fallar(e, 'No se pudo leer el plano.')
+    } finally {
+      setOcupado(null)
+    }
+  }
+
   const sumarAmbiente = () => {
     const nombre = nuevo.trim()
     if (!nombre) return
@@ -234,7 +249,12 @@ export function RenderizarDemo({
                     <Loader2 className="size-4 animate-spin" /> Claude está mirando el plano…
                   </span>
                 ) : (
-                  <span className="text-tenue">La IA respeta paredes, ventanas y muebles de esta imagen.</span>
+                  <span className="flex flex-col items-start gap-1">
+                    <span className="text-tenue">La IA respeta paredes, ventanas y muebles de esta imagen.</span>
+                    <button type="button" onClick={leerAmbientes} disabled={ocupado !== null} className="cursor-pointer text-xs font-semibold text-acento-texto hover:underline disabled:opacity-50">
+                      Buscar los ambientes del plano
+                    </button>
+                  </span>
                 )}
               </div>
               <Button size="sm" variant="secundario" onClick={() => archivoBase.current?.click()} disabled={ocupado !== null}>

@@ -463,6 +463,8 @@ Deno.serve(async (req) => {
       if (!d) return json({ error: 'No existe esa demo.' }, 404)
       const renders = (d.renders ?? []) as Render[]
       const deLaDemo = (p: unknown): p is string => typeof p === 'string' && p.startsWith(`${body.id}/`) && !p.includes('..') && p.length < 300
+      // El plano también puede ser material de referencia del sitio (public/material/…), como el de la demo de prueba
+      const esBase = (p: unknown): p is string => deLaDemo(p) || (typeof p === 'string' && p.startsWith('/material/') && !p.includes('..') && p.length < 300)
       if (body.accion === 'borrar_render') {
         const r = renders.find((x) => x.id === body.render_id)
         if (!r) return json({ error: 'Ese render no existe.' }, 404)
@@ -470,10 +472,10 @@ Deno.serve(async (req) => {
         // La foto se borra si no la usa la demo
         const { data: m } = await admin.from('demos_armadas').select('material').eq('id', body.id).maybeSingle()
         const enUso = ((m?.material ?? []) as Material[]).some((x) => x.path === r.path)
-        if (r.path && !enUso) await admin.storage.from('demos').remove([r.path])
+        if (r.path && !enUso && !r.path.startsWith('/')) await admin.storage.from('demos').remove([r.path])
         return json({ ok: true })
       }
-      if (!deLaDemo(body.base)) return json({ error: 'Subí primero el plano, boceto o foto de obra.' }, 400)
+      if (!esBase(body.base)) return json({ error: 'Subí primero el plano, boceto o foto de obra.' }, 400)
       const base = body.base
       if (body.accion === 'ambientes_render') {
         if (!hayClaude()) return json({ error: 'Falta cargar la clave de Anthropic.', falta: 'anthropic' }, 503)
