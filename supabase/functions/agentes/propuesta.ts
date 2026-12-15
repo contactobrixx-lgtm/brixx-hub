@@ -42,17 +42,18 @@ const comparable = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g,
  * El plan de la carpeta: las soluciones con "Etapa N:" y un servicio del catálogo, en el orden de sus etapas
  * (renumeradas 1, 2, 3… sin huecos). Vacío si la carpeta no tiene un plan por etapas.
  */
-function planDeLaCarpeta(sintesis: Fila | null, catalogo: Fila[]): { servicio_id: string; etapa: number; para_que: string }[] {
+type Precio = { implementacion: number; mensual: number }
+function planDeLaCarpeta(sintesis: Fila | null, catalogo: Fila[]): { servicio_id: string; etapa: number; para_que: string; precio: Precio | null }[] {
   const ids = new Set(catalogo.map((s) => String(s.id)))
-  const filas = ((sintesis?.soluciones ?? []) as { solucion: string; servicio_id?: string | null }[])
-    .map((s) => ({ m: /^\s*etapa\s+(\d+)\s*[:.\-–—]\s*(.*)$/is.exec(s.solucion ?? ''), id: s.servicio_id ?? '' }))
+  const filas = ((sintesis?.soluciones ?? []) as { solucion: string; servicio_id?: string | null; precio?: Precio | null }[])
+    .map((s) => ({ m: /^\s*etapa\s+(\d+)\s*[:.\-–—]\s*(.*)$/is.exec(s.solucion ?? ''), id: s.servicio_id ?? '', precio: s.precio ?? null }))
     .filter((x) => x.m && ids.has(x.id))
   const numeros = [...new Set(filas.map((x) => Number(x.m![1])))].sort((a, b) => a - b)
   const vistos = new Set<string>()
   return filas
     .sort((a, b) => Number(a.m![1]) - Number(b.m![1]))
     .filter((x) => (vistos.has(x.id) ? false : (vistos.add(x.id), true)))
-    .map((x) => ({ servicio_id: x.id, etapa: numeros.indexOf(Number(x.m![1])) + 1, para_que: x.m![2].trim() }))
+    .map((x) => ({ servicio_id: x.id, etapa: numeros.indexOf(Number(x.m![1])) + 1, para_que: x.m![2].trim(), precio: x.precio }))
 }
 
 const usd = (n: number) => `US$ ${Math.round(n).toLocaleString('es-AR')}`
@@ -101,26 +102,27 @@ los servicios ya están elegidos: devolvé exactamente esos, en ese orden.
       pedido: `<cliente>${cliente}</cliente>
 <carpeta>\n${carpeta}\n</carpeta>
 <intervenciones_y_reuniones>\n${grabaciones}\n</intervenciones_y_reuniones>
-${plan.length ? `<plan_de_la_carpeta>\n${plan.map((x) => `Etapa ${x.etapa} · servicio_id ${x.servicio_id} · ${nombreDe(x.servicio_id)}: ${x.para_que}`).join('\n')}\n</plan_de_la_carpeta>\n` : ''}${intervencion ? `<intervencion_elegida>\n${intervencion}\n</intervencion_elegida>\n` : ''}<catalogo>
+${plan.length ? `<plan_de_la_carpeta>\n${plan.map((x) => `Etapa ${x.etapa} · servicio_id ${x.servicio_id} · ${nombreDe(x.servicio_id)}${x.precio ? ` (costo para este cliente: US$ ${x.precio.implementacion} + ${x.precio.mensual}/mes)` : ''}: ${x.para_que}`).join('\n')}\n</plan_de_la_carpeta>\n` : ''}${intervencion ? `<intervencion_elegida>\n${intervencion}\n</intervencion_elegida>\n` : ''}<catalogo>
 ${catalogo.map((s) => `- servicio_id ${s.id} · ${s.nombre}: ${s.descripcion ?? ''} (implementación US$ ${s.precio_implementacion}, abono US$ ${s.precio_mensual}/mes)`).join('\n')}
 </catalogo>`,
     })
 
-    // Ítems con el precio del catálogo (snapshot, como en el cotizador)
+    // Ítems con el costo que tiene la solución en la carpeta (estimado por el hub o puesto por un socio) o, si no tiene, el del catálogo
     const porId = new Map(catalogo.map((s) => [s.id as string, s]))
     const elegidos = plan.length
       ? plan.map((x) => ({ servicio_id: x.servicio_id, cantidad: 1, para_que: r.items.find((i) => i.servicio_id === x.servicio_id)?.para_que || x.para_que }))
       : r.items.filter((i) => porId.has(i.servicio_id) && !comparable(String(porId.get(i.servicio_id)?.nombre)).startsWith('hosting'))
     if (!elegidos.length) throw new Error('No eligió servicios del catálogo.')
     const etapaDe = new Map(plan.map((x) => [x.servicio_id, x.etapa]))
+    const precioDe = new Map(plan.filter((x) => x.precio).map((x) => [x.servicio_id, x.precio as Precio]))
     const items: Fila[] = elegidos.map((i, orden) => {
       const s = porId.get(i.servicio_id) as Fila
       return {
         servicio_id: s.id,
         descripcion: s.descripcion ? `${s.nombre} — ${s.descripcion}` : String(s.nombre),
         cantidad: Math.max(1, Math.round(i.cantidad || 1)),
-        precio_implementacion: Number(s.precio_implementacion) || 0,
-        precio_mensual: Number(s.precio_mensual) || 0,
+        precio_implementacion: Number(precioDe.get(String(s.id))?.implementacion ?? s.precio_implementacion) || 0,
+        precio_mensual: Number(precioDe.get(String(s.id))?.mensual ?? s.precio_mensual) || 0,
         orden,
         etapa: etapaDe.get(i.servicio_id) ?? null,
       }

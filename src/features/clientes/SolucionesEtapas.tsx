@@ -66,12 +66,15 @@ function aplanar(grupos: Grupo[]): Solucion[] {
 
 export function SolucionesEtapas({
   soluciones,
-  detalle,
+  servicio,
+  acciones,
   onReordenar,
 }: {
   soluciones: Solucion[]
-  /** Lo que va debajo de cada solución (servicio, precio, demo) */
-  detalle: (s: Solucion) => ReactNode
+  /** El servicio de cada solución (pastilla del catálogo + costo): va en la primera línea, al lado de "Etapa N" */
+  servicio: (s: Solucion) => ReactNode
+  /** Los botones de cada solución (demo, ver, empezar): a la derecha de la primera línea */
+  acciones: (s: Solucion) => ReactNode
   onReordenar: (nuevas: Solucion[]) => Promise<void>
 }) {
   const [lista, setLista] = useState(soluciones)
@@ -112,12 +115,30 @@ export function SolucionesEtapas({
       <ul className="flex flex-col gap-2.5">
         {visibles.map((g) => (
           <BloqueEtapa key={g.id} id={g.id} etiqueta={g.etiqueta} movible={g.numero !== null && numerados.length > 1}>
-            {g.items.map((s, i) => (
-              <div key={i} className={cn(i > 0 && 'mt-3 border-t border-borde pt-3')}>
-                <p className="leading-snug">{sinEtapa(s.solucion)}</p>
-                {detalle(s)}
-              </div>
-            ))}
+            {(asa) =>
+              g.items.map((s, i) => (
+                <div key={i} className={cn(i > 0 && 'mt-3 border-t border-borde pt-3')}>
+                  {/* Línea 1: Etapa N (solo en el primer servicio; en los demás queda el lugar para que todo se alinee),
+                      el servicio con su costo y, a la derecha, los botones. Línea 2: la descripción. */}
+                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5">
+                    <span className={cn('w-[78px] shrink-0 items-center gap-1', i === 0 ? 'flex' : 'hidden sm:flex')}>
+                      {i === 0 && (
+                        <>
+                          {asa}
+                          <span className="text-sm font-semibold whitespace-nowrap text-acento-texto">{g.etiqueta}</span>
+                        </>
+                      )}
+                    </span>
+                    {/* En el celular: Etapa N y los botones arriba, el servicio en su propia línea y después la descripción */}
+                    <span className="order-3 flex min-w-0 basis-full flex-wrap items-center gap-2 text-sm sm:order-none sm:flex-1 sm:basis-auto">
+                      {servicio(s)}
+                    </span>
+                    <span className="order-2 ml-auto flex shrink-0 flex-wrap items-center justify-end gap-0.5 sm:order-none">{acciones(s)}</span>
+                  </div>
+                  <p className="mt-1.5 text-sm leading-snug text-suave sm:pl-[86px]">{conMayuscula(sinEtapa(s.solucion))}</p>
+                </div>
+              ))
+            }
           </BloqueEtapa>
         ))}
       </ul>
@@ -132,7 +153,21 @@ export function SolucionesEtapas({
   )
 }
 
-function BloqueEtapa({ id, etiqueta, movible, children }: { id: string; etiqueta: string; movible: boolean; children: ReactNode }) {
+/** La descripción sin "Etapa N:" arranca en minúscula: se muestra con la primera letra en mayúscula */
+const conMayuscula = (t: string) => t.charAt(0).toLocaleUpperCase('es') + t.slice(1)
+
+function BloqueEtapa({
+  id,
+  etiqueta,
+  movible,
+  children,
+}: {
+  id: string
+  etiqueta: string
+  movible: boolean
+  /** Recibe la manija para arrastrar la etapa, que va en la primera línea, antes de "Etapa N" */
+  children: (asa: ReactNode) => ReactNode
+}) {
   const drag = useDraggable({ id, disabled: !movible })
   const drop = useDroppable({ id, disabled: !movible })
   return (
@@ -144,8 +179,8 @@ function BloqueEtapa({ id, etiqueta, movible, children }: { id: string; etiqueta
         drop.isOver && !drag.isDragging && 'ring-2 ring-acento',
       )}
     >
-      <div className="mb-1.5 flex items-center gap-1.5">
-        {movible && (
+      {children(
+        movible ? (
           <button
             ref={drag.setNodeRef}
             type="button"
@@ -153,14 +188,12 @@ function BloqueEtapa({ id, etiqueta, movible, children }: { id: string; etiqueta
             {...drag.listeners}
             aria-label={`Mover ${etiqueta}`}
             title="Arrastrar para cambiar el orden de las etapas"
-            className="-ml-1 flex size-6 cursor-grab touch-none items-center justify-center rounded-md text-tenue hover:bg-superficie hover:text-suave focus-visible:ring-2 focus-visible:ring-acento active:cursor-grabbing"
+            className="-ml-1 flex size-6 shrink-0 cursor-grab touch-none items-center justify-center rounded-md text-tenue hover:bg-superficie hover:text-suave focus-visible:ring-2 focus-visible:ring-acento active:cursor-grabbing"
           >
             <GripVertical className="size-4" />
           </button>
-        )}
-        <span className="text-sm font-semibold text-acento-texto">{etiqueta}</span>
-      </div>
-      {children}
+        ) : null,
+      )}
     </li>
   )
 }

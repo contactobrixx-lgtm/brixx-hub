@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { ArrowLeft, IdCard, PackageCheck, Pencil, RefreshCw, Sparkles, X } from 'lucide-react'
 import { FichasCliente } from '../features/fichas/FichasCliente'
-import { ETAPAS_GANADAS, type Sintesis } from '../types/db'
+import { ETAPAS_GANADAS, type PrecioSolucion as Precio, type Sintesis } from '../types/db'
 import { useAuth } from '../auth/AuthProvider'
 import { actualizarProspecto, useMiembros, useProspectos } from '../features/pipeline/useProspectos'
 import { ProspectoForm } from '../features/pipeline/ProspectoForm'
@@ -12,7 +12,8 @@ import { useServicios } from '../features/cotizador/useCotizador'
 import { useGrabaciones } from '../features/grabaciones/useGrabaciones'
 import { IntervencionForm } from '../features/grabaciones/IntervencionForm'
 import { ESTADO_GRABACION, lineaDeAnalisis, ORIGEN_GRABACION } from '../features/grabaciones/estados'
-import { actualizarSintesis, dominio, guardarSoluciones, useHistoriaClientes, usuarioInstagram } from '../features/clientes/useClientes'
+import { actualizarSintesis, dominio, estimarPrecios, guardarSoluciones, leerSintesis, useHistoriaClientes, usuarioInstagram } from '../features/clientes/useClientes'
+import { PrecioSolucion } from '../features/clientes/PrecioSolucion'
 import { LinksCliente } from '../features/clientes/LinksCliente'
 import { Entregables } from '../features/clientes/Entregables'
 import { SolucionesEtapas, sinEtapa } from '../features/clientes/SolucionesEtapas'
@@ -101,6 +102,34 @@ export function ClientePage() {
       .catch(() => {}) // si falla (por ejemplo sin crédito de Claude), queda como estaba
       .finally(() => setActualizando(false))
   }, [id, prospectos, cargandoHistoria, sintesisNueva])
+
+  // Costos de las soluciones: si alguna no tiene, el hub los estima solo (mercado + tipo de intervención), una vez por
+  // carpeta; mientras trabaja (`precios_estimando`), se relee la carpeta cada 6 s hasta que termina (tope 4 min)
+  const [estimando, setEstimando] = useState(false)
+  const estimada = useRef<string | null>(null)
+  useEffect(() => {
+    const q = prospectos.find((x) => x.id === id)
+    const sin = sintesisNueva ?? q?.sintesis
+    if (!q || !sin || actualizando || estimada.current === q.id) return
+    const recientes = sin.precios_estimando && Date.now() - Date.parse(sin.precios_estimando) < 4 * 60_000
+    if (!recientes && !(sin.soluciones ?? []).some((x) => !x.precio)) return
+    estimada.current = q.id
+    setEstimando(true)
+    ;(recientes ? Promise.resolve() : estimarPrecios(q.id)).catch(() => setEstimando(false))
+  }, [id, prospectos, sintesisNueva, actualizando])
+  useEffect(() => {
+    if (!estimando || !id) return
+    const desde = Date.now()
+    const t = window.setInterval(async () => {
+      const fresca = await leerSintesis(id).catch(() => null)
+      if (fresca && !fresca.precios_estimando) {
+        setSintesisNueva(fresca)
+        setEstimando(false)
+      } else if (Date.now() - desde > 4 * 60_000) setEstimando(false)
+    }, 6000)
+    return () => window.clearInterval(t)
+  }, [estimando, id])
+  useEffect(() => setEstimando(false), [id])
 
   // El box de datos se cierra con Esc, tocando afuera o al cambiar de cliente
   useEffect(() => setDatosAbierto(false), [id])
@@ -279,7 +308,25 @@ export function ClientePage() {
                 ))}
               </ul>
             </Bloque>
-            <Bloque titulo="Soluciones que le proponemos" className="lg:col-start-2 lg:row-span-3 lg:row-start-1">
+            <Bloque
+              titulo="Soluciones que le proponemos"
+              className="lg:col-start-2 lg:row-span-3 lg:row-start-1"
+              acciones={
+                <Button
+                  size="sm"
+                  variant="fantasma"
+                  disabled={estimando}
+                  title="El hub vuelve a estimar los costos con el mercado y el tipo de intervención (no toca los que pusiste a mano)"
+                  onClick={() =>
+                    estimarPrecios(p.id, true)
+                      .then(() => setEstimando(true))
+                      .catch((e) => setMensaje({ tipo: 'error', texto: e instanceof Error ? e.message : 'No se pudo estimar.' }))
+                  }
+                >
+                  <Sparkles className={`size-4 ${estimando ? 'animate-pulse' : ''}`} /> {estimando ? 'Estimando…' : 'Estimar costos'}
+                </Button>
+              }
+            >
               <SolucionesEtapas
                 soluciones={s.soluciones}
                 onReordenar={async (soluciones) => {
@@ -292,36 +339,59 @@ export function ClientePage() {
                     throw e
                   }
                 }}
-                detalle={(x) => {
+                servicio={(x) => {
+                  const cat = x.servicio_id ? porId.get(x.servicio_id) : undefined
+                  // El costo de esta solución (estimado por el hub o puesto a mano); se edita tocándolo
+                  const cambiarPrecio = async (precio: Precio | null) => {
+                    const nueva = { ...s, soluciones: s.soluciones.map((y) => (y.solucion === x.solucion ? { ...y, precio } : y)) }
+                    setSintesisNueva(nueva)
+                    await guardarSoluciones(p.id, nueva)
+                  }
+                  return (
+                    <>
+                      <Badge tono={cat ? 'acento' : 'neutro'} className={`whitespace-normal sm:whitespace-nowrap ${cat ? '' : 'border border-borde'}`}>
+                        {cat?.nombre ?? x.servicio}
+                      </Badge>
+                      <PrecioSolucion
+                        precio={x.precio}
+                        estimando={estimando}
+                        catalogo={cat ? precioServicio(cat) : null}
+                        guardar={cambiarPrecio}
+                        reestimar={async () => {
+                          await cambiarPrecio(null)
+                          await estimarPrecios(p.id)
+                          setEstimando(true)
+                        }}
+                      />
+                    </>
+                  )
+                }}
+                acciones={(x) => {
                   const cat = x.servicio_id ? porId.get(x.servicio_id) : undefined
                   // Las demos se vinculan por el texto de la solución sin "Etapa N:", así no se pierden al renumerar
                   const demo = armadas.demos.find((d) => sinEtapa(d.solucion) === sinEtapa(x.solucion))
                   return (
-                    <div className="mt-2 flex flex-wrap items-center gap-2 text-sm">
-                      <Badge tono={cat ? 'acento' : 'neutro'}>{cat?.nombre ?? x.servicio}</Badge>
-                      {cat && precioServicio(cat) && <span className="text-tenue">{precioServicio(cat)}</span>}
-                      <span className="ml-auto flex flex-wrap items-center justify-end gap-0.5">
-                        {/* "Armar demo" solo para los servicios con demo web (o si ya tiene una); el resto, "Ver" el flujo */}
-                        {cat?.demo || demo ? (
-                          <BotonDemo
-                            demo={demo}
-                            onMaterial={() => setMaterialDe(demo?.id ?? null)}
-                            onArmar={() =>
-                              armadas.armar(x.solucion, cat?.nombre ?? x.servicio ?? null).catch((e) => {
-                                setMensaje({ tipo: 'error', texto: e instanceof Error ? e.message : 'No se pudo armar la demo.' })
-                              })
-                            }
-                          />
-                        ) : null}
-                        <AccionesSolucion
-                          solucion={sinEtapa(x.solucion)}
-                          servicio={cat?.nombre ?? x.servicio ?? null}
-                          ver={!(cat?.demo || demo)}
-                          empezar={ETAPAS_GANADAS.includes(p.etapa)}
-                          soluciones={soluciones}
+                    <>
+                      {/* "Armar demo" solo para los servicios con demo web (o si ya tiene una); el resto, "Ver" el flujo */}
+                      {cat?.demo || demo ? (
+                        <BotonDemo
+                          demo={demo}
+                          onMaterial={() => setMaterialDe(demo?.id ?? null)}
+                          onArmar={() =>
+                            armadas.armar(x.solucion, cat?.nombre ?? x.servicio ?? null).catch((e) => {
+                              setMensaje({ tipo: 'error', texto: e instanceof Error ? e.message : 'No se pudo armar la demo.' })
+                            })
+                          }
                         />
-                      </span>
-                    </div>
+                      ) : null}
+                      <AccionesSolucion
+                        solucion={sinEtapa(x.solucion)}
+                        servicio={cat?.nombre ?? x.servicio ?? null}
+                        ver={!(cat?.demo || demo)}
+                        empezar={ETAPAS_GANADAS.includes(p.etapa)}
+                        soluciones={soluciones}
+                      />
+                    </>
                   )
                 }}
               />

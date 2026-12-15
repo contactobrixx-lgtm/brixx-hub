@@ -43,6 +43,25 @@ export async function guardarSoluciones(prospectoId: string, sintesis: Sintesis)
   if (error) throw new Error(error.message)
 }
 
+/** Pide al hub que estime el costo de las soluciones de la carpeta (las que no tienen; con `todas`, también las ya estimadas) */
+export async function estimarPrecios(prospectoId: string, todas = false) {
+  const { error } = await supabase.functions.invoke('agentes', { body: { accion: 'estimar_precios', prospecto_id: prospectoId, todas } })
+  if (error) {
+    if (error instanceof FunctionsHttpError) {
+      const cuerpo = await error.context.json().catch(() => null)
+      throw new Error(cuerpo?.error ?? `La función respondió ${error.context.status}.`)
+    }
+    throw new Error('No se pudo conectar con la función de agentes.')
+  }
+}
+
+/** Lee de nuevo la carpeta (para seguir la estimación de costos mientras trabaja) */
+export async function leerSintesis(prospectoId: string): Promise<Sintesis | null> {
+  const { data, error } = await supabase.from('prospectos').select('sintesis').eq('id', prospectoId).maybeSingle()
+  if (error) throw new Error(error.message)
+  return (data?.sintesis ?? null) as Sintesis | null
+}
+
 /** Pide a Claude que re-arme el resumen de la carpeta del cliente (objetivos, soluciones, qué hacer). */
 export async function actualizarSintesis(prospectoId: string): Promise<Sintesis> {
   const { data, error } = await supabase.functions.invoke('grabaciones', { body: { accion: 'sintesis', prospecto_id: prospectoId } })

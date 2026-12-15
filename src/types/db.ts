@@ -86,9 +86,21 @@ export interface Prospecto {
 export interface Sintesis {
   situacion: string
   objetivos: string[]
-  soluciones: { solucion: string; servicio_id: string | null; servicio: string }[]
+  soluciones: { solucion: string; servicio_id: string | null; servicio: string; precio?: PrecioSolucion | null }[]
   hacer_ahora: TareaCarpeta[]
   falta_saber: string[]
+  /** Desde cuándo el hub está estimando los costos de las soluciones (lo pone y lo saca la función) */
+  precios_estimando?: string
+}
+
+/** El costo de una solución de la carpeta: lo estima el hub (mercado + tipo de intervención) o lo pone un socio (`manual`) */
+export interface PrecioSolucion {
+  implementacion: number
+  mensual: number
+  moneda: 'USD'
+  razon: string
+  manual?: boolean
+  fecha: string
 }
 
 /** Una tarea de "Hacé ahora" (checklist de la carpeta): `hecho`, `nota` y `propia` los ponen los socios */
