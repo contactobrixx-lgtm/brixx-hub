@@ -831,6 +831,8 @@ export interface LugarDemo {
   como_llegar: string
 }
 export interface ContenidoDemo {
+  /** Página propia del sitio (`/material/…`) que la demo abre en lugar del diseño armado (catálogos hechos a mano) */
+  pagina?: string
   idioma: string
   titulo: string
   marca: { nombre: string; eslogan: string }

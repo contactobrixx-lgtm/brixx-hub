@@ -344,7 +344,7 @@ export async function armarDemo(ctx: Contexto, id: string, o: OpcionesDemo = {})
     const d = await sumarDrive(ctx, fila, o)
     const p = d.prospectos as Fila
     const cliente = nombreCliente(p)
-    const anterior = (d.contenido ?? null) as { plantilla?: unknown } | null
+    const anterior = (d.contenido ?? null) as { plantilla?: unknown; pagina?: unknown } | null
     const plantilla: Plantilla = esPlantilla(o.plantilla) ? o.plantilla : esPlantilla(anterior?.plantilla) ? anterior.plantilla : detectarPlantilla(p, String(d.solucion ?? ''))
     const [carpeta, grabaciones] = await Promise.all([
       ctx.hub.clientes({ texto: cliente, tipo: 'todos' }),
@@ -414,7 +414,8 @@ export async function armarDemo(ctx: Contexto, id: string, o: OpcionesDemo = {})
       .maybeSingle()
     const up = await ctx.db
       .from('demos_armadas')
-      .update({ estado: 'lista', contenido: r, titulo, ficha_id: ficha?.id ?? null, error: null })
+      // Una demo que abre una página propia del sitio (`pagina`, /material/…) la sigue abriendo al rehacerla
+      .update({ estado: 'lista', contenido: typeof anterior?.pagina === 'string' ? { ...r, pagina: anterior.pagina } : r, titulo, ficha_id: ficha?.id ?? null, error: null })
       .eq('id', id)
     if (up.error) throw new Error(up.error.message)
   } catch (e) {

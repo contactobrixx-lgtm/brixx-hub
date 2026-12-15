@@ -32,11 +32,18 @@ export function DemoPublicaPage() {
 
   useFuenteDemo()
 
+  // Demo hecha a mano en /material/ (por ejemplo, un catálogo): el link de siempre lleva ahí
+  const pagina = demo?.contenido?.pagina
+  const propia = typeof pagina === 'string' && pagina.startsWith('/material/') ? pagina : null
   useEffect(() => {
-    if (demo) document.title = `${demo.contenido.marca.nombre} · ${demo.contenido.marca.eslogan}`
-  }, [demo])
+    if (propia) window.location.replace(propia)
+  }, [propia])
 
-  if (cargando) return <PantallaCarga />
+  useEffect(() => {
+    if (demo && !propia) document.title = `${demo.contenido.marca.nombre} · ${demo.contenido.marca.eslogan}`
+  }, [demo, propia])
+
+  if (cargando || propia) return <PantallaCarga />
   if (!demo?.contenido)
     return (
       <div className="grid min-h-dvh place-items-center bg-fondo p-6 text-center">
