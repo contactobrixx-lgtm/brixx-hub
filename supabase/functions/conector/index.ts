@@ -15,6 +15,8 @@
 //   armar_landing       · landing premium para un cliente (general, arquitectura o inmobiliaria), con material de Drive
 //   estado_landing      · cómo va, sus links (público y de revisión del cliente) y los cambios que pidió el cliente
 //   mejorar_landing     · la rehace con un pedido y/o más material de Drive
+//   generar_voz         · voz en off con la clave de ElevenLabs del hub (MP3 por escena + tiempo de cada palabra), para
+//                         videos hechos a mano desde Claude Code: así ningún socio necesita su propia clave
 // Las landings las arma la función "agentes" (la misma de "Armar demo" en la carpeta), llamada con una firma interna.
 // Todo queda en las tablas del hub, así que Jarvis lo ve igual que lo cargado a mano.
 //
@@ -22,6 +24,7 @@
 import { createClient } from 'npm:@supabase/supabase-js@2'
 import { Hub, normalizar, ZONA } from '../asistente/datos.ts'
 import { textoError } from '../asistente/errores.ts'
+import { vozConfigurada, vozDeEscenas } from '../videos/voz.ts'
 
 const URL_SUPABASE = Deno.env.get('SUPABASE_URL')!
 const ANON = Deno.env.get('SUPABASE_ANON_KEY')!
@@ -167,6 +170,18 @@ const HERRAMIENTAS = [
       type: 'object',
       properties: { id: { type: 'string' }, pedido: { type: 'string', description: 'Qué cambiar.' }, drive: DRIVE, plantilla: PLANTILLA },
       required: ['id'],
+    },
+  },
+  {
+    name: 'generar_voz',
+    description:
+      'Genera la voz en off de un video con la cuenta de ElevenLabs del hub (voz "Fran", la de los videos de brixx): un MP3 por texto (una escena cada uno, con la entonación encadenada) y el tiempo de cada palabra, para sincronizar subtítulos y animaciones. Para videos hechos a mano desde Claude Code; nadie necesita su propia clave. Devuelve JSON: escenas [{url, duracion, palabras: [[palabra, inicio, fin], ...]}]; las url se bajan sin sesión durante 24 h. Gasta créditos de ElevenLabs: pedila cuando el texto esté cerrado.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        textos: { type: 'array', items: { type: 'string' }, description: 'La narración de cada escena, en orden (1 a 20; hasta 6.000 caracteres en total).' },
+      },
+      required: ['textos'],
     },
   },
 ]
@@ -426,6 +441,33 @@ async function completarCliente(a: Record<string, unknown>): Promise<string> {
   return `Listo: ${Object.keys(cambios).join(', ')} en ${nombreDe(p)}.${ignorados.length ? ` No se tocó lo ya cargado: ${ignorados.join(', ')}.` : ''} ${linkCarpeta(id)}`
 }
 
+// ---------------------------------------------------------------------------
+// Voz en off (ElevenLabs con la clave del hub)
+
+async function generarVoz(a: Record<string, unknown>): Promise<string> {
+  const textos = (Array.isArray(a.textos) ? a.textos : []).map((t) => String(t ?? '').replace(/\s+/g, ' ').trim()).filter(Boolean)
+  if (!textos.length || textos.length > 20) return 'Pasá entre 1 y 20 textos (uno por escena).'
+  if (textos.join('').length > 6000) return 'Son más de 6.000 caracteres: partilo en dos pedidos.'
+  if (!vozConfigurada()) return 'El hub no tiene la clave de ElevenLabs (ELEVENLABS_API_KEY en los secrets de Supabase).'
+  const carpeta = `conector/${crypto.randomUUID()}`
+  const audios = await vozDeEscenas(textos, async (i, mp3) => {
+    const path = `${carpeta}/escena-${i}.mp3`
+    const { error } = await admin.storage.from('videos').upload(path, new Blob([mp3], { type: 'audio/mpeg' }), { contentType: 'audio/mpeg', upsert: true })
+    if (error) throw new Error(`No se pudo guardar el audio: ${error.message}`)
+    return path
+  })
+  const { data: firmadas, error } = await admin.storage.from('videos').createSignedUrls(audios.map((x) => x.path!), 24 * 3600)
+  if (error) throw new Error(`No se pudieron firmar los audios: ${error.message}`)
+  return JSON.stringify({
+    voz: 'Fran (ElevenLabs, eleven_multilingual_v2)',
+    escenas: audios.map((x, i) => ({
+      url: firmadas?.[i]?.signedUrl ?? null,
+      duracion: x.duracion,
+      palabras: x.palabras.map((p) => [p.w, p.s, p.e]),
+    })),
+  })
+}
+
 async function llamar(nombre: string, a: Record<string, unknown>): Promise<string> {
   switch (nombre) {
     case 'buscar_cliente':
@@ -444,6 +486,8 @@ async function llamar(nombre: string, a: Record<string, unknown>): Promise<strin
       return await estadoLanding(String(a.id ?? ''))
     case 'mejorar_landing':
       return await mejorarLanding(a)
+    case 'generar_voz':
+      return await generarVoz(a)
     default:
       throw new Error(`Herramienta desconocida: ${nombre}`)
   }
@@ -463,9 +507,9 @@ async function rpc(m: Rpc): Promise<Record<string, unknown> | null> {
       return ok({
         protocolVersion: typeof m.params?.protocolVersion === 'string' ? m.params.protocolVersion : '2025-06-18',
         capabilities: { tools: { listChanged: false } },
-        serverInfo: { name: 'brixx-hub', version: '1.1.0' },
+        serverInfo: { name: 'brixx-hub', version: '1.2.0' },
         instructions:
-          'Hub de gestión de brixx (agencia de soluciones digitales e IA). Para un cliente nuevo o una actualización: buscar_cliente primero; si no existe, cargar_intervencion sin prospecto_id (crea la carpeta); si existe, con su prospecto_id. Después estado_intervencion para traer el análisis. completar_cliente solo completa datos vacíos. Landings premium (servicio de brixx, por ejemplo para arquitectos e inmobiliarias): armar_landing con el prospecto_id y, si hay, links de Google Drive con el material; estado_landing para ver cómo va y pasarle al socio el link de revisión para el cliente; mejorar_landing para cambios.',
+          'Hub de gestión de brixx (agencia de soluciones digitales e IA). Para un cliente nuevo o una actualización: buscar_cliente primero; si no existe, cargar_intervencion sin prospecto_id (crea la carpeta); si existe, con su prospecto_id. Después estado_intervencion para traer el análisis. completar_cliente solo completa datos vacíos. Landings premium (servicio de brixx, por ejemplo para arquitectos e inmobiliarias): armar_landing con el prospecto_id y, si hay, links de Google Drive con el material; estado_landing para ver cómo va y pasarle al socio el link de revisión para el cliente; mejorar_landing para cambios. Voz en off para un video: generar_voz (usa la cuenta de ElevenLabs del hub).',
       })
     case 'ping':
       return ok({})
