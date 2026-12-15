@@ -349,7 +349,7 @@ export function ClientePage() {
                   }
                   return (
                     <>
-                      <Badge tono={cat ? 'acento' : 'neutro'} className={`whitespace-normal sm:whitespace-nowrap ${cat ? '' : 'border border-borde'}`}>
+                      <Badge tono={cat ? 'acento' : 'neutro'} className={`max-w-full whitespace-normal! ${cat ? '' : 'border border-borde'}`}>
                         {cat?.nombre ?? x.servicio}
                       </Badge>
                       <PrecioSolucion
