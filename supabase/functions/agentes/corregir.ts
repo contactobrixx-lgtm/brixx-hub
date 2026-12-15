@@ -164,7 +164,7 @@ Si el pedido no dice dónde, entendé que se refiere a la hoja donde está parad
 
 Reglas:
 - Mismo tono (cálido, concreto, voseo rioplatense) y largos parecidos: cada hoja tiene que seguir entrando en una sola hoja A4 \
-(resumen ≤ 90 caracteres, cada punto de incluye ≤ 50, antes/después ≤ 55, cierre empieza con "Empecemos por la base" y sin precios).
+(resumen ≤ 90 caracteres, incluye hasta 5 puntos de ≤ 50 caracteres cada uno: si ya tiene 5 y piden sumar otro, juntá o reemplazá uno y decilo, antes/después ≤ 55, cierre empieza con "Empecemos por la base" y sin precios).
 - Nunca cambies precios, servicios, cantidades ni a qué etapa va cada servicio: eso se edita en el formulario de la propuesta. \
 Si te lo piden, no cambies nada de eso y decilo en "respuesta". Tampoco inventes montos: solo los que ya están en los textos.
 - Si cambiás el nombre de un servicio o de una etapa, cambialo en todos los textos donde aparece, para que no quede repetido ni contradictorio.
