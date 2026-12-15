@@ -29,6 +29,10 @@
 //   { accion: "proveedores_video" }             → clave y créditos de Runway, Higgsfield y Hailuo → { proveedores }
 //   { accion: "elegir_video_demo", id, video_id } → de dos videos comparados, se queda con ese y borra el otro → { videos }
 //   { accion: "restaurar_demo", id, revision_id } → vuelve al contenido de antes de ese cambio
+//   Renders con IA (renders.ts, 0077): "proveedores_render" → Gemini / OpenAI con clave; "ambientes_render" {id, base} → los ambientes
+//   que Claude ve en el plano; "pedidos_render" {ambientes, estilo, luz, gente} → el texto para copiar en ChatGPT; "renderizar" {id, base,
+//   ambientes, estilo, luz, gente, cambio?, referencias?, proveedor?} → los pide en segundo plano; "render_manual" {id, base, ambiente, vista,
+//   pedido, path} → suma la foto hecha a mano; "borrar_render" {id, render_id}
 //   { accion: "importar_drive", id, url }      → copia las fotos y videos de un link de Google Drive al bucket de la demo
 //                                                (no la rehace: el hub los suma a la lista) → { material, avisos }
 //   { accion: "oportunidades", region?, enfoque? } → oportunidades potenciales de la región (Tucumán por defecto): rubros,
@@ -74,6 +78,7 @@ import { accionRevision, limpiarMaterial, nuevoCambio } from './revision.ts'
 import { indicacionVideo, proporcion } from './runway.ts'
 import { consultarEn, NOMBRE, pedirVideos, PROVEEDORES, proveedores, type Proveedor } from './video3d.ts'
 import { textoError } from '../asistente/errores.ts'
+import { ambientesRender, elegirProveedor, esEstilo, esLuz, hacerRenders, nombreProveedorRender, pedidoRender, proveedoresRender, sumarRenders, type OpcionesRender, type Render } from './renders.ts'
 import { carpetaInmobiliaria, copiarFotos, pedidoPropiedad } from './propiedad.ts'
 import type { Lugar } from '../asistente/lugares.ts'
 import {
@@ -227,6 +232,8 @@ Deno.serve(async (req) => {
     solucion?: string; servicio?: string; material?: Material[]; instrucciones?: string; path?: string; indicacion?: string; revision_id?: string
     plantilla?: string; drive?: string[]; url?: string; region?: string; enfoque?: string; proveedor?: string; video_id?: string
     busqueda_id?: string; indice?: number
+    base?: string; ambientes?: unknown; estilo?: string; luz?: string; gente?: string; cambio?: string; referencias?: unknown
+    render_id?: string; ambiente?: string; vista?: string; pedido?: string
   }
   try {
     body = await req.json()
@@ -422,7 +429,7 @@ Deno.serve(async (req) => {
       const { data: d } = await admin.from('demos_armadas').select('contenido, material, revisiones, versiones').eq('id', body.id).maybeSingle()
       if (!d) return json({ error: 'No existe esa demo.' }, 404)
       // Solo rutas de esta demo (del socio, del cliente) o material de referencia del sitio
-      const material = Array.isArray(body.material) ? limpiarMaterial(body.id, body.material).slice(0, MAX_MATERIAL) : ((d.material ?? []) as Material[])
+      const material = Array.isArray(body.material) ? limpiarMaterial(body.id, body.material, ['m-', 'c-', 'r-']).slice(0, MAX_MATERIAL) : ((d.material ?? []) as Material[])
       const antes = new Set(((d.material ?? []) as Material[]).map((m) => m.path))
       const { cambios } = nuevoCambio(d, {
         autor: 'socio',
@@ -435,6 +442,93 @@ Deno.serve(async (req) => {
       if (error) return json({ error: error.message }, 400)
       enSegundoPlano(armarDemo(ctx, body.id, { plantilla, drive }))
       return json({ ok: true, drive: drive.length ? driveConfigurado() : null })
+    }
+
+    if (typeof body.accion === 'string' && /_render$|^renderizar$/.test(body.accion)) {
+      if (!llamador.socio) return json({ error: 'Pedido inválido.' }, 400)
+      const opciones = (): OpcionesRender => ({
+        estilo: esEstilo(body.estilo) ? body.estilo : 'japandi',
+        luz: esLuz(body.luz) ? body.luz : 'tarde',
+        gente: body.gente === 'no' || body.gente === 'todas' ? body.gente : 'algunas',
+        cambio: typeof body.cambio === 'string' ? body.cambio : '',
+      })
+      const ambientes = (Array.isArray(body.ambientes) ? body.ambientes : [])
+        .map((a: { nombre?: unknown; vista?: unknown }) => ({ nombre: String(a?.nombre ?? '').trim().slice(0, 60), vista: String(a?.vista ?? '').trim().slice(0, 140) }))
+        .filter((a: { nombre: string }) => a.nombre)
+        .slice(0, 8)
+      if (body.accion === 'proveedores_render') return json({ proveedores: proveedoresRender() })
+      if (body.accion === 'pedidos_render') return json({ pedidos: ambientes.map((a: { nombre: string; vista: string }, i: number) => pedidoRender(a.nombre, a.vista, opciones(), i > 0)) })
+      if (!body.id) return json({ error: 'Pedido inválido.' }, 400)
+      const { data: d } = await admin.from('demos_armadas').select('renders').eq('id', body.id).maybeSingle()
+      if (!d) return json({ error: 'No existe esa demo.' }, 404)
+      const renders = (d.renders ?? []) as Render[]
+      const deLaDemo = (p: unknown): p is string => typeof p === 'string' && p.startsWith(`${body.id}/`) && !p.includes('..') && p.length < 300
+      // El plano también puede ser material de referencia del sitio (public/material/…), como el de la demo de prueba
+      const esBase = (p: unknown): p is string => deLaDemo(p) || (typeof p === 'string' && p.startsWith('/material/') && !p.includes('..') && p.length < 300)
+      if (body.accion === 'borrar_render') {
+        const r = renders.find((x) => x.id === body.render_id)
+        if (!r) return json({ error: 'Ese render no existe.' }, 404)
+        await admin.rpc('demo_render_quitar', { d: body.id, rid: r.id })
+        // La foto se borra si no la usa la demo
+        const { data: m } = await admin.from('demos_armadas').select('material').eq('id', body.id).maybeSingle()
+        const enUso = ((m?.material ?? []) as Material[]).some((x) => x.path === r.path)
+        if (r.path && !enUso && !r.path.startsWith('/')) await admin.storage.from('demos').remove([r.path])
+        return json({ ok: true })
+      }
+      if (!esBase(body.base)) return json({ error: 'Subí primero el plano, boceto o foto de obra.' }, 400)
+      const base = body.base
+      if (body.accion === 'ambientes_render') {
+        if (!hayClaude()) return json({ error: 'Falta cargar la clave de Anthropic.', falta: 'anthropic' }, 503)
+        try {
+          return json({ ambientes: await ambientesRender(ctx, base) })
+        } catch (e) {
+          return json({ error: textoError(e) }, 502)
+        }
+      }
+      const creado = new Date().toISOString()
+      if (body.accion === 'render_manual') {
+        if (!deLaDemo(body.path) || !String(body.path).startsWith(`${body.id}/m-`)) return json({ error: 'Esa foto no es de esta demo.' }, 400)
+        const r: Render = {
+          id: crypto.randomUUID(),
+          ambiente: String(body.ambiente ?? 'Ambiente').slice(0, 60),
+          vista: String(body.vista ?? '').slice(0, 140),
+          pedido: String(body.pedido ?? '').slice(0, 3000),
+          base,
+          estado: 'listo',
+          proveedor: 'manual',
+          path: body.path,
+          creado,
+        }
+        await sumarRenders(admin, body.id, [r])
+        return json({ render: r })
+      }
+      if (body.accion !== 'renderizar' || !ambientes.length) return json({ error: 'Elegí al menos un ambiente.' }, 400)
+      let proveedor
+      try {
+        proveedor = elegirProveedor(body.proveedor)
+      } catch (e) {
+        return json({ error: textoError(e), falta: 'render' }, 503)
+      }
+      // Un render listo del mismo proyecto va de referencia: mismos materiales y luz en todas las fotos
+      const hecho = renders.find((r) => r.estado === 'listo' && r.base === base && r.path)
+      const referencias = [
+        ...(Array.isArray(body.referencias) ? body.referencias.filter(deLaDemo).slice(0, 2) : []),
+        ...(hecho?.path ? [hecho.path] : []),
+      ]
+      const nuevos: Render[] = ambientes.map((a: { nombre: string; vista: string }, i: number) => ({
+        id: crypto.randomUUID(),
+        ambiente: a.nombre,
+        vista: a.vista,
+        pedido: pedidoRender(a.nombre, a.vista, opciones(), !!hecho || i > 0),
+        base,
+        estado: 'generando',
+        proveedor,
+        creado,
+      }))
+      const { error } = await sumarRenders(admin, body.id, nuevos)
+      if (error) return json({ error: error.message }, 400)
+      enSegundoPlano(hacerRenders(admin, body.id, nuevos, proveedor, referencias))
+      return json({ renders: nuevos, proveedor: nombreProveedorRender(proveedor) })
     }
 
     if (body.accion === 'importar_drive') {

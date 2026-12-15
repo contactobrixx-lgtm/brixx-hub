@@ -2,6 +2,9 @@ import { useEffect, useMemo, useState } from 'react'
 import type { ContenidoDemo, MaterialDemo, TextoInmuebles, UnidadDemo } from '../../types/db'
 import { Medio, plata, Titulo } from './piezas'
 
+/** Con 1, la etiqueta en singular ("dormitorios" → "dormitorio", "baños" → "baño", "camere" → "camera") */
+const uno = (etiqueta: string, n: number) => (n === 1 ? etiqueta.replace(/(es|s|e|i)$/i, (m) => (m.toLowerCase() === 'e' ? 'a' : m.toLowerCase() === 'i' ? 'o' : '')) : etiqueta)
+
 /**
  * Módulos de las variantes del servicio de landings premium:
  *   Unidades (inmobiliaria): disponibilidad con filtros, ficha con plano y plan de pago (simulado), visita.
@@ -68,7 +71,7 @@ export function Unidades({ c, n, foto, videoDe }: { c: ContenidoDemo; n: string;
             {tipos.length > 1 &&
               tipos.map((d) => (
                 <button key={d} className={dorm === d ? 'elegido' : ''} onClick={() => setDorm(d)}>
-                  {d === 0 ? 'Studio' : `${d} ${t.dormitorios}`}
+                  {d === 0 ? 'Studio' : `${d} ${uno(t.dormitorios, d)}`}
                 </button>
               ))}
           </div>
@@ -97,10 +100,10 @@ export function Unidades({ c, n, foto, videoDe }: { c: ContenidoDemo; n: string;
                   <p className="demo-unidad-datos">
                     <span>{m2(x.superficie + (x.exterior || 0), c.idioma)}</span>
                     <span>
-                      {x.dormitorios} {t.dormitorios}
+                      {x.dormitorios} {uno(t.dormitorios, x.dormitorios)}
                     </span>
                     <span>
-                      {x.banos} {t.banos}
+                      {x.banos} {uno(t.banos, x.banos)}
                     </span>
                   </p>
                   <b className="demo-unidad-precio">{x.estado === 'vendida' ? t.vendida : precio(x)}</b>

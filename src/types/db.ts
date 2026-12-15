@@ -934,6 +934,25 @@ export function videosVisibles(videos: VideoDemo[]): VideoDemo[] {
     return grupo.find((x) => x.estado === 'listo')?.id === v.id
   })
 }
+/** Renders con IA (0077): de un plano, boceto o foto de obra a una foto hiperrealista de cada ambiente */
+export type ProveedorRender = 'gemini' | 'openai'
+export const NOMBRE_PROVEEDOR_RENDER: Record<ProveedorRender | 'manual', string> = { gemini: 'Gemini', openai: 'OpenAI', manual: 'a mano' }
+export interface RenderDemo {
+  id: string
+  ambiente: string
+  vista: string
+  /** El pedido que se le hizo a la IA (el mismo que se copia para ChatGPT) */
+  pedido: string
+  /** El plano, boceto o foto de obra del que sale */
+  base: string
+  estado: 'generando' | 'listo' | 'error'
+  proveedor: ProveedorRender | 'manual'
+  path?: string
+  error?: string
+  creado: string
+}
+/** Un render que sigue "generando" a los 6 minutos se cortó */
+export const renderColgado = (r: RenderDemo) => r.estado === 'generando' && Date.now() - new Date(r.creado).getTime() > 6 * 60_000
 /** Un cambio pedido sobre la demo (por el socio o por el cliente desde su link de revisión) */
 export interface RevisionDemo {
   id: string
@@ -963,6 +982,8 @@ export interface DemoArmada {
   pedido_por: string | null
   material: MaterialDemo[]
   videos: VideoDemo[]
+  /** Renders con IA (0077) */
+  renders: RenderDemo[]
   instrucciones: string | null
   /** Link de revisión para el cliente (/r/:token_revision): ve la demo, sube material y deja notas */
   token_revision: string

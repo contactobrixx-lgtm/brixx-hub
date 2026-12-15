@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { FunctionsHttpError } from '@supabase/supabase-js'
 import { supabase } from '../../lib/supabase'
-import type { ContenidoDemo, DemoArmada, MaterialDemo, PlantillaDemo, ProveedoresVideo, ProveedorVideo, RevisionDemo, VideoDemo } from '../../types/db'
+import { renderColgado, type ContenidoDemo, type DemoArmada, type MaterialDemo, type PlantillaDemo, type ProveedoresVideo, type ProveedorRender, type ProveedorVideo, type RenderDemo, type RevisionDemo, type VideoDemo } from '../../types/db'
 import { prepararArchivo, tipoVideo } from './archivos'
 
 /** Una demo que sigue "armando" después de 6 minutos se cortó (la función tiene tope de tiempo) */
@@ -20,7 +20,7 @@ export const urlDemos = (path: string) => (path.startsWith('/') ? path : supabas
 const delBucket = (paths: (string | null | undefined)[]) => paths.filter((p): p is string => !!p && !p.startsWith('/'))
 
 const COLUMNAS =
-  'id, prospecto_id, solucion, servicio, titulo, estado, error, token_publico, token_revision, revisiones, ficha_id, pedido_por, material, videos, instrucciones, created_at, updated_at, plantilla:contenido->>plantilla'
+  'id, prospecto_id, solucion, servicio, titulo, estado, error, token_publico, token_revision, revisiones, ficha_id, pedido_por, material, videos, renders, instrucciones, created_at, updated_at, plantilla:contenido->>plantilla'
 
 async function agentes(body: Record<string, unknown>) {
   const { data, error } = await supabase.functions.invoke('agentes', { body })
@@ -34,6 +34,18 @@ async function agentes(body: Record<string, unknown>) {
   return data as Record<string, unknown>
 }
 
+/** Un ambiente para renderizar y desde dónde va la foto */
+export interface Ambiente {
+  nombre: string
+  vista: string
+}
+export interface OpcionesRender {
+  estilo: string
+  luz: string
+  gente: 'no' | 'algunas' | 'todas'
+  cambio?: string
+}
+
 const azar = () => `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`
 
 /** Demos armadas de un cliente; mientras alguna se arma (o tiene un video 3D en camino), se relee sola */
@@ -42,9 +54,13 @@ export function useDemosCliente(prospectoId: string | undefined) {
 
   const recargar = useCallback(async () => {
     if (!prospectoId) return
-    const { data, error } = await supabase.from('demos_armadas').select(COLUMNAS).eq('prospecto_id', prospectoId).order('created_at', { ascending: false })
+    const leer = (columnas: string) => supabase.from('demos_armadas').select(columnas).eq('prospecto_id', prospectoId).order('created_at', { ascending: false })
+    let { data, error } = await leer(COLUMNAS)
+    // Sin la columna de renders (0077 todavía sin aplicar) se leen las demos igual
+    if (error) ({ data, error } = await leer(COLUMNAS.replace(' renders,', '')))
     // Sin la tabla o sin las columnas nuevas (migración todavía sin aplicar) no se muestra nada
-    if (!error) setDemos((data as DemoArmada[]).map((d) => ({ ...d, material: d.material ?? [], videos: d.videos ?? [], revisiones: d.revisiones ?? [] })))
+    if (!error)
+      setDemos((data as unknown as DemoArmada[]).map((d) => ({ ...d, material: d.material ?? [], videos: d.videos ?? [], renders: d.renders ?? [], revisiones: d.revisiones ?? [] })))
   }, [prospectoId])
 
   useEffect(() => {
@@ -68,6 +84,14 @@ export function useDemosCliente(prospectoId: string | undefined) {
     }, 8000)
     return () => clearInterval(t)
   }, [conVideos, recargar])
+
+  // Renders con IA en camino: la función los guarda sola al terminar; acá solo se relee
+  const conRenders = demos.some((d) => d.renders.some((r) => r.estado === 'generando' && !renderColgado(r)))
+  useEffect(() => {
+    if (!conRenders) return
+    const t = setInterval(recargar, 5000)
+    return () => clearInterval(t)
+  }, [conRenders, recargar])
 
   /** Le pide a Claude una demo para esa solución (tarda alrededor de un minuto) */
   const armar = async (solucion: string, servicio: string | null) => {
@@ -118,6 +142,49 @@ export function useDemosCliente(prospectoId: string | undefined) {
     await recargar()
   }
 
+  /** Sube una imagen como JPEG al bucket de la demo: el plano de base ("base") o un render hecho a mano ("render") */
+  const subirImagen = async (demoId: string, archivo: File, tipo: 'base' | 'render') => {
+    const a = await prepararArchivo(archivo)
+    if (a.video) throw new Error('Subí una imagen (JPG o PNG), no un video.')
+    const path = `${demoId}/m-${tipo}-${azar()}.jpg`
+    const { error } = await supabase.storage.from('demos').upload(path, a.imagen, { contentType: 'image/jpeg' })
+    if (error) throw new Error(`No se pudo subir "${archivo.name}": ${error.message}`)
+    return path
+  }
+
+  /** Qué IA de imágenes tiene clave (Gemini u OpenAI) */
+  const proveedoresRender = useCallback(
+    async () => ((await agentes({ accion: 'proveedores_render' })) as { proveedores: Record<ProveedorRender, { configurado: boolean }> }).proveedores,
+    [],
+  )
+
+  /** Los ambientes que Claude ve en el plano, con la vista que mejor los muestra */
+  const ambientesRender = async (demoId: string, base: string) =>
+    ((await agentes({ accion: 'ambientes_render', id: demoId, base })) as { ambientes: Ambiente[] }).ambientes
+
+  /** El texto de cada pedido (para copiarlo y hacerlo en ChatGPT) */
+  const pedidosRender = async (ambientes: Ambiente[], o: OpcionesRender) => ((await agentes({ accion: 'pedidos_render', ambientes, ...o })) as { pedidos: string[] }).pedidos
+
+  /** Pide los renders (tardan alrededor de un minuto; la función los guarda sola) */
+  const renderizar = async (demoId: string, o: OpcionesRender & { base: string; ambientes: Ambiente[]; referencias?: string[]; proveedor?: ProveedorRender }) => {
+    const r = (await agentes({ accion: 'renderizar', id: demoId, ...o })) as { renders: RenderDemo[]; proveedor: string }
+    await recargar()
+    return r
+  }
+
+  /** Suma una foto hecha a mano (por ejemplo en ChatGPT) como render de ese ambiente */
+  const renderManual = async (demoId: string, o: { base: string; ambiente: Ambiente; pedido: string; archivo: File }) => {
+    const path = await subirImagen(demoId, o.archivo, 'render')
+    await agentes({ accion: 'render_manual', id: demoId, base: o.base, ambiente: o.ambiente.nombre, vista: o.ambiente.vista, pedido: o.pedido, path })
+    await recargar()
+  }
+
+  /** Saca un render (su foto se borra si la demo no la usa) */
+  const borrarRender = async (demoId: string, renderId: string) => {
+    await agentes({ accion: 'borrar_render', id: demoId, render_id: renderId })
+    await recargar()
+  }
+
   /** Clave y créditos de Runway, Higgsfield y Hailuo */
   const proveedoresVideo = useCallback(async () => ((await agentes({ accion: 'proveedores_video' })) as { proveedores: ProveedoresVideo }).proveedores, [])
 
@@ -135,14 +202,34 @@ export function useDemosCliente(prospectoId: string | undefined) {
 
   /** Borra la demo, sus archivos y su ficha de Demos web (trigger de la 0038) */
   const borrar = async (d: DemoArmada) => {
-    const paths = delBucket([...d.material.flatMap((m) => [m.path, m.video]), ...d.videos.map((v) => v.path)])
+    const paths = delBucket([...d.material.flatMap((m) => [m.path, m.video]), ...d.videos.map((v) => v.path), ...d.renders.flatMap((r) => [r.path, r.base])])
     if (paths.length) await supabase.storage.from('demos').remove(paths)
     const { error } = await supabase.from('demos_armadas').delete().eq('id', d.id)
     if (error) throw new Error(error.message)
     await recargar()
   }
 
-  return { demos, armar, subirMaterial, rehacer, importarDrive, pedirVideo, elegirVideo, proveedoresVideo, quitarArchivo, restaurar, borrar, recargar }
+  return {
+    demos,
+    armar,
+    subirMaterial,
+    rehacer,
+    importarDrive,
+    pedirVideo,
+    elegirVideo,
+    proveedoresVideo,
+    quitarArchivo,
+    restaurar,
+    borrar,
+    recargar,
+    subirImagen,
+    proveedoresRender,
+    ambientesRender,
+    pedidosRender,
+    renderizar,
+    renderManual,
+    borrarRender,
+  }
 }
 
 export interface DemoPublica {
