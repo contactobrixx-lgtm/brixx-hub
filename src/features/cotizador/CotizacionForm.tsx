@@ -3,9 +3,11 @@ import { Link } from 'react-router-dom'
 import { FileText, Link2, Loader2, Plus, RefreshCw, Sparkles, Trash2 } from 'lucide-react'
 import { armarTextosPropuesta, escribirIntroduccion, linkPublicoPropuesta, sinTextosPropuesta } from './useCotizador'
 import { useVideos } from '../videos/useVideos'
+import { ESTADO_ETAPA_LABEL } from '../../types/db'
 import type {
   ContenidoPropuesta,
   EtapaCotizacion,
+  EstadoEtapa,
   Cotizacion,
   CotizacionInput,
   CotizacionItemInput,
@@ -17,6 +19,7 @@ import type {
 import { Modal } from '../../components/ui/Modal'
 import { Button } from '../../components/ui/Button'
 import { Field, Input, Select, Textarea } from '../../components/ui/Field'
+import { Segmentado } from '../../components/ui/Badge'
 import { ErrorBox } from '../../components/ui/ErrorBox'
 import { ESTADO_COTIZACION_LABEL, formatMonto, isoLocal, numeroCotizacion, parseNumero, vacioANull } from '../../lib/format'
 import { totalesCotizacion } from '../finanzas/calculos'
@@ -50,6 +53,7 @@ interface EtapaEditable {
   titulo: string
   detalle: string
   plazo: string
+  estado: EstadoEtapa | ''
 }
 
 /**
@@ -63,9 +67,18 @@ interface EtapaSugerida {
   servicio_ids: string[]
   /** Costo de cada servicio en la carpeta (por servicio_id), si lo tiene */
   precios: Record<string, { implementacion: number; mensual: number }>
+  /** Número de la etapa en la carpeta (null: solución sin etapa) */
+  numero: number | null
 }
 function etapasSugeridas(p: Prospecto | undefined): EtapaSugerida[] {
-  const grupos: { clave: string; titulos: string[]; detalles: string[]; ids: string[]; precios: Record<string, { implementacion: number; mensual: number }> }[] = []
+  const grupos: {
+    clave: string
+    numero: number | null
+    titulos: string[]
+    detalles: string[]
+    ids: string[]
+    precios: Record<string, { implementacion: number; mensual: number }>
+  }[] = []
   for (const s of p?.sintesis?.soluciones ?? []) {
     const m = /^\s*etapa\s*(\d+)\s*(\([^)]*\))?\s*[:.\-–—]\s*/i.exec(s.solucion)
     const detalle = s.solucion.slice(m ? m[0].length : 0).trim()
@@ -73,14 +86,14 @@ function etapasSugeridas(p: Prospecto | undefined): EtapaSugerida[] {
     if (!titulo) continue
     const clave = m ? `etapa-${m[1]}` : `suelta-${titulo.toLowerCase()}`
     let g = grupos.find((x) => x.clave === clave)
-    if (!g) grupos.push((g = { clave, titulos: [], detalles: [], ids: [], precios: {} }))
+    if (!g) grupos.push((g = { clave, numero: m ? Number(m[1]) : null, titulos: [], detalles: [], ids: [], precios: {} }))
     if (!g.titulos.some((t) => t.toLowerCase() === titulo.toLowerCase())) g.titulos.push(titulo)
     g.detalles.push(detalle.charAt(0).toUpperCase() + detalle.slice(1))
     if (s.servicio_id) g.ids.push(s.servicio_id)
     // El costo de la solución en la carpeta (estimado por el hub o puesto por un socio) manda sobre el del catálogo
     if (s.servicio_id && s.precio) g.precios[s.servicio_id] = s.precio
   }
-  return grupos.map((g) => ({ titulo: g.titulos.join(' + ').slice(0, 120), detalle: g.detalles.join(' '), servicio_ids: g.ids, precios: g.precios }))
+  return grupos.map((g) => ({ titulo: g.titulos.join(' + ').slice(0, 120), detalle: g.detalles.join(' '), servicio_ids: g.ids, precios: g.precios, numero: g.numero }))
 }
 
 interface Props {
@@ -172,7 +185,7 @@ function FormInterno({ cotizacion: c, prospectoInicial, prospectos, servicios, t
     telefono: p0.telefono ?? '',
   })
   const campoProp = (k: keyof typeof prop) => ({ value: prop[k], onChange: (e: { target: { value: string } }) => setProp((x) => ({ ...x, [k]: e.target.value })) })
-  const [etapas, setEtapas] = useState<EtapaEditable[]>(() => (c?.etapas ?? []).map((e) => ({ key: nuevaKey(), titulo: e.titulo, detalle: e.detalle, plazo: e.plazo ?? '' })))
+  const [etapas, setEtapas] = useState<EtapaEditable[]>(() => (c?.etapas ?? []).map((e) => ({ key: nuevaKey(), titulo: e.titulo, detalle: e.detalle, plazo: e.plazo ?? '', estado: e.estado ?? '' })))
   const [error, setError] = useState<string | null>(null)
   const [guardando, setGuardando] = useState(false)
   const [confirmar, setConfirmar] = useState(false)
@@ -287,11 +300,16 @@ function FormInterno({ cotizacion: c, prospectoInicial, prospectos, servicios, t
       }),
     )
   }
+  // Solo las primeras etapas de la carpeta llevan precio (1 o 2, según la carpeta); las demás van "A definir" (0), para no
+  // abrumar al cliente. Cuando las primeras se completan y quiere seguir, "Poner precio" las completa con el de la carpeta.
+  const carpeta = prospectos.find((p) => p.id === prospectoId)
+  const etapasConPrecio = carpeta?.sintesis?.etapas_con_precio === 1 ? 1 : 2
   const alternarSugerida = (s: EtapaSugerida) => {
     const ya = etapas.find((e) => mismaEtapa(e.titulo, s.titulo))
     if (ya) return quitarEtapa(ya.key)
     const numero = etapas.length + 1
-    setEtapas((l) => [...l, { key: nuevaKey(), titulo: s.titulo, detalle: s.detalle, plazo: '' }])
+    const aDefinir = s.numero != null && s.numero > etapasConPrecio
+    setEtapas((l) => [...l, { key: nuevaKey(), titulo: s.titulo, detalle: s.detalle, plazo: '', estado: '' }])
     // Sus servicios del catálogo entran como ítems de esa etapa (los que no estaban ya)
     for (const id of s.servicio_ids) {
       const serv = servicios.find((x) => x.id === id)
@@ -304,8 +322,8 @@ function FormInterno({ cotizacion: c, prospectoInicial, prospectos, servicios, t
             servicio_id: serv.id,
             descripcion: serv.descripcion ? `${serv.nombre} — ${serv.descripcion}` : serv.nombre,
             cantidad: '1',
-            impl: String(convertir(Number(s.precios[serv.id]?.implementacion ?? serv.precio_implementacion))),
-            mensual: String(convertir(Number(s.precios[serv.id]?.mensual ?? serv.precio_mensual))),
+            impl: aDefinir ? '0' : String(convertir(Number(s.precios[serv.id]?.implementacion ?? serv.precio_implementacion))),
+            mensual: aDefinir ? '0' : String(convertir(Number(s.precios[serv.id]?.mensual ?? serv.precio_mensual))),
             etapa: String(numero),
             opcional: false,
             resumen: '',
@@ -317,6 +335,27 @@ function FormInterno({ cotizacion: c, prospectoInicial, prospectos, servicios, t
         setItems((l) => l.map((it) => (it.servicio_id === serv.id && !it.etapa ? { ...it, etapa: String(numero) } : it)))
       }
     }
+  }
+
+  /** Pone el precio de la carpeta (o, si no tiene, el del catálogo) en los ítems "A definir" de una etapa */
+  const ponerPrecio = (n: number) => {
+    const precios = Object.assign({}, ...sugeridas.map((x) => x.precios)) as EtapaSugerida['precios']
+    setItems((l) =>
+      l.map((it) => {
+        if (Number(it.etapa) !== n || it.opcional || parseNumero(it.impl || '0') || parseNumero(it.mensual || '0')) return it
+        const serv = servicios.find((x) => x.id === it.servicio_id)
+        if (!serv) return it
+        return {
+          ...it,
+          impl: String(convertir(Number(precios[serv.id]?.implementacion ?? serv.precio_implementacion))),
+          mensual: String(convertir(Number(precios[serv.id]?.mensual ?? serv.precio_mensual))),
+        }
+      }),
+    )
+  }
+  const sinPrecio = (n: number) => {
+    const deLaEtapa = items.filter((it) => Number(it.etapa) === n && !it.opcional)
+    return deLaEtapa.length > 0 && deLaEtapa.every((it) => !parseNumero(it.impl || '0') && !parseNumero(it.mensual || '0'))
   }
 
   const cambiar = (key: string, campo: Exclude<keyof ItemEditable, 'opcional' | 'key'>, valor: string) =>
@@ -384,7 +423,7 @@ function FormInterno({ cotizacion: c, prospectoInicial, prospectos, servicios, t
           video_id: videoSel !== 'auto' && videoSel !== 'ninguno' ? videoSel : null,
           etapas: etapas
             .filter((e) => e.titulo.trim())
-            .map((e): EtapaCotizacion => ({ titulo: e.titulo.trim(), detalle: e.detalle.trim(), plazo: vacioANull(e.plazo) })),
+            .map((e): EtapaCotizacion => ({ titulo: e.titulo.trim(), detalle: e.detalle.trim(), plazo: vacioANull(e.plazo), ...(e.estado ? { estado: e.estado } : {}) })),
           propuesta: Object.fromEntries(
             Object.entries({
               subtitulo: prop.subtitulo.trim(),
@@ -649,6 +688,27 @@ function FormInterno({ cotizacion: c, prospectoInicial, prospectos, servicios, t
                       <Trash2 className="size-4" />
                     </Button>
                   </div>
+                  <div className="mt-2 flex flex-wrap items-center gap-2">
+                    <Segmentado<EstadoEtapa | ''>
+                      opciones={[
+                        { valor: '', label: 'Por empezar' },
+                        { valor: 'en_curso', label: ESTADO_ETAPA_LABEL.en_curso },
+                        { valor: 'terminada', label: ESTADO_ETAPA_LABEL.terminada },
+                      ]}
+                      valor={e.estado}
+                      onChange={(v) => setEtapas((l) => l.map((x) => (x.key === e.key ? { ...x, estado: v } : x)))}
+                    />
+                    {sinPrecio(n + 1) && (
+                      <Button
+                        variant="secundario"
+                        size="sm"
+                        onClick={() => ponerPrecio(n + 1)}
+                        title="La etapa está A definir: le pone a sus servicios el costo de la carpeta (o el del catálogo)"
+                      >
+                        <Plus className="size-4" /> Poner precio
+                      </Button>
+                    )}
+                  </div>
                   <Input
                     className="mt-2"
                     value={e.plazo}
@@ -667,7 +727,7 @@ function FormInterno({ cotizacion: c, prospectoInicial, prospectos, servicios, t
                 </div>
               ))}
             </div>
-            <Button variant="secundario" className="mt-2" onClick={() => setEtapas((l) => [...l, { key: nuevaKey(), titulo: '', detalle: '', plazo: '' }])}>
+            <Button variant="secundario" className="mt-2" onClick={() => setEtapas((l) => [...l, { key: nuevaKey(), titulo: '', detalle: '', plazo: '', estado: '' }])}>
               <Plus className="size-4" /> Agregar etapa
             </Button>
           </div>

@@ -83,6 +83,9 @@ export async function armarPropuesta(
     if (!catalogo?.length) throw new Error('El catálogo de servicios está vacío: cargá servicios en Propuestas.')
     // Si la carpeta tiene el plan por etapas ("Soluciones que le proponemos"), la propuesta lo sigue tal cual
     const plan = planDeLaCarpeta((conSintesis?.sintesis ?? null) as Fila | null, catalogo as Fila[])
+    // Solo las primeras etapas llevan precio (1 o 2, según la carpeta); las demás van "A definir" (0) para no abrumar al
+    // cliente: los precios de las siguientes aparecen cuando las primeras se completan y quiere seguir
+    const conPrecio = Number((conSintesis?.sintesis as Fila | null)?.etapas_con_precio) === 1 ? 1 : 2
     const nombreDe = (id: string) => String((catalogo as Fila[]).find((x) => x.id === id)?.nombre ?? '')
 
     const r = await pensarJSON<Salida>(ctx, {
@@ -93,6 +96,8 @@ que resuelven sus dolores concretos (normalmente 1 a 3; no infles la propuesta).
 - titulo: nombre corto de la propuesta (ej. "Bot de WhatsApp y tienda online").
 - items: cada servicio con cantidad y para_que (una oración: qué problema del cliente resuelve). Si te paso <plan_de_la_carpeta>, \
 los servicios ya están elegidos: devolvé exactamente esos, en ese orden.
+- Precios: solo las primeras etapas del plan llevan precio (te lo marco en <plan_de_la_carpeta>); las demás van "A definir" \
+para no abrumar al cliente. En el mensaje y el resumen hablá del precio de esas etapas, no de un total de todo el plan.
 - Hosting, soporte y mejoras no es una etapa ni un servicio para elegir: lo sumamos solos como abono por cada webapp en línea.
 - por_que: 2 a 4 oraciones con la lógica de la propuesta, para los socios.
 - descuento_pct: 0 salvo que haya un motivo claro en lo que se sabe (por ejemplo, lo pidió o se acordó); máximo 15.
@@ -102,7 +107,7 @@ los servicios ya están elegidos: devolvé exactamente esos, en ese orden.
       pedido: `<cliente>${cliente}</cliente>
 <carpeta>\n${carpeta}\n</carpeta>
 <intervenciones_y_reuniones>\n${grabaciones}\n</intervenciones_y_reuniones>
-${plan.length ? `<plan_de_la_carpeta>\n${plan.map((x) => `Etapa ${x.etapa} · servicio_id ${x.servicio_id} · ${nombreDe(x.servicio_id)}${x.precio ? ` (costo para este cliente: US$ ${x.precio.implementacion} + ${x.precio.mensual}/mes)` : ''}: ${x.para_que}`).join('\n')}\n</plan_de_la_carpeta>\n` : ''}${intervencion ? `<intervencion_elegida>\n${intervencion}\n</intervencion_elegida>\n` : ''}<catalogo>
+${plan.length ? `<plan_de_la_carpeta>\n${plan.map((x) => `Etapa ${x.etapa} · servicio_id ${x.servicio_id} · ${nombreDe(x.servicio_id)}${x.etapa > conPrecio ? ' (precio: A definir)' : x.precio ? ` (costo para este cliente: US$ ${x.precio.implementacion} + ${x.precio.mensual}/mes)` : ''}: ${x.para_que}`).join('\n')}\n</plan_de_la_carpeta>\n` : ''}${intervencion ? `<intervencion_elegida>\n${intervencion}\n</intervencion_elegida>\n` : ''}<catalogo>
 ${catalogo.map((s) => `- servicio_id ${s.id} · ${s.nombre}: ${s.descripcion ?? ''} (implementación US$ ${s.precio_implementacion}, abono US$ ${s.precio_mensual}/mes)`).join('\n')}
 </catalogo>`,
     })
@@ -115,14 +120,15 @@ ${catalogo.map((s) => `- servicio_id ${s.id} · ${s.nombre}: ${s.descripcion ?? 
     if (!elegidos.length) throw new Error('No eligió servicios del catálogo.')
     const etapaDe = new Map(plan.map((x) => [x.servicio_id, x.etapa]))
     const precioDe = new Map(plan.filter((x) => x.precio).map((x) => [x.servicio_id, x.precio as Precio]))
+    const aDefinir = (id: string) => (etapaDe.get(id) ?? 0) > conPrecio
     const items: Fila[] = elegidos.map((i, orden) => {
       const s = porId.get(i.servicio_id) as Fila
       return {
         servicio_id: s.id,
         descripcion: s.descripcion ? `${s.nombre} — ${s.descripcion}` : String(s.nombre),
         cantidad: Math.max(1, Math.round(i.cantidad || 1)),
-        precio_implementacion: Number(precioDe.get(String(s.id))?.implementacion ?? s.precio_implementacion) || 0,
-        precio_mensual: Number(precioDe.get(String(s.id))?.mensual ?? s.precio_mensual) || 0,
+        precio_implementacion: aDefinir(i.servicio_id) ? 0 : Number(precioDe.get(String(s.id))?.implementacion ?? s.precio_implementacion) || 0,
+        precio_mensual: aDefinir(i.servicio_id) ? 0 : Number(precioDe.get(String(s.id))?.mensual ?? s.precio_mensual) || 0,
         orden,
         etapa: etapaDe.get(i.servicio_id) ?? null,
       }

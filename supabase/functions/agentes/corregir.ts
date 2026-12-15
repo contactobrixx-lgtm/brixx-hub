@@ -232,10 +232,16 @@ export async function restaurarTextos(ctx: Contexto, id: string, t: unknown) {
   if (!x || typeof x !== 'object' || typeof x.propuesta !== 'object' || !Array.isArray(x.etapas) || !Array.isArray(x.items)) {
     throw new Error('No hay nada para deshacer.')
   }
-  const { items } = await leerTextos(ctx, id)
+  const { items, textos: actuales } = await leerTextos(ctx, id)
   const textos: TextosPropuesta = {
     introduccion: typeof x.introduccion === 'string' ? x.introduccion : null,
-    etapas: (x.etapas as Fila[]).slice(0, 6).map((e) => ({ titulo: texto(e.titulo), detalle: texto(e.detalle), plazo: texto(e.plazo) || null })),
+    // El estado de cada etapa (en implementación o terminada) no es un texto: queda el de ahora
+    etapas: (x.etapas as Fila[]).slice(0, 6).map((e, i) => ({
+      titulo: texto(e.titulo),
+      detalle: texto(e.detalle),
+      plazo: texto(e.plazo) || null,
+      ...(actuales.etapas[i]?.estado ? { estado: actuales.etapas[i].estado } : {}),
+    })),
     propuesta: x.propuesta as Fila,
     items: (x.items as TextosPropuesta['items'])
       .filter((it) => it && typeof it.id === 'string')

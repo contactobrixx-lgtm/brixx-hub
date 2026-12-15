@@ -22,6 +22,7 @@ export const ESQUEMA_SINTESIS = objeto({
   soluciones: lista(objeto({ solucion: texto, servicio_id: textoONull, servicio: texto })),
   hacer_ahora: lista(objeto({ accion: texto, fecha: textoONull })),
   falta_saber: lista(texto),
+  etapas_con_precio: { type: 'integer' },
 })
 
 const SISTEMA = `Sos el socio comercial de brixx, una agencia de IA y soluciones digitales de dos socios en Argentina. \
@@ -43,6 +44,11 @@ tiene que funcionar sola y dejar armado lo que usa la próxima. Hosting, soporte
 solución ni una etapa (es el abono de las webapps que quedan en línea): no los pongas en soluciones. Si \
 <carpeta_actual> ya tiene las etapas, respetá su número y su orden: los socios las reordenan a mano. Si ya tiene una \
 cotización aceptada, enfocate en lo que sigue (mantenimiento, ampliaciones). No inventes precios.
+- etapas_con_precio: cuántas etapas, desde la 1, llevan precio en la propuesta (1 o 2). Las demás van "A definir": no se le \
+muestran todos los precios de una vez para no abrumarlo; los de las siguientes etapas aparecen recién cuando las primeras \
+se completan y quiere seguir. 1 si el cliente quiere ir de a poco, por etapas progresivas, o arrancar con algo chico \
+(por ejemplo, Hernán); 2 si quiere avanzar más rápido o las dos primeras etapas van juntas. Si <carpeta_actual> ya lo \
+dice, mantenelo salvo que lo nuevo lo cambie. Si hay una sola etapa, 1.
 - hacer_ahora: de 1 a 4 TAREAS concretas para los socios (lo que tenemos que HACER nosotros: mandar, armar, llamar, \
 revisar), la más urgente primero. Verbo al principio ("Mandarle…", "Armar…"). "fecha" AAAA-MM-DD si hay un plazo claro \
 (resolvé "el viernes" respecto de hoy), si no null. Es un checklist: cada tarea, una sola cosa que se puede tildar.
@@ -71,6 +77,7 @@ type SintesisGuardada = {
   soluciones?: { solucion: string; servicio?: string }[]
   hacer_ahora?: Tarea[]
   falta_saber?: string[]
+  etapas_con_precio?: number
 }
 
 /** Una tarea de "Hacé ahora" (checklist): `hecho`, `nota` y `propia` los ponen los socios desde la carpeta */
@@ -97,6 +104,7 @@ export function sintesisComoTexto(s: unknown): string {
           .join('; ')}`
       : '',
     x.falta_saber?.length ? `Faltaba saber: ${x.falta_saber.join('; ')}` : '',
+    x.etapas_con_precio ? `Etapas con precio en la propuesta: ${x.etapas_con_precio}` : '',
   ]
     .filter(Boolean)
     .join('\n')
@@ -281,6 +289,9 @@ export async function sintetizarYGuardar(db: SupabaseClient, prospectoId: string
   const { sintesis } = await sintetizar(db, prospectoId)
   conservarChecklist(previa?.sintesis, sintesis as { hacer_ahora?: Tarea[] })
   conservarPrecios(previa?.sintesis, sintesis as { soluciones?: { solucion: string; servicio_id?: string | null }[] })
+  // Etapas con precio en la propuesta: 1 o 2 (las demás, "A definir")
+  const x = sintesis as { etapas_con_precio?: number }
+  x.etapas_con_precio = Number(x.etapas_con_precio) === 1 ? 1 : 2
   const { error } = await db.from('prospectos').update({ sintesis, sintesis_at: new Date().toISOString() }).eq('id', prospectoId)
   if (error) throw new Error(`No se pudo guardar el resumen: ${error.message}`)
   return sintesis

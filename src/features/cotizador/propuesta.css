@@ -264,3 +264,50 @@
     outline: none;
   }
 }
+
+/* Tilde de una etapa en implementación o terminada */
+.propuesta .tilde-etapa {
+  display: inline-flex;
+  align-items: center;
+  gap: 1.2mm;
+  border-radius: 999px;
+  padding: 0.6mm 2.4mm 0.6mm 0.8mm;
+  font-size: 7pt;
+  font-weight: 700;
+  letter-spacing: 0;
+  text-transform: none;
+  white-space: nowrap;
+  vertical-align: middle;
+}
+.propuesta .tilde-etapa .circulo {
+  display: inline-grid;
+  place-items: center;
+  width: 3.6mm;
+  height: 3.6mm;
+  border-radius: 999px;
+  color: var(--blanco);
+}
+.propuesta .tilde-etapa.terminada {
+  background: color-mix(in oklab, var(--color-ok-papel) 12%, transparent);
+  color: var(--color-ok-papel);
+}
+.propuesta .tilde-etapa.terminada .circulo {
+  background: var(--color-ok-papel);
+}
+.propuesta .portada .tilde-etapa.terminada {
+  background: color-mix(in oklab, var(--color-ok) 16%, transparent);
+  color: var(--color-ok);
+}
+.propuesta .portada .tilde-etapa.terminada .circulo {
+  background: var(--color-ok);
+}
+.propuesta .tilde-etapa.en_curso {
+  background: color-mix(in oklab, var(--azul) 12%, transparent);
+  color: var(--azul);
+}
+.propuesta .tilde-etapa.en_curso .circulo {
+  background: var(--azul);
+}
+.propuesta .portada .tilde-etapa {
+  margin-left: 1.5mm;
+}
