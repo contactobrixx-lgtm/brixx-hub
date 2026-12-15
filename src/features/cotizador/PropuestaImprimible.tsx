@@ -439,7 +439,7 @@ export function PropuestaImprimible({
                 {resumenDe(it) && <p className="mt-2 text-[8.5pt] text-tinta-suave">{resumenDe(it)}</p>}
                 {!!it.incluye?.length && (
                   <div className="mt-2.5 flex flex-col gap-1.5 text-[8.5pt]">
-                    {it.incluye.slice(0, 4).map((x) => (
+                    {it.incluye.slice(0, 5).map((x) => (
                       <div key={x} className="check">
                         {x}
                       </div>
