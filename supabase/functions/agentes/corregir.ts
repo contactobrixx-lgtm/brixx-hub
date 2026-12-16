@@ -276,7 +276,17 @@ async function seguirEnLaCarpeta(
     if (it && ((it.precio_implementacion ?? 0) > 0 || (it.precio_mensual ?? 0) > 0)) {
       const previo = s.precio as Fila | null | undefined
       if (Number(previo?.implementacion) !== it.precio_implementacion || Number(previo?.mensual) !== it.precio_mensual) {
-        x = { ...x, precio: { implementacion: it.precio_implementacion, mensual: it.precio_mensual, moneda: 'USD', razon: 'Puesto desde la propuesta.', manual: true, fecha: hoy } }
+        x = {
+          ...x,
+          precio: {
+            implementacion: it.precio_implementacion,
+            mensual: it.precio_mensual,
+            moneda: 'USD',
+            razon: 'Puesto desde la propuesta.',
+            manual: true,
+            fecha: hoy,
+          },
+        }
         cambio = true
       }
     }
@@ -285,7 +295,9 @@ async function seguirEnLaCarpeta(
   const pos = new Map(nuevas.map((s, i) => [s, i]))
   nuevas.sort((a, b) => numeroEtapa(String(a.solucion ?? '')) - numeroEtapa(String(b.solucion ?? '')) || pos.get(a)! - pos.get(b)!)
   // Si ya hay precio en la etapa 2, la carpeta pasa a mostrar precio en las 2 primeras
-  const conPrecio = precios.some((p) => p.etapa === 2 && !p.opcional && ((p.precio_implementacion ?? 0) > 0 || (p.precio_mensual ?? 0) > 0)) ? 2 : antes.etapas_con_precio
+  const conPrecio = precios.some((p) => p.etapa === 2 && !p.opcional && ((p.precio_implementacion ?? 0) > 0 || (p.precio_mensual ?? 0) > 0))
+    ? 2
+    : antes.etapas_con_precio
   if (conPrecio !== antes.etapas_con_precio) cambio = true
   if (!cambio) return null
   const { error } = await ctx.db
@@ -314,6 +326,7 @@ etapa después del cambio (si una etapa tenía "Catálogo + Meta Ads" y el catá
 "los precios del hub", usá los de <servicios> ("hub": el costo de la carpeta o, si no tiene, el del catálogo). No inventes \
 montos: solo los que dice el socio o los del hub.
 - items.<id>.opcional = "sí" o "no".
+- Los montos que ve el cliente se CALCULAN de los ítems (<totales>): "Inversión hoy" = la suma de las implementaciones y "+ X / mes de mantenimiento" = la suma de precio_mensual de todos los ítems no opcionales (servicios y abonos). Si piden cambiar uno de esos montos ("USD 100 / mes" por "USD 50 / mes"), no lo busques en los textos: cambiá los precio_mensual (o precio_implementacion) de los ítems para que la suma dé lo pedido. El abono de hosting, soporte y mejoras ya es el mantenimiento de las webapps (catálogo, tienda, landing, sistema): una webapp no lleva además su propio abono, así que primero sacale el mensual a la webapp (0) antes que tocar el hosting.
 - No se suman ni se sacan servicios ni se toca el descuento: eso va en el formulario. Si <estructura> dice que no se puede, \
 no cambies nada de esto y decilo en "respuesta".
 
@@ -368,6 +381,12 @@ export async function corregirPropuesta(ctx: Contexto, id: string, hoja: string,
     pedido: `<cliente>${cliente}</cliente>
 <hoja>${info ? `${info.titulo} (ahí se ven: ${info.campos})` : 'sin dato'}</hoja>
 <estructura>${estructura ? 'se puede cambiar precios, etapas y opcionales' : `no se puede: la propuesta está ${c.estado}`}${c.precio_acordado != null ? ' (ojo: tiene precio acordado, que reemplaza al total de implementación)' : ''}</estructura>
+<totales>${(() => {
+      const vigentes = items.filter((it) => !it.opcional)
+      const impl = vigentes.reduce((t, it) => t + Number(it.cantidad) * Number(it.precio_implementacion), 0)
+      const mes = vigentes.reduce((t, it) => t + Number(it.cantidad) * Number(it.precio_mensual), 0)
+      return `Inversión hoy: ${moneda} ${impl} · mantenimiento: ${moneda} ${mes} / mes (suma de precio_mensual de los ítems no opcionales)`
+    })()}</totales>
 <servicios>
 ${items
   .map(

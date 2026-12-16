@@ -36,7 +36,12 @@ interface Salida {
   mensaje: string
 }
 
-const comparable = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]/g, '')
+const comparable = (t: string) =>
+  t
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]/g, '')
 
 /**
  * El plan de la carpeta: las soluciones con "Etapa N:" y un servicio del catálogo, en el orden de sus etapas
@@ -135,7 +140,9 @@ ${catalogo.map((s) => `- servicio_id ${s.id} · ${s.nombre}: ${s.descripcion ?? 
     })
     // Hosting, soporte y mejoras: si se entrega alguna webapp, va como abono sin etapa (uno por cada webapp en línea)
     const hosting = (catalogo as Fila[]).find((s) => comparable(String(s.nombre)).startsWith('hosting') && Number(s.precio_mensual) > 0)
-    if (hosting && elegidos.some((i) => (porId.get(i.servicio_id) as Fila)?.demo))
+    if (hosting && elegidos.some((i) => (porId.get(i.servicio_id) as Fila)?.demo)) {
+      // El hosting ya es el mantenimiento de cada webapp: la webapp no lleva además su propio abono (no se cobra dos veces)
+      for (const it of items) if ((porId.get(String(it.servicio_id)) as Fila)?.demo) it.precio_mensual = 0
       items.push({
         servicio_id: hosting.id,
         descripcion: hosting.descripcion ? `${hosting.nombre} — ${hosting.descripcion}` : String(hosting.nombre),
@@ -145,9 +152,13 @@ ${catalogo.map((s) => `- servicio_id ${s.id} · ${s.nombre}: ${s.descripcion ?? 
         orden: items.length,
         etapa: null,
       })
+    }
     // Las etapas del plan (los textos las terminan de escribir Claude con la carpeta)
     const etapas = [...new Set(plan.map((x) => x.etapa))].map((n) => ({
-      titulo: plan.filter((x) => x.etapa === n).map((x) => nombreDe(x.servicio_id)).join(' + '),
+      titulo: plan
+        .filter((x) => x.etapa === n)
+        .map((x) => nombreDe(x.servicio_id))
+        .join(' + '),
       detalle: '',
       plazo: '',
     }))
@@ -156,7 +167,17 @@ ${catalogo.map((s) => `- servicio_id ${s.id} · ${s.nombre}: ${s.descripcion ?? 
     const vence = new Date(Date.now() + 15 * 864e5).toLocaleDateString('sv-SE', { timeZone: 'America/Argentina/Buenos_Aires' })
     const { data: cot, error } = await ctx.db
       .from('cotizaciones')
-      .insert({ prospecto_id: prospectoId, titulo: r.titulo, estado: 'borrador', fecha: hoy, valida_hasta: vence, moneda: 'USD', descuento_pct: descuento, notas: r.notas, etapas })
+      .insert({
+        prospecto_id: prospectoId,
+        titulo: r.titulo,
+        estado: 'borrador',
+        fecha: hoy,
+        valida_hasta: vence,
+        moneda: 'USD',
+        descuento_pct: descuento,
+        notas: r.notas,
+        etapas,
+      })
       .select('id, numero')
       .single()
     if (error) throw new Error(error.message)
