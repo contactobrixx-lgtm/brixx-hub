@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { FunctionsHttpError } from '@supabase/supabase-js'
 import { supabase } from '../../lib/supabase'
-import type { Grabacion, Sintesis } from '../../types/db'
+import type { Grabacion, MediaCliente, Sintesis } from '../../types/db'
 
 /** Lo mínimo de cada grabación o intervención para armar las carpetas. */
 export type ItemHistoria = Pick<Grabacion, 'id' | 'titulo' | 'origen' | 'estado' | 'created_at' | 'prospecto_id' | 'analisis' | 'urls'>
@@ -118,4 +118,57 @@ export function usuarioInstagram(link: string | null): string | null {
 export function dominio(link: string | null): string | null {
   if (!link) return null
   return link.replace(/^https?:\/\/(www\.)?/i, '').replace(/\/.*$/, '')
+}
+
+// ---------------------------------------------------------------------
+// Media del cliente (0084): carta física, logo, fotos de la marca… en el bucket privado "clientes"
+// ---------------------------------------------------------------------
+
+/** Achica una imagen a JPEG de hasta 2000 px (se ve bien y pesa poco) */
+async function imagenAJpeg(archivo: File): Promise<Blob> {
+  const bitmap = await createImageBitmap(archivo)
+  const escala = Math.min(1, 2000 / Math.max(bitmap.width, bitmap.height))
+  const lienzo = document.createElement('canvas')
+  lienzo.width = Math.round(bitmap.width * escala)
+  lienzo.height = Math.round(bitmap.height * escala)
+  lienzo.getContext('2d')!.drawImage(bitmap, 0, 0, lienzo.width, lienzo.height)
+  return new Promise((ok, mal) => lienzo.toBlob((b) => (b ? ok(b) : mal(new Error(`No se pudo leer "${archivo.name}".`))), 'image/jpeg', 0.88))
+}
+
+/** Sube fotos o PDFs a la media del cliente y devuelve la lista nueva */
+export async function subirMedia(prospectoId: string, actual: MediaCliente[], archivos: File[]): Promise<MediaCliente[]> {
+  const nuevos: MediaCliente[] = []
+  for (const archivo of archivos) {
+    const pdf = archivo.type === 'application/pdf' || /\.pdf$/i.test(archivo.name)
+    if (!pdf && !archivo.type.startsWith('image/')) throw new Error(`"${archivo.name}" no es una foto ni un PDF.`)
+    if (pdf && archivo.size > 20 * 1024 * 1024) throw new Error(`"${archivo.name}" pesa más de 20 MB.`)
+    const cuerpo = pdf ? new Blob([archivo], { type: 'application/pdf' }) : await imagenAJpeg(archivo)
+    const path = `${prospectoId}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${pdf ? 'pdf' : 'jpg'}`
+    const { error } = await supabase.storage.from('clientes').upload(path, cuerpo, { contentType: pdf ? 'application/pdf' : 'image/jpeg' })
+    if (error) throw new Error(error.message)
+    nuevos.push({ path, nombre: archivo.name.replace(/\.[^.]+$/, '').slice(0, 80), tipo: pdf ? 'pdf' : 'imagen', fecha: new Date().toISOString() })
+  }
+  const lista = [...actual, ...nuevos]
+  const { error } = await supabase.from('prospectos').update({ media: lista }).eq('id', prospectoId)
+  if (error) throw new Error(error.message)
+  return lista
+}
+
+/** Saca un archivo de la media del cliente (y lo borra del bucket) */
+export async function borrarMedia(prospectoId: string, actual: MediaCliente[], path: string): Promise<MediaCliente[]> {
+  const lista = actual.filter((m) => m.path !== path)
+  const { error } = await supabase.from('prospectos').update({ media: lista }).eq('id', prospectoId)
+  if (error) throw new Error(error.message)
+  await supabase.storage.from('clientes').remove([path])
+  return lista
+}
+
+/** Links firmados (1 h) para ver la media */
+export async function urlsMedia(media: MediaCliente[]): Promise<Record<string, string>> {
+  if (!media.length) return {}
+  const { data } = await supabase.storage.from('clientes').createSignedUrls(
+    media.map((m) => m.path),
+    3600,
+  )
+  return Object.fromEntries((data ?? []).filter((x) => x.signedUrl && x.path).map((x) => [x.path!, x.signedUrl as string]))
 }

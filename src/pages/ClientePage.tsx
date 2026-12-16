@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { ArrowLeft, IdCard, PackageCheck, Pencil, RefreshCw, Sparkles, X } from 'lucide-react'
 import { FichasCliente } from '../features/fichas/FichasCliente'
-import { ETAPAS_GANADAS, type PrecioSolucion as Precio, type Sintesis } from '../types/db'
+import { ETAPAS_GANADAS, type MediaCliente as Media, type PrecioSolucion as Precio, type Sintesis } from '../types/db'
 import { useAuth } from '../auth/AuthProvider'
 import { actualizarProspecto, useMiembros, useProspectos } from '../features/pipeline/useProspectos'
 import { ProspectoForm } from '../features/pipeline/ProspectoForm'
@@ -15,6 +15,7 @@ import { ESTADO_GRABACION, lineaDeAnalisis, ORIGEN_GRABACION } from '../features
 import { actualizarSintesis, dominio, estimarPrecios, guardarSoluciones, leerSintesis, precioEnPropuestas, useHistoriaClientes, usuarioInstagram } from '../features/clientes/useClientes'
 import { PrecioSolucion } from '../features/clientes/PrecioSolucion'
 import { LinksCliente } from '../features/clientes/LinksCliente'
+import { MediaCliente } from '../features/clientes/MediaCliente'
 import { Entregables } from '../features/clientes/Entregables'
 import { SolucionesEtapas, sinEtapa } from '../features/clientes/SolucionesEtapas'
 import { HacerAhora } from '../features/clientes/HacerAhora'
@@ -31,7 +32,7 @@ import { Badge } from '../components/ui/Badge'
 import { Button } from '../components/ui/Button'
 import { ErrorBox } from '../components/ui/ErrorBox'
 import { PantallaCarga, Spinner } from '../components/ui/Spinner'
-import { ETAPA_LABEL, formatFecha, formatMonto, hoyISO, normalizarUrl, numeroCotizacion, precioServicio } from '../lib/format'
+import { ETAPA_LABEL, hoyISO, normalizarUrl, numeroCotizacion, precioServicio } from '../lib/format'
 
 function Bloque({
   titulo,
@@ -85,6 +86,7 @@ export function ClientePage() {
   const [actualizando, setActualizando] = useState(false)
   const [mensaje, setMensaje] = useState<{ tipo: 'ok' | 'error'; texto: string } | null>(null)
   const [datosAbierto, setDatosAbierto] = useState(false)
+  const [mediaNueva, setMediaNueva] = useState<Media[] | null>(null)
   const datosRef = useRef<HTMLDivElement>(null)
 
   // Carpetas armadas antes del plan por etapas: si alguna solución no tiene "Etapa N:", la síntesis se rearma sola
@@ -132,7 +134,10 @@ export function ClientePage() {
   useEffect(() => setEstimando(false), [id])
 
   // El box de datos se cierra con Esc, tocando afuera o al cambiar de cliente
-  useEffect(() => setDatosAbierto(false), [id])
+  useEffect(() => {
+    setDatosAbierto(false)
+    setMediaNueva(null)
+  }, [id])
   useEffect(() => setSintesisNueva(null), [id]) // la síntesis recién rearmada es de este cliente, no del siguiente
   useEffect(() => {
     if (!datosAbierto) return
@@ -193,7 +198,7 @@ export function ClientePage() {
         </div>
         <h1 className="mt-2 text-[28px] leading-tight font-bold sm:text-[32px]">{p.empresa || p.nombre}</h1>
         {p.empresa && <p className="text-suave">{p.nombre}</p>}
-        <div ref={datosRef} className="relative mt-3 flex flex-wrap items-center gap-x-4 gap-y-1.5">
+        <div ref={datosRef} className="relative mt-3 flex flex-wrap items-center gap-x-2 gap-y-1.5">
           <button
             type="button"
             onClick={() => setDatosAbierto((v) => !v)}
@@ -206,14 +211,14 @@ export function ClientePage() {
           >
             <IdCard className="size-4" /> Datos
           </button>
-          <LinksCliente p={p} />
+          <LinksCliente p={p} iconos />
 
           {datosAbierto && (
             <div
               id="datos-cliente"
               role="dialog"
               aria-label="Datos del cliente"
-              className="absolute top-full right-0 left-0 z-30 mt-2 rounded-2xl border border-borde-fuerte bg-superficie p-4 shadow-2xl animate-aparecer sm:right-auto sm:w-[380px] sm:p-5"
+              className="absolute top-full right-0 left-0 z-30 mt-2 max-h-[78vh] overflow-y-auto rounded-2xl border border-borde-fuerte bg-superficie p-4 shadow-2xl animate-aparecer sm:right-auto sm:w-[380px] sm:p-5"
             >
               <div className="mb-2 flex items-center gap-2">
                 <h2 className="min-w-0 flex-1 text-[19px] font-bold">Datos</h2>
@@ -245,24 +250,13 @@ export function ClientePage() {
               />
               <Dato label="Rubro" valor={p.rubro} />
               <Dato label="Industria" valor={p.industria} />
-              <Dato
-                label="Valor"
-                valor={
-                  p.valor_estimado != null
-                    ? `${formatMonto(Number(p.valor_estimado), p.moneda)}${p.valor_mensual ? ` + ${formatMonto(Number(p.valor_mensual), p.moneda_mensual ?? p.moneda)}/mes` : ''}`
-                    : null
-                }
-              />
-              <Dato label="Próxima" valor={p.proxima_accion ? `${p.proxima_accion}${p.fecha_proxima_accion ? ` · ${formatFecha(p.fecha_proxima_accion)}` : ''}` : null} />
+              <MediaCliente prospectoId={p.id} media={mediaNueva ?? p.media ?? []} cambio={setMediaNueva} />
             </div>
           )}
         </div>
         <div className="mt-4 flex flex-wrap gap-2">
           <Button onClick={() => setIntervencion(true)}>
             <Sparkles className="size-4" /> Nueva intervención
-          </Button>
-          <Button variant="secundario" onClick={() => setEditando(true)}>
-            <Pencil className="size-4" /> Editar datos
           </Button>
         </div>
       </header>
