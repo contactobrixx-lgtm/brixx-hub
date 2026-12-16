@@ -13,6 +13,8 @@
 // Los proveedores devuelven links que vencen: todo lo listo se copia al bucket. Nada de esto le escribe a nadie.
 
 import type { SupabaseClient } from 'npm:@supabase/supabase-js@2'
+import { bloquesMedia, mediaDelCliente } from './media.ts'
+import type Anthropic from 'npm:@anthropic-ai/sdk@1.8.0'
 import { nombreCliente, pensarJSON, type Contexto, type Fila } from './comun.ts'
 import { consultarVideo, runwayConfigurado, SinCreditoRunway } from './runway.ts'
 import { minimaxConfigurado, SinCreditoMinimax } from './minimax.ts'
@@ -205,7 +207,8 @@ async function imagenRunway(prompt: string, referencia: string | null, formato: 
   })
   const j = await r.json().catch(() => ({}))
   const detalle = String(j.error ?? j.message ?? 'sin detalle')
-  if (!r.ok && (r.status === 402 || /credit|balance|insufficient/i.test(detalle))) throw new SinCreditoRunway(`Runway no tiene crédito (${r.status}): ${detalle}`)
+  if (!r.ok && (r.status === 402 || /credit|balance|insufficient/i.test(detalle)))
+    throw new SinCreditoRunway(`Runway no tiene crédito (${r.status}): ${detalle}`)
   if (!r.ok || !j.id) throw new Error(`Runway no tomó el pedido de la foto (${r.status}): ${detalle}`)
   return { tarea: String(j.id) }
 }
@@ -270,7 +273,8 @@ async function consultarMeshy(tarea: string): Promise<Estado3D> {
   })
   const j = await r.json().catch(() => ({}))
   if (!r.ok) return { estado: 'error', error: `Meshy respondió ${r.status}: ${j.message ?? 'sin detalle'}` }
-  if (j.status === 'SUCCEEDED' && j.model_urls?.glb) return { estado: 'listo', glb: String(j.model_urls.glb), usdz: j.model_urls.usdz ? String(j.model_urls.usdz) : null }
+  if (j.status === 'SUCCEEDED' && j.model_urls?.glb)
+    return { estado: 'listo', glb: String(j.model_urls.glb), usdz: j.model_urls.usdz ? String(j.model_urls.usdz) : null }
   if (j.status === 'FAILED' || j.status === 'CANCELED' || j.status === 'EXPIRED')
     return { estado: 'error', error: `Meshy no pudo hacer el modelo: ${j.task_error?.message || j.status}` }
   return { estado: 'generando', progreso: typeof j.progress === 'number' ? j.progress : null }
@@ -301,15 +305,15 @@ async function consultarTripo(tarea: string): Promise<Estado3D> {
   const d = j.data ?? {}
   const glb = d.output?.pbr_model ?? d.output?.model ?? d.result?.pbr_model?.url ?? d.result?.model?.url
   if (d.status === 'success' && glb) return { estado: 'listo', glb: String(glb), usdz: null }
-  if (['failed', 'cancelled', 'banned', 'expired', 'unknown'].includes(d.status)) return { estado: 'error', error: `Tripo no pudo hacer el modelo (${d.status}).` }
+  if (['failed', 'cancelled', 'banned', 'expired', 'unknown'].includes(d.status))
+    return { estado: 'error', error: `Tripo no pudo hacer el modelo (${d.status}).` }
   return { estado: 'generando', progreso: typeof d.progress === 'number' ? d.progress : null }
 }
 
 async function pedirModelo(imagen: string): Promise<{ proveedor: Proveedor3D; tarea: string }> {
   const hay = proveedores3D()
   const usables = (['meshy', 'tripo'] as Proveedor3D[]).filter((p) => hay[p])
-  if (!usables.length)
-    throw new Error('Para el modelo 3D falta cargar la clave de Meshy (MESHY_API_KEY) o de Tripo (TRIPO_API_KEY) en Supabase.')
+  if (!usables.length) throw new Error('Para el modelo 3D falta cargar la clave de Meshy (MESHY_API_KEY) o de Tripo (TRIPO_API_KEY) en Supabase.')
   const errores: string[] = []
   for (const p of usables) {
     try {
@@ -375,16 +379,41 @@ export async function armarCarta(ctx: Contexto, id: string, o: { fotos: boolean 
     if (!c) return
     let cliente = ''
     if (c.prospecto_id) {
-      const { data: p } = await db.from('prospectos').select('nombre, empresa, rubro, industria, instagram, web, notas, sintesis').eq('id', c.prospecto_id).maybeSingle()
+      const { data: p } = await db
+        .from('prospectos')
+        .select('nombre, empresa, rubro, industria, instagram, web, notas, sintesis')
+        .eq('id', c.prospecto_id)
+        .maybeSingle()
       if (p) {
         const s = (p.sintesis ?? {}) as Fila
         cliente = `<carpeta_del_cliente>\nNombre: ${nombreCliente(p)}\nRubro: ${p.rubro ?? ''} ${p.industria ?? ''}\nInstagram: ${p.instagram ?? ''}\nWeb: ${p.web ?? ''}\nSituación: ${String(s.situacion ?? '').slice(0, 1200)}\nNotas: ${String(p.notas ?? '').slice(0, 1200)}\n</carpeta_del_cliente>`
       }
     }
     const tipo = tipoDe(c.tipo)
+    const texto = `${tipo === 'tienda' ? 'Tienda' : 'Lugar'}: ${c.nombre}\n${cliente}\n<pedido_del_socio>\n${c.pedido || (tipo === 'tienda' ? 'Un catálogo de demo típico del rubro.' : 'Una carta de demo típica del rubro.')}\n</pedido_del_socio>`
+    // La media de la carpeta (la carta física actual, el logo, fotos; si no hay, la que el hub busca en sus redes):
+    // Claude la mira para usar los platos o productos, los precios y los colores reales
+    let media: Anthropic.Beta.BetaContentBlockParam[] = []
+    if (c.prospecto_id) {
+      try {
+        media = await bloquesMedia(ctx, await mediaDelCliente(ctx, c.prospecto_id), { max: 8 })
+      } catch (e) {
+        console.error('Media del cliente para la carta:', e)
+      }
+    }
     const r = await pensarJSON<CartaClaude>(ctx, {
       sistema: sistemaTienda(tipo, disenoDe(c.diseno)),
-      pedido: `${tipo === 'tienda' ? 'Tienda' : 'Lugar'}: ${c.nombre}\n${cliente}\n<pedido_del_socio>\n${c.pedido || (tipo === 'tienda' ? 'Un catálogo de demo típico del rubro.' : 'Una carta de demo típica del rubro.')}\n</pedido_del_socio>`,
+      pedido: media.length
+        ? [
+            { type: 'text', text: texto },
+            {
+              type: 'text',
+              text: `<media_del_cliente> Archivos de su carpeta. Si alguno es la carta o lista de precios actual, usá esos ${tipo === 'tienda' ? 'productos' : 'platos'}, categorías y precios tal cual (salvo que el pedido del socio diga otra cosa); si hay logo o fotos, sacá la paleta de sus colores:`,
+            },
+            ...media,
+            { type: 'text', text: '</media_del_cliente>' },
+          ]
+        : texto,
       esquema: ESQUEMA_CARTA,
       maxTokens: 8000,
     })
@@ -413,7 +442,11 @@ export async function armarCarta(ctx: Contexto, id: string, o: { fotos: boolean 
           nombre: `${tipo === 'tienda' ? 'Tienda 3D' : 'Carta 3D'} · ${titulo}`,
           cliente: p ? nombreCliente(p) : null,
           categoria: tipo === 'tienda' ? 'Tienda 3D' : 'Carta 3D',
-          descripcion: `${r.subtitulo}. ${tipo === 'tienda' ? `Tienda 3D con ${platos.length} productos` : `Carta digital con ${platos.length} platos`} en foto, video y 3D.`.slice(0, 500),
+          descripcion:
+            `${r.subtitulo}. ${tipo === 'tienda' ? `Tienda 3D con ${platos.length} productos` : `Carta digital con ${platos.length} platos`} en foto, video y 3D.`.slice(
+              0,
+              500,
+            ),
           url: `/c/${c.token_publico}`,
           modo_apertura: 'iframe',
           estado: 'en_desarrollo',
@@ -425,7 +458,16 @@ export async function armarCarta(ctx: Contexto, id: string, o: { fotos: boolean 
     }
     const up = await db
       .from('cartas')
-      .update({ titulo, subtitulo: r.subtitulo.trim().slice(0, 160), moneda: c.moneda !== 'ARS' ? c.moneda : r.moneda, paleta, platos, estado: 'lista', error: null, ficha_id: fichaId })
+      .update({
+        titulo,
+        subtitulo: r.subtitulo.trim().slice(0, 160),
+        moneda: c.moneda !== 'ARS' ? c.moneda : r.moneda,
+        paleta,
+        platos,
+        estado: 'lista',
+        error: null,
+        ficha_id: fichaId,
+      })
       .eq('id', id)
     if (up.error) throw new Error(up.error.message)
     if (o.fotos && (proveedoresImagen().minimax || proveedoresImagen().runway)) {
@@ -435,7 +477,10 @@ export async function armarCarta(ctx: Contexto, id: string, o: { fotos: boolean 
     }
   } catch (e) {
     console.error('armarCarta', e)
-    await db.from('cartas').update({ estado: 'error', error: textoError(e) }).eq('id', id)
+    await db
+      .from('cartas')
+      .update({ estado: 'error', error: textoError(e) })
+      .eq('id', id)
   }
 }
 
@@ -482,7 +527,9 @@ export async function pedirVideoPlato(db: SupabaseClient, id: string, platoId: s
   const { data: c } = await db.from('cartas').select('tipo').eq('id', id).single()
   const r = await pedirVideos(pedido, { imagenUrl: urlCartas(p.foto.path), indicacion: INDICACION_VIDEO[tipoDe(c?.tipo)], ratio: '960:960' })
   const t = r.tareas[0]
-  const platos = await cambiarPlato(db, id, platoId, () => ({ video: { estado: 'generando', tarea: t.tarea, proveedor: t.proveedor, creado: new Date().toISOString() } }))
+  const platos = await cambiarPlato(db, id, platoId, () => ({
+    video: { estado: 'generando', tarea: t.tarea, proveedor: t.proveedor, creado: new Date().toISOString() },
+  }))
   return { platos, avisos: r.avisos }
 }
 
@@ -590,16 +637,23 @@ export async function editarPlatos(db: SupabaseClient, id: string, lista: Partia
   const diseno = disenoDe(c?.diseno)
   const viejos = new Map(((c?.platos ?? []) as Plato[]).map((p) => [p.id, p]))
   const platos: Plato[] = lista.slice(0, MAX_PLATOS).flatMap((x) => {
-    const nombre = String(x.nombre ?? '').trim().slice(0, 80)
+    const nombre = String(x.nombre ?? '')
+      .trim()
+      .slice(0, 80)
     if (!nombre) return []
     const base = (x.id && viejos.get(x.id)) || null
-    const descripcion = String(x.descripcion ?? '').trim().slice(0, 240)
+    const descripcion = String(x.descripcion ?? '')
+      .trim()
+      .slice(0, 240)
     const precio = x.precio == null || !Number.isFinite(Number(x.precio)) || Number(x.precio) <= 0 ? null : Math.round(Number(x.precio))
     return [
       {
         ...(base ?? { foto: null, video: null, modelo: null }),
         id: base?.id ?? nuevoId(),
-        categoria: String(x.categoria ?? '').trim().slice(0, 40) || 'Carta',
+        categoria:
+          String(x.categoria ?? '')
+            .trim()
+            .slice(0, 40) || 'Carta',
         nombre,
         descripcion,
         precio,
@@ -763,8 +817,7 @@ export async function armarCampana(ctx: Contexto, id: string, o: { clave?: strin
     const escenas: EscenaCampana[] = claves.map((clave) => {
       const x = r.escenas.find((e) => e.clave === clave) ?? r.escenas[claves.indexOf(clave)]
       const deLaCategoria = (p: Plato) => clave === 'portada' || p.categoria === clave
-      const producto =
-        conFoto.find((p) => p.id === x?.producto_id && deLaCategoria(p)) ?? conFoto.find(deLaCategoria) ?? platos.find(deLaCategoria) ?? null
+      const producto = conFoto.find((p) => p.id === x?.producto_id && deLaCategoria(p)) ?? conFoto.find(deLaCategoria) ?? platos.find(deLaCategoria) ?? null
       return { clave, producto: producto?.id ?? null, indicacion: (x?.indicacion ?? '').trim().slice(0, 1200) }
     })
     // Todas las fotos a la vez y una sola escritura al final
@@ -776,7 +829,12 @@ export async function armarCampana(ctx: Contexto, id: string, o: { clave?: strin
           try {
             const { proveedor, pedido } = await pedirImagen(`${e.indicacion} ${COMPOSICION[formato]}`, referencia, formato, PREFIJO_CAMPANA)
             if ('listo' in pedido) {
-              const path = await copiar(db, pedido.listo, `${id}/campana-${formato}-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}.jpg`, 'image/jpeg')
+              const path = await copiar(
+                db,
+                pedido.listo,
+                `${id}/campana-${formato}-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}.jpg`,
+                'image/jpeg',
+              )
               return [e.clave, formato, { estado: 'listo', path, proveedor, creado }]
             }
             return [e.clave, formato, { estado: 'generando', tarea: pedido.tarea, proveedor, creado }]
@@ -840,7 +898,13 @@ export async function actualizarCampana(db: SupabaseClient, id: string) {
     }
     if (cambio) cambiadas.push(e)
   }
-  if (cambiadas.length) return guardarEscenas(db, id, cambiadas, cambiadas.map((e) => e.clave))
+  if (cambiadas.length)
+    return guardarEscenas(
+      db,
+      id,
+      cambiadas,
+      cambiadas.map((e) => e.clave),
+    )
   return campana
 }
 
@@ -890,7 +954,9 @@ export async function guardarLooks(db: SupabaseClient, id: string, lista: unknow
     return [
       {
         id: /^[0-9a-z-]{1,40}$/i.test(String(l.id ?? '')) ? String(l.id) : nuevoId(),
-        nombre: String(l.nombre ?? '').trim().slice(0, 60),
+        nombre: String(l.nombre ?? '')
+          .trim()
+          .slice(0, 60),
         foto,
         productos: [...new Set(productos)].slice(0, 8),
       },

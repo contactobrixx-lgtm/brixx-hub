@@ -178,6 +178,26 @@ export async function perfilInstagram(usuario: string): Promise<PerfilInstagram>
   }
 }
 
+/**
+ * Las fotos de una cuenta de Instagram de empresa o creador: la de perfil (suele ser el logo) y las de sus últimas
+ * publicaciones (de los videos, la miniatura). Para la media de la carpeta del cliente. Las URLs de Meta vencen: hay
+ * que bajarlas enseguida.
+ */
+export async function fotosInstagram(usuario: string, cantidad = 6): Promise<{ perfil: string | null; publicaciones: { url: string; fecha: string }[] }> {
+  if (!metaConfigurado()) throw new ErrorMeta('Falta conectar la API de Meta (secret META_ACCESS_TOKEN).', 'sin_meta')
+  const campos = `business_discovery.username(${usuario}){profile_picture_url,media.limit(18){media_type,media_url,thumbnail_url,timestamp}}`
+  const url = `https://graph.facebook.com/${VERSION()}/${await cuentaPropia()}?fields=${encodeURIComponent(campos)}`
+  const r = await fetch(url, { headers: { Authorization: `Bearer ${Deno.env.get('META_ACCESS_TOKEN')}` }, signal: AbortSignal.timeout(15_000) })
+  const j = await r.json().catch(() => null)
+  if (!r.ok || !j?.business_discovery) throw new ErrorMeta(`Meta no devolvió @${usuario}: ${j?.error?.message ?? r.status}`, 'meta')
+  const d = j.business_discovery
+  const publicaciones = ((d.media?.data ?? []) as { media_type?: string; media_url?: string; thumbnail_url?: string; timestamp: string }[])
+    .map((m) => ({ url: (m.media_type === 'VIDEO' ? m.thumbnail_url : m.media_url) ?? '', fecha: m.timestamp?.slice(0, 10) ?? '' }))
+    .filter((m) => m.url)
+    .slice(0, cantidad)
+  return { perfil: d.profile_picture_url ?? null, publicaciones }
+}
+
 export class ErrorMeta extends Error {
   constructor(
     mensaje: string,

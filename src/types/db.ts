@@ -78,6 +78,10 @@ export interface Prospecto {
   /** Lo de arriba de la carpeta del cliente: lo arma Claude con todo lo que se sabe de él. */
   sintesis: Sintesis | null
   sintesis_at: string | null
+  /** Archivos del cliente (carta física, logo, fotos de la marca…) en el bucket privado "clientes" (0084) */
+  media?: MediaCliente[]
+  /** Cuándo buscó el hub la media en sus redes (0085), para no repetir la búsqueda */
+  media_buscada?: string | null
   created_at: string
   updated_at: string
 }
@@ -115,9 +119,18 @@ export interface TareaCarpeta {
   propia?: boolean
 }
 
+export interface MediaCliente {
+  path: string
+  nombre: string
+  tipo: 'imagen' | 'pdf'
+  fecha: string
+  /** Encontrada por el hub en sus redes; sin origen = la subió un socio */
+  origen?: 'instagram' | 'web' | 'google'
+}
+
 export type ProspectoInput = Omit<
   Prospecto,
-  'id' | 'created_at' | 'updated_at' | 'fecha_cierre' | 'sintesis' | 'sintesis_at' | 'instagram' | 'web' | 'industria'
+  'id' | 'created_at' | 'updated_at' | 'fecha_cierre' | 'sintesis' | 'sintesis_at' | 'instagram' | 'web' | 'industria' | 'media' | 'media_buscada'
 > &
   Partial<Pick<Prospecto, 'instagram' | 'web' | 'industria'>>
 
@@ -375,8 +388,7 @@ export interface AnalisisIntervencion {
   carpeta_creada?: boolean
 }
 
-export const esIntervencion = (a: unknown): a is AnalisisIntervencion =>
-  !!a && typeof a === 'object' && (a as { tipo?: string }).tipo === 'intervencion'
+export const esIntervencion = (a: unknown): a is AnalisisIntervencion => !!a && typeof a === 'object' && (a as { tipo?: string }).tipo === 'intervencion'
 
 export interface Grabacion {
   id: string
@@ -788,17 +800,61 @@ export interface EstrategiaContenido {
 // ---------------------------------------------------------------------------
 export type EstiloDemo = 'montana' | 'mar' | 'ciudad' | 'calido' | 'natural' | 'minimal'
 export type TextosDemo = Record<
-  | 'reservar' | 'ver_mapa' | 'elegir_dia' | 'cuanto_tiempo' | 'a_que_hora' | 'ocupado' | 'personas' | 'extras' | 'continuar'
-  | 'atras' | 'metodo_pago' | 'pagar' | 'procesando' | 'confirmado' | 'que_sigue' | 'nueva_reserva' | 'total' | 'aviso_demo'
-  | 'como_llegar' | 'abrir_maps' | 'ahora' | 'proximo' | 'pronto' | 'hora' | 'horas' | 'hasta' | 'tu_reserva' | 'por_persona'
-  | 'consultar' | 'tarjeta' | 'numero_tarjeta' | 'vencimiento' | 'telefono',
+  | 'reservar'
+  | 'ver_mapa'
+  | 'elegir_dia'
+  | 'cuanto_tiempo'
+  | 'a_que_hora'
+  | 'ocupado'
+  | 'personas'
+  | 'extras'
+  | 'continuar'
+  | 'atras'
+  | 'metodo_pago'
+  | 'pagar'
+  | 'procesando'
+  | 'confirmado'
+  | 'que_sigue'
+  | 'nueva_reserva'
+  | 'total'
+  | 'aviso_demo'
+  | 'como_llegar'
+  | 'abrir_maps'
+  | 'ahora'
+  | 'proximo'
+  | 'pronto'
+  | 'hora'
+  | 'horas'
+  | 'hasta'
+  | 'tu_reserva'
+  | 'por_persona'
+  | 'consultar'
+  | 'tarjeta'
+  | 'numero_tarjeta'
+  | 'vencimiento'
+  | 'telefono',
   string
 > &
   /** Las de inmuebles (desde las variantes arquitectura / inmobiliaria; las demos viejas no las tienen) */
   Partial<Record<TextoInmuebles, string>>
 export type TextoInmuebles =
-  | 'disponible' | 'reservada' | 'vendida' | 'dormitorios' | 'banos' | 'superficie' | 'exterior' | 'piso' | 'ver_detalle'
-  | 'agendar_visita' | 'todas' | 'solo_disponibles' | 'plan_de_pago' | 'anticipo' | 'cuotas' | 'cuota' | 'entrega'
+  | 'disponible'
+  | 'reservada'
+  | 'vendida'
+  | 'dormitorios'
+  | 'banos'
+  | 'superficie'
+  | 'exterior'
+  | 'piso'
+  | 'ver_detalle'
+  | 'agendar_visita'
+  | 'todas'
+  | 'solo_disponibles'
+  | 'plan_de_pago'
+  | 'anticipo'
+  | 'cuotas'
+  | 'cuota'
+  | 'entrega'
 /** Variantes del servicio de landings premium (la pone la función) */
 export type PlantillaDemo = 'general' | 'arquitectura' | 'inmobiliaria'
 export interface UnidadDemo {
@@ -858,8 +914,18 @@ export interface ContenidoDemo {
     mensaje_whatsapp: string
   } | null
   /** Bot o asistente de WhatsApp: charlas de ejemplo (las demos viejas no lo traen) */
-  chat?: { titulo: string; texto: string; contacto: string; conversaciones: { titulo: string; mensajes: { de: 'cliente' | 'bot' | 'vendedor'; texto: string }[] }[] } | null
-  catalogo: { titulo: string; texto: string; moneda: string; categorias: { nombre: string; items: { nombre: string; descripcion: string; precio: number | null }[] }[] } | null
+  chat?: {
+    titulo: string
+    texto: string
+    contacto: string
+    conversaciones: { titulo: string; mensajes: { de: 'cliente' | 'bot' | 'vendedor'; texto: string }[] }[]
+  } | null
+  catalogo: {
+    titulo: string
+    texto: string
+    moneda: string
+    categorias: { nombre: string; items: { nombre: string; descripcion: string; precio: number | null }[] }[]
+  } | null
   pasos: { titulo: string; items: { titulo: string; texto: string }[] }
   preguntas: { titulo: string; items: { pregunta: string; respuesta: string }[] }
   contacto: { titulo: string; texto: string; boton: string }
@@ -883,9 +949,18 @@ export interface ContenidoDemo {
     items: UnidadDemo[]
   } | null
   /** Inmobiliaria: avance de obra */
-  avance?: { titulo: string; texto: string; entrega: string; etapas: { nombre: string; estado: 'hecho' | 'en_curso' | 'pendiente'; fecha: string; porcentaje: number }[] } | null
+  avance?: {
+    titulo: string
+    texto: string
+    entrega: string
+    etapas: { nombre: string; estado: 'hecho' | 'en_curso' | 'pendiente'; fecha: string; porcentaje: number }[]
+  } | null
   /** Arquitectura: obras del estudio */
-  obras?: { titulo: string; texto: string; items: { nombre: string; lugar: string; anio: string; tipo: string; texto: string; indice: number; path?: string | null }[] } | null
+  obras?: {
+    titulo: string
+    texto: string
+    items: { nombre: string; lugar: string; anio: string; tipo: string; texto: string; indice: number; path?: string | null }[]
+  } | null
 }
 /** Una imagen del cliente subida a la demo (bucket público "demos") */
 export interface MaterialDemo {
