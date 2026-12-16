@@ -16,6 +16,7 @@ export const HOJAS: Record<string, { titulo: string; campos: string }> = {
   punto: { titulo: 'Dónde está el cliente hoy', campos: 'punto_texto, puntos.N y, si no hay video, plan_titulo y plan_texto' },
   servicios: { titulo: 'Qué incluye cada etapa', campos: 'items.<id>.resumen e items.<id>.incluye (la tarjeta de cada servicio)' },
   seguridad: { titulo: 'Seguridad', campos: 'seguridad.intro, seguridad.puntos.N y seguridad.recomendaciones (sin_seguridad la saca)' },
+  redes: { titulo: 'Tus redes frente a tu rubro', campos: 'sin_redes la saca; los textos de la tabla, hallazgos e ideas se cambian con reemplazos' },
   inversion: { titulo: 'Resumen de la inversión', campos: 'pago, financiacion, mantenimiento, aviso.titulo y aviso.texto' },
   conclusion: { titulo: 'Conclusión', campos: 'comparacion.N (Antes / Después), etapas.N.titulo (cómo crece el plan), moneda_texto, validez y cierre' },
 }
@@ -103,7 +104,7 @@ const ESCALARES = [
   'conclusion',
   'telefono',
 ]
-const BANDERAS = ['sin_video', 'sin_seguridad']
+const BANDERAS = ['sin_video', 'sin_seguridad', 'sin_redes']
 const si = (v: string) => /^(s[ií]|true|1)/i.test(v.trim())
 const PARES: Record<string, string[]> = { puntos: ['titulo', 'detalle'], comparacion: ['antes', 'despues'] }
 
@@ -477,7 +478,7 @@ que funciona"), usá un reemplazo: reemplazos.N.de = el texto EXACTO como aparec
 mayúsculas y signos; si está en mayúsculas por diseño, copialo como en <visibles>) y reemplazos.N.a = el texto nuevo ("" lo \
 borra). Usá el índice siguiente a los que ya hay. Para que un cambio se vea en toda la propuesta, el "de" tiene que ser \
 lo más corto posible sin dejar de ser único (por ejemplo " · por cada webapp en línea" → "").
-- sin_video = "sí" saca el video; sin_seguridad = "sí" saca la hoja de seguridad; telefono = el WhatsApp del cierre.
+- sin_video = "sí" saca el video; sin_seguridad = "sí" saca la hoja de seguridad; sin_redes = "sí" saca la hoja de redes y competencia; telefono = el WhatsApp del cierre.
 - La hoja de seguridad: seguridad.intro, seguridad.puntos.N.titulo/detalle y seguridad.recomendaciones. Si esos campos \
 están vacíos, la hoja muestra un texto por defecto (está en <visibles>): para cambiar una parte, escribí la hoja entera \
 (intro, todos los puntos y recomendaciones) con el cambio.

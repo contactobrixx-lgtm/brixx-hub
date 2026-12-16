@@ -14,6 +14,8 @@
 //                                              (mercado + tipo de intervención); responde enseguida { estimando }
 //   { accion: "corregir_propuesta", id, hoja, pedido, visibles? } → corrige los textos de la propuesta (botón "Corregir con IA",
 //                                              en la hoja donde está el socio) → { respuesta, cambios, antes }
+//   { accion: "redes_propuesta", id, rehacer? } → hoja "Tus redes hoy frente a tu rubro": copia el último informe de
+//                                              contenido del cliente a propuesta.redes o arranca el agente → { estado, motivo? }
 //   { accion: "restaurar_textos_propuesta", id, textos } → "Deshacer": deja los textos como estaban (`antes`)
 //   { accion: "meta_diagnostico", usuario? } → qué permisos tiene el token, qué ve y si puede leer cuentas (sin mostrar el token)
 //   { accion: "instagram", prospecto_id?, usuario? } → lee la cuenta de Instagram (API de Meta), guarda la foto del momento → { perfil }
@@ -69,6 +71,7 @@ import { describirClientes } from './descripciones.ts'
 import { sincronizarPropuestas } from './sincronizar.ts'
 import { empezarSolucion, verFlujo } from './soluciones.ts'
 import { armarContenido, empezarContenido, leerParametrosContenido } from './contenido.ts'
+import { redesPropuesta } from './redes.ts'
 import { diagnosticoMeta, ErrorMeta, metaConfigurado, usuarioInstagram } from '../asistente/meta.ts'
 import { auditar } from './auditor.ts'
 import { armarMeta, empezarMeta, leerParametros } from './meta.ts'
@@ -428,6 +431,23 @@ Deno.serve(async (req) => {
       if (!hayClaude()) return json({ error: 'Falta cargar la clave de Anthropic.', falta: 'anthropic' }, 503)
       const visibles = typeof b.visibles === 'string' ? b.visibles.slice(0, 8000) : ''
       return json(await corregirPropuesta(ctx, b.id, typeof b.hoja === 'string' ? b.hoja : '', pedido, visibles))
+    }
+
+    // Hoja de redes y competencia de la propuesta: copia el último informe de contenido del cliente o lo arranca
+    if (body.accion === 'redes_propuesta') {
+      const b = body as { id?: string; rehacer?: boolean }
+      if (!llamador.socio || !b.id) return json({ error: 'Pedido inválido.' }, 400)
+      const auth = req.headers.get('Authorization') ?? ''
+      const continuar = async (id: string) => {
+        const r = await fetch(`${URL_SUPABASE}/functions/v1/agentes`, {
+          method: 'POST',
+          headers: { Authorization: auth, apikey: ANON, 'content-type': 'application/json' },
+          body: JSON.stringify({ accion: 'continuar_contenido', id }),
+        })
+        if (!r.ok) throw new Error(`No arrancó el segundo paso (${r.status}).`)
+      }
+      if (!hayClaude()) return json({ estado: 'sin_datos', motivo: 'Falta cargar la clave de Anthropic.' })
+      return json(await redesPropuesta(ctx, b.id, continuar, enSegundoPlano, b.rehacer === true))
     }
 
     if (body.accion === 'restaurar_textos_propuesta') {

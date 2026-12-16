@@ -291,8 +291,29 @@ export interface ContenidoPropuesta {
   seguridad?: { intro?: string; puntos?: { titulo: string; detalle: string }[]; recomendaciones?: string[] }
   /** true: la propuesta va sin la hoja de seguridad */
   sin_seguridad?: boolean
+  /** Hoja "Tus redes hoy frente a tu rubro": foto del último informe de Competencia y contenido (agentes/redes.ts) */
+  redes?: RedesPropuesta
+  /** true: la propuesta va sin la hoja de redes y competencia */
+  sin_redes?: boolean
   /** Reemplazos de cualquier texto que se ve en la propuesta (también los rótulos fijos), puestos por "Corregir con IA" */
   reemplazos?: { de: string; a: string }[]
+}
+
+/** Adelanto del análisis de redes y competencia en la propuesta (en sincronía con RedesPropuesta de agentes/redes.ts) */
+export interface RedesPropuesta {
+  fecha: string
+  informe_id: string
+  cuentas: {
+    usuario: string
+    es_cliente: boolean
+    seguidores: number | null
+    por_semana: number | null
+    interaccion_pct: number | null
+    formato: string | null
+    error: string | null
+  }[]
+  hallazgos: { ellos: string; cliente: string; oportunidad: string }[]
+  ideas: { titulo: string; formato: string; gancho: string }[]
 }
 
 export interface EtapaCotizacion {
