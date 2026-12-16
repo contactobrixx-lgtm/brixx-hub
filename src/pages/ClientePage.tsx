@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { ArrowLeft, IdCard, PackageCheck, Pencil, RefreshCw, Sparkles, X } from 'lucide-react'
 import { FichasCliente } from '../features/fichas/FichasCliente'
@@ -12,7 +12,18 @@ import { useServicios } from '../features/cotizador/useCotizador'
 import { useGrabaciones } from '../features/grabaciones/useGrabaciones'
 import { IntervencionForm } from '../features/grabaciones/IntervencionForm'
 import { ESTADO_GRABACION, lineaDeAnalisis, ORIGEN_GRABACION } from '../features/grabaciones/estados'
-import { actualizarSintesis, dominio, estimarPrecios, guardarSoluciones, leerSintesis, precioEnPropuestas, useHistoriaClientes, usuarioInstagram } from '../features/clientes/useClientes'
+import {
+  actualizarSintesis,
+  buscarMediaCliente,
+  dominio,
+  estimarPrecios,
+  guardarSoluciones,
+  leerMedia,
+  leerSintesis,
+  precioEnPropuestas,
+  useHistoriaClientes,
+  usuarioInstagram,
+} from '../features/clientes/useClientes'
 import { PrecioSolucion } from '../features/clientes/PrecioSolucion'
 import { LinksCliente } from '../features/clientes/LinksCliente'
 import { MediaCliente } from '../features/clientes/MediaCliente'
@@ -34,17 +45,7 @@ import { ErrorBox } from '../components/ui/ErrorBox'
 import { PantallaCarga, Spinner } from '../components/ui/Spinner'
 import { ETAPA_LABEL, hoyISO, normalizarUrl, numeroCotizacion, precioServicio } from '../lib/format'
 
-function Bloque({
-  titulo,
-  children,
-  acciones,
-  className = '',
-}: {
-  titulo: string
-  children: React.ReactNode
-  acciones?: React.ReactNode
-  className?: string
-}) {
+function Bloque({ titulo, children, acciones, className = '' }: { titulo: string; children: React.ReactNode; acciones?: React.ReactNode; className?: string }) {
   return (
     <section className={`rounded-2xl border border-borde bg-superficie p-4 sm:p-5 ${className}`}>
       <div className="mb-3 flex items-center gap-2">
@@ -87,6 +88,8 @@ export function ClientePage() {
   const [mensaje, setMensaje] = useState<{ tipo: 'ok' | 'error'; texto: string } | null>(null)
   const [datosAbierto, setDatosAbierto] = useState(false)
   const [mediaNueva, setMediaNueva] = useState<Media[] | null>(null)
+  const [buscandoMedia, setBuscandoMedia] = useState(false)
+  const mediaPedida = useRef<string | null>(null)
   const datosRef = useRef<HTMLDivElement>(null)
 
   // Carpetas armadas antes del plan por etapas: si alguna solución no tiene "Etapa N:", la síntesis se rearma sola
@@ -137,6 +140,7 @@ export function ClientePage() {
   useEffect(() => {
     setDatosAbierto(false)
     setMediaNueva(null)
+    setBuscandoMedia(false)
   }, [id])
   useEffect(() => setSintesisNueva(null), [id]) // la síntesis recién rearmada es de este cliente, no del siguiente
   useEffect(() => {
@@ -154,6 +158,39 @@ export function ClientePage() {
   }, [datosAbierto])
 
   if (cargando || cargandoHistoria) return <PantallaCarga />
+  // Media del cliente: si la carpeta no tiene ninguna y el hub nunca la buscó, la busca solo (una vez) en su Instagram,
+  // su web y Google Maps; mientras tanto se relee cada 6 s (hasta 2 min) y aparece en Datos → Media
+  const buscarMedia = useCallback(
+    async (pid: string, forzar: boolean) => {
+      setBuscandoMedia(true)
+      try {
+        await buscarMediaCliente(pid, forzar)
+        const antes = (forzar ? (mediaNueva ?? []) : []).length
+        for (let i = 0; i < 20; i++) {
+          await new Promise((r) => setTimeout(r, 6000))
+          if (mediaPedida.current !== pid) return
+          const m = await leerMedia(pid)
+          if (m.length > antes) {
+            setMediaNueva(m)
+            if (i > 3) break
+          }
+        }
+      } catch {
+        // sin media nueva: queda para subirla a mano
+      } finally {
+        if (mediaPedida.current === pid) setBuscandoMedia(false)
+      }
+    },
+    [mediaNueva],
+  )
+  useEffect(() => {
+    const q = prospectos.find((x) => x.id === id)
+    if (!q || mediaPedida.current === q.id) return
+    if ((q.media ?? []).length || q.media_buscada || !(q.instagram || q.web || q.empresa || q.nombre)) return
+    mediaPedida.current = q.id
+    buscarMedia(q.id, false)
+  }, [id, prospectos, buscarMedia])
+
   const p = prospectos.find((x) => x.id === id)
   if (!p) return <p className="p-10 text-center text-tenue">No se encontró el cliente.</p>
 
@@ -194,7 +231,9 @@ export function ClientePage() {
       <header className="mb-5">
         <div className="flex flex-wrap items-center gap-2">
           <span className={`rounded-md px-[9px] py-[3px] text-xs font-semibold ${estilo.fondo} ${estilo.texto}`}>{ETAPA_LABEL[p.etapa]}</span>
-          {[p.rubro, p.industria].filter(Boolean).length > 0 && <span className="text-sm text-tenue">{[p.rubro, p.industria].filter(Boolean).join(' · ')}</span>}
+          {[p.rubro, p.industria].filter(Boolean).length > 0 && (
+            <span className="text-sm text-tenue">{[p.rubro, p.industria].filter(Boolean).join(' · ')}</span>
+          )}
         </div>
         <h1 className="mt-2 text-[28px] leading-tight font-bold sm:text-[32px]">{p.empresa || p.nombre}</h1>
         {p.empresa && <p className="text-suave">{p.nombre}</p>}
@@ -242,15 +281,36 @@ export function ClientePage() {
               <Dato label="Teléfono" valor={p.telefono} />
               <Dato
                 label="Instagram"
-                valor={p.instagram && <a href={normalizarUrl(p.instagram)} target="_blank" rel="noreferrer" className="text-acento-texto hover:underline">{usuarioInstagram(p.instagram)}</a>}
+                valor={
+                  p.instagram && (
+                    <a href={normalizarUrl(p.instagram)} target="_blank" rel="noreferrer" className="text-acento-texto hover:underline">
+                      {usuarioInstagram(p.instagram)}
+                    </a>
+                  )
+                }
               />
               <Dato
                 label="Web"
-                valor={p.web && <a href={normalizarUrl(p.web)} target="_blank" rel="noreferrer" className="text-acento-texto hover:underline">{dominio(p.web)}</a>}
+                valor={
+                  p.web && (
+                    <a href={normalizarUrl(p.web)} target="_blank" rel="noreferrer" className="text-acento-texto hover:underline">
+                      {dominio(p.web)}
+                    </a>
+                  )
+                }
               />
               <Dato label="Rubro" valor={p.rubro} />
               <Dato label="Industria" valor={p.industria} />
-              <MediaCliente prospectoId={p.id} media={mediaNueva ?? p.media ?? []} cambio={setMediaNueva} />
+              <MediaCliente
+                prospectoId={p.id}
+                media={mediaNueva ?? p.media ?? []}
+                cambio={setMediaNueva}
+                buscando={buscandoMedia}
+                onBuscar={() => {
+                  mediaPedida.current = p.id
+                  buscarMedia(p.id, true)
+                }}
+              />
             </div>
           )}
         </div>
@@ -302,10 +362,7 @@ export function ClientePage() {
                 ))}
               </ul>
             </Bloque>
-            <Bloque
-              titulo="Soluciones que le proponemos"
-              className="lg:col-start-2 lg:row-span-3 lg:row-start-1"
-            >
+            <Bloque titulo="Soluciones que le proponemos" className="lg:col-start-2 lg:row-span-3 lg:row-start-1">
               <SolucionesEtapas
                 soluciones={s.soluciones}
                 onReordenar={async (soluciones) => {
@@ -393,9 +450,7 @@ export function ClientePage() {
                   await guardarSoluciones(p.id, nueva)
                 }}
                 alPipeline={(h) => aPipeline(h.accion, h.fecha)}
-                agendar={(h) =>
-                  navigate(`/calendario?${new URLSearchParams({ agendar: '1', titulo: h.accion, fecha: h.fecha ?? hoyISO(), prospecto: p.id })}`)
-                }
+                agendar={(h) => navigate(`/calendario?${new URLSearchParams({ agendar: '1', titulo: h.accion, fecha: h.fecha ?? hoyISO(), prospecto: p.id })}`)}
               />
             </Bloque>
 
@@ -406,7 +461,9 @@ export function ClientePage() {
                 <ul className="flex flex-col gap-2 text-suave">
                   {s.falta_saber.map((f, i) => (
                     <li key={i} className="flex gap-2.5 leading-snug">
-                      <span className="mt-0.5 grid size-5 shrink-0 place-items-center rounded-full bg-acento-tenue text-[11px] font-bold text-acento-texto">?</span>
+                      <span className="mt-0.5 grid size-5 shrink-0 place-items-center rounded-full bg-acento-tenue text-[11px] font-bold text-acento-texto">
+                        ?
+                      </span>
                       <span className="min-w-0">{f}</span>
                     </li>
                   ))}
@@ -418,8 +475,7 @@ export function ClientePage() {
           <section className="rounded-2xl border border-dashed border-borde-fuerte px-6 py-8 text-center">
             <p className="font-semibold">Todavía no hay objetivos ni soluciones</p>
             <p className="mx-auto mt-1 max-w-md text-sm text-tenue">
-              Cargá una intervención (un audio, el chat o tus notas) y Claude arma los objetivos del cliente y las soluciones que le
-              podemos proponer.
+              Cargá una intervención (un audio, el chat o tus notas) y Claude arma los objetivos del cliente y las soluciones que le podemos proponer.
             </p>
             <div className="mt-4 flex flex-wrap justify-center gap-2">
               <Button onClick={() => setIntervencion(true)}>

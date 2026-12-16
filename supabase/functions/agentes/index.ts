@@ -64,6 +64,7 @@ import { armarPropuesta } from './propuesta.ts'
 import { armarTextosPropuesta, escribirIntroduccion } from './textos.ts'
 import { corregirPropuesta, restaurarTextos } from './corregir.ts'
 import { estimarPrecios, marcarEstimando } from './precios.ts'
+import { buscarMedia } from './media.ts'
 import { empezarSolucion, verFlujo } from './soluciones.ts'
 import { armarContenido, empezarContenido, leerParametrosContenido } from './contenido.ts'
 import { diagnosticoMeta, ErrorMeta, metaConfigurado, usuarioInstagram } from '../asistente/meta.ts'
@@ -78,7 +79,19 @@ import { accionRevision, limpiarMaterial, nuevoCambio } from './revision.ts'
 import { indicacionVideo, proporcion } from './runway.ts'
 import { consultarEn, NOMBRE, pedirVideos, PROVEEDORES, proveedores, type Proveedor } from './video3d.ts'
 import { textoError } from '../asistente/errores.ts'
-import { ambientesRender, elegirProveedor, esEstilo, esLuz, hacerRenders, nombreProveedorRender, pedidoRender, proveedoresRender, sumarRenders, type OpcionesRender, type Render } from './renders.ts'
+import {
+  ambientesRender,
+  elegirProveedor,
+  esEstilo,
+  esLuz,
+  hacerRenders,
+  nombreProveedorRender,
+  pedidoRender,
+  proveedoresRender,
+  sumarRenders,
+  type OpcionesRender,
+  type Render,
+} from './renders.ts'
 import { carpetaInmobiliaria, copiarFotos, pedidoPropiedad } from './propiedad.ts'
 import type { Lugar } from '../asistente/lugares.ts'
 import {
@@ -144,7 +157,10 @@ async function quien(req: Request): Promise<{ socio: string | null; interno?: bo
   const [{ data: ok, error }, { data: user }] = await Promise.all([cliente.rpc('es_miembro'), cliente.auth.getUser()])
   if (error || ok !== true || !user.user?.email) return null
   // Deja anotada la dirección de las funciones, para que el programador de la base sepa a dónde llamar
-  admin.rpc('agentes_guardar_url', { u: `${URL_SUPABASE}/functions/v1` }).then(() => {}, () => {})
+  admin.rpc('agentes_guardar_url', { u: `${URL_SUPABASE}/functions/v1` }).then(
+    () => {},
+    () => {},
+  )
   return { socio: user.user.email }
 }
 
@@ -228,12 +244,40 @@ Deno.serve(async (req) => {
   if (req.method !== 'POST') return json({ error: 'Método no permitido' }, 405)
 
   let body: {
-    accion?: string; agente?: string; reunion_id?: string; prospecto_id?: string; grabacion_id?: string; parametros?: Record<string, unknown>; id?: string
-    solucion?: string; servicio?: string; material?: Material[]; instrucciones?: string; path?: string; indicacion?: string; revision_id?: string
-    plantilla?: string; drive?: string[]; url?: string; region?: string; enfoque?: string; proveedor?: string; video_id?: string
-    busqueda_id?: string; indice?: number
-    base?: string; ambientes?: unknown; estilo?: string; luz?: string; gente?: string; cambio?: string; referencias?: unknown
-    render_id?: string; ambiente?: string; vista?: string; pedido?: string
+    accion?: string
+    agente?: string
+    reunion_id?: string
+    prospecto_id?: string
+    grabacion_id?: string
+    parametros?: Record<string, unknown>
+    id?: string
+    solucion?: string
+    servicio?: string
+    material?: Material[]
+    instrucciones?: string
+    path?: string
+    indicacion?: string
+    revision_id?: string
+    plantilla?: string
+    drive?: string[]
+    url?: string
+    region?: string
+    enfoque?: string
+    proveedor?: string
+    video_id?: string
+    busqueda_id?: string
+    indice?: number
+    base?: string
+    ambientes?: unknown
+    estilo?: string
+    luz?: string
+    gente?: string
+    cambio?: string
+    referencias?: unknown
+    render_id?: string
+    ambiente?: string
+    vista?: string
+    pedido?: string
   }
   try {
     body = await req.json()
@@ -245,7 +289,13 @@ Deno.serve(async (req) => {
   if (body.accion === 'revision_subida' || body.accion === 'revision_enviar') {
     try {
       const ctxCliente = nuevoContexto(admin, null)
-      return await accionRevision(admin, body as Record<string, unknown>, json, (id, drive) => enSegundoPlano(armarDemo(ctxCliente, id, { drive, de: 'cliente' })), hayClaude())
+      return await accionRevision(
+        admin,
+        body as Record<string, unknown>,
+        json,
+        (id, drive) => enSegundoPlano(armarDemo(ctxCliente, id, { drive, de: 'cliente' })),
+        hayClaude(),
+      )
     } catch (e) {
       console.error('revisión', e)
       return json({ error: e instanceof Error ? e.message : 'Error' }, 500)
@@ -256,7 +306,10 @@ Deno.serve(async (req) => {
   if (!llamador) return json({ error: 'No autorizado' }, 401)
   const ctx = nuevoContexto(admin, llamador.socio)
   const plantilla = esPlantilla(body.plantilla) ? body.plantilla : null
-  const drive = (Array.isArray(body.drive) ? body.drive : []).map((l) => String(l ?? '').trim()).filter(esLinkDrive).slice(0, 5)
+  const drive = (Array.isArray(body.drive) ? body.drive : [])
+    .map((l) => String(l ?? '').trim())
+    .filter(esLinkDrive)
+    .slice(0, 5)
 
   try {
     if (body.accion === 'tic') return json({ ok: true, corridos: await tic(ctx) })
@@ -293,7 +346,15 @@ Deno.serve(async (req) => {
         const { metricas, ...datos } = r.perfil
         return json({
           ok: true,
-          foto: { id: r.foto_id ?? 'sin-guardar', prospecto_id: r.prospecto_id, red: 'instagram', usuario: r.perfil.usuario.toLowerCase(), datos, metricas, created_at: r.created_at ?? new Date().toISOString() },
+          foto: {
+            id: r.foto_id ?? 'sin-guardar',
+            prospecto_id: r.prospecto_id,
+            red: 'instagram',
+            usuario: r.perfil.usuario.toLowerCase(),
+            datos,
+            metricas,
+            created_at: r.created_at ?? new Date().toISOString(),
+          },
           error_guardado: r.error_guardado,
         })
       } catch (e) {
@@ -364,9 +425,20 @@ Deno.serve(async (req) => {
       return json({ ok: true })
     }
 
+    // Media de la carpeta (carta, logo, fotos): la busca en Instagram, la web y Google Maps y la guarda.
+    // Sin `forzar`, solo si la carpeta no tiene ninguna.
+    if (body.accion === 'buscar_media') {
+      const b = body as { prospecto_id?: string; forzar?: boolean }
+      if (!llamador.socio || !b.prospecto_id) return json({ error: 'Pedido inválido.' }, 400)
+      enSegundoPlano(buscarMedia(ctx, b.prospecto_id, { forzar: !!b.forzar }).catch((e) => console.error('Media del cliente:', e)))
+      return json({ buscando: true })
+    }
+
     if (body.accion === 'armar_demo') {
       if (!llamador.socio) return json({ error: 'Solo a pedido de un socio.' }, 403)
-      const solucion = String(body.solucion ?? '').trim().slice(0, 600)
+      const solucion = String(body.solucion ?? '')
+        .trim()
+        .slice(0, 600)
       if (!body.prospecto_id || !solucion) return json({ error: 'Falta el cliente o la solución.' }, 400)
       if (!hayClaude()) return json({ error: 'Falta cargar la clave de Anthropic.', falta: 'anthropic' }, 503)
       const { data: fila, error } = await admin
@@ -382,7 +454,13 @@ Deno.serve(async (req) => {
         .single()
       if (error) return json({ error: error.message }, 400)
       enSegundoPlano(armarDemo(ctx, fila.id, { plantilla, drive }))
-      return json({ ok: true, id: fila.id, token_publico: fila.token_publico, token_revision: fila.token_revision, drive: drive.length ? driveConfigurado() : null })
+      return json({
+        ok: true,
+        id: fila.id,
+        token_publico: fila.token_publico,
+        token_revision: fila.token_revision,
+        drive: drive.length ? driveConfigurado() : null,
+      })
     }
 
     if (body.accion === 'demo_propiedad') {
@@ -429,7 +507,9 @@ Deno.serve(async (req) => {
       const { data: d } = await admin.from('demos_armadas').select('contenido, material, revisiones, versiones').eq('id', body.id).maybeSingle()
       if (!d) return json({ error: 'No existe esa demo.' }, 404)
       // Solo rutas de esta demo (del socio, del cliente) o material de referencia del sitio
-      const material = Array.isArray(body.material) ? limpiarMaterial(body.id, body.material, ['m-', 'c-', 'r-']).slice(0, MAX_MATERIAL) : ((d.material ?? []) as Material[])
+      const material = Array.isArray(body.material)
+        ? limpiarMaterial(body.id, body.material, ['m-', 'c-', 'r-']).slice(0, MAX_MATERIAL)
+        : ((d.material ?? []) as Material[])
       const antes = new Set(((d.material ?? []) as Material[]).map((m) => m.path))
       const { cambios } = nuevoCambio(d, {
         autor: 'socio',
@@ -438,7 +518,10 @@ Deno.serve(async (req) => {
         links: drive,
         material: material.filter((m) => !antes.has(m.path)),
       })
-      const { error } = await admin.from('demos_armadas').update({ ...cambios, material }).eq('id', body.id)
+      const { error } = await admin
+        .from('demos_armadas')
+        .update({ ...cambios, material })
+        .eq('id', body.id)
       if (error) return json({ error: error.message }, 400)
       enSegundoPlano(armarDemo(ctx, body.id, { plantilla, drive }))
       return json({ ok: true, drive: drive.length ? driveConfigurado() : null })
@@ -453,11 +536,19 @@ Deno.serve(async (req) => {
         cambio: typeof body.cambio === 'string' ? body.cambio : '',
       })
       const ambientes = (Array.isArray(body.ambientes) ? body.ambientes : [])
-        .map((a: { nombre?: unknown; vista?: unknown }) => ({ nombre: String(a?.nombre ?? '').trim().slice(0, 60), vista: String(a?.vista ?? '').trim().slice(0, 140) }))
+        .map((a: { nombre?: unknown; vista?: unknown }) => ({
+          nombre: String(a?.nombre ?? '')
+            .trim()
+            .slice(0, 60),
+          vista: String(a?.vista ?? '')
+            .trim()
+            .slice(0, 140),
+        }))
         .filter((a: { nombre: string }) => a.nombre)
         .slice(0, 8)
       if (body.accion === 'proveedores_render') return json({ proveedores: proveedoresRender() })
-      if (body.accion === 'pedidos_render') return json({ pedidos: ambientes.map((a: { nombre: string; vista: string }, i: number) => pedidoRender(a.nombre, a.vista, opciones(), i > 0)) })
+      if (body.accion === 'pedidos_render')
+        return json({ pedidos: ambientes.map((a: { nombre: string; vista: string }, i: number) => pedidoRender(a.nombre, a.vista, opciones(), i > 0)) })
       if (!body.id) return json({ error: 'Pedido inválido.' }, 400)
       const { data: d } = await admin.from('demos_armadas').select('renders').eq('id', body.id).maybeSingle()
       if (!d) return json({ error: 'No existe esa demo.' }, 404)
@@ -511,10 +602,7 @@ Deno.serve(async (req) => {
       }
       // Un render listo del mismo proyecto va de referencia: mismos materiales y luz en todas las fotos
       const hecho = renders.find((r) => r.estado === 'listo' && r.base === base && r.path)
-      const referencias = [
-        ...(Array.isArray(body.referencias) ? body.referencias.filter(deLaDemo).slice(0, 2) : []),
-        ...(hecho?.path ? [hecho.path] : []),
-      ]
+      const referencias = [...(Array.isArray(body.referencias) ? body.referencias.filter(deLaDemo).slice(0, 2) : []), ...(hecho?.path ? [hecho.path] : [])]
       const nuevos: Render[] = ambientes.map((a: { nombre: string; vista: string }, i: number) => ({
         id: crypto.randomUUID(),
         ambiente: a.nombre,
@@ -534,7 +622,8 @@ Deno.serve(async (req) => {
     if (body.accion === 'importar_drive') {
       if (!llamador.socio || !body.id || !body.url) return json({ error: 'Pedido inválido.' }, 400)
       if (!esLinkDrive(body.url)) return json({ error: 'Ese link no es de Google Drive.' }, 400)
-      if (!driveConfigurado()) return json({ error: 'Falta la clave de Google para leer Drive (GOOGLE_DRIVE_API_KEY en los secrets de Supabase).', falta: 'drive' }, 503)
+      if (!driveConfigurado())
+        return json({ error: 'Falta la clave de Google para leer Drive (GOOGLE_DRIVE_API_KEY en los secrets de Supabase).', falta: 'drive' }, 503)
       const { data: d } = await admin.from('demos_armadas').select('material').eq('id', body.id).maybeSingle()
       if (!d) return json({ error: 'No existe esa demo.' }, 404)
       const ya = ((d.material ?? []) as Material[]).map((m) => m.path)
@@ -564,7 +653,9 @@ Deno.serve(async (req) => {
           case 'proveedores_carta':
             return json({ proveedores: await proveedoresCarta() })
           case 'armar_carta': {
-            const nombre = String(b.nombre ?? '').trim().slice(0, 80)
+            const nombre = String(b.nombre ?? '')
+              .trim()
+              .slice(0, 80)
             const tipo = b.tipo === 'tienda' ? 'tienda' : 'bar'
             const diseno = tipo === 'tienda' && b.diseno === 'urbana' ? 'urbana' : 'running'
             if (!nombre) return json({ error: tipo === 'tienda' ? 'Poné el nombre de la tienda.' : 'Poné el nombre del bar o restaurante.' }, 400)
@@ -576,10 +667,16 @@ Deno.serve(async (req) => {
                 nombre,
                 tipo,
                 diseno,
-                pedido: String(b.pedido ?? '').trim().slice(0, 4000) || null,
+                pedido:
+                  String(b.pedido ?? '')
+                    .trim()
+                    .slice(0, 4000) || null,
                 prospecto_id: b.prospecto_id || null,
                 moneda,
-                whatsapp: String(b.whatsapp ?? '').replace(/[^0-9]/g, '').slice(0, 20) || null,
+                whatsapp:
+                  String(b.whatsapp ?? '')
+                    .replace(/[^0-9]/g, '')
+                    .slice(0, 20) || null,
                 pedido_por: llamador.socio,
               })
               .select('id')
@@ -642,7 +739,15 @@ Deno.serve(async (req) => {
       // Dos a la vez = una comparación: comparten grupo y el socio elige con cuál quedarse
       const grupo = r.tareas.length > 1 ? crypto.randomUUID() : undefined
       const creado = new Date().toISOString()
-      const nuevos = r.tareas.map((t) => ({ id: crypto.randomUUID(), imagen: m.path, estado: 'generando', tarea: t.tarea, proveedor: t.proveedor, grupo, creado }))
+      const nuevos = r.tareas.map((t) => ({
+        id: crypto.randomUUID(),
+        imagen: m.path,
+        estado: 'generando',
+        tarea: t.tarea,
+        proveedor: t.proveedor,
+        grupo,
+        creado,
+      }))
       const videos = [...((d?.videos ?? []) as Record<string, unknown>[]), ...nuevos]
       await admin.from('demos_armadas').update({ videos }).eq('id', body.id)
       return json({ ok: true, videos, avisos: r.avisos })
@@ -715,7 +820,16 @@ Deno.serve(async (req) => {
       }
       const p = await empezarOportunidades(
         ctx,
-        { region: String(body.region ?? '').trim().slice(0, 80) || REGION_POR_DEFECTO, enfoque: String(body.enfoque ?? '').trim().slice(0, 300) || null },
+        {
+          region:
+            String(body.region ?? '')
+              .trim()
+              .slice(0, 80) || REGION_POR_DEFECTO,
+          enfoque:
+            String(body.enfoque ?? '')
+              .trim()
+              .slice(0, 300) || null,
+        },
         continuar,
       )
       enSegundoPlano(p.trabajo)
@@ -754,8 +868,7 @@ Deno.serve(async (req) => {
             if (!r.ok) console.error(`No arrancaron los textos de la propuesta (${r.status}).`)
           }
           p = await armarPropuesta(ctx, body.prospecto_id, body.grabacion_id ?? null, textos)
-        }
-        else if (agente === 'auditor') p = await auditar(ctx, body.prospecto_id)
+        } else if (agente === 'auditor') p = await auditar(ctx, body.prospecto_id)
         else if (agente === 'contenido') {
           // El segundo paso (la estrategia) va en otra llamada a la función, por el tope de tiempo
           const continuar = async (id: string) => {

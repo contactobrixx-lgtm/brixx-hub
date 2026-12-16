@@ -12,11 +12,7 @@ export function useHistoriaClientes() {
   const [cargando, setCargando] = useState(true)
 
   const recargar = useCallback(async () => {
-    const { data } = await supabase
-      .from('grabaciones')
-      .select('*')
-      .not('prospecto_id', 'is', null)
-      .order('created_at', { ascending: false })
+    const { data } = await supabase.from('grabaciones').select('*').not('prospecto_id', 'is', null).order('created_at', { ascending: false })
     setItems((data ?? []) as ItemHistoria[])
     setCargando(false)
   }, [])
@@ -171,4 +167,16 @@ export async function urlsMedia(media: MediaCliente[]): Promise<Record<string, s
     3600,
   )
   return Object.fromEntries((data ?? []).filter((x) => x.signedUrl && x.path).map((x) => [x.path!, x.signedUrl as string]))
+}
+
+/** Le pide al hub que busque media del cliente en su Instagram, su web y Google Maps (en segundo plano) */
+export async function buscarMediaCliente(prospectoId: string, forzar = false) {
+  const { error } = await supabase.functions.invoke('agentes', { body: { accion: 'buscar_media', prospecto_id: prospectoId, forzar } })
+  if (error) throw new Error(error.message)
+}
+
+/** Lee de nuevo la media de la carpeta (mientras el hub la busca) */
+export async function leerMedia(prospectoId: string): Promise<MediaCliente[]> {
+  const { data } = await supabase.from('prospectos').select('media').eq('id', prospectoId).maybeSingle()
+  return ((data?.media ?? []) as MediaCliente[]).filter((m) => m && m.path)
 }
