@@ -23,7 +23,9 @@ import {
   precioEnPropuestas,
   useHistoriaClientes,
   usuarioInstagram,
+  useLogosClientes,
 } from '../features/clientes/useClientes'
+import { LogoCliente } from '../features/clientes/LogoCliente'
 import { PrecioSolucion } from '../features/clientes/PrecioSolucion'
 import { LinksCliente } from '../features/clientes/LinksCliente'
 import { MediaCliente } from '../features/clientes/MediaCliente'
@@ -90,6 +92,9 @@ export function ClientePage() {
   const [mediaNueva, setMediaNueva] = useState<Media[] | null>(null)
   const [buscandoMedia, setBuscandoMedia] = useState(false)
   const mediaPedida = useRef<string | null>(null)
+  // El logo de la marca para el encabezado (sigue a la media aunque se acabe de cambiar)
+  const actualLogo = prospectos.find((x) => x.id === id)
+  const logos = useLogosClientes(actualLogo ? [{ ...actualLogo, media: mediaNueva ?? actualLogo.media }] : [])
   const datosRef = useRef<HTMLDivElement>(null)
 
   // Carpetas armadas antes del plan por etapas: si alguna solución no tiene "Etapa N:", la síntesis se rearma sola
@@ -236,8 +241,14 @@ export function ClientePage() {
             <span className="text-sm text-tenue">{[p.rubro, p.industria].filter(Boolean).join(' · ')}</span>
           )}
         </div>
-        <h1 className="mt-2 text-[28px] leading-tight font-bold sm:text-[32px]">{p.empresa || p.nombre}</h1>
-        {p.empresa && <p className="text-suave">{p.nombre}</p>}
+        <div className="mt-2 flex items-center gap-3">
+          <LogoCliente url={logos[p.id]} nombre={p.empresa || p.nombre} className="size-14" />
+          <div className="min-w-0">
+            <h1 className="text-[28px] leading-tight font-bold sm:text-[32px]">{p.empresa || p.nombre}</h1>
+            {p.empresa && <p className="text-suave">{p.nombre}</p>}
+          </div>
+        </div>
+        {p.descripcion && <p className="mt-2 max-w-[70ch] text-sm text-suave">{p.descripcion}</p>}
         <div ref={datosRef} className="relative mt-3 flex flex-wrap items-center gap-x-2 gap-y-1.5">
           <button
             type="button"

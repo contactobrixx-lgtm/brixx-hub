@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { FunctionsHttpError } from '@supabase/supabase-js'
 import { supabase } from '../../lib/supabase'
-import type { Grabacion, MediaCliente, Sintesis } from '../../types/db'
+import type { Grabacion, MediaCliente, Prospecto, Sintesis } from '../../types/db'
 
 /** Lo mínimo de cada grabación o intervención para armar las carpetas. */
 export type ItemHistoria = Pick<Grabacion, 'id' | 'titulo' | 'origen' | 'estado' | 'created_at' | 'prospecto_id' | 'analisis' | 'urls'>
@@ -179,4 +179,64 @@ export async function buscarMediaCliente(prospectoId: string, forzar = false) {
 export async function leerMedia(prospectoId: string): Promise<MediaCliente[]> {
   const { data } = await supabase.from('prospectos').select('media').eq('id', prospectoId).maybeSingle()
   return ((data?.media ?? []) as MediaCliente[]).filter((m) => m && m.path)
+}
+
+/**
+ * El logo de la marca entre la media: el que eligió un socio ("Usar como logo"); si no, el que se llama "logo", la foto de
+ * perfil de Instagram o el logo de su web. Sin ninguno, null.
+ */
+export function logoDe(media: MediaCliente[] | undefined | null): MediaCliente | null {
+  const imgs = (media ?? []).filter((m) => m && m.path && m.tipo === 'imagen')
+  return (
+    imgs.find((m) => m.logo) ??
+    imgs.find((m) => !m.origen && /logo/i.test(m.nombre)) ??
+    imgs.find((m) => m.origen === 'instagram' && /perfil/i.test(m.nombre)) ??
+    imgs.find((m) => m.origen === 'web' && /logo/i.test(m.nombre)) ??
+    null
+  )
+}
+
+/** Marca una imagen de la media como logo (o lo saca si ya lo era) */
+export async function marcarLogo(prospectoId: string, actual: MediaCliente[], path: string): Promise<MediaCliente[]> {
+  const ya = actual.find((m) => m.path === path)?.logo
+  const lista = actual.map((m) => ({ ...m, logo: !ya && m.path === path ? true : undefined }))
+  const { error } = await supabase.from('prospectos').update({ media: lista }).eq('id', prospectoId)
+  if (error) throw new Error(error.message)
+  return lista
+}
+
+/** Los logos de varias carpetas (para la lista de /clientes): id del prospecto → link firmado (1 h) */
+export function useLogosClientes(prospectos: Prospecto[]) {
+  const [logos, setLogos] = useState<Record<string, string>>({})
+  const pares = prospectos.map((p) => [p.id, logoDe(p.media)?.path] as const).filter((x): x is readonly [string, string] => !!x[1])
+  const clave = pares.map(([id, path]) => `${id}:${path}`).join('|')
+  useEffect(() => {
+    if (!pares.length) return
+    let vivo = true
+    supabase.storage
+      .from('clientes')
+      .createSignedUrls(
+        pares.map(([, path]) => path),
+        3600,
+      )
+      .then(({ data }) => {
+        if (!vivo) return
+        const porPath = Object.fromEntries((data ?? []).filter((x) => x.signedUrl && x.path).map((x) => [x.path!, x.signedUrl as string]))
+        setLogos(Object.fromEntries(pares.map(([id, path]) => [id, porPath[path]]).filter(([, u]) => u)))
+      })
+    return () => {
+      vivo = false
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [clave])
+  return logos
+}
+
+/** Pide la descripción de la empresa de las carpetas que no la tienen (una vez por sesión del navegador) */
+export async function describirClientes(): Promise<number> {
+  if (sessionStorage.getItem('brixx-describir-clientes')) return 0
+  sessionStorage.setItem('brixx-describir-clientes', '1')
+  const { data, error } = await supabase.functions.invoke('agentes', { body: { accion: 'describir_clientes' } })
+  if (error) return 0
+  return Number(data?.completadas ?? 0)
 }

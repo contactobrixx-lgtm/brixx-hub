@@ -139,9 +139,7 @@ export function Entregables({ bloques }: { bloques: BloqueEntregable[] }) {
         )}
       </div>
       <DragOverlay dropAnimation={null}>
-        {activo && (
-          <div className="rounded-xl border border-acento bg-elevada px-4 py-3 text-sm font-semibold shadow-lg">{activo.titulo}</div>
-        )}
+        {activo && <div className="rounded-xl border border-acento bg-elevada px-4 py-3 text-sm font-semibold shadow-lg">{activo.titulo}</div>}
       </DragOverlay>
     </DndContext>
   )
@@ -183,10 +181,7 @@ function Bloque({ b, onAlto, className }: { b: BloqueEntregable; onAlto: (id: st
         <GripHorizontal className="size-4" />
       </button>
       {/* Cada bloque trae su propia caja: acá se la saca y queda la de afuera, más oscura y con menos aire */}
-      <div
-        ref={interior}
-        className="p-3.5 [&>section]:rounded-none [&>section]:border-0 [&>section]:bg-transparent [&>section]:p-0 [&>section_h2]:text-base"
-      >
+      <div ref={interior} className="p-3.5 [&>section]:rounded-none [&>section]:border-0 [&>section]:bg-transparent [&>section]:p-0 [&>section_h2]:text-base">
         {b.contenido}
       </div>
     </div>

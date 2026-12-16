@@ -41,21 +41,12 @@ function linkWhatsApp(tel: string) {
   return digitos ? `https://wa.me/${digitos}` : null
 }
 
-function FormInterno({
-  prospecto: p,
-  etapaInicial,
-  miembros,
-  demos,
-  emailActual,
-  ordenAlFinal,
-  onCerrar,
-  onGuardar,
-  onEliminar,
-}: Props) {
+function FormInterno({ prospecto: p, etapaInicial, miembros, demos, emailActual, ordenAlFinal, onCerrar, onGuardar, onEliminar }: Props) {
   const [nombre, setNombre] = useState(p?.nombre ?? '')
   const [empresa, setEmpresa] = useState(p?.empresa ?? '')
   const [rubro, setRubro] = useState(p?.rubro ?? '')
   const [industria, setIndustria] = useState(p?.industria ?? '')
+  const [descripcion, setDescripcion] = useState(p?.descripcion ?? '')
   const [instagram, setInstagram] = useState(p?.instagram ?? '')
   const [web, setWeb] = useState(p?.web ?? '')
   const [telefono, setTelefono] = useState(p?.telefono ?? '')
@@ -101,22 +92,24 @@ function FormInterno({
           valor_estimado: valorNum,
           moneda,
           // Solo si la base ya tiene la columna (0045) o se cargó algo
-          ...(p && 'servicio' in p) || servicio.trim() ? { servicio: vacioANull(servicio) } : {},
-          ...(p && 'mantenimiento' in p) || mantenimiento.trim() ? { mantenimiento: vacioANull(mantenimiento) } : {},
+          ...((p && 'servicio' in p) || servicio.trim() ? { servicio: vacioANull(servicio) } : {}),
+          ...((p && 'mantenimiento' in p) || mantenimiento.trim() ? { mantenimiento: vacioANull(mantenimiento) } : {}),
           valor_mensual: mensualNum || null,
           moneda_mensual: mensualNum ? monedaMensual : null,
           responsable: vacioANull(responsable),
           proxima_accion: vacioANull(proximaAccion),
           fecha_proxima_accion: fecha || null,
           // Solo si la base ya tiene la columna (0044) o se marcó como hecha
-          ...(p && 'proxima_accion_hecha' in p) || hecha ? { proxima_accion_hecha: hecha && !!proximaAccion.trim() } : {},
+          ...((p && 'proxima_accion_hecha' in p) || hecha ? { proxima_accion_hecha: hecha && !!proximaAccion.trim() } : {}),
           ficha_demo_id: demoId || null,
           motivo_perdida: etapa === 'perdido' ? vacioANull(motivo) : null,
           notas: vacioANull(notas),
           // Datos de la carpeta del cliente (se mandan solo si la base ya los tiene o se cargó algo)
-          ...(p && 'instagram' in p) || instagram.trim() || web.trim() || industria.trim()
+          ...((p && 'instagram' in p) || instagram.trim() || web.trim() || industria.trim()
             ? { instagram: linkCompleto(instagram, 'instagram'), web: linkCompleto(web, 'web'), industria: vacioANull(industria) }
-            : {},
+            : {}),
+          // Qué es la empresa (0090): solo si la base ya tiene la columna o se cargó algo
+          ...((p && 'descripcion' in p) || descripcion.trim() ? { descripcion: vacioANull(descripcion) } : {}),
           // Si cambia de columna desde el formulario, va al final de la nueva
           orden: p && p.etapa === etapa ? p.orden : ordenAlFinal(etapa),
         },
@@ -202,6 +195,19 @@ function FormInterno({
           </Field>
           <Field label="Industria">
             <Input value={industria} onChange={(e) => setIndustria(e.target.value)} placeholder="Retail, servicios, salud…" />
+          </Field>
+          <Field
+            label="Descripción de la empresa"
+            ayuda="Qué hace o vende, a quién y dónde, en una oración. Se ve en la tarjeta de Clientes. Vacía: la escribe el hub."
+            className="sm:col-span-2"
+          >
+            <Textarea
+              rows={2}
+              className="min-h-16"
+              value={descripcion}
+              onChange={(e) => setDescripcion(e.target.value)}
+              placeholder="Hamburguesería de smash burgers en Yerba Buena, con delivery y take away"
+            />
           </Field>
           <Field label="Email">
             <Input type="email" value={email} onChange={(e) => setEmail(e.target.value)} />

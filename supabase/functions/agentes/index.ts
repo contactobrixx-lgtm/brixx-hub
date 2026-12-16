@@ -65,6 +65,7 @@ import { armarTextosPropuesta, escribirIntroduccion } from './textos.ts'
 import { corregirPropuesta, restaurarTextos } from './corregir.ts'
 import { estimarPrecios, marcarEstimando } from './precios.ts'
 import { buscarMedia } from './media.ts'
+import { describirClientes } from './descripciones.ts'
 import { empezarSolucion, verFlujo } from './soluciones.ts'
 import { armarContenido, empezarContenido, leerParametrosContenido } from './contenido.ts'
 import { diagnosticoMeta, ErrorMeta, metaConfigurado, usuarioInstagram } from '../asistente/meta.ts'
@@ -427,6 +428,13 @@ Deno.serve(async (req) => {
 
     // Media de la carpeta (carta, logo, fotos): la busca en Instagram, la web y Google Maps y la guarda.
     // Sin `forzar`, solo si la carpeta no tiene ninguna.
+    // Descripción de la empresa para las carpetas que no la tienen (al abrir /clientes)
+    if (body.accion === 'describir_clientes') {
+      if (!llamador.socio) return json({ error: 'Pedido inválido.' }, 400)
+      if (!hayClaude()) return json({ error: 'Falta cargar la clave de Anthropic.', falta: 'anthropic' }, 503)
+      return json({ completadas: await describirClientes(ctx) })
+    }
+
     if (body.accion === 'buscar_media') {
       const b = body as { prospecto_id?: string; forzar?: boolean }
       if (!llamador.socio || !b.prospecto_id) return json({ error: 'Pedido inválido.' }, 400)

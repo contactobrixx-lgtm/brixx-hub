@@ -80,6 +80,8 @@ export interface Prospecto {
   sintesis_at: string | null
   /** Archivos del cliente (carta física, logo, fotos de la marca…) en el bucket privado "clientes" (0084) */
   media?: MediaCliente[]
+  /** Qué es la empresa en una oración (0090): la escribe la síntesis o un socio en Datos */
+  descripcion?: string | null
   /** Cuándo buscó el hub la media en sus redes (0085), para no repetir la búsqueda */
   media_buscada?: string | null
   created_at: string
@@ -88,6 +90,8 @@ export interface Prospecto {
 
 /** Mantener en sincronía con ESQUEMA_SINTESIS en supabase/functions/grabaciones/sintesis.ts. */
 export interface Sintesis {
+  /** Qué es la empresa (pasa a prospectos.descripcion si está vacía o nadie la cambió) */
+  descripcion?: string
   situacion: string
   objetivos: string[]
   soluciones: { solucion: string; servicio_id: string | null; servicio: string; precio?: PrecioSolucion | null }[]
@@ -126,13 +130,26 @@ export interface MediaCliente {
   fecha: string
   /** Encontrada por el hub en sus redes; sin origen = la subió un socio */
   origen?: 'instagram' | 'web' | 'google'
+  /** El logo de la marca (lo elige un socio con "Usar como logo"); se ve en la tarjeta y en la carpeta */
+  logo?: boolean
 }
 
 export type ProspectoInput = Omit<
   Prospecto,
-  'id' | 'created_at' | 'updated_at' | 'fecha_cierre' | 'sintesis' | 'sintesis_at' | 'instagram' | 'web' | 'industria' | 'media' | 'media_buscada'
+  | 'id'
+  | 'created_at'
+  | 'updated_at'
+  | 'fecha_cierre'
+  | 'sintesis'
+  | 'sintesis_at'
+  | 'instagram'
+  | 'web'
+  | 'industria'
+  | 'media'
+  | 'media_buscada'
+  | 'descripcion'
 > &
-  Partial<Pick<Prospecto, 'instagram' | 'web' | 'industria'>>
+  Partial<Pick<Prospecto, 'instagram' | 'web' | 'industria' | 'descripcion'>>
 
 export interface Miembro {
   email: string

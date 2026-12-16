@@ -47,8 +47,8 @@ export function InstagramCliente({ p }: { p: Prospecto }) {
         <p className="text-sm text-tenue">Cargá su Instagram en los datos de la carpeta para leer sus números con la API de Meta.</p>
       ) : cargando ? null : !ultima ? (
         <p className="text-sm text-tenue">
-          Todavía no lo leímos. "Leer con Meta" trae los datos reales de la cuenta: seguidores, cada cuánto publica, cuánta interacción tiene
-          y qué publicaciones funcionan mejor.
+          Todavía no lo leímos. "Leer con Meta" trae los datos reales de la cuenta: seguidores, cada cuánto publica, cuánta interacción tiene y qué
+          publicaciones funcionan mejor.
         </p>
       ) : (
         d &&
@@ -69,9 +69,21 @@ export function InstagramCliente({ p }: { p: Prospecto }) {
                 valor={num(d.seguidores)}
                 nota={cambio != null ? `${cambio >= 0 ? '+' : ''}${cambio.toLocaleString('es-AR')} desde la vez anterior` : null}
               />
-              <Dato label="Interacción" valor={m.interaccion_pct != null ? `${m.interaccion_pct.toLocaleString('es-AR')}%` : '—'} nota={nivelInteraccion(m.interaccion_pct)} />
-              <Dato label="Publica" valor={m.por_semana != null ? `${m.por_semana.toLocaleString('es-AR')} / sem.` : '—'} nota={m.dias_desde_ultima != null ? `La última hace ${m.dias_desde_ultima} días` : null} />
-              <Dato label="Promedio" valor={`${num(m.promedio_me_gusta)} ♥`} nota={m.promedio_comentarios != null ? `${m.promedio_comentarios.toLocaleString('es-AR')} comentarios` : null} />
+              <Dato
+                label="Interacción"
+                valor={m.interaccion_pct != null ? `${m.interaccion_pct.toLocaleString('es-AR')}%` : '—'}
+                nota={nivelInteraccion(m.interaccion_pct)}
+              />
+              <Dato
+                label="Publica"
+                valor={m.por_semana != null ? `${m.por_semana.toLocaleString('es-AR')} / sem.` : '—'}
+                nota={m.dias_desde_ultima != null ? `La última hace ${m.dias_desde_ultima} días` : null}
+              />
+              <Dato
+                label="Promedio"
+                valor={`${num(m.promedio_me_gusta)} ♥`}
+                nota={m.promedio_comentarios != null ? `${m.promedio_comentarios.toLocaleString('es-AR')} comentarios` : null}
+              />
             </div>
             {Object.keys(m.formatos).length > 0 && (
               <p className="mt-3 text-sm text-suave">
@@ -103,8 +115,8 @@ export function InstagramCliente({ p }: { p: Prospecto }) {
               </div>
             )}
             <p className="mt-3 text-xs text-tenue">
-              Datos de la API de Meta del {new Date(ultima.created_at).toLocaleDateString('es-AR', { day: 'numeric', month: 'short' })} · últimas{' '}
-              {m.analizadas} publicaciones. Para el diagnóstico completo, corré el agente Auditor.
+              Datos de la API de Meta del {new Date(ultima.created_at).toLocaleDateString('es-AR', { day: 'numeric', month: 'short' })} · últimas {m.analizadas}{' '}
+              publicaciones. Para el diagnóstico completo, corré el agente Auditor.
             </p>
           </>
         )
