@@ -1,5 +1,5 @@
 -- =====================================================================
--- Brixx Hub — 0083: Hernán en 6 etapas, el catálogo aparte y con precio
+-- Brixx Hub — 0087: Hernán en 6 etapas, el catálogo aparte y con precio
 --
 -- Pedido de los socios (16 dic): el catálogo digital pasa a ser una etapa aparte, justo después de las herramientas,
 -- con su precio del hub; Meta Ads, CRM, bot y sistema siguen, cada uno en su etapa:
