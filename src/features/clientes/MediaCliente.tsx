@@ -36,13 +36,16 @@ export function MediaCliente({
   const [error, setError] = useState<string | null>(null)
   const input = useRef<HTMLInputElement>(null)
 
+  // Se relee solo si cambian los archivos (no la lista: sin media llega un [] nuevo en cada render y se releía sin parar)
+  const rutas = media.map((m) => m.path).join('|')
   useEffect(() => {
+    if (!rutas) return
     let vivo = true
     urlsMedia(media).then((u) => vivo && setUrls(u))
     return () => {
       vivo = false
     }
-  }, [media])
+  }, [rutas])
 
   const subir = async (archivos: File[]) => {
     if (!archivos.length) return

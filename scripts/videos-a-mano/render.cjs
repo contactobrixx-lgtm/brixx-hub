@@ -1,6 +1,7 @@
 // Arma el video cuadro por cuadro: abre escenas.html (servida en http://localhost:8765, por ejemplo con
 // "cd public && python3 -m http.server 8765"), llama a render(t) y le pasa cada captura a ffmpeg (H.264, sin audio).
-// node scripts/videos-a-mano/render.cjs horizontal|vertical salida.mp4 [fps] — por ahora apunta al video de Nueve.
+// node scripts/videos-a-mano/render.cjs horizontal|vertical salida.mp4 [fps] — por ahora apunta al video de Nueve (estilo Eddie's;
+// si render(t) devuelve una promesa, espera a que cargue el cuadro de la grabación del celular).
 const { chromium } = require('playwright');
 const { spawn } = require('child_process');
 (async () => {
