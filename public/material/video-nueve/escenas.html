@@ -105,6 +105,153 @@ html, body { background: #000; overflow: hidden; }
 .vertical .prod .img { aspect-ratio: 4 / 3; }
 .vertical .kpi { flex: 1 1 40%; }
 .flecha { position: absolute; height: 4px; background: linear-gradient(90deg, var(--acento), var(--acento-claro)); border-radius: 2px; transform-origin: 0 50%; }
+/* --- iPhone con WhatsApp en modo claro (como lo que ya usan) --- */
+.iphone { position: absolute; width: 340px; height: 700px; border-radius: 56px; background: #0b0c0e; box-shadow: 0 0 0 3px #3d4048, 0 0 0 10px #1b1d21, 0 50px 110px rgba(0,0,0,.6), 0 0 120px rgba(45,97,254,.18); }
+.iphone .pant { position: absolute; inset: 12px; border-radius: 45px; overflow: hidden; background: #fff; display: flex; flex-direction: column; color: #111b21; font-family: var(--sans); }
+.iphone .isla { position: absolute; top: 24px; left: 50%; width: 104px; height: 30px; margin-left: -52px; border-radius: 20px; background: #000; z-index: 3; }
+.iphone .estado { height: 48px; flex: none; display: flex; align-items: flex-end; justify-content: space-between; padding: 0 30px 6px; font: 700 16px var(--sans); }
+.iphone .estado i { font-style: normal; letter-spacing: 2px; font-size: 12px; }
+.wa-cab { flex: none; display: flex; align-items: center; gap: 10px; padding: 8px 14px 10px; background: #f6f6f6; border-bottom: 1px solid #e3e3e3; }
+.wa-cab .av { width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; background: var(--acento); color: #fff; font: 700 18px var(--sans); flex: none; }
+.wa-cab b { display: block; font: 700 16px var(--sans); }
+.wa-cab small { display: block; font: 500 12px var(--sans); color: #667781; }
+.wa-fondo { flex: 1; display: flex; flex-direction: column; gap: 8px; padding: 12px 12px; background-color: #efeae2; background-image: radial-gradient(rgba(0,0,0,.05) 1.5px, transparent 1.8px); background-size: 22px 22px; overflow: hidden; }
+.wa-b { max-width: 82%; padding: 7px 10px 5px; border-radius: 10px; font: 500 15.5px/1.3 var(--sans); box-shadow: 0 1px .5px rgba(0,0,0,.13); }
+.wa-b.yo { align-self: flex-end; background: #d9fdd3; border-top-right-radius: 3px; }
+.wa-b.ellos { align-self: flex-start; background: #fff; border-top-left-radius: 3px; }
+.wa-b em { display: block; text-align: right; font: 400 11px var(--sans); font-style: normal; color: #667781; margin-top: 1px; }
+.wa-b em u { text-decoration: none; color: #53bdeb; }
+.wa-chip { align-self: center; padding: 4px 10px; border-radius: 8px; background: #fff; font: 500 12px var(--sans); color: #54656f; box-shadow: 0 1px .5px rgba(0,0,0,.1); }
+.wa-chip.aviso { background: #fff3c4; }
+.wa-in { flex: none; height: 58px; display: flex; align-items: center; gap: 8px; padding: 0 12px 8px; background: #f0f2f5; }
+.wa-in span { flex: 1; height: 36px; border-radius: 18px; background: #fff; color: #8696a0; font: 500 15px var(--sans); display: flex; align-items: center; padding: 0 14px; }
+.wa-in i { width: 36px; height: 36px; border-radius: 50%; background: #00a884; flex: none; }
+.chats-t { padding: 6px 16px 4px; font: 800 30px var(--sans); }
+.chats-b { margin: 0 14px 6px; height: 32px; border-radius: 10px; background: #eef0f2; color: #8696a0; font: 500 14px var(--sans); display: flex; align-items: center; padding: 0 12px; }
+.chat-f { display: flex; align-items: center; gap: 10px; padding: 9px 14px; border-bottom: 1px solid #eef0f2; }
+.chat-f .av { width: 42px; height: 42px; border-radius: 50%; color: #fff; display: grid; place-items: center; font: 700 18px var(--sans); flex: none; }
+.chat-f div { flex: 1; min-width: 0; }
+.chat-f b { display: flex; justify-content: space-between; font: 700 15px var(--sans); }
+.chat-f b small { font: 600 11px var(--sans); color: #25d366; }
+.chat-f p { display: flex; justify-content: space-between; gap: 6px; font: 500 13px var(--sans); color: #667781; white-space: nowrap; overflow: hidden; }
+.chat-f p i { font-style: normal; flex: none; min-width: 20px; height: 20px; border-radius: 10px; background: #25d366; color: #fff; font: 700 11px var(--sans); display: grid; place-items: center; }
+/* tarjetas "por dentro" */
+.etiq { display: flex; align-items: center; gap: 12px; font: 700 20px var(--mono); letter-spacing: .16em; text-transform: uppercase; color: var(--acento-texto); }
+.etiq::before { content: ""; width: 12px; height: 12px; border-radius: 50%; background: var(--acento); box-shadow: 0 0 14px var(--acento); }
+.etiq.gris { color: var(--tenue); }
+.etiq.gris::before { display: none; }
+.paso { display: flex; align-items: center; gap: 20px; padding: 18px 24px; border-radius: 18px; background: rgba(36,38,44,.85); box-shadow: inset 0 0 0 1.5px var(--borde); }
+.paso .ck { width: 46px; height: 46px; border-radius: 50%; display: grid; place-items: center; background: rgba(60,207,142,.16); flex: none; }
+.paso .ck svg { width: 24px; height: 24px; }
+.paso b { display: block; font: 700 29px var(--sans); }
+.paso small { display: block; font: 500 22px var(--sans); color: var(--tenue); }
+.paso.ahora { background: var(--acento-tenue); box-shadow: inset 0 0 0 2px var(--acento); }
+.paso.ahora .ck { background: var(--acento); }
+/* notificaciones que vuelan al panel */
+.noti { position: absolute; left: 0; top: 0; width: 260px; height: 70px; display: flex; align-items: center; gap: 12px; padding: 0 14px; border-radius: 14px; background: #262930; box-shadow: inset 0 0 0 1.5px var(--borde-fuerte), 0 12px 30px rgba(0,0,0,.4); transform-origin: 0 0; }
+.noti .av, .tcard .av { width: 38px; height: 38px; border-radius: 50%; color: #fff; display: grid; place-items: center; font: 700 17px var(--sans); flex: none; }
+.noti div, .tcard div { min-width: 0; flex: 1; }
+.noti b, .tcard b { display: flex; justify-content: space-between; font: 700 18px var(--sans); }
+.noti b small { font: 500 13px var(--sans); color: var(--tenue); }
+.noti p, .tcard p { font: 500 15px var(--sans); color: var(--tenue); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tablero { position: absolute; padding: 24px; border-radius: 26px; background: linear-gradient(180deg, #1f2228, #191b20); box-shadow: inset 0 0 0 1.5px var(--borde-fuerte), 0 40px 100px rgba(0,0,0,.55), 0 0 120px rgba(45,97,254,.14); }
+.tablero .tt { height: 40px; margin-bottom: 16px; display: flex; align-items: center; gap: 10px; font: 700 24px var(--sans); }
+.tablero .tt i { width: 13px; height: 13px; border-radius: 50%; }
+.tablero .kp { height: 96px; margin-bottom: 16px; display: flex; gap: 16px; }
+.tablero .kp > div { flex: 1; padding: 14px 18px; border-radius: 16px; background: var(--elevada); box-shadow: inset 0 0 0 1.5px var(--borde); }
+.tablero .kp small { display: block; font: 600 16px var(--sans); color: var(--tenue); }
+.tablero .kp b { display: block; font: 800 38px var(--display); }
+.tablero .cols { display: flex; gap: 16px; }
+.tablero .col { flex: 1; min-width: 0; border-top: 3px solid var(--acento); }
+.tablero .col h4 { white-space: nowrap; height: 40px; margin-bottom: 8px; display: flex; align-items: center; justify-content: space-between; font: 700 18px var(--sans); }
+.tablero .col h4 span { min-width: 30px; height: 26px; padding: 0 8px; border-radius: 13px; background: var(--elevada); display: grid; place-items: center; font: 700 15px var(--mono); }
+.tcard { height: 70px; margin-bottom: 10px; display: flex; align-items: center; gap: 12px; padding: 0 14px; border-radius: 14px; background: #262930; box-shadow: inset 0 0 0 1.5px var(--borde-fuerte); }
+/* panel por vendedor */
+.app { position: absolute; display: flex; border-radius: 26px; overflow: hidden; background: #17191d; box-shadow: inset 0 0 0 1.5px var(--borde-fuerte), 0 40px 110px rgba(0,0,0,.55), 0 0 120px rgba(45,97,254,.14); }
+.app .lat { width: 230px; flex: none; padding: 22px 16px; background: #121316; border-right: 1.5px solid var(--borde); display: flex; flex-direction: column; gap: 6px; }
+.app .lat .lg { display: flex; align-items: center; gap: 10px; font: 700 18px var(--sans); margin-bottom: 14px; }
+.app .lat .lg i { width: 36px; height: 36px; border-radius: 10px; background: var(--alerta); color: #fff; display: grid; place-items: center; font: 800 20px var(--display); font-style: normal; }
+.app .lat span { padding: 12px 16px; border-radius: 12px; font: 600 19px var(--sans); color: var(--tenue); }
+.app .lat span.on { background: var(--acento-tenue); color: var(--acento-claro); }
+.app .main { flex: 1; min-width: 0; padding: 22px; display: flex; flex-direction: column; gap: 18px; }
+.app .kp { display: flex; gap: 16px; }
+.app .kp > div { flex: 1; padding: 16px 20px; border-radius: 16px; background: var(--elevada); box-shadow: inset 4px 0 0 var(--acento); }
+.app .kp small { display: block; font: 600 17px var(--sans); color: var(--tenue); }
+.app .kp b { display: block; margin-top: 4px; font: 800 40px var(--display); white-space: nowrap; }
+.vend { flex: 1; min-width: 0; padding: 18px; border-radius: 18px; background: var(--superficie); box-shadow: inset 0 0 0 1.5px var(--borde); display: flex; flex-direction: column; gap: 10px; }
+.vend .cab { display: flex; align-items: center; gap: 14px; padding-bottom: 12px; border-bottom: 1.5px solid var(--borde); margin-bottom: 2px; }
+.vend .cab .av { width: 52px; height: 52px; border-radius: 50%; display: grid; place-items: center; font: 800 24px var(--display); color: #fff; }
+.vend .cab b { display: block; font: 700 24px var(--sans); }
+.vend .cab small { display: block; font: 500 17px var(--sans); color: var(--tenue); }
+.caso { position: relative; display: flex; align-items: center; gap: 12px; padding: 10px 14px; border-radius: 12px; background: var(--elevada); }
+.caso .av { width: 32px; height: 32px; border-radius: 50%; background: #3a3d45; display: grid; place-items: center; font: 700 14px var(--sans); color: #d6d8dd; flex: none; }
+.caso div { flex: 1; min-width: 0; }
+.caso b { display: block; font: 700 17px var(--sans); }
+.caso p { font: 500 15px var(--sans); color: var(--tenue); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.est { flex: none; padding: 4px 12px; border-radius: 999px; font: 700 14px var(--sans); }
+.est.listo { background: rgba(60,207,142,.14); color: var(--ok); }
+.est.curso { background: rgba(255,196,61,.13); color: #ffc43d; }
+.est.urge { background: rgba(255,138,61,.12); color: var(--alerta); box-shadow: inset 0 0 0 1.5px var(--alerta); }
+.caso.urge { background: rgba(255,138,61,.1); }
+.puntero { position: absolute; right: 40px; bottom: -14px; width: 34px; height: 34px; z-index: 3; filter: drop-shadow(0 4px 8px rgba(0,0,0,.5)); }
+/* estructura de Nueve (arranque) */
+.logo9 { position: absolute; display: flex; flex-direction: column; align-items: center; gap: 14px; text-align: center; }
+.logo9 .isotipo { width: 150px; height: 150px; border-radius: 40px; background: linear-gradient(150deg, #ff9a52, #f2611d); display: grid; place-items: center; font: 800 96px var(--display); color: #fff; box-shadow: 0 30px 80px rgba(242,97,29,.35); }
+.logo9 b { font: 800 40px var(--display); letter-spacing: -.02em; }
+.logo9 small { font: 600 20px var(--mono); letter-spacing: .14em; text-transform: uppercase; color: var(--tenue); }
+.orbe { position: absolute; left: 0; top: 0; width: 96px; height: 96px; margin: -48px 0 0 -48px; }
+.orbe > div { width: 100%; height: 100%; border-radius: 24px; background: #f4f4f1; display: grid; place-items: center; box-shadow: 0 14px 34px rgba(0,0,0,.45); }
+.orbe svg { width: 56%; height: 56%; }
+.publico { position: absolute; display: flex; align-items: center; gap: 20px; padding: 20px 26px; border-radius: 22px; background: var(--superficie); box-shadow: inset 0 0 0 1.5px var(--borde-fuerte), 0 20px 50px rgba(0,0,0,.4); }
+.publico .ic { width: 64px; height: 64px; border-radius: 18px; display: grid; place-items: center; background: var(--acento-tenue); box-shadow: inset 0 0 0 1.5px var(--acento); font-size: 32px; flex: none; }
+.publico b { display: block; font: 700 32px var(--sans); }
+.publico small { display: block; font: 500 22px var(--sans); color: var(--tenue); }
+.equipo { position: absolute; display: flex; gap: 14px; }
+.persona { display: flex; align-items: center; gap: 10px; padding: 8px 16px 8px 8px; border-radius: 999px; background: var(--elevada); box-shadow: inset 0 0 0 1.5px var(--borde); font: 600 20px var(--sans); white-space: nowrap; }
+.persona i { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; font: 800 18px var(--display); font-style: normal; color: #fff; }
+.persona small { color: var(--tenue); font-weight: 500; }
+svg.lineas { position: absolute; left: 0; top: 0; overflow: visible; pointer-events: none; }
+/* cámara del celular */
+.camara { position: absolute; inset: 0; background: #000; display: flex; flex-direction: column; }
+.camara .visor { position: relative; flex: 1; margin-top: 48px; overflow: hidden; background: linear-gradient(170deg, #6b6156, #463f37 60%, #2c2823); }
+.camara .visor .modulo { width: 52%; transform: translate(-50%, -50%) rotate(-9deg); filter: brightness(.75) saturate(.6); }
+.foco { position: absolute; left: 50%; top: 50%; width: 170px; height: 170px; margin: -85px 0 0 -85px; border: 3px solid #ffd60a; border-radius: 6px; }
+.camara .modos { height: 50px; display: flex; justify-content: center; gap: 22px; align-items: center; font: 700 14px var(--sans); letter-spacing: .08em; color: #aaa; }
+.camara .modos b { color: #ffd60a; }
+.camara .disparo { height: 110px; display: grid; place-items: center; }
+.camara .disparo i { width: 74px; height: 74px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 5px #000, 0 0 0 9px #fff; }
+.flash { position: absolute; inset: 0; background: #fff; opacity: 0; z-index: 4; pointer-events: none; }
+.miniatura { position: absolute; left: 0; top: 0; width: 200px; height: 240px; border-radius: 18px; overflow: hidden; transform-origin: 0 0; box-shadow: 0 20px 50px rgba(0,0,0,.6), inset 0 0 0 2px rgba(255,255,255,.15); z-index: 6; opacity: 0; }
+/* calendario de publicaciones */
+.cal { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; }
+.cal .dia { min-height: 300px; padding: 10px; border-radius: 14px; background: var(--elevada); display: flex; flex-direction: column; gap: 8px; }
+.cal .dia h5 { font: 700 16px var(--mono); letter-spacing: .1em; color: var(--tenue); text-transform: uppercase; }
+.post { position: relative; border-radius: 10px; padding: 10px 10px 10px 14px; background: #2c2f37; box-shadow: inset 4px 0 0 var(--c, var(--acento)); font: 600 18px/1.2 var(--sans); }
+.post small { display: block; margin-top: 6px; font: 700 15px var(--mono); color: var(--acento-texto); }
+.hueco { height: 118px; border-radius: 10px; border: 2px dashed var(--borde-fuerte); display: grid; place-items: center; font: 700 14px var(--mono); color: var(--tenue); }
+.slotfoto { position: relative; height: 118px; border-radius: 10px; overflow: hidden; }
+.ig-cab { flex: none; display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-bottom: 1px solid #efefef; }
+.ig-cab i { width: 34px; height: 34px; border-radius: 50%; background: conic-gradient(#feda75, #fa7e1e, #d62976, #962fbf, #4f5bd5, #feda75); padding: 2px; }
+.ig-cab i::after { content: "9"; display: grid; place-items: center; width: 100%; height: 100%; border-radius: 50%; background: #f2611d; border: 2px solid #fff; color: #fff; font: 800 13px var(--display); font-style: normal; }
+.ig-cab b { font: 700 14px var(--sans); }
+.ig-cab small { display: block; font: 500 11px var(--sans); color: #737373; }
+.ig-foto { position: relative; aspect-ratio: 1; flex: none; background: radial-gradient(70% 60% at 50% 40%, #2f3c63, #11141c); }
+.ig-acc { flex: none; display: flex; gap: 14px; padding: 10px 12px 2px; font-size: 22px; }
+.ig-txt { padding: 4px 12px; font: 500 13px/1.35 var(--sans); }
+.ig-txt b { font-weight: 700; }
+/* catálogo real en compu y celular */
+.laptop { position: absolute; }
+.laptop .tapa { padding: 14px; border-radius: 22px; background: #0b0c0e; box-shadow: 0 0 0 3px #3d4048, 0 50px 110px rgba(0,0,0,.6), 0 0 120px rgba(45,97,254,.16); }
+.laptop .nav { height: 36px; display: flex; align-items: center; gap: 8px; padding: 0 12px; background: #e9e9ec; border-radius: 8px 8px 0 0; }
+.laptop .nav i { width: 11px; height: 11px; border-radius: 50%; }
+.laptop .nav span { flex: 1; margin-left: 10px; height: 24px; border-radius: 12px; background: #fff; color: #555; font: 500 14px var(--sans); display: flex; align-items: center; padding: 0 12px; }
+.laptop .vista { position: relative; overflow: hidden; aspect-ratio: 1440 / 900; background: #f2f1ee; border-radius: 0 0 8px 8px; }
+.laptop .base { height: 22px; margin: 0 -60px; border-radius: 0 0 26px 26px; background: linear-gradient(180deg, #4a4d55, #2a2c31); }
+.vista img { position: absolute; left: 0; top: 0; width: 100%; display: block; }
+.iphone .vista { position: relative; flex: 1; overflow: hidden; background: #f2f1ee; }
+.clic { position: absolute; width: 54px; height: 54px; margin: -27px 0 0 -27px; border-radius: 50%; z-index: 5; }
+.flecha-mouse { position: absolute; left: 0; top: 0; width: 40px; height: 40px; z-index: 6; filter: drop-shadow(0 4px 8px rgba(0,0,0,.5)); }
+.dedo { position: absolute; left: 0; top: 0; width: 46px; height: 46px; margin: -23px 0 0 -23px; border-radius: 50%; background: rgba(255,255,255,.55); box-shadow: 0 0 0 3px rgba(255,255,255,.8), 0 6px 18px rgba(0,0,0,.35); z-index: 6; }
 </style>
 </head>
 <body>
@@ -135,20 +282,25 @@ const IC = {
   funda: '<svg viewBox="0 0 48 48" fill="none" stroke="#0A0A0B" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="12" y="4" width="24" height="40" rx="6"/><path d="m18 14 12-4M18 22l12-4"/></svg>',
   pava: '<svg viewBox="0 0 48 48" fill="none" stroke="#0A0A0B" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 16h20l-2 26H16z"/><path d="M34 20h4a3 3 0 0 1 0 12h-5"/><path d="M18 10h12M24 4v6"/></svg>',
 };
+IC.okVerde = '<svg viewBox="0 0 24 24" fill="none" stroke="#3ccf8e" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>';
+// un iPhone con la pantalla que se le pase (WhatsApp en modo claro)
+const celu = (pantalla, hora, pos, entra = '0.05') => `<div class="iphone" style="${pos}" data-in="${entra}"><span class="isla"></span><div class="pant"><div class="estado"><span>${hora}</span><i>▮▮▮ ◖ ▭</i></div>${pantalla}</div></div>`;
 const okSello = (txt) => `<span class="sello">${IC.ok}${txt}</span>`;
 
 // ---------- narración (la misma que se manda a ElevenLabs) ----------
 const NARRACION = [
   'Nueve Accesorios vende repuestos y accesorios a técnicos, mayoristas y consumidor final. Pero hoy, el que no te conoce, no te encuentra.',
-  'Por eso arrancamos por la base: el contenido. Nati saca una foto del producto con el celular, y en minutos tiene una foto de estudio lista para publicar. Además, un estudio de la competencia le dice qué publicar cada semana.',
-  'En la etapa dos llega el catálogo digital: stock y precios siempre al día. Con un toque cambia de consumidor final a técnicos y mayoristas, el precio baja solo por cantidad, y el pedido sale por WhatsApp al vendedor que el cliente elige.',
+  'Por eso arrancamos por la base: el contenido. Nati saca una foto del producto con el celular, y en minutos tiene una foto de estudio lista para publicar.',
+  'Un análisis de las redes de Nueve y de la competencia arma el calendario: qué publicar cada semana y a qué hora. La foto entra al calendario y sale a Instagram en el mejor momento.',
+  'En la etapa dos llega el catálogo digital, que ya pueden probar: anda en el celular y en la computadora, con stock y precios siempre al día. Con un toque cambia de consumidor final a técnicos y mayoristas, el precio baja solo por cantidad, y el pedido sale por WhatsApp al vendedor que el cliente elige.',
   'Con lo que mejor funcionó en redes, lanzamos campañas de prueba que llevan gente al catálogo. Y quien cotizó y no compró queda anotado, para volver a escribirle.',
-  'En la etapa tres, un asistente en WhatsApp responde a cualquier hora, manda el cotizador y le pasa la charla al vendedor. El trato personal no se pierde.',
-  'Y en la etapa cuatro, todo en un solo panel: ventas mayoristas y minoristas, stock, vendedores y caja, conectado al catálogo y al asistente.',
+  'En la etapa tres, un asistente atiende el WhatsApp de Nueve. Diego, técnico, escribe a las once de la noche. El asistente revisa el stock, ve que es técnico, le manda el cotizador con precio mayorista y le pasa la charla a Matías. El trato personal no se pierde.',
+  'Y todo lo que hoy se pierde entre chats y grupos de WhatsApp pasa ordenado a un solo panel: lo que respondió el asistente, lo que espera a un vendedor y los seguimientos.',
+  'En la etapa cuatro, ese panel suma ventas, stock y caja. Así lo ve Hernán a la mañana: cada vendedor con sus clientes del día, y lo único que lo necesita a él, como un precio especial por cincuenta módulos.',
   'Cada etapa funciona sola y deja lista la siguiente. Empecemos por la base.',
 ];
 // qué etapa se ilumina abajo en cada escena (0 = ninguna)
-const ETAPA = [0, 1, 2, 2, 3, 4, 0];
+const ETAPA = [0, 1, 1, 2, 2, 3, 3, 4, 0];
 
 // ---------- escenas: HTML + qué pasa en cada momento ----------
 // data-in="@palabra+0.2" aparece cuando se dice esa palabra (la primera después de la anterior marca), o "1.5" a los segundos.
@@ -160,71 +312,131 @@ const PRODUCTOS = [
 const $p = (n) => '$' + Math.round(n).toLocaleString('es-AR');
 
 const ESCENAS = [
-  // 0 · el problema: no aparecen
-  () => `<div class="tarjeta"><div class="cabeza"><span>Nueve Accesorios · hoy</span><i>Tucumán</i></div>
-    <div class="cuerpo" style="${VERTICAL ? '' : 'align-items:center'}">
-      <div style="flex:1;display:flex;flex-direction:column;gap:22px;justify-content:center">
-        <div class="titulo" data-in="0.1">Repuestos y accesorios<br><span style="color:var(--acento-texto)">para todos.</span></div>
-        <div style="display:flex;gap:14px;flex-wrap:wrap">
-          <span class="chip azul" data-in="@técnicos">Técnicos</span><span class="chip azul" data-in="@mayoristas">Mayoristas</span><span class="chip azul" data-in="@consumidor">Consumidor final</span>
-        </div>
-      </div>
-      <div style="flex:1;display:flex;flex-direction:column;gap:18px;justify-content:center" data-in="@Pero">
-        <div class="buscador">${IC.lupa}<span data-tipeo="repuestos celular tucumán|@Pero+0.3|1.4"></span><i class="cursor"></i></div>
-        <div class="resultado" data-in="@hoy+0.2"><span class="av"></span><div>Repuestos del Centro<small>Ver catálogo · 4,8 ★</small></div></div>
-        <div class="resultado" data-in="@hoy+0.45"><span class="av"></span><div>CeluParts Tucumán<small>Precios online · 4,6 ★</small></div></div>
-        <div class="resultado" data-in="@hoy+0.7" style="opacity:.55"><span class="av"></span><div>Tecno Repuestos<small>Stock al día · 4,5 ★</small></div></div>
-      </div>
+  // 0 · quién es Nueve (estructura animada) y el problema: no aparece
+  () => {
+    const V = VERTICAL;
+    const L = V ? { x: 470, y: 230 } : { x: 330, y: 270 }; // centro del isotipo
+    const pub = V
+      ? [[90, 640], [90, 830], [90, 1020]].map(([x, y]) => ({ x, y, w: 760 }))
+      : [[860, 70], [860, 260], [860, 450]].map(([x, y]) => ({ x, y, w: 560 }));
+    const datos = [['🔧', 'Técnicos', 'Precio mayorista · por cantidad', '@técnicos'], ['📦', 'Mayoristas', 'Pedidos grandes · cuenta corriente', '@mayoristas'], ['🛍️', 'Consumidor final', 'Precio de lista · retiro o envío', '@consumidor']];
+    const prods = ['cel', 'bat', 'cargador', 'auri', 'funda', 'pava'];
+    const rx = V ? 300 : 250, ry = V ? 120 : 125;
+    const lineas = pub.map((q, i) => {
+      const x0 = L.x + (V ? 0 : 90), y0 = L.y + (V ? 110 : 0), x1 = q.x + (V ? 60 : 0), y1 = q.y + 52;
+      const c = V ? `C ${x0} ${y0 + 200}, ${x1 - 120} ${y1}, ${x1} ${y1}` : `C ${x0 + 220} ${y0}, ${x1 - 220} ${y1}, ${x1} ${y1}`;
+      return `<path id="l0-${i}" d="M ${x0} ${y0} ${c}" fill="none" stroke="#2d61fe" stroke-width="3" stroke-linecap="round" data-traza="${datos[i][3]}|0.6" opacity=".7"/>
+        <circle r="7" fill="#c4cffe" data-recorre="l0-${i}|${datos[i][3]}+0.5|1.6" style="filter:drop-shadow(0 0 8px #2d61fe)"/>`;
+    }).join('');
+    return `<div class="tarjeta"><div class="cabeza"><span>Nueve Accesorios · hoy</span><i>Tucumán</i></div>
+    <div data-fade="|@Pero">
+      <svg class="lineas" width="1480" height="1320">${lineas}</svg>
+      ${prods.map((ic, i) => `<div class="orbe" style="left:${L.x}px;top:${L.y}px" data-orbita="${rx}|${ry}|0.45|${(i * Math.PI / 3).toFixed(3)}"><div data-in="@repuestos+${(0.1 * i).toFixed(2)}">${IC[ic]}</div></div>`).join('')}
+      <div class="logo9" style="left:${L.x - 180}px;top:${L.y - 75}px;width:360px;z-index:2" data-in="0.05"><span class="isotipo" data-pulso="0.5">9</span><b style="margin-top:${V ? 120 : 110}px">Nueve Accesorios</b><small>Repuestos · accesorios · electro</small></div>
+      ${pub.map((q, i) => `<div class="publico" style="left:${q.x}px;top:${q.y}px;width:${q.w}px" data-in="${datos[i][3]}+0.35" data-brillo="${datos[i][3]}+0.45"><span class="ic">${datos[i][0]}</span><div><b>${datos[i][1]}</b><small>${datos[i][2]}</small></div></div>`).join('')}
+      <div class="equipo" style="${V ? 'left:110px;top:1200px' : 'left:40px;top:610px'}">${[['H', 'Hernán', 'dueño', '#f2611d'], ['M', 'Matías', 'mayorista', '#2d61fe'], ['N', 'Nati', 'minorista y redes', '#3ccf8e']].map(([a, n, r, c], i) => `<span class="persona" data-in="@vende+${(0.2 * i).toFixed(2)}"><i style="background:${c}">${a}</i>${n} <small>· ${r}</small></span>`).join('')}</div>
     </div>
-    <span class="sello" data-in="@encuentra" style="right:60px;bottom:56px;background:#2a2d33;box-shadow:inset 0 0 0 2px var(--alerta);color:#ffd2b3">Nueve no aparece</span></div>`,
-
-  // 1 · etapa 1: fotos de estudio + estudio de la competencia
-  () => `<div class="tarjeta"><div class="cabeza"><span>Etapa 1 · Contenido</span><i>Herramientas para Nati</i></div>
-    <div class="cuerpo">
-      <div class="panel" style="flex:1.1;display:flex;gap:18px;padding:20px">
-        <div class="foto" style="flex:1;background:linear-gradient(160deg,#5c544a,#3d3832)" data-in="@foto">
-          <div class="modulo" style="transform:translate(-50%,-50%) rotate(-9deg) scale(.86);filter:brightness(.7) saturate(.6)"></div>
-          <span class="chip" style="position:absolute;left:16px;top:16px;font-size:22px;padding:8px 16px">Foto del celular</span>
-        </div>
-        <div class="foto" style="flex:1;background:radial-gradient(70% 60% at 50% 40%,#2f3c63,#11141c)" data-in="@minutos" data-escaneo="@minutos|1.2">
-          <div class="modulo" style="box-shadow:0 0 0 5px #3a3f48,0 40px 60px rgba(0,0,0,.6),0 0 80px rgba(45,97,254,.35)"></div>
-          <span class="chip azul" style="position:absolute;left:16px;top:16px;font-size:22px;padding:8px 16px">Foto de estudio</span>
-        </div>
-      </div>
-      <div class="panel" style="flex:.9;padding:28px;display:flex;flex-direction:column;gap:16px" data-in="@Además">
-        <div class="mono" style="font-size:19px;letter-spacing:.12em;color:var(--acento-texto)">ESTUDIO DE LA COMPETENCIA</div>
-        ${[['Repuestos del Centro', 82], ['CeluParts', 64], ['Nueve', 18]].map(([n, v], i) => `<div data-in="@competencia+${0.15 * i}"><div style="display:flex;justify-content:space-between;font:600 24px var(--sans);margin-bottom:8px"><span>${n}</span><span class="tenue mono" data-n="0,${v},@competencia+${0.15 * i},1.1,,">0</span></div><div class="barra"><i data-ancho="${v}|@competencia+${0.15 * i}|1.1" style="${n === 'Nueve' ? 'background:var(--alerta)' : ''}"></i></div></div>`).join('')}
-        <div class="mono" style="font-size:19px;letter-spacing:.12em;color:var(--acento-texto);margin-top:8px" data-in="@publicar+0">ESTA SEMANA PUBLICÁ</div>
-        ${['Antes y después: módulo cambiado', 'Reel: 3 cargadores que no fallan', 'Promo técnicos: baterías x 10'].map((x, i) => `<div class="fila" data-in="@semana+${0.25 * i}"><span class="check">${IC.ok}</span>${x}</div>`).join('')}
-      </div>
+    <div style="position:absolute;${V ? 'left:60px;right:60px;top:300px' : 'left:240px;right:240px;top:130px'};display:flex;flex-direction:column;gap:18px" data-in="@Pero">
+      <div class="buscador">${IC.lupa}<span data-tipeo="repuestos celular tucumán|@Pero+0.3|1.4"></span><i class="cursor"></i></div>
+      <div class="resultado" data-in="@hoy+0.2"><span class="av"></span><div>Repuestos del Centro<small>Ver catálogo · 4,8 ★</small></div></div>
+      <div class="resultado" data-in="@hoy+0.45"><span class="av"></span><div>CeluParts Tucumán<small>Precios online · 4,6 ★</small></div></div>
+      <div class="resultado" data-in="@hoy+0.7" style="opacity:.55"><span class="av"></span><div>Tecno Repuestos<small>Stock al día · 4,5 ★</small></div></div>
     </div>
-    <span data-in="@publicar" style="position:absolute;left:${VERTICAL ? 300 : 420}px;top:${VERTICAL ? 540 : 470}px">${okSello('Lista para publicar')}</span></div>`,
+    <span class="sello" data-in="@encuentra" style="right:60px;bottom:56px;background:#2a2d33;box-shadow:inset 0 0 0 2px var(--alerta);color:#ffd2b3">Nueve no aparece</span></div>`;
+  },
 
-  // 2 · etapa 2: catálogo digital
-  () => `<div class="tarjeta"><div class="cabeza"><span>Etapa 2 · Catálogo digital</span><i>Stock y precios al día</i></div>
-    <div class="cuerpo" style="flex-direction:column;gap:22px">
-      <div style="display:flex;align-items:center;justify-content:space-between;gap:20px;flex-wrap:wrap" data-in="0.2">
-        <div style="font:800 46px var(--display);letter-spacing:-.02em">nueve<span style="color:var(--acento)">.</span> <span class="tenue" style="font:600 22px var(--mono);letter-spacing:.2em">CATÁLOGO</span></div>
-        <div class="seg" data-in="@toque"><i class="pastilla" data-pastilla="@técnicos"></i><span data-segon="0">Consumidor final</span><span data-segon="1">Técnicos y mayoristas</span></div>
+  // 1 · etapa 1: Nati saca la foto con el celular → foto de estudio
+  () => {
+    const V = VERTICAL;
+    const fotoCel = `<div class="foto" style="position:absolute;inset:0;background:linear-gradient(160deg,#5c544a,#3d3832)"><div class="modulo" style="transform:translate(-50%,-50%) rotate(-9deg) scale(.86);filter:brightness(.7) saturate(.6)"></div></div>`;
+    const tarj = V ? { a: 'left:0;top:760px;width:450px;height:540px', b: 'left:490px;top:760px;width:450px;height:540px' } : { a: 'left:520px;top:150px;width:440px;height:540px', b: 'left:1000px;top:150px;width:440px;height:540px' };
+    return `<div class="tarjeta" style="background:transparent;box-shadow:none;overflow:visible">
+      <div data-flota="7|1.3|0" style="position:absolute;${V ? 'left:300px;top:0' : 'left:40px;top:6px'};width:340px;height:700px">
+        <div class="iphone" style="left:0;top:0" data-in="0.05"><span class="isla"></span><div class="pant" style="background:#000">
+          <div class="camara"><div class="visor"><div class="modulo"></div><div class="foco" data-flota="5|5|0|escala"></div><div class="flash" data-flash="@foto"></div></div>
+          <div class="modos"><span>VIDEO</span><b>FOTO</b><span>RETRATO</span></div><div class="disparo"><i data-brillo="@foto"></i></div></div>
+        </div></div>
       </div>
-      <div style="display:grid;grid-template-columns:repeat(${VERTICAL ? 2 : 6},1fr);gap:16px">
-        ${PRODUCTOS.slice(0, VERTICAL ? 4 : 6).map(([n, ic, pm, pM], i) => `<div class="prod" data-in="@digital+${0.08 * i}"><div class="img">${IC[ic]}</div><b>${n}</b>
-          <div class="pr"><span data-out="@técnicos">${$p(pm)}</span><span data-in="@técnicos+${0.05 * i}" style="color:#15803d">${$p(pM)}</span></div></div>`).join('')}
+      <div style="position:absolute;${V ? 'left:0;right:0;top:-30px;display:none' : 'left:520px;top:0'}" data-in="0.3"><div class="etiq">Etapa 1 · Contenido</div><div class="titulo" style="margin-top:10px;font-size:54px">Del celular a una foto de estudio</div></div>
+      <div class="panel" style="position:absolute;${tarj.a}" data-in="@celular">${fotoCel}<span class="chip" style="position:absolute;left:16px;top:16px;font-size:22px;padding:8px 16px">Foto del celular</span></div>
+      <div class="panel foto" style="position:absolute;${tarj.b};background:radial-gradient(70% 60% at 50% 40%,#2f3c63,#11141c)" data-in="@minutos" data-escaneo="@minutos|1.2" data-brillo="@estudio">
+        <div class="modulo" style="box-shadow:0 0 0 5px #3a3f48,0 40px 60px rgba(0,0,0,.6),0 0 80px rgba(45,97,254,.35)"></div>
+        <span class="chip azul" style="position:absolute;left:16px;top:16px;font-size:22px;padding:8px 16px">Foto de estudio</span>
       </div>
-      <div style="display:flex;gap:18px;align-items:stretch;${VERTICAL ? 'flex-direction:column' : ''}">
-        <div class="panel" style="flex:1;padding:20px 24px;display:flex;align-items:center;gap:16px;flex-wrap:wrap" data-in="@cantidad">
-          <span class="mono tenue" style="font-size:20px;letter-spacing:.1em">POR CANTIDAD</span>
-          ${[['10 u.', '-3%'], ['25 u.', '-5%'], ['50 u.', '-8%']].map(([q, d], i) => `<span class="chip" data-in="@cantidad+${0.2 + 0.2 * i}" ${i === 2 ? 'data-brillo="@cantidad+1"' : ''}>${q} <b style="color:var(--ok)">${d}</b></span>`).join('')}
-        </div>
-        <div class="panel" style="flex:.8;padding:20px 24px;display:flex;align-items:center;justify-content:space-between;gap:12px;background:#0f5132;box-shadow:inset 0 0 0 1.5px var(--wa)" data-in="@WhatsApp">
-          <span style="display:flex;align-items:center;gap:12px;font:700 28px var(--sans)"><span style="width:48px;height:48px;border-radius:50%;background:var(--wa);display:grid;place-items:center">${IC.wa}</span>Pedido a Matías</span>
-          <span class="mono" style="font-size:28px" data-n="0,248300,@WhatsApp,1,$,">$0</span>
-        </div>
-      </div>
-    </div>
-    <span data-in="@elige" style="position:absolute;right:60px;top:${VERTICAL ? 300 : 120}px">${okSello('Pedido enviado')}</span></div>`,
+      <div class="miniatura" id="m1-cel" style="${V ? 'left:380px;top:170px' : 'left:110px;top:180px'}" data-vuelo="${V ? '370|200' : '110|200'}|0|0|1|@foto+0.15|@foto+0.5|0.8" data-destino="d1-cel">${fotoCel}</div>
+      <span id="d1-cel" style="position:absolute;${tarj.a};pointer-events:none"></span>
+      <span data-in="@publicar" style="position:absolute;${V ? 'left:300px;top:1180px' : 'left:850px;top:620px'}">${okSello('Lista para publicar')}</span>
+    </div>`;
+  },
 
-  // 3 · etapa 2: campañas + seguimiento de los que cotizaron
+  // 2 · etapa 1: análisis de redes → calendario → la foto sale a Instagram
+  () => {
+    const V = VERTICAL;
+    const dias = [['Lun', [['Reel', '3 cargadores que no fallan', '18:30', '#a78bfa']]], ['Mar', [['Carrusel', 'Templados 9D', '13:00', '#3ccf8e']]], ['Mié', [['Historia', 'Llegaron baterías', '10:00', '#ff8a3d']]], ['Jue', 'foto'], ['Vie', [['Promo', 'Técnicos: baterías x10', '11:00', '#2d61fe']]]];
+    const estudio = `<div style="position:absolute;inset:0;background:radial-gradient(70% 60% at 50% 40%,#2f3c63,#11141c)"><div class="modulo" style="width:30%;box-shadow:0 0 0 3px #3a3f48,0 0 30px rgba(45,97,254,.4)"></div></div>`;
+    const A = V ? 'left:0;top:0;width:940px;height:300px' : 'left:0;top:0;width:360px;height:700px';
+    const C = V ? 'left:0;top:330px;width:940px' : 'left:385px;top:0;width:740px';
+    let k = 0;
+    const cal = dias.map(([d, ps], i) => `<div class="dia" data-in="@calendario+${(0.07 * i).toFixed(2)}"><h5>${d}</h5>${ps === 'foto'
+      ? `<div style="position:relative"><div class="hueco" data-fade="|@foto+0.95">19:00</div><div class="slotfoto" id="d2-slot" style="position:absolute;inset:0" data-ya="@foto+0.95" data-brillo="@Instagram">${estudio}</div></div><div class="post" style="--c:#2d61fe" data-in="@foto+1">Foto módulo A32<small>19:00 · mejor hora</small></div>`
+      : ps.map(([f, t, h, c]) => `<div class="post" style="--c:${c}" data-in="@semana+${(0.15 * k++).toFixed(2)}">${f}: ${t}<small data-in="@hora+${(0.1 * i).toFixed(2)}">${h}</small></div>`).join('')}</div>`).join('');
+    return `<div class="tarjeta" style="background:transparent;box-shadow:none;overflow:visible">
+      <div class="panel" style="position:absolute;${A};padding:26px;display:flex;flex-direction:column;gap:14px" data-in="0.1">
+        <div class="mono" style="font-size:19px;letter-spacing:.12em;color:var(--acento-texto)">ANÁLISIS DE REDES</div>
+        ${V ? '' : `<div style="display:flex;gap:10px">${[['Seguidores', '0,2140', '@análisis'], ['Posts por mes', '0,12', '@redes']].map(([a, n, c]) => `<div class="kpi" style="padding:14px 16px" data-in="${c}"><small>${a}</small><b style="font-size:38px" data-n="${n},${c},1.2,,">0</b></div>`).join('')}</div>`}
+        <div style="display:${V ? 'flex' : 'contents'};gap:26px">
+        <div style="flex:1;display:flex;flex-direction:column;gap:12px">
+        ${[['Repuestos del Centro', 82], ['CeluParts', 64], ['Nueve', 18]].map(([n, v], i) => `<div data-in="@competencia+${0.15 * i}"><div style="display:flex;justify-content:space-between;font:600 22px var(--sans);margin-bottom:6px"><span>${n}</span><span class="tenue mono" data-n="0,${v},@competencia+${0.15 * i},1.1,,">0</span></div><div class="barra"><i data-ancho="${v}|@competencia+${0.15 * i}|1.1" style="${n === 'Nueve' ? 'background:var(--alerta)' : ''}"></i></div></div>`).join('')}
+        </div>
+        <div style="flex:1;display:flex;flex-direction:column;gap:10px;${V ? '' : 'margin-top:14px'}">
+        ${[['Mejor día', 'jueves'], ['Mejor hora', '19:00'], ['Lo que más rinde', 'reels y antes/después']].map(([a, b], i) => `<div class="fila" style="justify-content:space-between;font-size:22px" data-in="@calendario+${(0.2 + 0.2 * i).toFixed(2)}"><span class="tenue">${a}</span><b>${b}</b></div>`).join('')}
+        </div></div>
+      </div>
+      <div class="panel" style="position:absolute;${C};padding:22px" data-in="@calendario">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px"><div class="mono" style="font-size:19px;letter-spacing:.12em;color:var(--acento-texto)">CALENDARIO DE PUBLICACIONES</div><span class="chip" style="font-size:18px;padding:6px 14px">Semana 1</span></div>
+        <div class="cal">${cal}</div>
+      </div>
+      <div class="miniatura" style="opacity:0" data-vuelo="${V ? '380|120' : '120|240'}|0|0|1|@foto|@foto+0.2|0.75" data-destino="d2-slot">${estudio}</div>
+      ${celu(`<div class="ig-cab"><i></i><div><b>accesoriosnueve</b><small>San Miguel de Tucumán</small></div></div>
+        <div class="ig-foto"><div class="modulo" style="width:34%"></div></div>
+        <div class="ig-acc">♡ ◯ ➤</div>
+        <div class="ig-txt"><b data-n="0,1284,@Instagram+0.4,2.2,,">0</b> <b>Me gusta</b></div>
+        <div class="ig-txt"><b>accesoriosnueve</b> Módulo Samsung A32 OLED, original. Precio para técnicos en el catálogo 👉 link en la bio</div>
+        <div class="ig-txt" style="color:#737373">Jueves · 19:00</div>`, '19:00', V ? 'left:40px;top:690px' : 'left:1150px;top:6px', '@Instagram')}
+      <span data-in="@momento" style="position:absolute;${V ? 'left:420px;top:1000px' : 'left:400px;top:600px'}">${okSello('Publicado · jueves 19:00')}</span>
+    </div>`;
+  },
+
+  // 3 · etapa 2: el catálogo real, en la compu y en el celular
+  () => {
+    const V = VERTICAL;
+    const W = V ? 912 : 972, Hh = W * 900 / 1440; // pantalla de la compu
+    const px = (fx, fy) => [14 + fx * W, 50 + fy * Hh];
+    const [tx, ty] = px(150 / 1440, 94 / 900), [sx, sy] = px(1330 / 1440, 815 / 900);
+    const img = (src, fade, extra = '') => `<img src="catalogo/${src}.jpg" data-fade="${fade}" ${extra}>`;
+    const mouse = '<svg class="flecha-mouse" viewBox="0 0 24 24"><path d="M5 2.5v17.2l4.6-4.3 2.9 6.6 3-1.3-2.9-6.5h6.3z" fill="#fff" stroke="#111" stroke-width="1.2" stroke-linejoin="round"/></svg>';
+    const lap = V ? 'left:0;top:0;width:940px' : 'left:40px;top:20px;width:1000px';
+    const fon = V ? 'left:560px;top:540px' : 'left:1110px;top:10px';
+    return `<div class="tarjeta" style="background:transparent;box-shadow:none;overflow:visible">
+      <div class="laptop" style="${lap}" data-in="0.1" data-brillo="@computadora">
+        <div class="tapa"><div class="nav"><i style="background:#ff5f57"></i><i style="background:#febc2e"></i><i style="background:#28c840"></i><span>brixx-hub.vercel.app/material/catalogo-nueve</span></div>
+          <div class="vista">${img('d-min', '0.1|@toque+0.2')}${img('d-may', '@toque+0.2|@pedido')}${img('d-cart', '@pedido|')}</div></div>
+        <div class="base"></div>
+        <span class="clic" style="left:${tx}px;top:${ty}px" data-brillo="@toque"></span>
+        <span class="clic" style="left:${sx}px;top:${sy}px" data-brillo="@WhatsApp"></span>
+        <div data-mueve="${W * 0.6},${Hh * 0.8};${tx - 4},${ty - 4},@toque-0.7,0.7;${W * 0.55},${Hh * 0.55},@cantidad,0.8;${sx - 4},${sy - 4},@WhatsApp-0.8,0.8" style="position:absolute;left:0;top:0;z-index:6"><div data-in="@toque-0.9">${mouse}</div></div>
+        <span class="chip azul" style="position:absolute;left:24px;bottom:${V ? -6 : -10}px" data-in="@computadora">💻 Computadora</span>
+      </div>
+      ${celu(`<div class="vista">
+          <div data-mueve="0,0;0,-430,@stock,1.6;0,0,@Con-0.4,0.6">${img('m-min-largo', '0.1|@toque+0.2', 'style="opacity:1"')}${img('m-may-largo', '@toque+0.2|@cantidad', 'style="position:absolute;left:0;top:0"')}</div>
+          ${img('m-pv', '@cantidad|@WhatsApp')}${img('m-cart', '@WhatsApp|')}
+        </div>`, '10:24', fon, '0.45')}
+      <span class="chip azul" style="position:absolute;${V ? 'left:620px;top:1270px' : 'left:1150px;top:735px'}" data-in="@celular">📱 Celular</span>
+      <span data-in="@elige" style="position:absolute;${V ? 'left:40px;top:760px' : 'left:420px;top:590px'}">${okSello('Pedido enviado por WhatsApp')}</span>
+    </div>`;
+  },
+
+  // 4 · etapa 2: campañas + seguimiento de los que cotizaron
   () => `<div class="tarjeta"><div class="cabeza"><span>Etapa 2 · Campañas y seguimiento</span><i>Meta Ads + CRM</i></div>
     <div class="cuerpo" style="align-items:stretch">
       <div class="panel" style="flex:${VERTICAL ? 'none' : '.85'};${VERTICAL ? 'height:600px;' : ''}padding:0;display:flex;flex-direction:column" data-in="@campañas">
@@ -239,40 +451,87 @@ const ESCENAS = [
       </div>
     </div></div>`,
 
-  // 4 · etapa 3: asistente de WhatsApp
-  () => `<div class="tarjeta"><div class="cabeza"><span>Etapa 3 · Asistente de WhatsApp</span><i>24 h</i></div>
-    <div class="cuerpo">
-      <div class="panel" style="flex:1.2;padding:26px;display:flex;flex-direction:column;gap:14px;justify-content:flex-end">
-        <div class="burbuja cli" data-in="@asistente">¿Tenés módulo A32 OLED? Soy técnico, llevo 10 🙌</div>
-        <div class="burbuja bot" data-in="@responde"><small>ASISTENTE · 23:47</small>¡Sí! Hay 14 en stock. Por 10 unidades te queda a $32.800 c/u.</div>
-        <div class="burbuja bot" data-in="@cotizador" style="display:flex;align-items:center;gap:16px"><span style="width:60px;height:60px;border-radius:14px;background:#f4f4f1;display:grid;place-items:center;flex:none">${IC.cel}</span><span>Cotizador de Nueve<small style="margin:4px 0 0;color:var(--tenue)">nueve.app/catalogo</small></span></div>
-        <div class="burbuja bot" data-in="@vendedor" style="background:var(--acento-tenue);box-shadow:inset 0 0 0 1.5px var(--acento)">Te paso con <b>Matías</b>, tu vendedor, para cerrar el pedido 🤝</div>
+  // 5 · etapa 3: el asistente atiende a Diego (su celular) + lo que pasa por dentro
+  () => `<div class="tarjeta" style="background:transparent;box-shadow:none;overflow:visible">
+    ${celu(`<div class="wa-cab"><span class="av">N</span><div><b>Nueve Accesorios</b><small>cuenta de empresa · en línea</small></div></div>
+      <div class="wa-fondo">
+        <span class="wa-chip" data-in="@Diego">Hoy</span>
+        <div class="wa-b yo" data-in="@escribe">¡Hola! ¿Tienen módulo de Samsung A32? Soy técnico 🔧<em>23:40 <u>✓✓</u></em></div>
+        <div class="wa-b ellos" data-in="@revisa+0.3">¡Hola Diego! Sí, hay 14 en stock del módulo A32. ¿Cuántos necesitás?<em>23:40</em></div>
+        <div class="wa-b yo" data-in="@ve">Unos 10. ¿Hay precio por cantidad?<em>23:41 <u>✓✓</u></em></div>
+        <div class="wa-b ellos" data-in="@cotizador">Sí 👌 Te mando el cotizador: ponés la cantidad y ves el precio mayorista al toque.<em>23:41</em></div>
+        <span class="wa-chip aviso" data-in="@mayorista+0.2">Cotización guardada · Diego, técnico</span>
+        <div class="wa-b ellos" data-in="@pasa">Te paso con Matías, tu vendedor, para cerrar el pedido 🤝<em>23:42</em></div>
       </div>
-      <div style="flex:.8;display:flex;flex-direction:column;gap:16px;justify-content:center">
-        ${[['Responde', 'a cualquier hora'], ['Manda', 'el cotizador'], ['Deriva', 'al vendedor elegido']].map(([a, b], i) => `<div class="panel" style="padding:24px 28px" data-in="@${['hora', 'cotizador', 'vendedor'][i]}+0.15"><div style="font:800 40px var(--display)">${a}</div><div class="tenue" style="font:500 26px var(--sans)">${b}</div></div>`).join('')}
-      </div>
+      <div class="wa-in"><span>Mensaje</span><i></i></div>`, '23:40', VERTICAL ? 'left:300px;top:0' : 'left:40px;top:6px')}
+    <div style="position:absolute;${VERTICAL ? 'left:0;right:0;top:760px' : 'left:470px;right:10px;top:40px'};display:flex;flex-direction:column;gap:12px">
+      <div class="etiq" data-in="@Diego">Así lo vive Diego</div>
+      <div class="etiq gris" data-in="@escribe+0.3" style="margin:6px 0 4px">Mientras tanto, por dentro</div>
+      ${[['Recibe la consulta', 'Por WhatsApp, a las 23:40', '@noche'], ['Revisa el stock', 'Módulo A32: 14 disponibles', '@revisa+0.3'], ['Reconoce al técnico', 'Le corresponde precio mayorista', '@ve+0.3'], ['Manda el cotizador', 'Precio según la cantidad', '@cotizador+0.3'], ['Le pasa la charla a Matías', 'Con todo lo que pidió Diego', '@pasa+0.3']].map(([b, sm, c], i) => `<div class="paso${i === 4 ? ' ahora' : ''}" data-in="${c}"><span class="ck">${i === 4 ? IC.ok : IC.okVerde}</span><div><b>${b}</b><small>${sm}</small></div></div>`).join('')}
     </div>
-    <span data-in="@personal" style="position:absolute;left:${VERTICAL ? 180 : 470}px;top:${VERTICAL ? 260 : 120}px">${okSello('Trato personal')}</span></div>`,
+    <span data-in="@personal" style="position:absolute;${VERTICAL ? 'left:40px;top:560px' : 'left:150px;top:600px'}">${okSello('Trato personal')}</span></div>`,
 
-  // 5 · etapa 4: sistema de gestión
-  () => `<div class="tarjeta"><div class="cabeza"><span>Etapa 4 · Gestión integral</span><i>Un solo panel</i></div>
-    <div class="cuerpo" style="flex-direction:row;gap:22px">
-      ${VERTICAL ? '' : `<div class="panel" style="width:250px;padding:22px;display:flex;flex-direction:column;gap:10px" data-in="@panel">${['Ventas', 'Stock', 'Vendedores', 'Caja', 'Catálogo', 'Asistente'].map((x, i) => `<div class="fila" style="font-size:24px;${i === 0 ? 'background:var(--acento-tenue);color:var(--acento-claro)' : 'background:transparent'}">${x}</div>`).join('')}</div>`}
-      <div style="flex:1;display:flex;flex-direction:column;gap:18px">
-        <div style="display:flex;gap:16px;flex-wrap:wrap">
-          <div class="kpi" data-in="@ventas"><small>Ventas hoy</small><b data-n="0,1846000,@ventas,1.4,$,">$0</b></div>
-          <div class="kpi" data-in="@stock"><small>Productos</small><b data-n="0,853,@stock,1.2,,">0</b></div>
-          <div class="kpi" data-in="@vendedores"><small>Vendedores</small><b data-n="0,4,@vendedores,.8,,">0</b></div>
-          <div class="kpi" data-in="@caja"><small>Caja</small><b style="color:var(--ok);white-space:nowrap">Al día</b></div>
+  // 6 · etapa 3: de los chats de WhatsApp a un solo panel (las consultas vuelan a su columna)
+  () => {
+    const G = VERTICAL ? { tx: 0, ty: 770, tw: 940, nx: 420 } : { tx: 650, ty: 70, tw: 830, nx: 372 };
+    const cols = [
+      { t: 'Respondió el asistente', c: 'var(--acento)', cuando: '@respondió', items: [['Diego', '¿Tienen módulo A32?', '#2d61fe'], ['Ana', '¿Tienen licuadoras?', '#3a8dde'], ['Martina', '¿Les quedan templados 9D?', '#16a34a']] },
+      { t: 'Para vendedores', c: 'var(--ok)', cuando: '@espera', items: [['Pablo', 'Precio especial por 50 módulos', '#3ccf8e'], ['Sofía', 'Quiero que me atienda Nati', '#0d9488']] },
+      { t: 'Seguimientos', c: '#a78bfa', cuando: '@seguimientos', items: [['Lucas', 'Sí, necesito 10 baterías', '#8b5cf6'], ['Taller Celu', 'Cotizó 20 cargadores', '#c026d3']] },
+    ];
+    const todos = cols.flatMap((c, ci) => c.items.map((it, j) => ({ it, ci, j, cuando: c.cuando })));
+    const avatar = (n, col) => `<span class="av" style="background:${col}">${n[0]}</span>`;
+    const vuelos = todos.map((x, k) => {
+      const x0 = G.nx, y0 = 14 + k * 84;
+      return `<div class="noti" data-destino="d5-${x.ci}-${x.j}" data-vuelo="${x0}|${y0}|0|0|1|@grupos+${(0.12 * k).toFixed(2)}|${x.cuando}+${(0.3 * x.j).toFixed(2)}|0.85"><div style="display:flex;align-items:center;gap:12px">${avatar(x.it[0], x.it[2])}<div><b>${x.it[0]}<small>ahora</small></b><p>${x.it[1]}</p></div></div></div>`;
+    }).join('');
+    return `<div class="tarjeta" style="background:transparent;box-shadow:none;overflow:visible">
+      ${celu(`<div class="chats-t">Chats</div><div class="chats-b">Buscar</div>
+        ${todos.map(x => `<div class="chat-f">${avatar(x.it[0], x.it[2])}<div><b>${x.it[0]}<small>ahora</small></b><p>${x.it[1]}<i>1</i></p></div></div>`).join('')}`, '08:12', VERTICAL ? 'left:40px;top:0' : 'left:0;top:6px', '@chats')}
+      <div class="tablero" style="left:${G.tx}px;top:${G.ty}px;width:${G.tw}px" data-in="@panel">
+        <div class="tt"><i style="background:#ff5f57"></i><i style="background:#febc2e"></i><i style="background:#28c840"></i>&nbsp;Panel de Nueve Accesorios</div>
+        <div class="kp">
+          <div><small>Consultas respondidas</small><b data-n="0,23,@respondió,1.4,,">0</b></div>
+          <div><small>Cotizaciones</small><b data-n="0,9,@respondió+0.4,1.4,,">0</b></div>
+          <div><small>Para vendedores</small><b data-n="0,3,@espera,1,,">0</b></div>
         </div>
-        <div class="panel" style="flex:1;padding:22px;display:flex;flex-direction:column;gap:12px" data-in="@mayoristas">
-          ${[['Celutec', 'Mayorista', 'Matías', '$226.500'], ['Lucía F.', 'Minorista', 'Nati', '$19.500'], ['FixCell', 'Técnico', 'Matías', '$61.200'], ['Juan P.', 'Minorista', 'Hernán', '$8.900']].map((r, i) => `<div class="fila" data-in="@mayoristas+${0.15 * i}" style="justify-content:space-between;font-size:24px"><b style="flex:1">${r[0]}</b><span class="tenue" style="flex:1">${r[1]}</span><span class="tenue" style="flex:1">${r[2]}</span><span class="mono">${r[3]}</span></div>`).join('')}
-        </div>
-        <div style="display:flex;gap:14px;flex-wrap:wrap" data-in="@conectado"><span class="chip azul">↔ Catálogo</span><span class="chip azul">↔ Asistente</span><span class="chip azul">↔ Campañas</span></div>
+        <div class="cols">${cols.map((c, ci) => `<div class="col" style="border-color:${c.c}"><h4>${c.t}<span data-n="0,${c.items.length},${c.cuando}+0.85,${0.3 * c.items.length},,">0</span></h4>
+          ${c.items.map((it, j) => `<div class="tcard" id="d5-${ci}-${j}" data-ya="${c.cuando}+${(0.3 * j + 0.85).toFixed(2)}">${avatar(it[0], it[2])}<div><b>${it[0]}</b><p>${it[1]}</p></div></div>`).join('')}</div>`).join('')}</div>
       </div>
-    </div></div>`,
+      ${vuelos}
+      <span data-in="@ordenado" style="position:absolute;${VERTICAL ? 'left:420px;top:640px' : 'left:330px;top:640px'}">${okSello('Nada se pierde')}</span>
+    </div>`;
+  },
 
-  // 6 · cierre: las 4 etapas
+  // 7 · etapa 4: el panel por vendedor que ve Hernán a la mañana
+  () => {
+    const vend = [
+      ['Matías', 'Mayorista · técnicos · 9 pedidos hoy', '#2d61fe', [['Diego Paz', 'Retira 10 módulos A32 mañana', 'listo'], ['Celutec', 'Cerró 30 templados', 'listo'], ['Pablo Ríos', 'Pide precio especial por 50 módulos', 'urge'], ['Taller Celu', 'Cotizó y no respondió', 'curso']]],
+      ['Nati', 'Minorista y electro · 7 ventas hoy', '#3ccf8e', [['Sofía Luna', 'Compró una pava eléctrica', 'listo'], ['Marcos Díaz', 'Pasa a retirar el jueves', 'curso'], ['Ana Ruiz', 'Consultó por una licuadora', 'curso']]],
+    ];
+    const EST = { listo: 'Listo', curso: 'En curso', urge: 'Te necesita' };
+    const puntero = '<svg class="puntero" viewBox="0 0 24 24"><path d="M5 2.5v17.2l4.6-4.3 2.9 6.6 3-1.3-2.9-6.5h6.3z" fill="#fff" stroke="#111" stroke-width="1.2" stroke-linejoin="round"/></svg>';
+    return `<div class="tarjeta" style="background:transparent;box-shadow:none;overflow:visible">
+      <div style="position:absolute;left:0;top:0" data-in="0.1"><div class="etiq">Lo que ve Nueve</div><div class="titulo" style="margin-top:10px;font-size:${VERTICAL ? 66 : 58}px" data-in="@Hernán">Así lo ve Hernán a la mañana</div></div>
+      <div class="app" style="left:0;right:0;top:${VERTICAL ? 200 : 150}px;bottom:0" data-in="@panel">
+        ${VERTICAL ? '' : `<div class="lat"><div class="lg"><i>9</i>Nueve Accesorios</div>${['Inicio', 'Clientes', 'Pedidos', 'Stock', 'Caja', 'Vendedores'].map((x, i) => `<span class="${i === 0 ? 'on' : ''}" ${x === 'Stock' ? 'data-brillo="@stock"' : x === 'Caja' ? 'data-brillo="@caja"' : ''}>${x}</span>`).join('')}</div>`}
+        <div class="main">
+          <div class="kp">
+            <div data-in="@ventas"><small>Ventas hoy</small><b data-n="0,1846000,@ventas,1.4,$,">$0</b></div>
+            <div data-in="@stock" style="box-shadow:inset 4px 0 0 var(--ok)"><small>Pedidos hoy</small><b data-n="0,16,@stock,1.2,,">0</b></div>
+            <div data-in="@caja" style="box-shadow:inset 4px 0 0 #a78bfa"><small>Te necesitan</small><b data-n="0,1,@necesita,.6,,">0</b></div>
+          </div>
+          <div style="flex:1;display:flex;gap:16px;${VERTICAL ? 'flex-direction:column' : ''}">
+            ${vend.map(([n, r, col, casos], vi) => `<div class="vend" data-in="@vendedor+${0.25 * vi}">
+              <div class="cab"><span class="av" style="background:${col}">${n[0]}</span><div><b>${n}</b><small>${r}</small></div></div>
+              ${casos.map(([q, que, e], ci) => `<div class="caso${e === 'urge' ? ' urge' : ''}" data-in="@clientes+${(0.25 * vi + 0.12 * ci).toFixed(2)}" ${e === 'urge' ? 'data-pulso="@necesita"' : ''}><span class="av">${q[0]}</span><div><b>${q}</b><p>${que}</p></div><span class="est ${e}">${EST[e]}</span>${e === 'urge' ? `<span data-in="@precio">${puntero}</span>` : ''}</div>`).join('')}
+            </div>`).join('')}
+          </div>
+        </div>
+      </div></div>`;
+  },
+
+  // 8 · cierre: las 4 etapas
   () => `<div class="tarjeta" style="background:transparent;box-shadow:none">
     <div class="cuerpo" style="inset:40px;flex-direction:column;justify-content:center;align-items:center;gap:${VERTICAL ? 70 : 60}px">
       <div style="position:relative;display:flex;width:100%;${VERTICAL ? 'flex-wrap:wrap;row-gap:50px' : ''}">
@@ -327,7 +586,25 @@ function armar() {
     const brillos = [...d.querySelectorAll('[data-brillo]')].map(el => ({ el, t: cuando(el.dataset.brillo, i) }));
     const escaneos = [...d.querySelectorAll('[data-escaneo]')].map(el => { const [c, dur] = el.dataset.escaneo.split('|'); const l = document.createElement('i'); l.style.cssText = 'position:absolute;left:0;right:0;height:6px;background:linear-gradient(90deg,transparent,#c4cffe,transparent);box-shadow:0 0 30px #2d61fe;z-index:3'; el.appendChild(l); return { el, l, t: cuando(c, i), dur: +dur }; });
     const pastillas = [...d.querySelectorAll('[data-pastilla]')].map(el => ({ el, t: cuando(el.dataset.pastilla, i), seg: el.parentElement }));
-    capas.push({ d, piezas, numeros, anchos, tipeos, brillos, escaneos, pastillas });
+    // el destino de cada vuelo se mide en el armado (offsets: no los cambia la escala de la escena)
+    const pos = (el) => { let x = 0, y = 0; while (el && el !== d) { x += el.offsetLeft; y += el.offsetTop; el = el.offsetParent; } return [x, y]; };
+    const vuelos = [...d.querySelectorAll('[data-vuelo]')].map(el => {
+      let [x0, y0, x1, y1, s1, a, b, dur] = el.dataset.vuelo.split('|');
+      const dest = el.dataset.destino && d.querySelector('#' + el.dataset.destino);
+      if (dest) { [x1, y1] = pos(dest); s1 = dest.offsetWidth / el.offsetWidth; }
+      return { el, x0: +x0, y0: +y0, x1: +x1, y1: +y1, s1: +s1, a: cuando(a, i), b: cuando(b, i), dur: +dur };
+    });
+    const yas = [...d.querySelectorAll('[data-ya]')].map(el => ({ el, t: cuando(el.dataset.ya, i) }));
+    const pulsos = [...d.querySelectorAll('[data-pulso]')].map(el => ({ el, t: cuando(el.dataset.pulso, i) }));
+    const par = (x) => (x || '').split('|');
+    const fades = [...d.querySelectorAll('[data-fade]')].map(el => { const [a, b] = par(el.dataset.fade); return { el, a: cuando(a, i), b: cuando(b, i) }; });
+    const mueves = [...d.querySelectorAll('[data-mueve]')].map(el => { const [ini, ...seg] = el.dataset.mueve.split(';'); const [x, y] = ini.split(',').map(Number); return { el, x, y, seg: seg.map(z => { const [x1, y1, c, dur] = z.split(','); return { x: +x1, y: +y1, t: cuando(c, i), dur: +dur }; }) }; });
+    const flashes = [...d.querySelectorAll('[data-flash]')].map(el => ({ el, t: cuando(el.dataset.flash, i) }));
+    const flotas = [...d.querySelectorAll('[data-flota]')].map(el => { const [amp, vel, fase, modo] = par(el.dataset.flota); return { el, amp: +amp, vel: +vel, fase: +fase, modo }; });
+    const orbitas = [...d.querySelectorAll('[data-orbita]')].map(el => { const [rx, ry, vel, fase] = par(el.dataset.orbita).map(Number); return { el, rx, ry, vel, fase }; });
+    const trazas = [...d.querySelectorAll('[data-traza]')].map(el => { const [c, dur] = par(el.dataset.traza); const L = el.getTotalLength(); el.style.strokeDasharray = L; return { el, L, t: cuando(c, i), dur: +dur }; });
+    const recorridos = [...d.querySelectorAll('[data-recorre]')].map(el => { const [id, c, per] = par(el.dataset.recorre); const path = d.querySelector('#' + id); return { el, path, L: path.getTotalLength(), t: cuando(c, i), per: +per }; });
+    capas.push({ d, piezas, numeros, anchos, tipeos, brillos, escaneos, pastillas, vuelos, yas, pulsos, fades, mueves, flashes, flotas, orbitas, trazas, recorridos });
   });
 }
 
@@ -363,8 +640,27 @@ function render(t) {
     for (const n of c.numeros) { const k = easeOut((t - n.t) / n.dur); n.el.textContent = n.pre + Math.round(n.de + (n.a - n.de) * k).toLocaleString('es-AR'); }
     for (const a of c.anchos) a.el.style.width = (a.v * easeOut((t - a.t) / a.dur)).toFixed(2) + '%';
     for (const tp of c.tipeos) tp.el.textContent = tp.txt.slice(0, Math.round(tp.txt.length * clamp((t - tp.t) / tp.dur)));
-    for (const br of c.brillos) { const k = clamp((t - br.t) / 0.9); const g = Math.sin(Math.PI * k); br.el.style.boxShadow = g > 0 ? `0 0 0 ${3 * g}px #2d61fe, 0 0 ${50 * g}px rgba(45,97,254,.8)` : ''; }
+    for (const br of c.brillos) { const k = clamp((t - br.t) / 0.9); const g = Math.sin(Math.PI * k); br.el.style.boxShadow = g > 0.01 ? `0 0 0 ${3 * g}px #2d61fe, 0 0 ${50 * g}px rgba(45,97,254,.8)` : ''; }
     for (const es of c.escaneos) { const k = (t - es.t) / es.dur; es.l.style.display = k > 0 && k < 1 ? '' : 'none'; es.l.style.top = (100 * clamp(k)) + '%'; }
+    // una consulta que sale del celular y viaja en curva hasta su columna del panel
+    for (const v of c.vuelos) {
+      const ap = easeOut((t - v.a) / 0.35), k = easeInOut((t - v.b) / v.dur);
+      const cx = (v.x0 + v.x1) / 2, cy = Math.min(v.y0, v.y1) - 140;
+      const x = (1 - k) * (1 - k) * v.x0 + 2 * (1 - k) * k * cx + k * k * v.x1, y = (1 - k) * (1 - k) * v.y0 + 2 * (1 - k) * k * cy + k * k * v.y1;
+      const sc = (0.85 + 0.15 * ap) * (1 + (v.s1 - 1) * k);
+      v.el.style.transform = `translate(${(x - 40 * (1 - ap)).toFixed(1)}px, ${y.toFixed(1)}px) scale(${sc.toFixed(3)})`;
+      v.el.style.opacity = (t >= v.b + v.dur ? 0 : ap).toFixed(3);
+      v.el.style.boxShadow = k > 0 && k < 1 ? `inset 0 0 0 1.5px var(--acento), 0 0 ${40 * Math.sin(Math.PI * k)}px rgba(45,97,254,.8)` : '';
+    }
+    for (const y of c.yas) y.el.style.opacity = t >= y.t ? '1' : '0';
+    for (const p of c.pulsos) { if (t < p.t) { p.el.style.boxShadow = ''; continue; } const g = 0.5 + 0.5 * Math.sin((t - p.t) * 6); p.el.style.boxShadow = `inset 0 0 0 2px #ff8a3d, 0 0 ${18 + 26 * g}px rgba(255,138,61,${(0.25 + 0.35 * g).toFixed(2)})`; }
+    for (const f of c.fades) { let o = f.a == null ? 1 : easeOut((t - f.a) / 0.35); if (f.b != null) o *= 1 - easeInOut((t - f.b) / 0.4); f.el.style.opacity = o.toFixed(3); }
+    for (const m of c.mueves) { let x = m.x, y = m.y; for (const sg of m.seg) { const k = easeInOut((t - sg.t) / sg.dur); x += (sg.x - x) * k; y += (sg.y - y) * k; } m.el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`; }
+    for (const f of c.flashes) { const k = (t - f.t) / 0.5; f.el.style.opacity = k < 0 || k > 1 ? '0' : (k < 0.15 ? k / 0.15 : 1 - (k - 0.15) / 0.85).toFixed(3); }
+    for (const f of c.flotas) { const w = Math.sin(t * f.vel + f.fase); f.el.style.transform = f.modo === 'escala' ? `scale(${(1 + f.amp * 0.012 * w).toFixed(4)})` : `translateY(${(f.amp * w).toFixed(2)}px) rotate(${(0.4 * Math.cos(t * f.vel * 0.7 + f.fase)).toFixed(3)}deg)`; }
+    for (const o of c.orbitas) { const a = o.fase + o.vel * t, z = Math.sin(a); o.el.style.transform = `translate(${(o.rx * Math.cos(a)).toFixed(1)}px, ${(o.ry * z).toFixed(1)}px) scale(${(0.8 + 0.2 * (z + 1) / 2).toFixed(3)})`; o.el.style.zIndex = z > 0 ? '3' : '1'; }
+    for (const tr of c.trazas) tr.el.style.strokeDashoffset = (tr.L * (1 - easeInOut((t - tr.t) / tr.dur))).toFixed(1);
+    for (const r of c.recorridos) { if (t < r.t) { r.el.style.opacity = '0'; continue; } const k = ((t - r.t) / r.per) % 1; const pt = r.path.getPointAtLength(r.L * k); r.el.setAttribute('cx', pt.x.toFixed(1)); r.el.setAttribute('cy', pt.y.toFixed(1)); r.el.style.opacity = Math.sin(Math.PI * k).toFixed(3); }
     for (const ps of c.pastillas) {
       const spans = ps.seg.querySelectorAll('span'); const k = easeInOut((t - ps.t) / 0.45);
       const r0 = spans[0].offsetLeft, w0 = spans[0].offsetWidth, r1 = spans[1].offsetLeft, w1 = spans[1].offsetWidth;
@@ -399,7 +695,8 @@ function subtitulos(t) {
 }
 
 async function iniciar() {
-  try { const r = await fetch('tiempos.json', { cache: 'no-store' }); if (r.ok) T = await r.json(); } catch (e) {}
+  try { const r = await fetch('tiempos.json', { cache: 'no-store' }); if (r.ok && !P.has('estimar')) T = await r.json(); } catch (e) {}
+  if (T && T.length !== NARRACION.length) T = null; // tiempos de otra versión del guion
   if (!T) T = estimar();
   await document.fonts.ready;
   armar(); FR = frases();
