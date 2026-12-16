@@ -36,14 +36,19 @@ interface Salida {
   mensaje: string
 }
 
-const comparable = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]/g, '')
+const comparable = (t: string) =>
+  t
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]/g, '')
 
 /**
  * El plan de la carpeta: las soluciones con "Etapa N:" y un servicio del catálogo, en el orden de sus etapas
  * (renumeradas 1, 2, 3… sin huecos). Vacío si la carpeta no tiene un plan por etapas.
  */
 type Precio = { implementacion: number; mensual: number }
-function planDeLaCarpeta(sintesis: Fila | null, catalogo: Fila[]): { servicio_id: string; etapa: number; para_que: string; precio: Precio | null }[] {
+export function planDeLaCarpeta(sintesis: Fila | null, catalogo: Fila[]): { servicio_id: string; etapa: number; para_que: string; precio: Precio | null }[] {
   const ids = new Set(catalogo.map((s) => String(s.id)))
   const filas = ((sintesis?.soluciones ?? []) as { solucion: string; servicio_id?: string | null; precio?: Precio | null }[])
     .map((s) => ({ m: /^\s*etapa\s+(\d+)\s*[:.\-–—]\s*(.*)$/is.exec(s.solucion ?? ''), id: s.servicio_id ?? '', precio: s.precio ?? null }))
@@ -147,7 +152,10 @@ ${catalogo.map((s) => `- servicio_id ${s.id} · ${s.nombre}: ${s.descripcion ?? 
       })
     // Las etapas del plan (los textos las terminan de escribir Claude con la carpeta)
     const etapas = [...new Set(plan.map((x) => x.etapa))].map((n) => ({
-      titulo: plan.filter((x) => x.etapa === n).map((x) => nombreDe(x.servicio_id)).join(' + '),
+      titulo: plan
+        .filter((x) => x.etapa === n)
+        .map((x) => nombreDe(x.servicio_id))
+        .join(' + '),
       detalle: '',
       plazo: '',
     }))
@@ -156,7 +164,17 @@ ${catalogo.map((s) => `- servicio_id ${s.id} · ${s.nombre}: ${s.descripcion ?? 
     const vence = new Date(Date.now() + 15 * 864e5).toLocaleDateString('sv-SE', { timeZone: 'America/Argentina/Buenos_Aires' })
     const { data: cot, error } = await ctx.db
       .from('cotizaciones')
-      .insert({ prospecto_id: prospectoId, titulo: r.titulo, estado: 'borrador', fecha: hoy, valida_hasta: vence, moneda: 'USD', descuento_pct: descuento, notas: r.notas, etapas })
+      .insert({
+        prospecto_id: prospectoId,
+        titulo: r.titulo,
+        estado: 'borrador',
+        fecha: hoy,
+        valida_hasta: vence,
+        moneda: 'USD',
+        descuento_pct: descuento,
+        notas: r.notas,
+        etapas,
+      })
       .select('id, numero')
       .single()
     if (error) throw new Error(error.message)
