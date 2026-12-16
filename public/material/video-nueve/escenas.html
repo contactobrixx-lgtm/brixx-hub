@@ -146,6 +146,9 @@ html, body { background: #000; overflow: hidden; }
 .beneficio h3 { font: 400 50px/1 var(--anton); text-transform: uppercase; margin-bottom: 10px; }
 .beneficio h3 span { color: var(--marca); }
 .beneficio p { font: 500 29px/1.3 var(--sans); color: var(--gris); }
+.seis .beneficio { padding: 20px 30px; gap: 26px; border-radius: 28px; }
+.seis .beneficio h3 { font-size: 40px; margin-bottom: 6px; }
+.seis .beneficio p { font-size: 25px; }
 </style>
 </head>
 <body>
@@ -200,11 +203,11 @@ const NARRACION = [
   'Por eso arrancamos por la base: el contenido. Nati saca una foto del producto con el celular, y en minutos tiene una foto de estudio lista para publicar.',
   'Un análisis de las redes de Nueve y de la competencia arma el calendario: qué publicar cada semana y a qué hora. La foto entra al calendario y sale a Instagram en el mejor momento.',
   'En la etapa dos llega el catálogo digital, que ya pueden probar: anda en el celular y en la computadora, con stock y precios siempre al día. Con un toque cambia de consumidor final a técnicos y mayoristas, el precio baja solo por cantidad, y el pedido sale por WhatsApp al vendedor que el cliente elige.',
-  'Con lo que mejor funcionó en redes, lanzamos campañas de prueba que llevan gente al catálogo. Y quien cotizó y no compró queda anotado, para volver a escribirle.',
-  'En la etapa tres, un asistente atiende el WhatsApp de Nueve. Diego, técnico, escribe a las once de la noche. El asistente revisa el stock, ve que es técnico, le manda el cotizador con precio mayorista y le pasa la charla a Matías. El trato personal no se pierde.',
+  'En la etapa tres, con lo que mejor funcionó en redes, lanzamos campañas de prueba que llevan gente al catálogo. Y en la etapa cuatro, quien cotizó y no compró queda anotado, para volver a escribirle.',
+  'En la etapa cinco, un asistente atiende el WhatsApp de Nueve. Diego, técnico, escribe a las once de la noche. El asistente revisa el stock, ve que es técnico, le manda el cotizador con precio mayorista y le pasa la charla a Matías. El trato personal no se pierde.',
   'Y todo lo que hoy se pierde entre chats y grupos de WhatsApp pasa ordenado a un solo panel: lo que respondió el asistente, lo que espera a un vendedor y los seguimientos.',
-  'En la etapa cuatro, ese panel suma ventas, stock y caja. Así lo ve Hernán a la mañana: cada vendedor con sus clientes del día, y lo único que lo necesita a él, como un precio especial por cincuenta módulos.',
-  'Cada etapa funciona sola y deja lista la siguiente. Empecemos por la base.',
+  'En la etapa seis, ese panel suma ventas, stock y caja. Así lo ve Hernán a la mañana: cada vendedor con sus clientes del día, y lo único que lo necesita a él, como un precio especial por cincuenta módulos.',
+  'Son seis etapas, y cada una funciona sola y deja lista la siguiente. Empecemos por la base.',
 ];
 
 // títulos: [escena, cuándo, etiqueta, título con *palabras en color*] (| = salto de línea)
@@ -223,18 +226,18 @@ const TITULOS = [
   [3, '@toque-0.2', 'Etapa 2 · Catálogo', 'Un toque y pasa *a mayorista*'],
   [3, '@precio-0.1', 'Etapa 2 · Catálogo', 'Más cantidad, *mejor precio*'],
   [3, '@pedido-0.1', 'Etapa 2 · Catálogo', 'El pedido llega *por WhatsApp*'],
-  [4, '@Con-0.1', 'Etapa 2 · Campañas', 'Lo que funcionó, *a campaña*'],
-  [4, '@llevan-0.1', 'Etapa 2 · Campañas', 'Gente nueva *al catálogo*'],
-  [4, '@quien-0.1', 'Etapa 2 · Seguimiento', 'Quien cotizó *no se pierde*'],
-  [5, '@asistente-0.2', 'Etapa 3 · Asistente', 'Tu WhatsApp, *atendido siempre*'],
+  [4, '@etapa-0.1', 'Etapa 3 · Meta Ads', 'Lo que funcionó, *a campaña*'],
+  [4, '@llevan-0.1', 'Etapa 3 · Meta Ads', 'Gente nueva *al catálogo*'],
+  [4, '@cuatro-0.1', 'Etapa 4 · CRM', 'Quien cotizó *no se pierde*'],
+  [5, '@asistente-0.2', 'Etapa 5 · Asistente', 'Tu WhatsApp, *atendido siempre*'],
   [5, '@Diego-0.1', 'Así lo vive Diego', 'Escribe *a las 23:40*'],
   [5, '@revisa-0.1', 'Así lo vive Diego', 'Stock, precio *y cotización al toque*'],
   [5, '@pasa-0.1', 'Así lo vive Diego', 'Y lo atiende *Matías*'],
-  [5, '@trato-0.2', 'Etapa 3 · Asistente', 'El trato personal *no se pierde*'],
-  [6, '@Y-0.1', 'Etapa 3 · Asistente', 'Chats y grupos, *todo mezclado*'],
-  [6, '@pasa-0.1', 'Etapa 3 · Asistente', 'Ordenado *en un solo panel*'],
-  [6, '@espera-0.1', 'Etapa 3 · Asistente', 'Nada *se pierde*'],
-  [7, '@etapa-0.1', 'Etapa 4 · Gestión', 'Ventas, stock *y caja*'],
+  [5, '@trato-0.2', 'Etapa 5 · Asistente', 'El trato personal *no se pierde*'],
+  [6, '@Y-0.1', 'Etapa 5 · Asistente', 'Chats y grupos, *todo mezclado*'],
+  [6, '@pasa-0.1', 'Etapa 5 · Asistente', 'Ordenado *en un solo panel*'],
+  [6, '@espera-0.1', 'Etapa 5 · Asistente', 'Nada *se pierde*'],
+  [7, '@etapa-0.1', 'Etapa 6 · Gestión', 'Ventas, stock *y caja*'],
   [7, '@Así-0.1', 'Lo que ve Hernán', 'Así arranca *el día*'],
   [7, '@único-0.1', 'Lo que ve Hernán', 'Solo lo que *te necesita*'],
   [8, '@Cada-0.1', 'El plan', 'Cada etapa *funciona sola*'],
@@ -338,7 +341,7 @@ const ESCENAS = [
     <span class="sello" style="left:20px;top:850px" data-in="@toque+0.25">Precio mayorista</span>
     <span class="sello oscuro" style="left:20px;top:980px" data-in="@cantidad-0.1">50+ u. · −8%</span>
     <span class="sello" style="left:20px;top:850px;background:var(--wa)" data-in="@vendedor">${waIcon(36)}Pedido enviado</span>`,
-  // 4 · etapa 2: campañas + los que cotizaron
+  // 4 · etapas 3 y 4: campañas + los que cotizaron
   () => {
     const filas = [['L', '#4a7bff', 'Lucas · Taller LM', '20 baterías A32 · $412.000', 'hace 2 días'], ['C', '#2fbf71', 'Carla · CeluFix', '15 módulos A10 · $310.500', 'ayer'], ['R', '#b05cff', 'Ramiro', '30 cargadores 20W · $186.000', 'hace 3 días']];
     return `
@@ -363,7 +366,7 @@ const ESCENAS = [
     </div>
     <div class="cursor" data-in="@volver" data-mueve="960,1240;800,780,@volver,0.7">${cursorSvg}</div>`;
   },
-  // 5 · etapa 3: el asistente atiende a Diego
+  // 5 · etapa 5: el asistente atiende a Diego
   () => {
     const pasos = [['msj', 'Recibe la consulta', 'WhatsApp · 23:40', '@escribe'], ['catal', 'Revisa el stock', 'Módulo A32: 14 u.', '@stock'], ['user', 'Reconoce al técnico', 'Precio mayorista', '@ve+0.3'], ['catal', 'Manda el cotizador', '10 u. · $328.000', '@cotizador'], ['user', 'Le pasa la charla', 'a Matías, con todo', '@Matías-0.2']];
     return `
@@ -385,7 +388,7 @@ const ESCENAS = [
     </div>
     <span class="sello" style="left:300px;top:1110px" data-in="@personal">${okSvg}Trato personal</span>`;
   },
-  // 6 · etapa 3: de los chats a un solo panel
+  // 6 · etapa 5: de los chats a un solo panel
   () => {
     const N = [['D', '#4a7bff', 'Diego', 'Tenés módulo A32?', 'c1a', '@chats'], ['L', '#2fbf71', 'Lucas · Taller LM', 'Pasame precio x 20', 'c2a', '@chats+0.2'], ['G', '#8a8a8a', 'Técnicos Tucumán (grupo)', 'Alguien tiene flex A20?', 'c3a', '@grupos'], ['C', '#b05cff', 'Carla · CeluFix', 'Me confirmás el envío?', 'c1b', '@grupos+0.2'], ['R', '#e0a100', 'Ramiro', 'Hacen factura A?', 'c2b', '@WhatsApp'], ['S', '#ff5a1f', 'Sofía', 'Gracias! Llegó perfecto', 'c3b', '@WhatsApp+0.2']];
     const pos = [[20, 30], [530, 70], [70, 170], [520, 220], [40, 320], [540, 360]];
@@ -400,7 +403,7 @@ const ESCENAS = [
     ${N.map(([a, c, n, m, id, cu], i) => `<div class="notif" data-vuelo="${pos[i][0]}|${pos[i][1]}|0|0|1|${cu}|@pasa+${(0.08 * i).toFixed(2)}|0.85" data-destino="h-${id}"><span class="w">${waIcon(32)}</span><div><b>${n}</b>${m}</div></div>`).join('')}
     <span class="sello" style="left:330px;top:1140px" data-in="@seguimientos">${okSvg}Nada se pierde</span>`;
   },
-  // 7 · etapa 4: ventas, stock, caja y el panel de Hernán
+  // 7 · etapa 6: ventas, stock, caja y el panel de Hernán
   () => `
     <div style="left:0;top:30px;width:1000px;display:flex;gap:20px">
       ${[['Ventas hoy', '0,1846000,@ventas,1.4,$'], ['Stock', '0,1240,@stock,1.2,'], ['Caja', '0,612400,@caja,1.2,$']].map(([a, n], i) => `<div class="kpi" style="flex:1" data-in="${['@ventas', '@stock', '@caja'][i]}-0.2"><small>${a}</small><b data-n="${n}">0</b></div>`).join('')}
@@ -421,10 +424,10 @@ const ESCENAS = [
     <div class="cursor" data-in="@único" data-mueve="900,1200;520,450,@único,0.8;840,500,@especial+0.3,0.7">${cursorSvg}</div>`,
   // 8 · cierre
   () => {
-    const E = [['cam', 'Contenido', 'Fotos de estudio y un calendario que vende.'], ['catal', 'Catálogo, campañas y CRM', 'Precio mayorista, pedidos por WhatsApp.'], ['msj', 'Asistente de WhatsApp', 'Responde siempre y pasa la charla.'], ['panel', 'Gestión integral', 'Ventas, stock y caja en un panel.']];
+    const E = [['cam', 'Contenido', 'Fotos de estudio y un calendario que vende.'], ['catal', 'Catálogo digital', 'Precio mayorista, pedidos por WhatsApp.'], ['mega', 'Meta Ads', 'Campañas que llevan gente al catálogo.'], ['user', 'CRM y seguimiento', 'Quien cotizó no se pierde.'], ['msj', 'Asistente de WhatsApp', 'Responde siempre y pasa la charla.'], ['panel', 'Gestión integral', 'Ventas, stock y caja en un panel.']];
     return `
-    <div style="left:0;top:60px;width:1000px;display:flex;flex-direction:column;gap:22px" data-out="@Empecemos-0.2">
-      ${E.map(([k, t, d], i) => `<div class="beneficio" data-in="@Cada+${(0.22 * i).toFixed(2)}" data-brillo="@deja+${(0.15 * i).toFixed(2)}">${ico(k)}<div><h3><span>Etapa ${i + 1} · </span>${t}</h3><p>${d}</p></div></div>`).join('')}
+    <div class="seis" style="left:0;top:${VERTICAL ? 20 : 40}px;width:1000px;display:flex;flex-direction:column;gap:14px" data-out="@Empecemos-0.2">
+      ${E.map(([k, t, d], i) => `<div class="beneficio" data-in="@seis+${(0.18 * i).toFixed(2)}" data-brillo="@deja+${(0.12 * i).toFixed(2)}">${ico(k, 84, 44)}<div><h3><span>Etapa ${i + 1} · </span>${t}</h3><p>${d}</p></div></div>`).join('')}
     </div>
     <div style="left:250px;top:${VERTICAL ? 560 : 260}px;width:500px;padding:40px;border-radius:40px;background:var(--crema);color:var(--negro);text-align:center;box-shadow:0 50px 90px -30px rgba(0,0,0,.95)" data-in="@base">
       <img src="qr.png" style="width:330px;display:block;margin:0 auto 18px" alt=""><b style="font:900 42px var(--sans);display:block">Probá el catálogo</b><p style="font:500 26px var(--sans);color:#555;margin-top:6px">Escaneá el código con el celular</p>

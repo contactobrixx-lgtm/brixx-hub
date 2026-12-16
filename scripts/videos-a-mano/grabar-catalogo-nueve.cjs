@@ -5,7 +5,7 @@
 // (los cuadros no se suben al repo: se rearman con este script).
 const { chromium, devices } = require('playwright'); const fs = require('fs'); const path = require('path')
 const FPS = 30, OUT = path.join(__dirname, '../../public/material/video-nueve/cel'); fs.mkdirSync(OUT, { recursive: true })
-const T0 = 33.3, FIN = 49.75 // segundos del video en que empieza y termina la grabación
+const T0 = 32.87, FIN = 50.09 // segundos del video en que empieza y termina la grabación
 const ease = (k) => (k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2)
 ;(async () => {
   const b = await chromium.launch()
@@ -41,20 +41,20 @@ const ease = (k) => (k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2)
   }
   await p.evaluate(() => { const b = [...document.querySelectorAll('button')].find((x) => x.textContent.trim() === 'Técnicos y mayoristas'); b.id = 'aMayorista' })
   // "con stock y precios siempre al día": recorre los productos
-  await desplazar(1500, 39.45, 41.35)
-  await desplazar(0, 41.45, 42.1)
+  await desplazar(1500, 39.1, 40.93)
+  await desplazar(0, 41.03, 41.68)
   // "Con un toque cambia de consumidor final a técnicos y mayoristas"
-  await tocar('#aMayorista', 42.55)
-  await desplazar(470, 43.5, 44.9)
+  await tocar('#aMayorista', 42.16)
+  await desplazar(470, 43.23, 44.71)
   // "el precio baja solo por cantidad": abre el módulo A32 y toca las filas de cantidad
-  await tocar('.nmb', 45.75, 2)
-  await desplazar(430, 46.35, 46.85, '#pv')
-  await tocar('#pvTiers > *', 47.15, 1)
-  await tocar('#pvTiers > *', 47.85, 3)
+  await tocar('.nmb', 45.55, 2)
+  await desplazar(430, 46.27, 46.82, '#pv')
+  await tocar('#pvTiers > *', 47.32, 1)
+  await tocar('#pvTiers > *', 48.3, 3)
   // "y el pedido sale por WhatsApp": abre el pedido, pone el nombre y toca Enviar (el WhatsApp lo dibuja el video)
-  await tocar('#pvCart', 48.35)
-  await escribir('#fName', 'Diego · Taller DG', 48.75, 49.2)
-  await tocar('#send', 49.45, 0, false)
+  await tocar('#pvCart', 48.8)
+  await escribir('#fName', 'Diego · Taller DG', 49.19, 49.64)
+  await tocar('#send', 49.89, 0, false)
   await hasta(FIN)
   fs.writeFileSync(`${OUT}/toques.json`, JSON.stringify({ T0, fps: FPS, cuadros: f, toques }))
   console.log('cuadros', f); await b.close()
