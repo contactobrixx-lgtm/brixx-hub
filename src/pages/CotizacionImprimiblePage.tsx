@@ -6,6 +6,8 @@ import { PropuestaImprimible } from '../features/cotizador/PropuestaImprimible'
 import { CorregirPropuesta } from '../features/cotizador/CorregirPropuesta'
 import { Button } from '../components/ui/Button'
 import { PantallaCarga } from '../components/ui/Spinner'
+import { ConEnlaces } from '../components/ui/ConEnlaces'
+import { errorLegible } from '../lib/format'
 
 /**
  * La propuesta lista para imprimir o guardar como PDF: siempre con el formato de la propuesta de Alcione (hojas A4:
@@ -58,11 +60,16 @@ export function CotizacionImprimiblePage() {
         ) : errorTextos ? (
           <span className="mr-auto text-sm text-peligro">{errorTextos}</span>
         ) : (
-          redes.estado === 'trabajando' && (
+          (redes.estado === 'trabajando' && (
             <span className="mr-auto flex items-center gap-2 text-sm text-suave">
               <Loader2 className="size-4 animate-spin" /> Analizando sus redes y la competencia para la propuesta (unos minutos)…
             </span>
-          )
+          )) ||
+          (redes.estado === 'sin_datos' && redes.motivo && (
+            <span className="mr-auto text-sm text-tenue">
+              <ConEnlaces texto={errorLegible(redes.motivo)} />
+            </span>
+          ))
         )}
         {sinTextosPropuesta(c) && (
           <Button variant="secundario" onClick={escribir} disabled={escribiendo} title="Claude escribe los textos con la carpeta del cliente (no toca precios)">
