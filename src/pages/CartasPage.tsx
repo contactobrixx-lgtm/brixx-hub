@@ -4,7 +4,7 @@ import { ArrowRight, Box, ExternalLink, Image as ImagenIcono, Play, Plus, Utensi
 import type { Carta } from '../types/db'
 import { PageHeader } from '../components/layout/PageHeader'
 import { Button } from '../components/ui/Button'
-import { Badge } from '../components/ui/Badge'
+import { Badge, Chip } from '../components/ui/Badge'
 import { EmptyState } from '../components/ui/EmptyState'
 import { ErrorBox } from '../components/ui/ErrorBox'
 import { PantallaCarga } from '../components/ui/Spinner'
@@ -23,6 +23,7 @@ export function CartasPage() {
   const { prospectos } = useProspectos()
   const [nueva, setNueva] = useState(false)
   const [personalizar, setPersonalizar] = useState<Carta | null>(null)
+  const [rubroElegido, setRubroElegido] = useState<string | null>(null)
   const [proveedores, setProveedores] = useState<ProveedoresCarta | null>(null)
   const navegar = useNavigate()
 
@@ -73,20 +74,29 @@ export function CartasPage() {
           }
         />
       ) : (
-        <div className="flex flex-col gap-8">
-          {grupos.map(([rubro, lista]) => (
-            <section key={rubro}>
-              <h2 className="mb-3 flex items-baseline gap-2 text-lg font-bold">
-                {rubro} <span className="text-sm font-normal text-tenue">{lista.length}</span>
-              </h2>
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                {lista.map((c) => (
-                  <TarjetaCarta key={c.id} c={c} onPersonalizar={() => setPersonalizar(c)} />
-                ))}
-              </div>
-            </section>
-          ))}
-        </div>
+        <>
+          {/* Una sola grilla de 3 por fila (sin huecos entre rubros); el rubro va en cada tarjeta y se filtra arriba */}
+          {grupos.length > 1 && (
+            <div className="mb-4 flex flex-wrap gap-2">
+              <Chip activo={!rubroElegido} onClick={() => setRubroElegido(null)} cantidad={plantillas.length}>
+                Todos
+              </Chip>
+              {grupos.map(([r, lista]) => (
+                <Chip key={r} activo={rubroElegido === r} onClick={() => setRubroElegido(rubroElegido === r ? null : r)} cantidad={lista.length}>
+                  {r}
+                </Chip>
+              ))}
+            </div>
+          )}
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {grupos
+              .filter(([r]) => !rubroElegido || r === rubroElegido)
+              .flatMap(([, lista]) => lista)
+              .map((c) => (
+                <TarjetaCarta key={c.id} c={c} onPersonalizar={() => setPersonalizar(c)} />
+              ))}
+          </div>
+        </>
       )}
       {personalizadas > 0 && (
         <Link to="/demos" className="mt-8 inline-flex items-center gap-1.5 text-sm text-acento-texto hover:underline">
@@ -149,6 +159,7 @@ function TarjetaCarta({ c, onPersonalizar }: { c: Carta; onPersonalizar: () => v
           {c.estado === 'armando' && !colgada && <Badge tono="acento">Armando…</Badge>}
           {(c.estado === 'error' || colgada) && <Badge tono="peligro">Con error</Badge>}
           {c.estado === 'lista' && <Badge tono="ok">Lista</Badge>}
+          {c.rubro && <Badge tono="acento">{c.rubro}</Badge>}
           {c.tipo === 'tienda' && <Badge>Tienda</Badge>}
           <span className="truncate text-xs text-tenue">
             {c.platos.length} {w.varios}
