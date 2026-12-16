@@ -1,5 +1,5 @@
 -- =====================================================================
--- Brixx Hub — 0086: "Cartas 3D" pasa a "Plantillas 3D"
+-- Brixx Hub — 0088: "Cartas 3D" pasa a "Plantillas 3D"
 --
 -- - cartas.es_plantilla: true = plantilla general por rubro (se ve en Plantillas 3D, sin ficha en Demos web);
 --   false = personalizada para una marca (va a Demos web con el nombre del cliente).
