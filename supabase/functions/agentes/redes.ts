@@ -107,7 +107,7 @@ export async function redesPropuesta(
 
   const { data: informes } = await ctx.db
     .from('agentes_informes')
-    .select('id, estado, datos, created_at')
+    .select('id, estado, error, datos, created_at')
     .eq('agente', 'contenido')
     .eq('prospecto_id', c.prospecto_id)
     .order('created_at', { ascending: false })
@@ -130,6 +130,10 @@ export async function redesPropuesta(
     return { estado: 'lista' }
   }
   if (trabajando) return { estado: 'trabajando' }
+  // Si el último análisis falló hace poco (por ejemplo, sin crédito de Claude), no se reintenta solo: la propuesta va sin la hoja
+  if (!rehacer && ultimo?.estado === 'error' && Date.now() - new Date(String(ultimo.created_at)).getTime() < 24 * 3600_000) {
+    return { estado: 'sin_datos', motivo: `No se pudo armar el análisis de redes: ${String(ultimo.error ?? 'falló')}. La propuesta va sin esa hoja.` }
+  }
 
   // No hay informe: se arranca el agente (si se puede leer Instagram)
   const { data: p } = await ctx.db.from('prospectos').select('instagram').eq('id', c.prospecto_id).maybeSingle()
