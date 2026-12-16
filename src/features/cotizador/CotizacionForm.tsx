@@ -168,6 +168,7 @@ function FormInterno({ cotizacion: c, prospectoInicial, prospectos, servicios, t
   const p0: ContenidoPropuesta = c?.propuesta ?? {}
   // Video del hub: "auto" = el último video guardado del cliente; "ninguno"; o el id de un video
   const [sinSeguridad, setSinSeguridad] = useState(!!p0.sin_seguridad)
+  const [sinRedes, setSinRedes] = useState(!!p0.sin_redes)
   const [videoSel, setVideoSel] = useState<string>(c?.video_id ?? (p0.sin_video ? 'ninguno' : 'auto'))
   const [escribiendo, setEscribiendo] = useState(false)
   const [confirmarTextos, setConfirmarTextos] = useState(false)
@@ -444,8 +445,10 @@ function FormInterno({ cotizacion: c, prospectoInicial, prospectos, servicios, t
               plazo: vacioANull(e.plazo),
               ...(e.estado ? { estado: e.estado } : {}),
             })),
+          // Lo que el formulario no edita (la hoja de redes, los reemplazos de "Corregir con IA"…) se conserva
           propuesta: Object.fromEntries(
             Object.entries({
+              ...p0,
               subtitulo: prop.subtitulo.trim(),
               punto_texto: prop.punto_texto.trim(),
               puntos: dePuntos(prop.puntos),
@@ -468,6 +471,7 @@ function FormInterno({ cotizacion: c, prospectoInicial, prospectos, servicios, t
               telefono: prop.telefono.trim(),
               sin_video: videoSel === 'ninguno' || undefined,
               sin_seguridad: sinSeguridad || undefined,
+              sin_redes: sinRedes || undefined,
               seguridad: dePuntos(prop.seguridad_puntos).length
                 ? {
                     intro: prop.seguridad_intro.trim() || undefined,
@@ -832,6 +836,13 @@ function FormInterno({ cotizacion: c, prospectoInicial, prospectos, servicios, t
               </div>
             </div>
           </details>
+          <label className="flex cursor-pointer items-center gap-2.5 rounded-xl bg-superficie p-3 text-sm ring-1 ring-borde">
+            <input type="checkbox" checked={!sinRedes} onChange={(e) => setSinRedes(!e.target.checked)} className="size-4 accent-(--color-acento)" />
+            <span>
+              <b>Hoja de redes y competencia</b>
+              <span className="block text-xs text-tenue">Un adelanto del análisis de su Instagram frente a su rubro. Se arma sola al abrir la propuesta.</span>
+            </span>
+          </label>
           <details className="rounded-xl bg-superficie p-3 ring-1 ring-borde">
             <summary className="cursor-pointer text-sm font-semibold">Hoja de seguridad (va sola si hay un bot o asistente)</summary>
             <div className="mt-3 grid gap-3">
@@ -844,7 +855,7 @@ function FormInterno({ cotizacion: c, prospectoInicial, prospectos, servicios, t
               </Field>
               <Field
                 label="Puntos"
-                ayuda='Uno por línea, "Título: detalle". Vacío: los 6 por defecto (sin contraseñas, permiso revocable, no compromete plata, si falla no se pierde nada, botón para apagarlo, datos cuidados).'
+                ayuda='Uno por línea, "Título: detalle". Cortos. Los 3 primeros van como garantías grandes y el resto en un checklist. Vacío: los de siempre (sin contraseñas, no toca plata, lo apagás cuando quieras, permiso acotado, si falla nada se pierde, datos cuidados, solo responde).'
               >
                 <Textarea {...campoProp('seguridad_puntos')} rows={5} />
               </Field>

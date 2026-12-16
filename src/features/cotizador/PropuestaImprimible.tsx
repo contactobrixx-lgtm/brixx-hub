@@ -3,15 +3,14 @@ import {
   BarChart3,
   Check,
   Clock,
-  Database,
   KeyRound,
-  LifeBuoy,
   MessageCircle,
   PackageOpen,
   Play,
   Power,
-  ShieldCheck,
+  Sparkles,
   Smartphone,
+  TrendingUp,
   Wallet,
   type LucideIcon,
 } from 'lucide-react'
@@ -65,49 +64,28 @@ export function videoDe(url: string): {
 }
 
 const ICONOS: LucideIcon[] = [MessageCircle, PackageOpen, BarChart3, Smartphone, Clock]
-const ICONOS_SEGURIDAD: LucideIcon[] = [KeyRound, ShieldCheck, Wallet, LifeBuoy, Power, Database]
+const ICONOS_SEGURIDAD: LucideIcon[] = [KeyRound, Wallet, Power]
 
 /** ¿La propuesta incluye un bot o asistente que va a manejar sus cuentas? (ahí va la hoja de seguridad) */
 const conAsistente = (items: CotizacionItem[]) => items.some((it) => /\b(bot|asistente|chatbot|setter)\b|whatsapp|instagram/i.test(it.descripcion))
 
-/** La hoja de seguridad que va si la propuesta no trae la suya (se edita en "Textos de la propuesta") */
+/**
+ * La hoja de seguridad que va si la propuesta no trae la suya (se edita en "Textos de la propuesta"). Corta para leer de
+ * un vistazo: los 3 primeros puntos son las garantías grandes; el resto, una línea cada uno en el checklist.
+ */
 export function seguridadPorDefecto(cliente: string) {
   return {
-    intro: `El asistente trabaja con un permiso oficial y acotado que ${cliente} le da a brixx desde su cuenta de Meta: puede leer y responder mensajes y comentarios, y nada más. Las cuentas siguen siendo 100% de ${cliente}.`,
+    intro: `Siguen siendo 100% de ${cliente}. El asistente usa el permiso oficial de Meta: lee y responde mensajes, y nada más.`,
     puntos: [
-      {
-        titulo: 'Sin contraseñas',
-        detalle:
-          'Nunca pedimos ni guardamos las contraseñas de Instagram, Facebook o WhatsApp. El asistente se conecta con el acceso oficial de Meta para empresas.',
-      },
-      {
-        titulo: 'Permiso acotado y revocable',
-        detalle: `Solo lee y responde mensajes y comentarios: no puede publicar, cambiar contraseñas ni sumar administradores. ${cliente} lo corta en un clic desde su Business Manager.`,
-      },
-      {
-        titulo: 'No compromete plata',
-        detalle:
-          'No da descuentos, no cambia precios ni cobra. Precios y stock salen siempre del sistema; ante un pedido especial o un reclamo, deriva al equipo.',
-      },
-      {
-        titulo: 'Si algo falla, nada se pierde',
-        detalle:
-          'Los mensajes siguen llegando como hoy. Si el asistente no responde, le avisa al cliente que lo atiende una persona y a nosotros nos llega una alerta.',
-      },
-      {
-        titulo: 'Un botón para apagarlo',
-        detalle: 'El equipo puede pausar el asistente cuando quiera y atender todo a mano, sin perder ninguna charla.',
-      },
-      {
-        titulo: 'Datos cuidados',
-        detalle: `Las charlas se guardan en una base privada y cifrada, separada por cliente, solo para ${cliente} y brixx. Las claves de acceso viven en un servidor seguro, nunca en el código.`,
-      },
+      { titulo: 'Sin contraseñas', detalle: 'Se conecta con el acceso oficial de Meta para empresas.' },
+      { titulo: 'No toca plata', detalle: 'No cobra, no cambia precios ni da descuentos.' },
+      { titulo: 'Lo apagás cuando quieras', detalle: 'Un botón, y no se pierde ninguna charla.' },
+      { titulo: 'Permiso acotado', detalle: 'Lo cortás en un clic desde tu Business Manager.' },
+      { titulo: 'Si falla, nada se pierde', detalle: 'Los mensajes siguen llegando y te avisamos.' },
+      { titulo: 'Datos cuidados', detalle: 'Base privada y cifrada, solo para vos y brixx.' },
+      { titulo: 'Solo responde', detalle: 'Nunca manda mensajes masivos ni escribe en frío.' },
     ],
-    recomendaciones: [
-      'Verificación en dos pasos en Facebook, Instagram y WhatsApp.',
-      'Dos administradores en el Business Manager, para no quedar nunca afuera.',
-      'El asistente solo responde: nunca manda mensajes masivos ni escribe en frío (así Meta no castiga la cuenta).',
-    ],
+    recomendaciones: ['Verificación en dos pasos en Facebook, Instagram y WhatsApp.', 'Dos administradores en el Business Manager.'],
   }
 }
 const dos = (n: number) => String(n).padStart(2, '0')
@@ -310,6 +288,8 @@ export function PropuestaImprimible({
       ? 'No hace falta invertir todo junto: cada etapa se aprueba y se paga por separado, recién cuando la anterior está andando. Si lo necesitan, lo financiamos en cuotas: consultanos.'
       : 'No hace falta pagar todo de entrada. Si lo necesitan, lo financiamos en cuotas: consultanos.')
   const seguridad = p.sin_seguridad ? null : p.seguridad?.puntos?.length ? p.seguridad : conAsistente(c.cotizacion_items) ? seguridadPorDefecto(cliente) : null
+  // Hoja de redes y competencia: con al menos un referente leído
+  const redes = !p.sin_redes && p.redes?.cuentas?.some((x) => !x.es_cliente) ? p.redes : null
   const conPuntos = !!(p.punto_texto || p.puntos?.length || p.objetivos?.length)
   // Abonos (hosting, soporte y mejoras: solo mensual, sin implementación): no son una etapa; van en el mantenimiento mensual
   const esAbono = (it: CotizacionItem) => soloMensual(it)
@@ -473,6 +453,110 @@ export function PropuestaImprimible({
         </UnaHoja>
       )}
 
+      {/* Redes y competencia: un adelanto del análisis (datos reales de Instagram), antes de las etapas */}
+      {redes && (
+        <UnaHoja
+          hoja="redes"
+          n={++hoja}
+          cabecera={
+            <>
+              <div className="ojo">Redes y competencia</div>
+              <h2 className="titulo">
+                Tus redes hoy <span>frente a tu rubro.</span>
+              </h2>
+              <p className="bajada">
+                Un adelanto del análisis que hicimos para {cliente}: datos reales de Instagram al {formatFechaLarga(redes.fecha.slice(0, 10))}.
+              </p>
+            </>
+          }
+        >
+          <div className="tarjeta resumen mt-[6mm] overflow-hidden p-0">
+            <table>
+              <thead>
+                <tr className="text-[7pt] font-bold tracking-[0.12em] text-tinta-suave uppercase">
+                  <td>Cuenta</td>
+                  <td className="text-right">Seguidores</td>
+                  <td className="text-right">Por semana</td>
+                  <td className="text-right">Interacción</td>
+                  <td className="text-right">Mejor formato</td>
+                </tr>
+              </thead>
+              <tbody>
+                {redes.cuentas.map((x) => (
+                  <tr key={x.usuario} className={`border-t border-linea ${x.es_cliente ? 'bg-campo-fondo font-semibold' : ''}`}>
+                    <td>
+                      @{x.usuario}
+                      {x.es_cliente && <span className="ml-2 rounded-full bg-acento px-2 py-0.5 text-[6.5pt] font-bold text-papel uppercase">Vos</span>}
+                    </td>
+                    {x.error ? (
+                      <td colSpan={4} className="text-right text-[8pt] font-normal text-tinta-suave">
+                        Cuenta personal: Instagram no deja leer sus números. Pasarla a cuenta de empresa es el primer paso.
+                      </td>
+                    ) : (
+                      <>
+                        <td className="text-right whitespace-nowrap">{x.seguidores != null ? x.seguidores.toLocaleString('es-AR') : '—'}</td>
+                        <td className="text-right whitespace-nowrap">
+                          {x.por_semana != null ? x.por_semana.toLocaleString('es-AR', { maximumFractionDigits: 1 }) : '—'}
+                        </td>
+                        <td className="text-right whitespace-nowrap">
+                          {x.interaccion_pct != null ? `${x.interaccion_pct.toLocaleString('es-AR', { maximumFractionDigits: 1 })} %` : '—'}
+                        </td>
+                        <td className="text-right whitespace-nowrap">{x.formato ?? '—'}</td>
+                      </>
+                    )}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+
+          {!!redes.hallazgos.length && (
+            <>
+              <div className="ojo mt-[7mm]">Lo que hacen ellos y {cliente} todavía no</div>
+              <div className="mt-[3mm] grid grid-cols-3 gap-[4mm]">
+                {redes.hallazgos.map((h, k) => (
+                  <div key={k} className="tarjeta">
+                    <span className="grid size-[8mm] place-items-center rounded-[2.2mm] bg-acento text-papel">
+                      <TrendingUp className="size-[4mm]" />
+                    </span>
+                    <div className="mt-3 text-[9.5pt] leading-snug font-semibold">{h.oportunidad}</div>
+                    <p className="mt-1.5 text-[7.5pt] text-tinta-suave">
+                      <b>Ellos:</b> {h.ellos}
+                    </p>
+                    <p className="mt-0.5 text-[7.5pt] text-tinta-suave">
+                      <b>Hoy:</b> {h.cliente}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            </>
+          )}
+
+          {!!redes.ideas.length && (
+            <div className="oscura mt-[5mm]">
+              <div className="flex items-center gap-2">
+                <Sparkles className="size-[4mm] text-acento" />
+                <div className="ojo text-tinta-gris">Un adelanto: publicaciones listas para hacer</div>
+              </div>
+              <div className="mt-[3mm] grid grid-cols-3 gap-[4mm]">
+                {redes.ideas.map((x, k) => (
+                  <div key={k}>
+                    <span className="rounded-full border border-acento px-2 py-0.5 text-[6.5pt] font-bold tracking-[0.1em] text-acento uppercase">
+                      {x.formato}
+                    </span>
+                    <div className="mt-2 text-[9pt] leading-snug font-semibold">{x.titulo}</div>
+                    <p className="apagado mt-1 text-[7.5pt] italic">“{x.gancho}”</p>
+                  </div>
+                ))}
+              </div>
+              <p className="apagado mt-[4mm] text-[7.5pt]">
+                El resto de las publicaciones, el calendario y la estrategia completa van en la etapa de contenido.
+              </p>
+            </div>
+          )}
+        </UnaHoja>
+      )}
+
       {/* 4 · Qué incluye cada etapa: una sola hoja, una tarjeta por servicio, de a 2 por fila (los abonos, como el hosting, van en el mantenimiento) */}
       <UnaHoja
         hoja="servicios"
@@ -541,32 +625,51 @@ export function PropuestaImprimible({
         </div>
       </UnaHoja>
 
-      {/* Seguridad: si la propuesta incluye un bot o asistente que va a manejar sus cuentas */}
+      {/* Seguridad: si la propuesta incluye un bot o asistente. Se lee de un vistazo: la promesa, 3 garantías grandes,
+          el resto en un checklist de una línea y lo que le pedimos al cliente al pie */}
       {seguridad && (
-        <section data-hoja="seguridad" className="hoja">
-          <div className="ojo">Seguridad</div>
-          <h2 className="titulo">
-            Tus cuentas, <span>siempre tuyas.</span>
-          </h2>
-          {seguridad.intro && <p className="bajada">{seguridad.intro}</p>}
-          <div className="mt-6 grid grid-cols-2 gap-3.5">
-            {(seguridad.puntos ?? []).map((x, k) => {
+        <UnaHoja
+          hoja="seguridad"
+          n={++hoja}
+          cabecera={
+            <>
+              <div className="ojo">Seguridad</div>
+              <h2 className="titulo">
+                Tus cuentas, <span>siempre tuyas.</span>
+              </h2>
+              {seguridad.intro && <p className="bajada">{seguridad.intro}</p>}
+            </>
+          }
+        >
+          <div className="mt-[7mm] grid grid-cols-3 gap-[4mm]">
+            {(seguridad.puntos ?? []).slice(0, 3).map((x, k) => {
               const Icono = ICONOS_SEGURIDAD[k % ICONOS_SEGURIDAD.length]
               return (
-                <div key={k} className="tarjeta">
-                  <span className="grid size-[8mm] place-items-center rounded-[2.2mm] bg-campo-fondo text-acento">
-                    <Icono className="size-[4mm]" />
+                <div key={k} className="tarjeta py-[6mm]">
+                  <span className="grid size-[11mm] place-items-center rounded-[3mm] bg-acento text-papel">
+                    <Icono className="size-[5.5mm]" />
                   </span>
-                  <div className="mt-3 font-semibold">{x.titulo}</div>
-                  <p className="mt-1 text-[8.5pt] text-tinta-suave">{x.detalle}</p>
+                  <div className="mt-[4mm] font-display text-[13pt] leading-tight font-bold">{x.titulo}</div>
+                  <p className="mt-1.5 text-[8.5pt] text-tinta-suave">{x.detalle}</p>
                 </div>
               )
             })}
           </div>
+          {(seguridad.puntos ?? []).length > 3 && (
+            <div className="tarjeta mt-[4mm] grid grid-cols-2 gap-x-[6mm] gap-y-[3mm]">
+              {(seguridad.puntos ?? []).slice(3).map((x) => (
+                <div key={x.titulo} className="check text-[8.5pt]">
+                  <span>
+                    <b>{x.titulo}.</b> <span className="text-tinta-suave">{x.detalle}</span>
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
           {!!seguridad.recomendaciones?.length && (
-            <div className="oscura mt-5">
-              <div className="ojo text-tinta-gris">Lo que recomendamos</div>
-              <div className="mt-3 flex flex-col gap-2 text-[9pt]">
+            <div className="oscura mt-[4mm] flex items-center gap-[6mm] py-[4mm]">
+              <div className="ojo shrink-0 text-tinta-gris">Lo único que te pedimos</div>
+              <div className="flex flex-1 flex-wrap gap-x-[6mm] gap-y-1.5 text-[8.5pt]">
                 {seguridad.recomendaciones.map((r) => (
                   <div key={r} className="check">
                     {r}
@@ -575,8 +678,7 @@ export function PropuestaImprimible({
               </div>
             </div>
           )}
-          <Pie n={++hoja} />
-        </section>
+        </UnaHoja>
       )}
 
       {/* 5 · Resumen de la inversión, forma de pago y mantenimiento: una sola hoja */}

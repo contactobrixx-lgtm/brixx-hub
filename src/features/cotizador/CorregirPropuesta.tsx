@@ -9,6 +9,7 @@ import { ConEnlaces } from '../../components/ui/ConEnlaces'
 const NOMBRE_HOJA: Record<string, string> = {
   portada: 'Portada',
   punto: 'Dónde está hoy',
+  redes: 'Redes y competencia',
   servicios: 'Qué incluye cada etapa',
   seguridad: 'Seguridad',
   inversion: 'Resumen de la inversión',
@@ -18,6 +19,7 @@ const NOMBRE_HOJA: Record<string, string> = {
 const EJEMPLOS: Record<string, string> = {
   portada: 'Ej.: la introducción más corta y directa',
   punto: 'Ej.: el segundo dolor, que hable de las cotizaciones por WhatsApp',
+  redes: 'Ej.: sacá esta hoja, o cambiá el título del primer hallazgo',
   servicios: 'Ej.: el catálogo como etapa 2 aparte, con el precio del hub',
   seguridad: 'Ej.: sacá el punto de los dos administradores',
   inversion: 'Ej.: que el pago se pueda hacer en 3 cuotas',

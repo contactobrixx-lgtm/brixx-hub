@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { FunctionsHttpError } from '@supabase/supabase-js'
 import { supabase } from '../../lib/supabase'
 import { useTabla } from '../../lib/useTabla'
@@ -113,6 +113,49 @@ async function llamarAgentes<T>(body: Record<string, unknown>): Promise<T> {
  */
 export const corregirPropuesta = (id: string, hoja: string, pedido: string, visibles = '') =>
   llamarAgentes<CorreccionPropuesta>({ accion: 'corregir_propuesta', id, hoja, pedido, visibles })
+
+/**
+ * Hoja "Tus redes hoy frente a tu rubro": si la propuesta no la tiene, la pide a la función (copia el último informe de
+ * "Competencia y contenido" del cliente o lo arranca) y, mientras el agente trabaja, vuelve a preguntar cada 15 s
+ * (hasta 12 min). Cuando queda, relee la propuesta.
+ */
+export function useRedesPropuesta(c: Cotizacion | null, recargar: () => Promise<void> | void, pausa = false) {
+  const [estado, setEstado] = useState<{ estado: 'lista' | 'trabajando' | 'sin_datos' | null; motivo?: string }>({ estado: null })
+  const enCurso = useRef(false)
+  const desde = useRef(0)
+  const falta = !!c && !!c.prospecto_id && !c.propuesta?.redes && !c.propuesta?.sin_redes
+  const id = c?.id
+  useEffect(() => {
+    if (!falta || !id || pausa) return
+    let timer: ReturnType<typeof setTimeout> | undefined
+    let vivo = true
+    const pedir = async () => {
+      if (enCurso.current) return
+      enCurso.current = true
+      if (!desde.current) desde.current = Date.now()
+      try {
+        const r = await llamarAgentes<{ estado: 'lista' | 'trabajando' | 'sin_datos'; motivo?: string }>({ accion: 'redes_propuesta', id })
+        if (!vivo) return
+        setEstado(r)
+        if (r.estado === 'lista') await recargar()
+        else if (r.estado === 'trabajando' && Date.now() - desde.current < 12 * 60_000) timer = setTimeout(pedir, 15_000)
+      } catch (e) {
+        if (vivo) setEstado({ estado: 'sin_datos', motivo: e instanceof Error ? e.message : 'No se pudo armar la hoja de redes.' })
+      } finally {
+        enCurso.current = false
+      }
+    }
+    pedir()
+    return () => {
+      vivo = false
+      if (timer) clearTimeout(timer)
+    }
+  }, [falta, id, pausa, recargar])
+  return falta ? estado : { estado: c?.propuesta?.redes ? ('lista' as const) : null }
+}
+
+/** Vuelve a armar la hoja de redes con un análisis nuevo (corre de nuevo el agente de contenido) */
+export const rehacerRedesPropuesta = (id: string) => llamarAgentes<{ estado: string; motivo?: string }>({ accion: 'redes_propuesta', id, rehacer: true })
 
 /** Deshace la última corrección: vuelve a dejar los textos como estaban */
 export const restaurarTextosPropuesta = (id: string, textos: unknown) => llamarAgentes<{ ok: boolean }>({ accion: 'restaurar_textos_propuesta', id, textos })

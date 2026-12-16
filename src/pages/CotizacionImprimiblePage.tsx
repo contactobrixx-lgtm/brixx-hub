@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { Loader2, Printer, Sparkles } from 'lucide-react'
-import { armarTextosPropuesta, sinTextosPropuesta, useCotizacionCompleta, useVideoPropuesta } from '../features/cotizador/useCotizador'
+import { armarTextosPropuesta, sinTextosPropuesta, useCotizacionCompleta, useRedesPropuesta, useVideoPropuesta } from '../features/cotizador/useCotizador'
 import { PropuestaImprimible } from '../features/cotizador/PropuestaImprimible'
 import { CorregirPropuesta } from '../features/cotizador/CorregirPropuesta'
 import { Button } from '../components/ui/Button'
@@ -21,6 +21,8 @@ export function CotizacionImprimiblePage() {
   const [escribiendo, setEscribiendo] = useState(false)
   const [errorTextos, setErrorTextos] = useState<string | null>(null)
   const pedido = useRef(false)
+  // La hoja de redes y competencia se arma sola (después de los textos, para no pisarse)
+  const redes = useRedesPropuesta(c, recargar, escribiendo || (!!c && sinTextosPropuesta(c)))
 
   const escribir = async () => {
     if (!c) return
@@ -53,8 +55,14 @@ export function CotizacionImprimiblePage() {
           <span className="mr-auto flex items-center gap-2 text-sm text-suave">
             <Loader2 className="size-4 animate-spin" /> Claude está escribiendo los textos con la carpeta del cliente (tarda un minuto)…
           </span>
+        ) : errorTextos ? (
+          <span className="mr-auto text-sm text-peligro">{errorTextos}</span>
         ) : (
-          errorTextos && <span className="mr-auto text-sm text-peligro">{errorTextos}</span>
+          redes.estado === 'trabajando' && (
+            <span className="mr-auto flex items-center gap-2 text-sm text-suave">
+              <Loader2 className="size-4 animate-spin" /> Analizando sus redes y la competencia para la propuesta (unos minutos)…
+            </span>
+          )
         )}
         {sinTextosPropuesta(c) && (
           <Button variant="secundario" onClick={escribir} disabled={escribiendo} title="Claude escribe los textos con la carpeta del cliente (no toca precios)">
