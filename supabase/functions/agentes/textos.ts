@@ -137,7 +137,8 @@ punto final).
 - Hosting, soporte y mejoras (o cualquier ítem que sea SOLO abono mensual, sin implementación) NO es una etapa: va con etapa 0. Es un \
 abono por cada webapp o sistema que tenemos en línea: empieza cuando la primera queda funcionando (la etapa que la entrega) y crece \
 con las que se sumen después. Contalo en mantenimiento y mantenimiento_nota (cuánto es por cada una, desde qué etapa y cuáles se \
-suman más adelante), no en las etapas.
+suman más adelante), no en las etapas. Cada línea de mantenimiento dice SOLO qué incluye ("Hosting del catálogo", "Carga de productos y \
+promociones"), sin montos: el precio del mantenimiento se muestra una sola vez, aparte.
 - Un servicio que se cobra por la entrega (por ejemplo herramientas o material para que el equipo del cliente lo use) no tiene abono: \
 no lo cuentes en el mantenimiento.
 - punto_texto (2 oraciones), puntos (exactamente 4 dolores concretos del cliente, título corto + detalle de una oración) y objetivos (exactamente 4).

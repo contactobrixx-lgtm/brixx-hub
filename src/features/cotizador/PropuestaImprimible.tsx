@@ -280,6 +280,12 @@ export function PropuestaImprimible({
   const esAbono = (it: CotizacionItem) => soloMensual(it)
   const servicios = items.filter((it) => !esAbono(it))
   const abonos = items.filter(esAbono)
+  // Lo que incluye el mantenimiento, sin repetir el precio (que va una sola vez arriba): se sacan las líneas con montos
+  const incluyeMantenimiento = (p.mantenimiento ?? [])
+    .map((m) => m.replace(/^\s*[—–-]\s*/, '').trim())
+    .filter((m) => m && !/(USD|US\$|U\$S|ARS|\$\s?\d|\d\s?\/\s?mes|por mes)/i.test(m))
+    .map((m) => m.replace(/:\s*$/, ''))
+    .slice(0, 4)
   // Conclusión: "Antes" y "Después". Los pares que escribe Claude; si no hay, los dolores de hoy y los objetivos.
   const comparacion = p.comparacion?.length
     ? { antes: p.comparacion.map((x) => x.antes), despues: p.comparacion.map((x) => x.despues) }
@@ -586,6 +592,12 @@ export function PropuestaImprimible({
                   </td>
                   <td className="text-right font-display text-[13pt] font-bold whitespace-nowrap">{implementacion}</td>
                 </tr>
+                <tr className="border-t border-linea">
+                  <td className="font-semibold">Mantenimiento mensual{abonos.length ? ' · por cada webapp en línea' : ''}</td>
+                  <td className="text-right font-display text-[11pt] font-bold whitespace-nowrap">
+                    {t.mensual > 0 ? `${plata(t.mensual)} / mes` : 'A definir'}
+                  </td>
+                </tr>
               </tbody>
             </table>
           </div>
@@ -629,17 +641,19 @@ export function PropuestaImprimible({
               <div className="mt-1.5 font-display text-[16pt] font-bold">
                 {t.mensual > 0 ? plata(t.mensual) : 'A definir'} <span className="apagado text-[8.5pt] font-normal">/ mes</span>
               </div>
-              {/* Los abonos sin etapa (hosting, soporte y mejoras): por cada webapp en línea */}
-              {abonos.map((it) => (
-                <div key={it.id} className="mt-1.5 text-[8pt]">
-                  <b>{nombreServicio(it)}</b> · {plata(Number(it.precio_mensual))}/mes
-                  {Number(it.cantidad) > 1 ? ` × ${Number(it.cantidad)}` : ''}
-                </div>
-              ))}
-              {!!p.mantenimiento?.length && (
-                <div className="mt-1.5 flex flex-col gap-0.5 text-[7.5pt]">
-                  {p.mantenimiento.slice(0, 3).map((m) => (
-                    <div key={m}>— {m}</div>
+              {/* El precio va una sola vez (arriba); abajo, solo lo que incluye */}
+              {!!(abonos.length || incluyeMantenimiento.length) && (
+                <div className="mt-2 flex flex-col gap-0.5 text-[8pt]">
+                  {abonos.map((it) => (
+                    <div key={it.id} className="font-semibold">
+                      {nombreServicio(it)}
+                      {Number(it.cantidad) > 1 ? ` × ${Number(it.cantidad)}` : ''}
+                    </div>
+                  ))}
+                  {incluyeMantenimiento.map((m) => (
+                    <div key={m} className="text-[7.5pt]">
+                      — {m}
+                    </div>
                   ))}
                 </div>
               )}
@@ -733,7 +747,12 @@ export function PropuestaImprimible({
             <ol className="mt-2.5 flex flex-col gap-1.5">
               {etapas.map((e, n) => {
                 // Resaltada: la primera que no está terminada ("Arrancamos acá" si todavía no empezó ninguna)
-                const actual = n === Math.max(0, etapas.findIndex((x) => x.estado !== 'terminada'))
+                const actual =
+                  n ===
+                  Math.max(
+                    0,
+                    etapas.findIndex((x) => x.estado !== 'terminada'),
+                  )
                 const ningunaEmpezo = etapas.every((x) => !x.estado)
                 return (
                   <li
