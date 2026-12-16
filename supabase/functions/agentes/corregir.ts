@@ -4,7 +4,9 @@
 // solo los campos que cambian. Se aplican en código. También puede cambiar el precio de un servicio, pasarlo a otra etapa
 // (o a una etapa nueva) y marcarlo opcional, si la propuesta está en borrador o enviada: las etapas que quedan vacías se
 // sacan y se renumera; la carpeta del cliente ("Soluciones que le proponemos") sigue el mismo orden de etapas y el precio
-// puesto, y el pipeline se actualiza solo (trigger). No suma ni saca servicios ni toca el descuento.
+// puesto, y el pipeline se actualiza solo (trigger). Sin límites: también suma servicios del catálogo, saca servicios,
+// cambia el descuento, la hoja de seguridad, el teléfono, si va el video, y cualquier texto fijo de la hoja que no sea un
+// campo (rótulos como "Mantenimiento mensual") con `reemplazos` (de → a), que PropuestaImprimible aplica al dibujar.
 // Devuelve también lo de antes, para "Deshacer" (accion restaurar).
 import { MODELO, nombreCliente, pensarJSON, type Contexto, type Fila } from './comun.ts'
 
@@ -13,7 +15,7 @@ export const HOJAS: Record<string, { titulo: string; campos: string }> = {
   portada: { titulo: 'Portada', campos: 'introduccion, subtitulo y etapas.N (las pastillas de las etapas)' },
   punto: { titulo: 'Dónde está el cliente hoy', campos: 'punto_texto, puntos.N y, si no hay video, plan_titulo y plan_texto' },
   servicios: { titulo: 'Qué incluye cada etapa', campos: 'items.<id>.resumen e items.<id>.incluye (la tarjeta de cada servicio)' },
-  seguridad: { titulo: 'Seguridad', campos: 'esa hoja se edita en el formulario ("Hoja de seguridad")' },
+  seguridad: { titulo: 'Seguridad', campos: 'seguridad.intro, seguridad.puntos.N y seguridad.recomendaciones (sin_seguridad la saca)' },
   inversion: { titulo: 'Resumen de la inversión', campos: 'pago, financiacion, mantenimiento, aviso.titulo y aviso.texto' },
   conclusion: { titulo: 'Conclusión', campos: 'comparacion.N (Antes / Después), etapas.N.titulo (cómo crece el plan), moneda_texto, validez y cierre' },
 }
@@ -42,6 +44,11 @@ export interface TextosPropuesta {
   etapas: Fila[]
   propuesta: Fila
   items: ItemTexto[]
+  descuento_pct?: number
+  /** Los ítems completos antes del cambio (para que "Deshacer" vuelva a poner los que se sacaron y saque los que se sumaron) */
+  filas?: Fila[]
+  /** Ítems que se sacan (ids) en esta corrección */
+  quitar?: string[]
   /** La carpeta antes del cambio (solo si la corrección la tocó): soluciones y cuántas etapas llevan precio */
   carpeta?: { prospecto_id: string; soluciones: Fila[]; etapas_con_precio: number | null } | null
 }
@@ -61,6 +68,16 @@ interface ItemTexto {
 
 const MAX_ETAPAS = 8
 const ESTRUCTURA = ['etapa', 'precio_implementacion', 'precio_mensual', 'opcional'] as const
+const MAX_REEMPLAZOS = 30
+const MAX_ITEMS = 20
+
+/** Servicio del catálogo, para sumar uno a la propuesta */
+export interface ServicioCatalogo {
+  nombre: string
+  descripcion: string | null
+  impl: number
+  mes: number
+}
 
 /** "USD 1.050", "1050", "1,5k" no: solo números con miles con punto o decimales con coma */
 function numero(v: string): number | null {
@@ -73,7 +90,21 @@ function numero(v: string): number | null {
 }
 
 const LISTAS = ['mantenimiento', 'objetivos']
-const ESCALARES = ['subtitulo', 'punto_texto', 'plan_titulo', 'plan_texto', 'pago', 'financiacion', 'moneda_texto', 'validez', 'cierre']
+const ESCALARES = [
+  'subtitulo',
+  'punto_texto',
+  'plan_titulo',
+  'plan_texto',
+  'pago',
+  'financiacion',
+  'moneda_texto',
+  'validez',
+  'cierre',
+  'conclusion',
+  'telefono',
+]
+const BANDERAS = ['sin_video', 'sin_seguridad']
+const si = (v: string) => /^(s[ií]|true|1)/i.test(v.trim())
 const PARES: Record<string, string[]> = { puntos: ['titulo', 'detalle'], comparacion: ['antes', 'despues'] }
 
 const texto = (v: unknown) => (typeof v === 'string' ? v : '')
@@ -92,6 +123,13 @@ function campos(t: TextosPropuesta): Map<string, string> {
   const aviso = (p.aviso as Fila | undefined) ?? {}
   m.set('aviso.titulo', texto(aviso.titulo))
   m.set('aviso.texto', texto(aviso.texto))
+  for (const k of BANDERAS) m.set(k, p[k] === true ? 'sí' : 'no')
+  const seg = (p.seguridad as Fila | undefined) ?? {}
+  m.set('seguridad.intro', texto(seg.intro))
+  ;((seg.puntos as Fila[] | undefined) ?? []).forEach((x, i) => ['titulo', 'detalle'].forEach((k) => m.set(`seguridad.puntos.${i}.${k}`, texto(x[k]))))
+  m.set('seguridad.recomendaciones', ((seg.recomendaciones as string[] | undefined) ?? []).join('\n'))
+  ;((p.reemplazos as Fila[] | undefined) ?? []).forEach((x, i) => ['de', 'a'].forEach((k) => m.set(`reemplazos.${i}.${k}`, texto(x[k]))))
+  m.set('descuento_pct', String(t.descuento_pct ?? 0))
   t.etapas.forEach((e, i) => ['titulo', 'detalle', 'plazo'].forEach((s) => m.set(`etapas.${i}.${s}`, texto(e[s]))))
   for (const it of t.items) {
     m.set(`items.${it.id}.resumen`, it.resumen ?? '')
@@ -106,7 +144,7 @@ function campos(t: TextosPropuesta): Map<string, string> {
 }
 
 /** Aplica un cambio sobre una copia de los textos. false si el campo no existe. */
-function aplicar(t: TextosPropuesta, campo: string, valor: string, estructura: boolean): boolean {
+function aplicar(t: TextosPropuesta, campo: string, valor: string, estructura: boolean, catalogo: Map<string, ServicioCatalogo>): boolean {
   const v = valor.trim()
   const lineas = () =>
     v
@@ -117,7 +155,65 @@ function aplicar(t: TextosPropuesta, campo: string, valor: string, estructura: b
   if (campo === 'introduccion') return ((t.introduccion = v || null), true)
   if (ESCALARES.includes(campo)) return ((p[campo] = v), true)
   if (LISTAS.includes(campo)) return ((p[campo] = lineas().slice(0, 5)), true)
+  if (BANDERAS.includes(campo)) return ((p[campo] = si(v)), true)
+  if (campo === 'descuento_pct') {
+    const n = numero(v)
+    if (!estructura || n == null || n > 100) return false
+    return ((t.descuento_pct = n), true)
+  }
   const partes = campo.split('.')
+  // Hoja de seguridad (si está vacía, la hoja muestra el texto por defecto: se escribe entera)
+  if (partes[0] === 'seguridad') {
+    const seg: Fila = { ...((p.seguridad as Fila | undefined) ?? {}) }
+    if (campo === 'seguridad.intro') seg.intro = v
+    else if (campo === 'seguridad.recomendaciones') seg.recomendaciones = lineas().slice(0, 6)
+    else if (partes.length === 4 && partes[1] === 'puntos' && ['titulo', 'detalle'].includes(partes[3])) {
+      const xs = ((seg.puntos as Fila[] | undefined) ?? []).map((x) => ({ ...x }))
+      const i = Number(partes[2])
+      if (!Number.isInteger(i) || i < 0 || i > xs.length || i >= 10) return false
+      if (i === xs.length) xs.push({ titulo: '', detalle: '' })
+      xs[i][partes[3]] = v
+      seg.puntos = xs
+    } else return false
+    p.seguridad = seg
+    return true
+  }
+  // Cualquier texto fijo de la hoja: "de" → "a" (lo aplica la propuesta al dibujar)
+  if (partes[0] === 'reemplazos' && partes.length === 3 && (partes[2] === 'de' || partes[2] === 'a')) {
+    const xs = ((p.reemplazos as Fila[] | undefined) ?? []).map((x) => ({ ...x }))
+    const i = Number(partes[1])
+    if (!Number.isInteger(i) || i < 0 || i > xs.length || i >= MAX_REEMPLAZOS) return false
+    if (i === xs.length) xs.push({ de: '', a: '' })
+    xs[i][partes[2]] = valor.replace(/^\s+|\s+$/g, (m) => (partes[2] === 'a' ? m : ''))
+    p.reemplazos = xs
+    return true
+  }
+  // Sumar un servicio del catálogo: agregar.N.servicio_id (y su etapa, precios u opcional)
+  if (partes[0] === 'agregar' && partes.length === 3) {
+    if (!estructura) return false
+    const id = `nuevo-${partes[1]}`
+    let it = t.items.find((x) => x.id === id)
+    if (!it) {
+      if (partes[2] !== 'servicio_id' || t.items.length >= MAX_ITEMS) return false
+      const sv = catalogo.get(v)
+      if (!sv) return false
+      it = {
+        id,
+        resumen: null,
+        incluye: [],
+        entregable: null,
+        servicio_id: v,
+        descripcion: sv.descripcion ? `${sv.nombre} — ${sv.descripcion}` : sv.nombre,
+        etapa: null,
+        precio_implementacion: sv.impl,
+        precio_mensual: sv.mes,
+        opcional: false,
+      }
+      t.items.push(it)
+      return true
+    }
+    return aplicar(t, `items.${id}.${partes[2]}`, valor, estructura, catalogo)
+  }
   if (partes[0] === 'aviso' && (partes[1] === 'titulo' || partes[1] === 'texto') && partes.length === 2) {
     p.aviso = { titulo: '', texto: '', ...((p.aviso as Fila | undefined) ?? {}), [partes[1]]: v }
     return true
@@ -139,6 +235,12 @@ function aplicar(t: TextosPropuesta, campo: string, valor: string, estructura: b
   if (partes.length === 3 && partes[0] === 'items') {
     const it = t.items.find((x) => x.id === partes[1])
     if (!it) return false
+    if (partes[2] === 'quitar') {
+      if (!estructura || !si(v)) return false
+      t.items = t.items.filter((x) => x !== it)
+      if (!it.id.startsWith('nuevo-')) t.quitar = [...(t.quitar ?? []), it.id]
+      return true
+    }
     if (partes[2] === 'resumen') return ((it.resumen = v || null), true)
     if (partes[2] === 'entregable') return ((it.entregable = v || null), true)
     if (partes[2] === 'incluye') return ((it.incluye = lineas().slice(0, 5)), true)
@@ -167,6 +269,8 @@ async function leerTextos(ctx: Contexto, id: string) {
   const textos: TextosPropuesta = {
     introduccion: (c.introduccion as string | null) ?? null,
     etapas: ((c.etapas as Fila[] | null) ?? []).map((e) => ({ ...e })),
+    descuento_pct: Number(c.descuento_pct ?? 0),
+    filas: items.map((it) => ({ ...it })),
     propuesta: structuredClone((c.propuesta as Fila | null) ?? {}),
     items: items.map((it) => ({
       id: String(it.id),
@@ -225,15 +329,47 @@ async function guardar(ctx: Contexto, id: string, t: TextosPropuesta, idsValidos
   }
   const aviso = p.aviso as Fila | undefined
   if (aviso && !texto(aviso.titulo).trim() && !texto(aviso.texto).trim()) delete p.aviso
-  const up = await ctx.db.from('cotizaciones').update({ introduccion: t.introduccion, etapas: t.etapas, propuesta: p }).eq('id', id)
+  if (Array.isArray(p.reemplazos)) {
+    p.reemplazos = (p.reemplazos as Fila[]).filter((x) => texto(x.de).trim() && texto(x.de) !== texto(x.a))
+    if (!(p.reemplazos as Fila[]).length) delete p.reemplazos
+  }
+  const cot: Fila = { introduccion: t.introduccion, etapas: t.etapas, propuesta: p }
+  if (estructura && t.descuento_pct != null) cot.descuento_pct = t.descuento_pct
+  const up = await ctx.db.from('cotizaciones').update(cot).eq('id', id)
   if (up.error) throw new Error(up.error.message)
+  // Servicios que se sacan y que se suman
+  if (estructura && t.quitar?.length) {
+    const { error } = await ctx.db.from('cotizacion_items').delete().eq('cotizacion_id', id).in('id', t.quitar)
+    if (error) throw new Error(error.message)
+  }
+  const orden = new Map(t.items.map((it, i) => [it.id, i]))
+  const nuevos = estructura ? t.items.filter((it) => it.id.startsWith('nuevo-')) : []
+  if (nuevos.length) {
+    const { error } = await ctx.db.from('cotizacion_items').insert(
+      nuevos.map((it) => ({
+        cotizacion_id: id,
+        servicio_id: it.servicio_id ?? null,
+        descripcion: it.descripcion ?? '',
+        cantidad: 1,
+        precio_implementacion: it.precio_implementacion ?? 0,
+        precio_mensual: it.precio_mensual ?? 0,
+        orden: orden.get(it.id) ?? 0,
+        etapa: it.etapa ?? null,
+        opcional: it.opcional === true,
+        resumen: it.resumen,
+        incluye: it.incluye,
+        entregable: it.entregable,
+      })),
+    )
+    if (error) throw new Error(error.message)
+  }
   await Promise.all(
     t.items
       .filter((it) => idsValidos.has(it.id))
-      .map(async (it, orden) => {
+      .map(async (it) => {
         const cambio: Fila = { resumen: it.resumen, incluye: it.incluye, entregable: it.entregable }
         if (estructura) {
-          Object.assign(cambio, { etapa: it.etapa ?? null, opcional: it.opcional === true, orden })
+          Object.assign(cambio, { etapa: it.etapa ?? null, opcional: it.opcional === true, orden: orden.get(it.id) ?? 0 })
           if (it.precio_implementacion != null) cambio.precio_implementacion = it.precio_implementacion
           if (it.precio_mensual != null) cambio.precio_mensual = it.precio_mensual
         }
@@ -316,7 +452,7 @@ campos que cambian, con su nombre exacto y el valor nuevo completo (en las lista
 punto o un par, dejá sus campos en "". Podés sumar un punto o un par al final (el índice siguiente) si hay menos de 4. \
 Si el pedido no dice dónde, entendé que se refiere a la hoja donde está parado (<hoja>); si habla de otra hoja, cambiá esa.
 
-Precios y etapas (solo si <estructura> dice "se puede"):
+Precios, etapas y servicios:
 - items.<id>.etapa = número de etapa (1, 2, 3…) o "" para un abono sin etapa. Para pasar un servicio a otra etapa, cambiá solo \
 ese número. Para que un servicio sea una etapa aparte, dale un número nuevo y escribí etapas.N.titulo (y detalle) de esa etapa \
 (N empieza en 0: la etapa 3 es etapas.2). Para correr las demás, cambiales el número a todas las que corresponda: las etapas que \
@@ -327,15 +463,31 @@ etapa después del cambio (si una etapa tenía "Catálogo + Meta Ads" y el catá
 montos: solo los que dice el socio o los del hub.
 - items.<id>.opcional = "sí" o "no".
 - Los montos que ve el cliente se CALCULAN de los ítems (<totales>): "Inversión hoy" = la suma de las implementaciones y "+ X / mes de mantenimiento" = la suma de precio_mensual de todos los ítems no opcionales (servicios y abonos). Si piden cambiar uno de esos montos ("USD 100 / mes" por "USD 50 / mes"), no lo busques en los textos: cambiá los precio_mensual (o precio_implementacion) de los ítems para que la suma dé lo pedido. El abono de hosting, soporte y mejoras ya es el mantenimiento de las webapps (catálogo, tienda, landing, sistema): una webapp no lleva además su propio abono, así que primero sacale el mensual a la webapp (0) antes que tocar el hosting.
-- No se suman ni se sacan servicios ni se toca el descuento: eso va en el formulario. Si <estructura> dice que no se puede, \
-no cambies nada de esto y decilo en "respuesta".
+- Sacar un servicio: items.<id>.quitar = "sí". Sumar un servicio del <catalogo>: agregar.0.servicio_id = <id del catálogo> \
+(y, si hace falta, agregar.0.etapa, agregar.0.precio_implementacion, agregar.0.precio_mensual, agregar.0.opcional; sin precio \
+toma el del hub) y, para el segundo, agregar.1.… Si lo que piden no está en el catálogo, usá el servicio más parecido y \
+cambiale el nombre con un reemplazo. Escribí también su tarjeta con agregar.N.resumen y agregar.N.incluye.
+- descuento_pct = el porcentaje de descuento sobre la implementación (0 = sin descuento).
+
+Sin límites: NUNCA contestes que algo no se puede cambiar. Todo lo que se ve en la propuesta se puede cambiar:
+- Si es un campo de <campos>, cambiá el campo.
+- Si es un texto fijo de la hoja que no está en <campos> (rótulos, títulos, etiquetas, frases armadas solas como \
+"Mantenimiento mensual · por cada webapp en línea", "Qué incluye cada etapa", "Inversión hoy", "Por cada webapp en línea, desde \
+que funciona"), usá un reemplazo: reemplazos.N.de = el texto EXACTO como aparece en <visibles> (copialo tal cual, con \
+mayúsculas y signos; si está en mayúsculas por diseño, copialo como en <visibles>) y reemplazos.N.a = el texto nuevo ("" lo \
+borra). Usá el índice siguiente a los que ya hay. Para que un cambio se vea en toda la propuesta, el "de" tiene que ser \
+lo más corto posible sin dejar de ser único (por ejemplo " · por cada webapp en línea" → "").
+- sin_video = "sí" saca el video; sin_seguridad = "sí" saca la hoja de seguridad; telefono = el WhatsApp del cierre.
+- La hoja de seguridad: seguridad.intro, seguridad.puntos.N.titulo/detalle y seguridad.recomendaciones. Si esos campos \
+están vacíos, la hoja muestra un texto por defecto (está en <visibles>): para cambiar una parte, escribí la hoja entera \
+(intro, todos los puntos y recomendaciones) con el cambio.
 
 Reglas de los textos:
 - Mismo tono (cálido, concreto, voseo rioplatense) y largos parecidos: cada hoja tiene que seguir entrando en una sola hoja A4 \
 (resumen ≤ 90 caracteres, incluye hasta 5 puntos de ≤ 50 caracteres cada uno: si ya tiene 5 y piden sumar otro, juntá o reemplazá uno y decilo, antes/después ≤ 55, cierre empieza con "Empecemos por la base" y sin precios).
 - Si cambiás el nombre de un servicio o de una etapa, cambialo en todos los textos donde aparece, para que no quede repetido ni contradictorio. \
 Si los textos nombran montos o números de etapa que cambiaron, actualizalos.
-- "respuesta": 1 o 2 oraciones cortas con lo que cambiaste (o por qué no se puede), en voseo. Texto plano, sin asteriscos ni emojis.`
+- "respuesta": 1 o 2 oraciones cortas con lo que cambiaste, en voseo. Texto plano, sin asteriscos ni emojis.`
 
 /** Lo que el hub dice que cuesta cada servicio: el costo de la carpeta o, si no tiene, el del catálogo (en la moneda de la propuesta) */
 async function preciosDelHub(ctx: Contexto, c: Fila, items: Fila[]) {
@@ -361,16 +513,40 @@ async function preciosDelHub(ctx: Contexto, c: Fila, items: Fila[]) {
   return precios
 }
 
+/** El catálogo, para sumar servicios (precios del hub en la moneda de la propuesta) */
+async function leerCatalogo(ctx: Contexto, c: Fila): Promise<Map<string, ServicioCatalogo>> {
+  const moneda = String(c.moneda ?? 'USD')
+  const [{ data }, aj] = await Promise.all([
+    ctx.db.from('servicios').select('id, nombre, descripcion, precio_implementacion, precio_mensual, activo').order('nombre'),
+    moneda === 'USD' ? Promise.resolve({ data: null }) : ctx.db.from('ajustes').select('tipo_cambio_usd').maybeSingle(),
+  ])
+  const tc = moneda === 'USD' ? 1 : Number((aj.data as Fila | null)?.tipo_cambio_usd ?? 0) || 1
+  const soluciones = (((c.prospectos as Fila | null)?.sintesis as Fila | null)?.soluciones as Fila[] | undefined) ?? []
+  const m = new Map<string, ServicioCatalogo>()
+  for (const s of (data ?? []) as Fila[]) {
+    if (s.activo === false) continue
+    const carpeta = soluciones.find((x) => x.servicio_id === s.id && x.precio)?.precio as Fila | undefined
+    m.set(String(s.id), {
+      nombre: String(s.nombre),
+      descripcion: (s.descripcion as string | null) ?? null,
+      impl: Math.round(Number(carpeta?.implementacion ?? s.precio_implementacion ?? 0) * tc),
+      mes: Math.round(Number(carpeta?.mensual ?? s.precio_mensual ?? 0) * tc),
+    })
+  }
+  return m
+}
+
 /** Corrige la propuesta según el pedido del socio. Devuelve qué cambió y cómo estaba antes. */
-export async function corregirPropuesta(ctx: Contexto, id: string, hoja: string, pedido: string) {
+export async function corregirPropuesta(ctx: Contexto, id: string, hoja: string, pedido: string, visibles = '') {
   const { c, items, textos } = await leerTextos(ctx, id)
   const antes = structuredClone(textos)
   const lista = campos(textos)
   const info = HOJAS[hoja]
   const cliente = nombreCliente(c.prospectos as Fila | null)
   const moneda = String(c.moneda ?? 'USD')
-  const estructura = c.estado === 'borrador' || c.estado === 'enviada'
-  const hub = await preciosDelHub(ctx, c, items)
+  // Sin límites: precios, etapas y servicios se pueden cambiar en cualquier estado (en una aceptada cambia lo que se cobra)
+  const estructura = true
+  const [hub, catalogo] = await Promise.all([preciosDelHub(ctx, c, items), leerCatalogo(ctx, c)])
 
   const r = await pensarJSON<{ respuesta: string; cambios: { campo: string; valor: string }[] }>(ctx, {
     modelo: MODELO,
@@ -380,7 +556,7 @@ export async function corregirPropuesta(ctx: Contexto, id: string, hoja: string,
     sistema: SISTEMA,
     pedido: `<cliente>${cliente}</cliente>
 <hoja>${info ? `${info.titulo} (ahí se ven: ${info.campos})` : 'sin dato'}</hoja>
-<estructura>${estructura ? 'se puede cambiar precios, etapas y opcionales' : `no se puede: la propuesta está ${c.estado}`}${c.precio_acordado != null ? ' (ojo: tiene precio acordado, que reemplaza al total de implementación)' : ''}</estructura>
+<estado>${c.estado}${c.estado === 'aceptada' ? ' (ya aceptada: si cambiás precios cambia lo que se le cobra; decilo en la respuesta)' : ''}${c.precio_acordado != null ? ' · tiene precio acordado, que reemplaza al total de implementación' : ''}</estado>
 <totales>${(() => {
       const vigentes = items.filter((it) => !it.opcional)
       const impl = vigentes.reduce((t, it) => t + Number(it.cantidad) * Number(it.precio_implementacion), 0)
@@ -395,6 +571,12 @@ ${items
   )
   .join('\n')}
 </servicios>
+<catalogo>
+${[...catalogo].map(([sid, x]) => `- ${sid} = ${x.nombre} · ${moneda} ${x.impl}${x.mes ? ` + ${x.mes}/mes` : ''}`).join('\n')}
+</catalogo>
+<visibles>
+${visibles.slice(0, 8000) || '(sin dato)'}
+</visibles>
 <campos>
 ${[...lista]
   .map(
@@ -418,9 +600,11 @@ ${[...lista]
   const cambios = [...(r.cambios ?? [])].sort((a, b) => Number(!String(a.campo).startsWith('etapas.')) - Number(!String(b.campo).startsWith('etapas.')))
   for (const x of cambios) {
     const campo = String(x.campo ?? '').trim()
-    if (campo && aplicar(textos, campo, String(x.valor ?? ''), estructura)) aplicados.push(campo)
+    if (campo && aplicar(textos, campo, String(x.valor ?? ''), estructura, catalogo)) aplicados.push(campo)
   }
-  const tocoEstructura = aplicados.some((k) => /^items\.[^.]+\.(etapa|precio_implementacion|precio_mensual|opcional)$/.test(k) || /^etapas\.\d+\./.test(k))
+  const tocoEstructura = aplicados.some(
+    (k) => /^items\.[^.]+\.(etapa|precio_implementacion|precio_mensual|opcional|quitar)$/.test(k) || /^(etapas\.\d+\.|agregar\.|descuento_pct)/.test(k),
+  )
   let carpeta: TextosPropuesta['carpeta'] = null
   if (aplicados.length) {
     const mapa = tocoEstructura ? acomodarEtapas(textos) : new Map<string, number>()
@@ -436,7 +620,7 @@ ${[...lista]
   return {
     respuesta: String(r.respuesta ?? '').trim() || (aplicados.length ? 'Listo.' : 'No cambié nada.'),
     cambios: aplicados,
-    antes: aplicados.length ? { ...antes, carpeta } : null,
+    antes: aplicados.length ? { ...antes, carpeta, quitar: undefined } : null,
   }
 }
 
@@ -446,8 +630,25 @@ export async function restaurarTextos(ctx: Contexto, id: string, t: unknown) {
   if (!x || typeof x !== 'object' || typeof x.propuesta !== 'object' || !Array.isArray(x.etapas) || !Array.isArray(x.items)) {
     throw new Error('No hay nada para deshacer.')
   }
-  const { c, items, textos: actuales } = await leerTextos(ctx, id)
-  const estructura = (x.items as ItemTexto[]).some((it) => it && 'etapa' in it) && (c.estado === 'borrador' || c.estado === 'enviada')
+  const { c, items: actualesItems, textos: actuales } = await leerTextos(ctx, id)
+  const estructura = (x.items as ItemTexto[]).some((it) => it && 'etapa' in it)
+  // Los servicios que se sumaron se sacan y los que se sacaron vuelven (con sus mismos datos)
+  let items = actualesItems
+  if (estructura && Array.isArray(x.filas)) {
+    const antesIds = new Set(x.filas.map((f) => String(f.id)))
+    const sobran = actualesItems.filter((it) => !antesIds.has(String(it.id))).map((it) => String(it.id))
+    if (sobran.length) {
+      const { error } = await ctx.db.from('cotizacion_items').delete().eq('cotizacion_id', id).in('id', sobran)
+      if (error) throw new Error(error.message)
+    }
+    const hay = new Set(actualesItems.map((it) => String(it.id)))
+    const vuelven = x.filas.filter((f) => !hay.has(String(f.id))).map((f) => ({ ...f, cotizacion_id: id }))
+    if (vuelven.length) {
+      const { error } = await ctx.db.from('cotizacion_items').insert(vuelven)
+      if (error) throw new Error(error.message)
+    }
+    items = x.filas
+  }
   const textos: TextosPropuesta = {
     introduccion: typeof x.introduccion === 'string' ? x.introduccion : null,
     // El estado de cada etapa (en implementación o terminada) no es un texto: queda el de ahora
@@ -458,6 +659,7 @@ export async function restaurarTextos(ctx: Contexto, id: string, t: unknown) {
       ...(actuales.etapas[i]?.estado ? { estado: actuales.etapas[i].estado } : {}),
     })),
     propuesta: x.propuesta as Fila,
+    descuento_pct: typeof x.descuento_pct === 'number' && x.descuento_pct >= 0 && x.descuento_pct <= 100 ? x.descuento_pct : undefined,
     items: (x.items as ItemTexto[])
       .filter((it) => it && typeof it.id === 'string')
       .map((it) => ({
