@@ -74,18 +74,22 @@ const conAsistente = (items: CotizacionItem[]) => items.some((it) => /\b(bot|asi
  * un vistazo: los 3 primeros puntos son las garantías grandes; el resto, una línea cada uno en el checklist.
  */
 export function seguridadPorDefecto(cliente: string) {
+  // En palabras simples: el cliente no sabe qué es Meta, una API ni el Business Manager
   return {
-    intro: `Siguen siendo 100% de ${cliente}. El asistente usa el permiso oficial de Meta: lee y responde mensajes, y nada más.`,
+    intro: `Tus cuentas de Instagram, Facebook y WhatsApp siguen siendo 100% de ${cliente}. El asistente solo lee y contesta mensajes, nada más.`,
     puntos: [
-      { titulo: 'Sin contraseñas', detalle: 'Se conecta con el acceso oficial de Meta para empresas.' },
+      { titulo: 'Nunca te pedimos contraseñas', detalle: 'Se conecta con un permiso que vos le das y le sacás cuando quieras.' },
       { titulo: 'No toca plata', detalle: 'No cobra, no cambia precios ni da descuentos.' },
-      { titulo: 'Lo apagás cuando quieras', detalle: 'Un botón, y no se pierde ninguna charla.' },
-      { titulo: 'Permiso acotado', detalle: 'Lo cortás en un clic desde tu Business Manager.' },
-      { titulo: 'Si falla, nada se pierde', detalle: 'Los mensajes siguen llegando y te avisamos.' },
-      { titulo: 'Datos cuidados', detalle: 'Base privada y cifrada, solo para vos y brixx.' },
-      { titulo: 'Solo responde', detalle: 'Nunca manda mensajes masivos ni escribe en frío.' },
+      { titulo: 'Lo apagás cuando quieras', detalle: 'Con un botón, y no se pierde ninguna charla.' },
+      { titulo: 'Si no sabe, le pasa a tu equipo', detalle: 'Un reclamo o un pedido especial lo atiende una persona.' },
+      { titulo: 'Si falla, nada se pierde', detalle: 'Los mensajes te siguen llegando como hoy y te avisamos.' },
+      { titulo: 'Tus datos, cuidados', detalle: 'Las charlas quedan guardadas en privado, solo para vos y brixx.' },
+      { titulo: 'Solo contesta', detalle: 'Nunca manda mensajes masivos ni le escribe a quien no te escribió.' },
     ],
-    recomendaciones: ['Verificación en dos pasos en Facebook, Instagram y WhatsApp.', 'Dos administradores en el Business Manager.'],
+    recomendaciones: [
+      'Activar la verificación en dos pasos (un código al celular para entrar) en Instagram, Facebook y WhatsApp.',
+      'Que dos personas de tu equipo sean administradoras de las cuentas, para no quedarse nunca afuera.',
+    ],
   }
 }
 const dos = (n: number) => String(n).padStart(2, '0')

@@ -850,12 +850,15 @@ function FormInterno({ cotizacion: c, prospectoInicial, prospectos, servicios, t
                 <input type="checkbox" checked={sinSeguridad} onChange={(e) => setSinSeguridad(e.target.checked)} className="size-4 accent-(--color-acento)" />
                 Sacar la hoja de seguridad de esta propuesta
               </label>
-              <Field label="Introducción" ayuda="Vacío: el texto por defecto (permiso acotado de Meta, las cuentas siguen siendo del cliente).">
+              <Field
+                label="Introducción"
+                ayuda="Vacío: el texto por defecto (las cuentas siguen siendo del cliente; el asistente solo lee y contesta). En palabras simples, sin Meta ni Business Manager."
+              >
                 <Textarea {...campoProp('seguridad_intro')} rows={3} />
               </Field>
               <Field
                 label="Puntos"
-                ayuda='Uno por línea, "Título: detalle". Cortos. Los 3 primeros van como garantías grandes y el resto en un checklist. Vacío: los de siempre (sin contraseñas, no toca plata, lo apagás cuando quieras, permiso acotado, si falla nada se pierde, datos cuidados, solo responde).'
+                ayuda='Uno por línea, "Título: detalle". Cortos. Los 3 primeros van como garantías grandes y el resto en un checklist. Vacío: los de siempre (nunca te pedimos contraseñas, no toca plata, lo apagás cuando quieras, si no sabe le pasa a tu equipo, si falla nada se pierde, tus datos cuidados, solo contesta).'
               >
                 <Textarea {...campoProp('seguridad_puntos')} rows={5} />
               </Field>
