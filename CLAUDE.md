@@ -112,7 +112,7 @@ supabase/
 - `/inicio` — dashboard.
 - `/calendario` — mes + próximos.
 - `/propuestas` (`?vista=servicios`, `?abrir=<id>`, `?nueva=<prospecto>`) — propuestas (cotizaciones) y catálogo de servicios. `/cotizador` redirige acá con la misma query.
-- `/cotizaciones/:id/imprimir` — cotización en papel blanco para imprimir o guardar PDF (fuera del layout).
+- `/cotizaciones/:id/imprimir` — la propuesta en papel blanco (fuera del layout). Arriba a la derecha, tres íconos: **Imprimir** (`window.print`), **Descargar PDF** (un PDF de verdad sin el diálogo de imprimir: `pdfPropuesta.ts` dibuja cada `.hoja` con `modern-screenshot` y arma el A4 con `jspdf`, las dos cargadas recién al tocar; mientras tanto la propuesta va como al imprimir con `.capturando` y los links quedan tocables encima; también lo usa "Descargar PDF" de `/p/:token`, que si falla cae a imprimir) y **Enviar** (el link para el cliente `/p/:token` por WhatsApp a su número con un saludo armado; sin teléfono, compartir del celular o copiar).
 - `/finanzas` (`?vista=costos`) — cobros, costos y tipo de cambio.
 - `/grabar` (`?reunion=<id>`) — grabadora; `/grabaciones` — lista; `/grabaciones/:id` — "Lo importante" + transcripción.
 - `/sistemas`, `/demos` — grilla de fichas filtrada por `seccion`.

@@ -1,6 +1,7 @@
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { useParams } from 'react-router-dom'
-import { Download } from 'lucide-react'
+import { Download, Loader2 } from 'lucide-react'
+import { descargarPropuestaPdf, nombrePdfPropuesta } from '../features/cotizador/pdfPropuesta'
 import { PropuestaImprimible } from '../features/cotizador/PropuestaImprimible'
 import { usePropuestaPublica, useVideoPropuestaPublica } from '../features/cotizador/useCotizador'
 import { Button } from '../components/ui/Button'
@@ -8,12 +9,26 @@ import { PantallaCarga } from '../components/ui/Spinner'
 
 /**
  * /p/:token — la propuesta que se le manda al cliente: se abre sin iniciar sesión (link de WhatsApp),
- * con todas las hojas y el video andando. Desde la compu se puede guardar como PDF.
+ * con todas las hojas y el video andando. Desde la compu se descarga como PDF (pdfPropuesta.ts).
  */
 export function PropuestaPublicaPage() {
   const { token } = useParams()
   const { cotizacion: c, cargando } = usePropuestaPublica(token)
   const videoHub = useVideoPropuestaPublica(c ? token : undefined, !!c?.video_url)
+  const [armando, setArmando] = useState(false)
+  // Un PDF de verdad (sin el diálogo de imprimir); si falla, queda imprimir como antes
+  const descargar = async () => {
+    const raiz = document.querySelector<HTMLElement>('.propuesta')
+    if (!raiz || armando) return
+    setArmando(true)
+    try {
+      await descargarPropuestaPdf(raiz, nombrePdfPropuesta(c?.prospectos?.empresa || c?.prospectos?.nombre || ''))
+    } catch {
+      window.print()
+    } finally {
+      setArmando(false)
+    }
+  }
 
   useEffect(() => {
     // Que no aparezca en buscadores
@@ -43,8 +58,8 @@ export function PropuestaPublicaPage() {
   return (
     <div className="min-h-dvh bg-elevada py-6 print:bg-papel print:py-0">
       <div className="no-print mx-auto mb-4 hidden max-w-[210mm] justify-end gap-2 px-4 md:flex">
-        <Button onClick={() => window.print()}>
-          <Download className="size-[18px]" /> Descargar PDF
+        <Button onClick={descargar} disabled={armando}>
+          {armando ? <Loader2 className="size-[18px] animate-spin" /> : <Download className="size-[18px]" />} {armando ? 'Armando el PDF…' : 'Descargar PDF'}
         </Button>
       </div>
       <PropuestaImprimible c={c} videoHub={videoHub} />

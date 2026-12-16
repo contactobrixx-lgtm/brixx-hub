@@ -155,8 +155,7 @@
 .propuesta .portada {
   background:
     radial-gradient(circle at 88% 12%, color-mix(in oklab, var(--azul) 55%, transparent) 0, transparent 34%),
-    radial-gradient(circle at 6% 92%, color-mix(in oklab, var(--color-aviso-papel-borde) 30%, transparent) 0, transparent 26%),
-    var(--noche);
+    radial-gradient(circle at 6% 92%, color-mix(in oklab, var(--color-aviso-papel-borde) 30%, transparent) 0, transparent 26%), var(--noche);
   color: var(--blanco);
   padding: 20mm 18mm;
 }
@@ -209,9 +208,7 @@
 
 /* Cierre de la última hoja */
 .propuesta .cierre {
-  background:
-    radial-gradient(circle at 92% 8%, color-mix(in oklab, var(--azul) 45%, transparent) 0, transparent 40%),
-    var(--noche);
+  background: radial-gradient(circle at 92% 8%, color-mix(in oklab, var(--azul) 45%, transparent) 0, transparent 40%), var(--noche);
   color: var(--blanco);
   border-radius: 4.5mm;
   padding: 9mm 8mm 7mm;
@@ -310,4 +307,20 @@
 }
 .propuesta .portada .tilde-etapa {
   margin-left: 1.5mm;
+}
+
+/* Mientras se arma el PDF (pdfPropuesta.ts): la propuesta va como al imprimir */
+.propuesta.capturando {
+  zoom: 1 !important;
+}
+.propuesta.capturando .hoja {
+  margin: 0;
+  box-shadow: none;
+  outline: none;
+}
+.propuesta.capturando .no-print {
+  display: none !important;
+}
+.propuesta.capturando .print\:block {
+  display: block !important;
 }
