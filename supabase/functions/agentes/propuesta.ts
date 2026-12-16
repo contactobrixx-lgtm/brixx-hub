@@ -48,7 +48,7 @@ const comparable = (t: string) =>
  * (renumeradas 1, 2, 3… sin huecos). Vacío si la carpeta no tiene un plan por etapas.
  */
 type Precio = { implementacion: number; mensual: number }
-function planDeLaCarpeta(sintesis: Fila | null, catalogo: Fila[]): { servicio_id: string; etapa: number; para_que: string; precio: Precio | null }[] {
+export function planDeLaCarpeta(sintesis: Fila | null, catalogo: Fila[]): { servicio_id: string; etapa: number; para_que: string; precio: Precio | null }[] {
   const ids = new Set(catalogo.map((s) => String(s.id)))
   const filas = ((sintesis?.soluciones ?? []) as { solucion: string; servicio_id?: string | null; precio?: Precio | null }[])
     .map((s) => ({ m: /^\s*etapa\s+(\d+)\s*[:.\-–—]\s*(.*)$/is.exec(s.solucion ?? ''), id: s.servicio_id ?? '', precio: s.precio ?? null }))

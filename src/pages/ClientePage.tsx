@@ -24,6 +24,7 @@ import {
   useHistoriaClientes,
   usuarioInstagram,
   useLogosClientes,
+  sincronizarPropuestas,
 } from '../features/clientes/useClientes'
 import { LogoCliente } from '../features/clientes/LogoCliente'
 import { PrecioSolucion } from '../features/clientes/PrecioSolucion'
@@ -45,6 +46,7 @@ import { Badge } from '../components/ui/Badge'
 import { Button } from '../components/ui/Button'
 import { ErrorBox } from '../components/ui/ErrorBox'
 import { PantallaCarga, Spinner } from '../components/ui/Spinner'
+import { crearVideo, useVideosAutomaticos } from '../features/videos/useVideos'
 import { ETAPA_LABEL, hoyISO, normalizarUrl, numeroCotizacion, precioServicio } from '../lib/format'
 
 function Bloque({ titulo, children, acciones, className = '' }: { titulo: string; children: React.ReactNode; acciones?: React.ReactNode; className?: string }) {
@@ -90,6 +92,7 @@ export function ClientePage() {
   const [mensaje, setMensaje] = useState<{ tipo: 'ok' | 'error'; texto: string } | null>(null)
   const [datosAbierto, setDatosAbierto] = useState(false)
   const [mediaNueva, setMediaNueva] = useState<Media[] | null>(null)
+  const { activo: videosAuto } = useVideosAutomaticos()
   const [buscandoMedia, setBuscandoMedia] = useState(false)
   const mediaPedida = useRef<string | null>(null)
   // El logo de la marca para el encabezado (sigue a la media aunque se acabe de cambiar)
@@ -385,6 +388,24 @@ export function ClientePage() {
                   } catch (e) {
                     setMensaje({ tipo: 'error', texto: e instanceof Error ? e.message : 'No se pudo guardar el orden.' })
                     throw e
+                  }
+                  // Las propuestas abiertas siguen a la carpeta (etapas y precios; los textos se reescriben solos)
+                  // y, si su video es del hub y están prendidos los automáticos, se arma uno nuevo
+                  try {
+                    const cambiadas = await sincronizarPropuestas(p.id)
+                    if (!cambiadas.length) return
+                    const nums = cambiadas.map((c) => numeroCotizacion(c.numero)).join(', ')
+                    const delHub = cambiadas.some((c) => c.video === 'hub')
+                    const aMano = cambiadas.some((c) => c.video === 'a_mano')
+                    if (delHub && videosAuto !== false) await crearVideo({ prospecto_id: p.id }, 'cliente').catch(() => null)
+                    setMensaje({
+                      tipo: 'ok',
+                      texto: `Actualicé ${cambiadas.length === 1 ? 'la propuesta' : 'las propuestas'} ${nums} con las etapas nuevas; los textos se reescriben en un minuto.${
+                        delHub && videosAuto !== false ? ' Estoy armando el video nuevo (queda en Videos; guardalo para que vaya en la propuesta).' : ''
+                      }${aMano ? ' El video de la propuesta está hecho a mano: hay que rehacerlo con las etapas nuevas.' : ''}`,
+                    })
+                  } catch (e) {
+                    setMensaje({ tipo: 'error', texto: e instanceof Error ? e.message : 'No se pudieron actualizar las propuestas.' })
                   }
                 }}
                 servicio={(x) => {

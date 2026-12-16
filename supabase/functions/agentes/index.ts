@@ -66,6 +66,7 @@ import { corregirPropuesta, restaurarTextos } from './corregir.ts'
 import { estimarPrecios, marcarEstimando } from './precios.ts'
 import { buscarMedia } from './media.ts'
 import { describirClientes } from './descripciones.ts'
+import { sincronizarPropuestas } from './sincronizar.ts'
 import { empezarSolucion, verFlujo } from './soluciones.ts'
 import { armarContenido, empezarContenido, leerParametrosContenido } from './contenido.ts'
 import { diagnosticoMeta, ErrorMeta, metaConfigurado, usuarioInstagram } from '../asistente/meta.ts'
@@ -409,6 +410,15 @@ Deno.serve(async (req) => {
         }),
       )
       return json({ estimando: true })
+    }
+
+    // La carpeta cambió de etapas ("Soluciones que le proponemos"): las propuestas abiertas la siguen
+    if (body.accion === 'sincronizar_propuestas') {
+      const b = body as { prospecto_id?: string }
+      if (!llamador.socio || !b.prospecto_id) return json({ error: 'Pedido inválido.' }, 400)
+      const { cambiadas, textos } = await sincronizarPropuestas(ctx, b.prospecto_id)
+      if (cambiadas.length && hayClaude()) enSegundoPlano(textos)
+      return json({ cambiadas })
     }
 
     if (body.accion === 'corregir_propuesta') {

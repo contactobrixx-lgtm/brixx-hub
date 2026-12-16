@@ -240,3 +240,13 @@ export async function describirClientes(): Promise<number> {
   if (error) return 0
   return Number(data?.completadas ?? 0)
 }
+
+/**
+ * La carpeta cambió de etapas: las propuestas abiertas del cliente (borrador o enviada) toman las etapas nuevas, con la
+ * regla de precios por etapas, y sus textos se reescriben en segundo plano. Devuelve las que cambiaron y qué video usan.
+ */
+export async function sincronizarPropuestas(prospectoId: string): Promise<{ id: string; numero: number; video: 'a_mano' | 'hub' }[]> {
+  const { data, error } = await supabase.functions.invoke('agentes', { body: { accion: 'sincronizar_propuestas', prospecto_id: prospectoId } })
+  if (error) throw new Error('No se pudieron actualizar las propuestas.')
+  return (data?.cambiadas ?? []) as { id: string; numero: number; video: 'a_mano' | 'hub' }[]
+}
