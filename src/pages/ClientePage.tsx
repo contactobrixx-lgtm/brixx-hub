@@ -157,7 +157,6 @@ export function ClientePage() {
     }
   }, [datosAbierto])
 
-  if (cargando || cargandoHistoria) return <PantallaCarga />
   // Media del cliente: si la carpeta no tiene ninguna y el hub nunca la buscó, la busca solo (una vez) en su Instagram,
   // su web y Google Maps; mientras tanto se relee cada 6 s (hasta 2 min) y aparece en Datos → Media
   const buscarMedia = useCallback(
@@ -191,6 +190,8 @@ export function ClientePage() {
     buscarMedia(q.id, false)
   }, [id, prospectos, buscarMedia])
 
+  // Después de todos los hooks: si se corta antes, el render siguiente llama más hooks y React tira la pantalla entera
+  if (cargando || cargandoHistoria) return <PantallaCarga />
   const p = prospectos.find((x) => x.id === id)
   if (!p) return <p className="p-10 text-center text-tenue">No se encontró el cliente.</p>
 
