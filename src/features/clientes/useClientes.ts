@@ -121,7 +121,7 @@ export function dominio(link: string | null): string | null {
 }
 
 // ---------------------------------------------------------------------
-// Media del cliente (0083): carta física, logo, fotos de la marca… en el bucket privado "clientes"
+// Media del cliente (0084): carta física, logo, fotos de la marca… en el bucket privado "clientes"
 // ---------------------------------------------------------------------
 
 /** Achica una imagen a JPEG de hasta 2000 px (se ve bien y pesa poco) */
