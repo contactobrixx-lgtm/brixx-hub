@@ -155,8 +155,11 @@ function TarjetaCarta({ c, onPersonalizar }: { c: Carta; onPersonalizar: () => v
           </span>
         </div>
         <Link to={`/cartas/${c.id}`} className="min-w-0">
-          <h2 className="truncate text-lg font-bold">{c.titulo || c.nombre}</h2>
-          {c.subtitulo && <p className="truncate text-sm text-suave">{c.subtitulo}</p>}
+          {/* En la plantilla manda su nombre en el hub ("Ecommerce Moda"); la marca de la demo va abajo */}
+          <h2 className="truncate text-lg font-bold">{c.nombre || c.titulo}</h2>
+          {(c.titulo || c.subtitulo) && (
+            <p className="truncate text-sm text-suave">{[c.titulo !== c.nombre ? c.titulo : null, c.subtitulo].filter(Boolean).join(' · ')}</p>
+          )}
         </Link>
         <div className="mt-auto flex flex-wrap items-center gap-x-3 gap-y-1 pt-1 text-xs text-tenue">
           <span className="inline-flex items-center gap-1">
