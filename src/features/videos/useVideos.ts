@@ -64,6 +64,42 @@ export async function linksReferencias(paths: string[]): Promise<string[]> {
   return (data ?? []).map((d) => d.signedUrl).filter(Boolean) as string[]
 }
 
+/** Borra un video y sus archivos del bucket (los del sitio, que empiezan con "/", no se tocan) */
+async function borrarVideo(v: Video) {
+  const paths = [...(v.audios ?? []).map((a) => a.path), v.archivo_path, ...(v.correcciones?.imagenes ?? [])].filter((p): p is string => !!p && !p.startsWith('/'))
+  if (paths.length) await supabase.storage.from('videos').remove(paths)
+  const { error } = await supabase.from('videos').delete().eq('id', v.id)
+  if (error) throw new Error(error.message)
+}
+
+const mismoTitulo = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase()
+
+/**
+ * El bloque de videos muestra solo lo vigente (ordenados del más nuevo al más viejo):
+ * - un video con error que ya tiene uno más nuevo del mismo enfoque que no falló se borra;
+ * - un video que tiene una versión nueva lista (corregida o hecha a mano, `base_id`) queda reemplazado y no se lista;
+ * - de la misma intervención, el mismo título y enfoque va una sola vez: el más nuevo listo.
+ */
+export function limpiarLista(videos: Video[]): { visibles: Video[]; borrar: Video[] } {
+  const enfoque = (v: Video) => v.enfoque ?? 'cliente'
+  const nuevo = (a: Video, b: Video) => new Date(a.created_at).getTime() > new Date(b.created_at).getTime()
+  const borrar = videos.filter(
+    (v) =>
+      v.estado === 'error' &&
+      !videos.some((w) => w.base_id === v.id) &&
+      videos.some((w) => w.id !== v.id && w.estado !== 'error' && enfoque(w) === enfoque(v) && nuevo(w, v)),
+  )
+  const visibles = videos.filter((v) => {
+    if (borrar.includes(v)) return false
+    if (videos.some((w) => w.base_id === v.id && w.estado === 'listo')) return false
+    return !(
+      v.grabacion_id &&
+      videos.some((w) => w.id !== v.id && w.estado === 'listo' && w.grabacion_id === v.grabacion_id && enfoque(w) === enfoque(v) && mismoTitulo(w.titulo, v.titulo) && nuevo(w, v))
+    )
+  })
+  return { visibles, borrar }
+}
+
 const trabajando = (v: Video) => v.estado === 'guion' || v.estado === 'voz'
 /** Un video que sigue "trabajando" a los 6 minutos se cortó (la función tiene un tope de tiempo) */
 export const colgado = (v: Video) => trabajando(v) && Date.now() - new Date(v.updated_at).getTime() > 6 * 60_000
@@ -82,8 +118,11 @@ export function useVideos(filtro: { grabacion_id?: string | null; prospecto_id?:
     // Si la base todavía no tiene la tabla (migración sin aplicar), no es un error para mostrar
     if (error) setError(/videos/.test(error.message) && /exist|schema cache/i.test(error.message) ? null : error.message)
     else {
-      setVideos(data as Video[])
+      const { visibles, borrar } = limpiarLista(data as Video[])
+      setVideos(visibles)
       setError(null)
+      // Los que fallaron y ya tienen otro que los reemplaza se borran solos (no sirven en el historial)
+      for (const v of borrar) void borrarVideo(v).catch(() => undefined)
     }
   }, [grabacion_id, prospecto_id])
 
@@ -99,10 +138,7 @@ export function useVideos(filtro: { grabacion_id?: string | null; prospecto_id?:
   }, [enCurso, recargar])
 
   const borrar = async (v: Video) => {
-    const paths = [...v.audios.map((a) => a.path), v.archivo_path, ...(v.correcciones?.imagenes ?? [])].filter((p): p is string => !!p && !p.startsWith('/'))
-    if (paths.length) await supabase.storage.from('videos').remove(paths)
-    const { error } = await supabase.from('videos').delete().eq('id', v.id)
-    if (error) throw new Error(error.message)
+    await borrarVideo(v)
     await recargar()
   }
 

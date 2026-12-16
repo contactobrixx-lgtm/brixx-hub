@@ -1,6 +1,6 @@
 // Arma el video cuadro por cuadro: abre escenas.html (servida en http://localhost:8765, por ejemplo con
 // "cd public && python3 -m http.server 8765"), llama a render(t) y le pasa cada captura a ffmpeg (H.264, sin audio).
-// node scripts/videos-a-mano/render.cjs horizontal|vertical salida.mp4 [fps] — por ahora apunta al video de Nueve (estilo Eddie's;
+// node scripts/videos-a-mano/render.cjs horizontal|vertical salida.mp4 [fps] — PAGINA=<carpeta de public/material> elige el video (por defecto video-nueve, estilo Eddie's;
 // si render(t) devuelve una promesa, espera a que cargue el cuadro de la grabación del celular).
 const { chromium } = require('playwright');
 const { spawn } = require('child_process');
@@ -8,7 +8,7 @@ const { spawn } = require('child_process');
   const [formato, salida, fps = '30', escala = '1'] = process.argv.slice(2);
   const V = formato === 'vertical'; const b = await chromium.launch();
   const pg = await b.newPage({ viewport: V ? { width: 1080, height: 1920 } : { width: 1920, height: 1080 } });
-  await pg.goto(`http://localhost:8765/material/video-nueve/escenas.html${V ? '?formato=vertical' : ''}`);
+  await pg.goto(`http://localhost:8765/material/${process.env.PAGINA || 'video-nueve'}/escenas.html${V ? '?formato=vertical' : ''}`);
   await pg.waitForFunction(() => window.listo, null, { timeout: 20000 });
   const D = await pg.evaluate(() => window.DURACION); const n = Math.ceil(D * +fps);
   const w = V ? 1080 : 1920, h = V ? 1920 : 1080;
