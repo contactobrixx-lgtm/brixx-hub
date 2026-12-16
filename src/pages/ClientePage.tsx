@@ -193,7 +193,7 @@ export function ClientePage() {
         </div>
         <h1 className="mt-2 text-[28px] leading-tight font-bold sm:text-[32px]">{p.empresa || p.nombre}</h1>
         {p.empresa && <p className="text-suave">{p.nombre}</p>}
-        <div ref={datosRef} className="relative mt-3 flex flex-wrap items-center gap-x-4 gap-y-1.5">
+        <div ref={datosRef} className="relative mt-3 flex flex-wrap items-center gap-x-2 gap-y-1.5">
           <button
             type="button"
             onClick={() => setDatosAbierto((v) => !v)}
@@ -206,7 +206,7 @@ export function ClientePage() {
           >
             <IdCard className="size-4" /> Datos
           </button>
-          <LinksCliente p={p} />
+          <LinksCliente p={p} iconos />
 
           {datosAbierto && (
             <div
@@ -260,9 +260,6 @@ export function ClientePage() {
         <div className="mt-4 flex flex-wrap gap-2">
           <Button onClick={() => setIntervencion(true)}>
             <Sparkles className="size-4" /> Nueva intervención
-          </Button>
-          <Button variant="secundario" onClick={() => setEditando(true)}>
-            <Pencil className="size-4" /> Editar datos
           </Button>
         </div>
       </header>
