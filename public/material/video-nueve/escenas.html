@@ -251,9 +251,9 @@ const ESCENAS = [
     const res = [['Repuestos del Centro', '4,8 ★ · Ver catálogo'], ['CeluParts Tucumán', '4,6 ★ · Precios online'], ['Tecno Repuestos', '4,5 ★ · Stock al día']];
     return `
     <div style="left:0;top:0;width:1000px;height:1240px" data-out="@Pero">
-      ${prods.map((k, i) => `<div style="position:absolute;left:430px;top:330px" data-orbita="460|200|0.5|${(i * Math.PI / 3).toFixed(3)}"><div data-in="${(0.25 + 0.12 * i).toFixed(2)}" style="width:140px;height:140px;border-radius:36px;background:var(--crema);display:grid;place-items:center;box-shadow:0 30px 50px -20px rgba(0,0,0,.9)">${svg(k, 72, 'stroke="#ff5a1f" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"')}</div></div>`).join('')}
-      <div style="position:absolute;left:0;right:0;top:300px;text-align:center;z-index:2" data-in="0.05">${logoNueve(220)}</div><div style="position:absolute;left:0;right:0;top:690px;text-align:center;font:800 30px var(--sans);letter-spacing:.22em;text-transform:uppercase;color:var(--gris)" data-in="0.4">Repuestos · accesorios · electro</div>
-      <div style="position:absolute;left:0;right:0;top:790px;display:flex;gap:24px;justify-content:center">
+      ${prods.map((k, i) => `<div style="position:absolute;left:430px;top:370px" data-orbita="450|255|0.5|${(i * Math.PI / 3).toFixed(3)}"><div data-in="${(0.25 + 0.12 * i).toFixed(2)}" style="width:140px;height:140px;border-radius:36px;background:var(--crema);display:grid;place-items:center;box-shadow:0 30px 50px -20px rgba(0,0,0,.9)">${svg(k, 72, 'stroke="#ff5a1f" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"')}</div></div>`).join('')}
+      <img src="logo-nueve.png" style="position:absolute;left:310px;top:250px;width:380px;height:380px;border-radius:50%;z-index:2;box-shadow:0 40px 80px -20px rgba(0,0,0,.95),0 0 90px rgba(255,90,31,.35)" data-in="0.05" alt=""><div style="position:absolute;left:0;right:0;top:800px;text-align:center;font:800 30px var(--sans);letter-spacing:.22em;text-transform:uppercase;color:var(--gris)" data-in="0.4">Repuestos · accesorios · electro</div>
+      <div style="position:absolute;left:0;right:0;top:870px;display:flex;gap:24px;justify-content:center">
         ${pub.map(([k, n, s, c]) => `<div class="card" style="width:300px;padding:30px;text-align:left" data-in="${c}" data-brillo="${c}+0.1">${ico(k, 92, 48)}<div class="anton" style="font-size:46px;margin-top:22px;line-height:1">${n}</div><div style="font:600 24px var(--sans);color:var(--gris);margin-top:8px">${s}</div></div>`).join('')}
       </div>
     </div>
@@ -312,7 +312,7 @@ const ESCENAS = [
     </div>
     ${iphone(560, 'left:220px;top:30px', `<div class="capa ig">${estado('19:00')}
       <div class="ig-top"><span style="font-family:'Archivo';font-style:italic">Instagram</span><span>♡ ✈</span></div>
-      <div class="ig-cab"><span class="av"><i>9</i></span><div>nueve.accesorios<small>Tucumán</small></div></div>
+      <div class="ig-cab"><span class="av"><i style="background:#fff url(logo-nueve.png) center/cover"></i></span><div>nueve.accesorios<small>Tucumán</small></div></div>
       <div class="ig-foto">${fotoEstudio(390, 390)}<div style="position:absolute;left:50%;top:50%;width:110px;height:110px;margin:-55px 0 0 -55px;opacity:0" data-flash="@mejor"><svg viewBox="0 0 24 24" width="110" height="110" fill="#fff"><path d="M12 21s-8-5.2-8-11a4.5 4.5 0 0 1 8-2.8A4.5 4.5 0 0 1 20 10c0 5.8-8 11-8 11z"/></svg></div></div>
       <div class="ig-acc"><svg viewBox="0 0 24 24"><path d="M12 21s-8-5.2-8-11a4.5 4.5 0 0 1 8-2.8A4.5 4.5 0 0 1 20 10c0 5.8-8 11-8 11z" fill="#ed4956" stroke="#ed4956"/></svg><svg viewBox="0 0 24 24">${IC.msj}</svg><svg viewBox="0 0 24 24"><path d="M22 3 11 13M22 3l-7 19-4-9-9-4z"/></svg></div>
       <div class="ig-txt"><b>Les gusta a <span data-n="12,1284,@Instagram,2.6,">12</span> personas</b><br><b>nueve.accesorios</b> Módulo A32 con marco, original y con garantía 📲 Stock para técnicos y mayoristas.<br><span style="color:#737373">Ver los <span data-n="0,86,@Instagram,2.6,">0</span> comentarios</span></div></div>`, 'data-in="@Instagram-0.15"')}
@@ -344,7 +344,7 @@ const ESCENAS = [
     return `
     ${iphone(520, 'left:0;top:40px', `<div class="capa ig">${estado('21:15')}
       <div class="ig-top"><span style="font-style:italic">Instagram</span><span>♡ ✈</span></div>
-      <div class="ig-cab"><span class="av"><i>9</i></span><div>nueve.accesorios<small>Publicidad</small></div></div>
+      <div class="ig-cab"><span class="av"><i style="background:#fff url(logo-nueve.png) center/cover"></i></span><div>nueve.accesorios<small>Publicidad</small></div></div>
       <div class="ig-foto" style="background:#111">${fotoEstudio(390, 390)}<div style="position:absolute;left:14px;bottom:14px;padding:8px 14px;border-radius:999px;background:var(--marca);color:#fff;font:800 15px var(--sans)">Precio mayorista para técnicos</div></div>
       <div class="ig-cta" data-brillo="@llevan+0.3"><span>Ver catálogo</span><span>›</span></div>
       <div class="ig-acc"><svg viewBox="0 0 24 24"><path d="M12 21s-8-5.2-8-11a4.5 4.5 0 0 1 8-2.8A4.5 4.5 0 0 1 20 10c0 5.8-8 11-8 11z"/></svg><svg viewBox="0 0 24 24">${IC.msj}</svg></div>
@@ -368,7 +368,7 @@ const ESCENAS = [
     const pasos = [['msj', 'Recibe la consulta', 'WhatsApp · 23:40', '@escribe'], ['catal', 'Revisa el stock', 'Módulo A32: 14 u.', '@stock'], ['user', 'Reconoce al técnico', 'Precio mayorista', '@ve+0.3'], ['catal', 'Manda el cotizador', '10 u. · $328.000', '@cotizador'], ['user', 'Le pasa la charla', 'a Matías, con todo', '@Matías-0.2']];
     return `
     ${iphone(540, 'left:0;top:20px', `<div class="capa wa">${estado('23:40')}
-      <div class="wa-cab"><span style="font-size:26px;color:#0a7cff">‹</span><span class="av">9</span><div><b>Nueve Accesorios</b><small>Cuenta de empresa</small></div></div>
+      <div class="wa-cab"><span style="font-size:26px;color:#0a7cff">‹</span><span class="av" style="background:#fff url(logo-nueve.png) center/cover"></span><div><b>Nueve Accesorios</b><small>Cuenta de empresa</small></div></div>
       <div class="wa-fondo"><span class="wa-chip">Hoy</span>
         <div class="wa-b yo" data-in="@escribe">Hola! Tenés módulo A32 con marco? Necesito 10 para el taller 🙏<em>23:40 <u>✓✓</u></em></div>
         <div class="wa-b ellos" style="color:#25a244;font-style:italic" data-in="@noche" data-out="@stock-0.1">escribiendo…</div>
@@ -393,7 +393,7 @@ const ESCENAS = [
     const etiqueta = Object.fromEntries(N.map(([a, c, n, m, id]) => [id, [a, c, n, m]]));
     return `
     <div class="card" style="left:0;top:520px;width:1000px;height:640px" data-in="@pasa-0.4">
-      <div class="cab"><span>${logoNueve(30)} &nbsp;Panel</span><i>hoy</i></div>
+      <div class="cab"><span style="display:flex;align-items:center;gap:14px"><img src="logo-nueve.png" style="width:46px;height:46px;border-radius:50%" alt="">Panel de Nueve</span><i>hoy</i></div>
       ${cols.map(([t, ids, c], i) => `<div class="col" style="left:${24 + i * 322}px;top:86px;width:306px;height:530px" data-brillo="${c}"><h4><span style="max-width:200px">${t}</span><b data-n="0,2,@pasa+0.9,0.6,">0</b></h4>
         ${ids.map(id => `<div class="hueco" id="h-${id}"><div class="mini" data-ya="@pasa+0.9"><span class="av" style="width:44px;height:44px;background:${etiqueta[id][1]};font-size:19px">${etiqueta[id][0]}</span><div style="min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis">${etiqueta[id][2]}<small>${etiqueta[id][3]}</small></div></div></div>`).join('')}</div>`).join('')}
     </div>
