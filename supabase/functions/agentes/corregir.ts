@@ -479,7 +479,9 @@ mayúsculas y signos; si está en mayúsculas por diseño, copialo como en <visi
 borra). Usá el índice siguiente a los que ya hay. Para que un cambio se vea en toda la propuesta, el "de" tiene que ser \
 lo más corto posible sin dejar de ser único (por ejemplo " · por cada webapp en línea" → "").
 - sin_video = "sí" saca el video; sin_seguridad = "sí" saca la hoja de seguridad; sin_redes = "sí" saca la hoja de redes y competencia; telefono = el WhatsApp del cierre.
-- La hoja de seguridad: seguridad.intro, seguridad.puntos.N.titulo/detalle y seguridad.recomendaciones. Si esos campos \
+- La hoja de seguridad va en palabras simples para alguien que no sabe de tecnología: nada de Meta, API, Business Manager, \
+tokens ni servidores; hablá de sus cuentas, de un permiso que él da y saca cuando quiere, y de lo que gana. \
+La hoja de seguridad: seguridad.intro, seguridad.puntos.N.titulo/detalle y seguridad.recomendaciones. Si esos campos \
 están vacíos, la hoja muestra un texto por defecto (está en <visibles>): para cambiar una parte, escribí la hoja entera \
 (intro, todos los puntos y recomendaciones) con el cambio.
 
