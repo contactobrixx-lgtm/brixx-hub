@@ -80,7 +80,7 @@ AAAA-MM-DD cuando se mencionó un día (resolvé "el viernes", "la semana que vi
   - enfoque: el plan en 2 a 4 oraciones, pensando en qué le da resultados antes y con menos inversión.
   - servicios: elegí del catálogo que te paso. Usá su "id" exacto en servicio_id. Si hace falta algo que no está en el \
 catálogo, servicio_id = null y describilo en "nombre". "etapa": 1 = arrancar ya, 2 = con las primeras ventas, \
-3 = cuando haya ingresos estables. No inventes precios: el hub los toma del catálogo.
+3 = cuando haya ingresos estables; lo que resuelve el dolor más urgente del cliente va siempre en la etapa 1. No inventes precios: el hub los toma del catálogo.
   - riesgos: lo que puede trabar el proyecto (presupuesto, tiempos, dependencias del cliente).
 - preguntas_pendientes: lo que conviene preguntar o confirmar en el próximo contacto.
 

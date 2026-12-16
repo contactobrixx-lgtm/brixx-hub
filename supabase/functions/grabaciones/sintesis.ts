@@ -40,8 +40,12 @@ problemas ni lo que le proponemos. Si <carpeta_actual> ya la tiene y sigue siend
 - soluciones: de 1 a 8 soluciones digitales que brixx le propone según esos objetivos, una por servicio. En "servicio" el servicio \
 del catálogo que la resuelve y en servicio_id su "id" exacto (null si no está en el catálogo). SIEMPRE como un plan por etapas: \
 cada solución empieza con "Etapa N: " y van en orden de etapa (dos servicios de la misma etapa llevan el mismo número; si es \
-un solo servicio, "Etapa 1: "). Las etapas salen de las intervenciones: primero lo que el cliente pidió arrancar o lo que más \
-rápido se nota, después lo que se apoya en eso. \
+un solo servicio, "Etapa 1: "). Las etapas se ordenan por URGENCIA DEL CLIENTE (regla fija): la etapa 1 resuelve su dolor más urgente hoy, \
+la 2 el que le sigue, y así; lo que no le urge (automatizar, sistemas, bots) va después, aunque sea lo más grande. Por \
+ejemplo, en Nueve Accesorios lo urgente es (1) que no tienen exposición en redes → herramientas de contenido + perfil de \
+Google Maps, y (2) que no tienen vidriera digital para mayoristas y minoristas y cotizar les lleva tiempo → catálogo \
+digital con cotizador automático; recién después campañas, CRM, bot y sistema. La urgencia sale de lo que el cliente dice \
+que le duele o le hace perder ventas hoy, no de lo que a nosotros nos conviene vender. \
 Los servicios que se alimentan entre sí van en la misma etapa, el que recibe después del que alimenta (por ejemplo, el CRM de \
 quienes cotizaron va en la etapa del catálogo o cotizador que genera esas cotizaciones, no en la siguiente); cada etapa \
 tiene que funcionar sola y dejar armado lo que usa la próxima. Hosting, soporte y mantenimiento NO son una \
