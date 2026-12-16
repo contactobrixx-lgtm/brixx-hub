@@ -9,9 +9,9 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Anton&family=Archivo:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
 <!--
-  Video de la propuesta de Nueve Accesorios en el ESTILO EDDIE'S (el estándar de brixx para videos hechos a mano):
-  fondo oscuro con resplandor y rayos del color de la marca del cliente, arriba una etiqueta chica + un título grande
-  en Anton con las palabras clave en el color de la marca, y abajo la interfaz real andando (el catálogo de Nueve
+  Video de la propuesta de Nueve Accesorios con la ESTRUCTURA de Eddie's y la IDENTIDAD de brixx (azul de marca #2d61fe):
+  fondo oscuro con resplandor y rayos azules, arriba una etiqueta chica + un título grande en Anton con las palabras
+  clave en azul, y abajo la interfaz real andando (el catálogo de Nueve
   grabado cuadro por cuadro dentro de un iPhone, WhatsApp, Instagram, el panel), tarjetas con ícono y cierre
   "Empecemos por la base." con QR.
   Cada cuadro es una función pura del tiempo: render(t). ?formato=vertical = 1080×1920 (si no, 1920×1080), ?play lo reproduce.
@@ -20,8 +20,8 @@
 -->
 <style>
 :root {
-  --marca: #ff5a1f; --marca2: #c63d0d; --marca-tenue: rgba(255,90,31,.16);
-  --negro: #0b0b0b; --carbon: #161616; --carbon2: #1e1e1e; --crema: #f6f1ea; --gris: #a39d96; --borde: rgba(255,255,255,.09);
+  --marca: #2d61fe; --marca2: #1b3fc0; --marca-tenue: rgba(45,97,254,.18);
+  --negro: #0a0b0e; --carbon: #15161a; --carbon2: #1c1e23; --crema: #f3f5fa; --gris: #9ba1ae; --borde: rgba(255,255,255,.09);
   --ok: #2fbf71; --wa: #25d366;
   --anton: 'Anton', Impact, sans-serif; --sans: 'Archivo', system-ui, sans-serif; --mono: 'JetBrains Mono', ui-monospace, monospace;
 }
@@ -29,9 +29,9 @@
 html, body { background: #000; overflow: hidden; }
 #lienzo { position: relative; width: 1920px; height: 1080px; overflow: hidden; background: var(--negro); color: var(--crema); font-family: var(--sans); }
 .vertical #lienzo { width: 1080px; height: 1920px; }
-#fondo { position: absolute; inset: 0; background: radial-gradient(70% 70% at 72% 52%, #4f1a07 0, #200a03 45%, var(--negro) 78%); }
-.vertical #fondo { background: radial-gradient(85% 55% at 50% 60%, #4f1a07 0, #200a03 48%, var(--negro) 80%); }
-#rayos { position: absolute; left: 72%; top: 52%; width: 3400px; height: 3400px; margin: -1700px 0 0 -1700px; background: repeating-conic-gradient(from 0deg, rgba(255,90,31,.09) 0 6deg, transparent 6deg 15deg); -webkit-mask: radial-gradient(closest-side, #000 8%, transparent 62%); mask: radial-gradient(closest-side, #000 8%, transparent 62%); }
+#fondo { position: absolute; inset: 0; background: radial-gradient(70% 70% at 72% 52%, #10245e 0, #070d24 45%, var(--negro) 78%); }
+.vertical #fondo { background: radial-gradient(85% 55% at 50% 60%, #10245e 0, #070d24 48%, var(--negro) 80%); }
+#rayos { position: absolute; left: 72%; top: 52%; width: 3400px; height: 3400px; margin: -1700px 0 0 -1700px; background: repeating-conic-gradient(from 0deg, rgba(45,97,254,.09) 0 6deg, transparent 6deg 15deg); -webkit-mask: radial-gradient(closest-side, #000 8%, transparent 62%); mask: radial-gradient(closest-side, #000 8%, transparent 62%); }
 .vertical #rayos { left: 50%; top: 60%; }
 
 /* títulos: etiqueta chica + título grande */
@@ -56,7 +56,7 @@ html, body { background: #000; overflow: hidden; }
 .card { border-radius: 36px; background: var(--carbon); box-shadow: inset 0 0 0 2px var(--borde), 0 40px 80px -30px rgba(0,0,0,.9); overflow: hidden; }
 .cab { display: flex; align-items: center; justify-content: space-between; padding: 30px 36px 0; font: 700 22px var(--mono); letter-spacing: .14em; text-transform: uppercase; color: var(--marca); }
 .cab i { font-style: normal; color: var(--gris); }
-.sello { position: absolute; z-index: 8; display: inline-flex; align-items: center; gap: 14px; padding: 20px 34px; border-radius: 999px; background: var(--marca); color: #fff; font: 400 44px var(--anton); text-transform: uppercase; letter-spacing: .02em; white-space: nowrap; box-shadow: 0 24px 50px -14px rgba(255,90,31,.9); }
+.sello { position: absolute; z-index: 8; display: inline-flex; align-items: center; gap: 14px; padding: 20px 34px; border-radius: 999px; background: var(--marca); color: #fff; font: 400 44px var(--anton); text-transform: uppercase; letter-spacing: .02em; white-space: nowrap; box-shadow: 0 24px 50px -14px rgba(45,97,254,.9); }
 .sello svg { width: 40px; height: 40px; }
 .sello.oscuro { background: #2a2a2a; color: var(--crema); box-shadow: inset 0 0 0 3px var(--marca), 0 24px 50px -14px rgba(0,0,0,.9); }
 .chip { display: inline-flex; align-items: center; gap: 14px; padding: 16px 26px; border-radius: 999px; background: var(--crema); color: var(--negro); font: 800 30px var(--sans); white-space: nowrap; }
@@ -65,13 +65,13 @@ html, body { background: #000; overflow: hidden; }
 .anton { font-family: var(--anton); font-weight: 400; text-transform: uppercase; }
 
 /* iPhone: la pantalla mide 390 × 844 "px de celular" y se escala */
-.iphone { border-radius: 74px; background: #1b1b1d; box-shadow: 0 0 0 3px #3a3a3e inset, 0 0 0 2px #000, 0 70px 110px -40px rgba(0,0,0,.95), 0 0 120px rgba(255,90,31,.18); }
+.iphone { border-radius: 74px; background: #1b1b1d; box-shadow: 0 0 0 3px #3a3a3e inset, 0 0 0 2px #000, 0 70px 110px -40px rgba(0,0,0,.95), 0 0 120px rgba(45,97,254,.18); }
 .iphone .pant { position: absolute; left: 14px; top: 14px; width: 390px; height: 844px; border-radius: 50px; overflow: hidden; background: #fff; transform-origin: 0 0; }
 .iphone .isla { position: absolute; top: 11px; left: 50%; width: 120px; height: 34px; margin-left: -60px; border-radius: 20px; background: #000; z-index: 20; }
 .pant > .capa { position: absolute; inset: 0; }
 .estado { height: 50px; display: flex; align-items: flex-end; justify-content: space-between; padding: 0 32px 6px; font: 700 15px var(--sans); }
 .estado i { font-style: normal; font-size: 11px; letter-spacing: 2px; }
-.tap { position: absolute; width: 58px; height: 58px; margin: -29px 0 0 -29px; border-radius: 50%; background: rgba(255,90,31,.28); border: 3px solid rgba(255,255,255,.95); box-shadow: 0 0 20px rgba(255,90,31,.7); opacity: 0; z-index: 15; }
+.tap { position: absolute; width: 58px; height: 58px; margin: -29px 0 0 -29px; border-radius: 50%; background: rgba(45,97,254,.28); border: 3px solid rgba(255,255,255,.95); box-shadow: 0 0 20px rgba(45,97,254,.7); opacity: 0; z-index: 15; }
 
 /* el módulo (pantalla de repuesto) dibujado */
 .mod { position: absolute; border-radius: 9% / 4.5%; background: linear-gradient(155deg, #2c2f36, #0b0c0f 45%, #16181d); box-shadow: inset 0 0 0 2px #3c3f46, inset 0 0 0 7px #0a0a0c; }
@@ -97,7 +97,7 @@ html, body { background: #000; overflow: hidden; }
 .wa-in { flex: none; height: 62px; display: flex; align-items: center; gap: 8px; padding: 0 12px 10px; background: #f0f2f5; }
 .wa-in span { flex: 1; height: 36px; border-radius: 18px; background: #fff; color: #8696a0; font: 500 15px var(--sans); display: flex; align-items: center; padding: 0 14px; }
 .wa-in i { width: 36px; height: 36px; border-radius: 50%; background: #00a884; flex: none; }
-.cotiz { border-radius: 8px; background: #fff7f2; box-shadow: inset 0 0 0 1.5px #ffd2bd; padding: 10px; margin-bottom: 4px; }
+.cotiz { border-radius: 8px; background: #f2f5ff; box-shadow: inset 0 0 0 1.5px #c4cffe; padding: 10px; margin-bottom: 4px; }
 .cotiz small { display: block; font: 800 10px var(--mono); letter-spacing: .12em; color: var(--marca); }
 .cotiz b { display: flex; justify-content: space-between; font: 700 14px var(--sans); margin-top: 4px; }
 .cotiz .btn { margin-top: 8px; text-align: center; padding: 7px; border-radius: 7px; background: var(--marca); color: #fff; font: 700 13px var(--sans); }
@@ -254,8 +254,8 @@ const ESCENAS = [
     const res = [['Repuestos del Centro', '4,8 ★ · Ver catálogo'], ['CeluParts Tucumán', '4,6 ★ · Precios online'], ['Tecno Repuestos', '4,5 ★ · Stock al día']];
     return `
     <div style="left:0;top:0;width:1000px;height:1240px" data-out="@Pero">
-      ${prods.map((k, i) => `<div style="position:absolute;left:430px;top:370px" data-orbita="450|255|0.5|${(i * Math.PI / 3).toFixed(3)}"><div data-in="${(0.25 + 0.12 * i).toFixed(2)}" style="width:140px;height:140px;border-radius:36px;background:var(--crema);display:grid;place-items:center;box-shadow:0 30px 50px -20px rgba(0,0,0,.9)">${svg(k, 72, 'stroke="#ff5a1f" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"')}</div></div>`).join('')}
-      <img src="logo-nueve.png" style="position:absolute;left:310px;top:250px;width:380px;height:380px;border-radius:50%;z-index:2;box-shadow:0 40px 80px -20px rgba(0,0,0,.95),0 0 90px rgba(255,90,31,.35)" data-in="0.05" alt=""><div style="position:absolute;left:0;right:0;top:800px;text-align:center;font:800 30px var(--sans);letter-spacing:.22em;text-transform:uppercase;color:var(--gris)" data-in="0.4">Repuestos · accesorios · electro</div>
+      ${prods.map((k, i) => `<div style="position:absolute;left:430px;top:370px" data-orbita="450|255|0.5|${(i * Math.PI / 3).toFixed(3)}"><div data-in="${(0.25 + 0.12 * i).toFixed(2)}" style="width:140px;height:140px;border-radius:36px;background:var(--crema);display:grid;place-items:center;box-shadow:0 30px 50px -20px rgba(0,0,0,.9)">${svg(k, 72, 'stroke="#2d61fe" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"')}</div></div>`).join('')}
+      <img src="logo-nueve.png" style="position:absolute;left:310px;top:250px;width:380px;height:380px;border-radius:50%;z-index:2;box-shadow:0 40px 80px -20px rgba(0,0,0,.95),0 0 90px rgba(45,97,254,.35)" data-in="0.05" alt=""><div style="position:absolute;left:0;right:0;top:800px;text-align:center;font:800 30px var(--sans);letter-spacing:.22em;text-transform:uppercase;color:var(--gris)" data-in="0.4">Repuestos · accesorios · electro</div>
       <div style="position:absolute;left:0;right:0;top:870px;display:flex;gap:24px;justify-content:center">
         ${pub.map(([k, n, s, c]) => `<div class="card" style="width:300px;padding:30px;text-align:left" data-in="${c}" data-brillo="${c}+0.1">${ico(k, 92, 48)}<div class="anton" style="font-size:46px;margin-top:22px;line-height:1">${n}</div><div style="font:600 24px var(--sans);color:var(--gris);margin-top:8px">${s}</div></div>`).join('')}
       </div>
@@ -284,7 +284,7 @@ const ESCENAS = [
     <span class="tap" style="left:250px;top:1080px;position:absolute" data-flash="@celular-0.1"></span>
     <div class="card" style="left:380px;top:250px;width:620px;height:760px;background:#fff" data-in="@minutos" data-escaneo="@minutos+0.2|1.1">
       ${fotoEstudio(620, 760)}
-      <span class="chip" style="position:absolute;left:24px;top:24px;font-size:24px;padding:12px 20px;background:#111;color:#fff">${svg('cam', 26, 'stroke="#ff5a1f" fill="none" stroke-width="2"')} Foto de estudio</span>
+      <span class="chip" style="position:absolute;left:24px;top:24px;font-size:24px;padding:12px 20px;background:#111;color:#fff">${svg('cam', 26, 'stroke="#2d61fe" fill="none" stroke-width="2"')} Foto de estudio</span>
     </div>
     <span class="sello" style="left:420px;top:1060px" data-in="@publicar">${okSvg}Lista para publicar</span>`,
   // 2 · etapa 1: análisis → calendario → Instagram
@@ -308,7 +308,7 @@ const ESCENAS = [
         <div style="position:absolute;left:30px;right:30px;top:90px;bottom:30px;display:flex;gap:16px">
           ${dias.map(([d, p], i) => `<div style="flex:1;border-radius:20px;background:#111;box-shadow:inset 0 0 0 2px var(--borde);padding:16px" data-in="@calendario+${(0.08 * i).toFixed(2)}"><div style="font:800 26px var(--sans);margin-bottom:14px;color:${p ? 'var(--crema)' : 'var(--marca)'}">${d}</div>
             ${p ? `<div style="border-radius:14px;background:var(--carbon2);padding:14px;font:700 21px/1.25 var(--sans)" data-in="@semana+${(0.15 * i).toFixed(2)}"><span style="color:var(--marca)">${p[0]}</span><br>${p[1]}<div style="font:600 17px var(--mono);color:var(--gris);margin-top:8px">${['10:00', '13:00', '18:00', '', '20:00'][i]}</div></div>`
-              : `<div id="hueco-jue" style="position:relative;height:250px;border-radius:14px;border:2px dashed rgba(255,90,31,.5);display:grid;place-items:center;font:400 38px var(--anton);color:var(--marca)" data-pulso="@hora">19:00</div>`}</div>`).join('')}
+              : `<div id="hueco-jue" style="position:relative;height:250px;border-radius:14px;border:2px dashed rgba(45,97,254,.5);display:grid;place-items:center;font:400 38px var(--anton);color:var(--marca)" data-pulso="@hora">19:00</div>`}</div>`).join('')}
         </div>
       </div>
       <div style="left:820px;top:330px;width:150px;height:184px;border-radius:16px;overflow:hidden;box-shadow:0 20px 40px -10px rgba(0,0,0,.8)" data-vuelo="820|330|0|0|1|@foto-0.1|@entra|0.9" data-destino="hueco-jue">${fotoEstudio(150, 184)}</div>
@@ -390,7 +390,7 @@ const ESCENAS = [
   },
   // 6 · etapa 5: de los chats a un solo panel
   () => {
-    const N = [['D', '#4a7bff', 'Diego', 'Tenés módulo A32?', 'c1a', '@chats'], ['L', '#2fbf71', 'Lucas · Taller LM', 'Pasame precio x 20', 'c2a', '@chats+0.2'], ['G', '#8a8a8a', 'Técnicos Tucumán (grupo)', 'Alguien tiene flex A20?', 'c3a', '@grupos'], ['C', '#b05cff', 'Carla · CeluFix', 'Me confirmás el envío?', 'c1b', '@grupos+0.2'], ['R', '#e0a100', 'Ramiro', 'Hacen factura A?', 'c2b', '@WhatsApp'], ['S', '#ff5a1f', 'Sofía', 'Gracias! Llegó perfecto', 'c3b', '@WhatsApp+0.2']];
+    const N = [['D', '#4a7bff', 'Diego', 'Tenés módulo A32?', 'c1a', '@chats'], ['L', '#2fbf71', 'Lucas · Taller LM', 'Pasame precio x 20', 'c2a', '@chats+0.2'], ['G', '#8a8a8a', 'Técnicos Tucumán (grupo)', 'Alguien tiene flex A20?', 'c3a', '@grupos'], ['C', '#b05cff', 'Carla · CeluFix', 'Me confirmás el envío?', 'c1b', '@grupos+0.2'], ['R', '#e0a100', 'Ramiro', 'Hacen factura A?', 'c2b', '@WhatsApp'], ['S', '#2d61fe', 'Sofía', 'Gracias! Llegó perfecto', 'c3b', '@WhatsApp+0.2']];
     const pos = [[20, 30], [530, 70], [70, 170], [520, 220], [40, 320], [540, 360]];
     const cols = [['Respondió el asistente', ['c1a', 'c1b'], '@respondió', 2], ['Espera a un vendedor', ['c2a', 'c2b'], '@espera', 2], ['Seguimientos', ['c3a', 'c3b'], '@seguimientos', 2]];
     const etiqueta = Object.fromEntries(N.map(([a, c, n, m, id]) => [id, [a, c, n, m]]));
