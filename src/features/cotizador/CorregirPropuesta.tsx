@@ -18,7 +18,7 @@ const NOMBRE_HOJA: Record<string, string> = {
 const EJEMPLOS: Record<string, string> = {
   portada: 'Ej.: la introducción más corta y directa',
   punto: 'Ej.: el segundo dolor, que hable de las cotizaciones por WhatsApp',
-  servicios: 'Ej.: en el catálogo, que diga que después pasa a tienda online',
+  servicios: 'Ej.: el catálogo como etapa 2 aparte, con el precio del hub',
   seguridad: 'Esta hoja se edita en el formulario de la propuesta',
   inversion: 'Ej.: que el pago se pueda hacer en 3 cuotas',
   conclusion: 'Ej.: el último "después", más concreto',
@@ -44,7 +44,8 @@ function hojaVisible(): { clave: string; n: number; el: HTMLElement } | null {
 
 /**
  * "Corregir con IA": botón flotante que acompaña el scroll y sabe en qué hoja está parado el socio. Se le escribe
- * (o dicta) un cambio y Claude corrige solo eso en los textos, sin tocar precios; con "Deshacer" vuelve atrás.
+ * (o dicta) un cambio y Claude corrige solo eso: textos y, en borrador o enviada, precios, etapas y opcionales (la carpeta
+ * y el pipeline lo siguen); con "Deshacer" vuelve atrás.
  * Abajo, "Rehacer todo con la carpeta" reescribe la propuesta entera (lo que antes era "Rehacer los textos").
  */
 export function CorregirPropuesta({
@@ -200,7 +201,9 @@ export function CorregirPropuesta({
           </div>
 
           <div className="mt-2 flex items-center justify-between gap-2">
-            <span className="text-xs text-tenue">No toca precios ni servicios.</span>
+            <span className="text-xs text-tenue" title="Cambia textos, precios, etapas y opcionales (la carpeta y el pipeline se actualizan). Sumar o sacar servicios, en el formulario.">
+              Textos, precios y etapas.
+            </span>
             <button
               type="button"
               onClick={() => void enviar()}
