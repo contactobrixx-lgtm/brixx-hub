@@ -78,6 +78,8 @@ export interface Prospecto {
   /** Lo de arriba de la carpeta del cliente: lo arma Claude con todo lo que se sabe de él. */
   sintesis: Sintesis | null
   sintesis_at: string | null
+  /** Archivos del cliente (carta física, logo, fotos de la marca…) en el bucket privado "clientes" (0083) */
+  media?: MediaCliente[]
   created_at: string
   updated_at: string
 }
@@ -115,9 +117,16 @@ export interface TareaCarpeta {
   propia?: boolean
 }
 
+export interface MediaCliente {
+  path: string
+  nombre: string
+  tipo: 'imagen' | 'pdf'
+  fecha: string
+}
+
 export type ProspectoInput = Omit<
   Prospecto,
-  'id' | 'created_at' | 'updated_at' | 'fecha_cierre' | 'sintesis' | 'sintesis_at' | 'instagram' | 'web' | 'industria'
+  'id' | 'created_at' | 'updated_at' | 'fecha_cierre' | 'sintesis' | 'sintesis_at' | 'instagram' | 'web' | 'industria' | 'media'
 > &
   Partial<Pick<Prospecto, 'instagram' | 'web' | 'industria'>>
 
