@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { Box, ExternalLink, Image as ImagenIcono, Play, Plus, UtensilsCrossed } from 'lucide-react'
+import { ArrowRight, Box, ExternalLink, Image as ImagenIcono, Play, Plus, UtensilsCrossed, Wand2 } from 'lucide-react'
 import type { Carta } from '../types/db'
 import { PageHeader } from '../components/layout/PageHeader'
 import { Button } from '../components/ui/Button'
@@ -13,11 +13,16 @@ import { cartaColgada, linkCarta, palabras, urlCartas, useCartas, type Proveedor
 import { CartaForm } from '../features/cartas/CartaForm'
 import { supabase } from '../lib/supabase'
 
-/** /cartas — Cartas 3D para bares y Tiendas 3D para e-commerce: lista y alta */
+/**
+ * /cartas — Plantillas 3D: cartas para bares y tiendas para e-commerce, generales por rubro o industria (marca
+ * inventada, para mostrárselas a cualquier negocio del rubro). "Personalizar" arma una para una marca a partir de una
+ * plantilla: esas no se listan acá, van a Demos web (y a la carpeta del cliente).
+ */
 export function CartasPage() {
   const { cartas, cargando, error, crear } = useCartas()
   const { prospectos } = useProspectos()
   const [nueva, setNueva] = useState(false)
+  const [personalizar, setPersonalizar] = useState<Carta | null>(null)
   const [proveedores, setProveedores] = useState<ProveedoresCarta | null>(null)
   const navegar = useNavigate()
 
@@ -28,14 +33,27 @@ export function CartasPage() {
       .catch(() => setProveedores({ fotos: [], videos: [], modelos: [] }))
   }, [])
 
+  const plantillas = cartas.filter((c) => c.es_plantilla)
+  const personalizadas = cartas.length - plantillas.length
+  // Por rubro, en orden alfabético
+  const grupos = useMemo(() => {
+    const m = new Map<string, Carta[]>()
+    for (const c of plantillas) {
+      const r = c.rubro?.trim() || 'Sin rubro'
+      m.set(r, [...(m.get(r) ?? []), c])
+    }
+    return [...m.entries()].sort(([a], [b]) => a.localeCompare(b, 'es'))
+  }, [plantillas])
+  const rubros = grupos.map(([r]) => r).filter((r) => r !== 'Sin rubro')
+
   return (
     <div className="mx-auto w-full max-w-[1240px] px-4 pt-6 pb-16 md:px-10 md:pt-8">
       <PageHeader
-        titulo="Cartas 3D"
-        subtitulo="Cartas para bares y tiendas para e-commerce: cada plato o producto en foto de estudio, video girando y 3D para verlo en la mesa o en tu casa. Claude las escribe y la IA hace las imágenes."
+        titulo="Plantillas 3D"
+        subtitulo="Cartas para bares y tiendas para e-commerce, por rubro: cada plato o producto en foto de estudio, video girando y 3D para verlo en la mesa o en tu casa. Con «Personalizar» se arma una para una marca, que queda en Demos web."
         acciones={
           <Button onClick={() => setNueva(true)}>
-            <Plus className="size-4" /> Nueva carta
+            <Plus className="size-4" /> Nueva plantilla
           </Button>
         }
       />
@@ -43,30 +61,50 @@ export function CartasPage() {
       {error && <ErrorBox mensaje={error} />}
       {cargando ? (
         <PantallaCarga />
-      ) : cartas.length === 0 ? (
+      ) : plantillas.length === 0 ? (
         <EmptyState
           icono={<UtensilsCrossed className="size-6" />}
-          titulo="Todavía no hay cartas"
-          texto="Armá la primera: con el nombre de un bar o una tienda alcanza para una demo. Si tenés la lista de platos o productos, mejor."
+          titulo="Todavía no hay plantillas"
+          texto="Armá la primera: elegí el rubro (hamburguesería, cafetería, running, moda urbana…) y Claude arma una carta o tienda típica, con marca inventada."
           accion={
             <Button onClick={() => setNueva(true)}>
-              <Plus className="size-4" /> Nueva carta
+              <Plus className="size-4" /> Nueva plantilla
             </Button>
           }
         />
       ) : (
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {cartas.map((c) => (
-            <TarjetaCarta key={c.id} c={c} />
+        <div className="flex flex-col gap-8">
+          {grupos.map(([rubro, lista]) => (
+            <section key={rubro}>
+              <h2 className="mb-3 flex items-baseline gap-2 text-lg font-bold">
+                {rubro} <span className="text-sm font-normal text-tenue">{lista.length}</span>
+              </h2>
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                {lista.map((c) => (
+                  <TarjetaCarta key={c.id} c={c} onPersonalizar={() => setPersonalizar(c)} />
+                ))}
+              </div>
+            </section>
           ))}
         </div>
       )}
-      {nueva && (
+      {personalizadas > 0 && (
+        <Link to="/demos" className="mt-8 inline-flex items-center gap-1.5 text-sm text-acento-texto hover:underline">
+          {personalizadas === 1 ? 'Hay 1 personalizada para una marca' : `Hay ${personalizadas} personalizadas para marcas`}: están en Demos web{' '}
+          <ArrowRight className="size-3.5" />
+        </Link>
+      )}
+      {(nueva || personalizar) && (
         <CartaForm
           prospectos={prospectos}
           hayFotos={!!proveedores?.fotos.length}
+          plantilla={personalizar}
+          rubros={rubros}
           onCrear={crear}
-          onCerrar={() => setNueva(false)}
+          onCerrar={() => {
+            setNueva(false)
+            setPersonalizar(null)
+          }}
           onCreada={(id) => navegar(`/cartas/${id}`)}
         />
       )}
@@ -90,7 +128,7 @@ export function LineaProveedores({ p }: { p: ProveedoresCarta }) {
   )
 }
 
-function TarjetaCarta({ c }: { c: Carta }) {
+function TarjetaCarta({ c, onPersonalizar }: { c: Carta; onPersonalizar: () => void }) {
   const portada = c.platos.find((p) => p.foto?.estado === 'listo' && p.foto.path)?.foto?.path
   const n = (k: 'foto' | 'video' | 'modelo') => c.platos.filter((p) => p[k]?.estado === 'listo').length
   const colgada = cartaColgada(c)
@@ -117,8 +155,11 @@ function TarjetaCarta({ c }: { c: Carta }) {
           </span>
         </div>
         <Link to={`/cartas/${c.id}`} className="min-w-0">
-          <h2 className="truncate text-lg font-bold">{c.titulo || c.nombre}</h2>
-          {c.subtitulo && <p className="truncate text-sm text-suave">{c.subtitulo}</p>}
+          {/* En la plantilla manda su nombre en el hub ("Ecommerce Moda"); la marca de la demo va abajo */}
+          <h2 className="truncate text-lg font-bold">{c.nombre || c.titulo}</h2>
+          {(c.titulo || c.subtitulo) && (
+            <p className="truncate text-sm text-suave">{[c.titulo !== c.nombre ? c.titulo : null, c.subtitulo].filter(Boolean).join(' · ')}</p>
+          )}
         </Link>
         <div className="mt-auto flex flex-wrap items-center gap-x-3 gap-y-1 pt-1 text-xs text-tenue">
           <span className="inline-flex items-center gap-1">
@@ -131,9 +172,23 @@ function TarjetaCarta({ c }: { c: Carta }) {
             <Box className="size-3.5" /> {n('modelo')}
           </span>
           {c.estado === 'lista' && (
-            <a href={linkCarta(c)} target="_blank" rel="noreferrer" className="ml-auto inline-flex items-center gap-1 font-semibold text-acento-texto hover:underline">
-              <ExternalLink className="size-3.5" /> Ver {w.carta}
-            </a>
+            <span className="ml-auto flex items-center gap-3">
+              <a
+                href={linkCarta(c)}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-1 font-semibold text-acento-texto hover:underline"
+              >
+                <ExternalLink className="size-3.5" /> Ver
+              </a>
+              <button
+                type="button"
+                onClick={onPersonalizar}
+                className="inline-flex cursor-pointer items-center gap-1 font-semibold text-acento-texto hover:underline"
+              >
+                <Wand2 className="size-3.5" /> Personalizar
+              </button>
+            </span>
           )}
         </div>
       </div>

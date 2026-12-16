@@ -1102,7 +1102,7 @@ export interface Herramienta {
 export type HerramientaInput = Omit<Herramienta, 'id' | 'created_at' | 'updated_at'>
 
 // ---------------------------------------------------------------------
-// Carta 3D para bares (0050, tabla cartas)
+// Plantillas 3D: cartas para bares y tiendas (0050, tabla cartas; plantillas por rubro y personalizadas desde la 0088)
 // ---------------------------------------------------------------------
 export type EstadoPieza = 'generando' | 'listo' | 'error'
 /** Foto, video o modelo 3D de un plato (lo escribe la función "agentes") */
@@ -1161,6 +1161,12 @@ export interface EscenaCampana {
 export interface Carta {
   id: string
   prospecto_id: string | null
+  /** Plantilla general por rubro (Plantillas 3D, sin ficha en Demos web); false = personalizada para una marca (0088) */
+  es_plantilla: boolean
+  /** Rubro o industria ("Hamburguesería", "Running"…) */
+  rubro: string | null
+  /** La plantilla de la que salió una personalizada */
+  plantilla_id: string | null
   nombre: string
   tipo: TipoCarta
   diseno: DisenoTienda
