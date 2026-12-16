@@ -406,7 +406,7 @@ export function ClientePage() {
                   }
                   return (
                     <>
-                      <Badge tono={cat ? 'acento' : 'neutro'} className={`max-w-full @max-md:whitespace-normal! ${cat ? '' : 'border border-borde'}`}>
+                      <Badge tono="neutro" className="max-w-full border border-acento text-texto! @max-md:whitespace-normal!">
                         {cat?.nombre ?? x.servicio}
                       </Badge>
                       <PrecioSolucion
