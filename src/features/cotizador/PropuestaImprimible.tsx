@@ -113,6 +113,41 @@ export function seguridadPorDefecto(cliente: string) {
 const dos = (n: number) => String(n).padStart(2, '0')
 
 /** "Bot de WhatsApp con IA — Califica consultas…" → "Bot de WhatsApp con IA" */
+/**
+ * Reemplazos de "Corregir con IA" sobre cualquier texto que se ve (también los rótulos fijos de la hoja, que no son campos).
+ * Se aplican sobre el DOM ya dibujado: primero dentro de cada texto y, si la frase quedó partida en varios pedazos
+ * (texto fijo + algo calculado), en el elemento que la contiene entera. Devuelve si cambió algo.
+ */
+function aplicarReemplazos(raiz: HTMLElement, reemplazos: { de: string; a: string }[]): boolean {
+  // Sin distinguir mayúsculas: lo que Claude ve (innerText) viene en mayúscula donde el CSS la pone (etiquetas)
+  const lista = reemplazos
+    .filter((r) => r?.de?.trim() && r.de !== r.a)
+    .map((r) => ({ re: new RegExp(r.de.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi'), a: r.a ?? '' }))
+  if (!lista.length) return false
+  const cambiar = (v: string) => lista.reduce((x, r) => x.replace(r.re, () => r.a), v)
+  let cambio = false
+  const textos: Text[] = []
+  const w = document.createTreeWalker(raiz, NodeFilter.SHOW_TEXT)
+  while (w.nextNode()) textos.push(w.currentNode as Text)
+  for (const t of textos) {
+    const v = cambiar(t.nodeValue ?? '')
+    if (v !== t.nodeValue) {
+      t.nodeValue = v
+      cambio = true
+    }
+  }
+  // Frases partidas en varios pedazos (texto fijo + algo calculado): en el elemento que las tiene enteras
+  for (const el of raiz.querySelectorAll<HTMLElement>('*')) {
+    if (el.children.length || el.childNodes.length < 2) continue
+    const nodos = [...el.childNodes].filter((n): n is Text => n.nodeType === Node.TEXT_NODE)
+    const v = cambiar(el.textContent ?? '')
+    if (v === el.textContent || !nodos.length) continue
+    nodos.forEach((n, i) => (n.nodeValue = i ? '' : v))
+    cambio = true
+  }
+  return cambio
+}
+
 const nombreServicio = (it: CotizacionItem) => it.descripcion.split(' — ')[0]
 /** Sin resumen cargado, la descripción del catálogo ("… — Califica consultas…") */
 const resumenDe = (it: CotizacionItem) => it.resumen || it.descripcion.split(' — ').slice(1).join(' — ') || null
@@ -303,8 +338,14 @@ export function PropuestaImprimible({
   })()
   let hoja = 1
 
+  // Los textos cambiados con "Corregir con IA" que no son campos (rótulos fijos): en cada dibujo, y que las hojas se vuelvan a medir
+  const raiz = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    if (raiz.current && aplicarReemplazos(raiz.current, p.reemplazos ?? [])) window.dispatchEvent(new Event('resize'))
+  })
+
   return (
-    <div className="propuesta" style={{ '--escala': escala } as React.CSSProperties}>
+    <div ref={raiz} className="propuesta" style={{ '--escala': escala } as React.CSSProperties}>
       {/* Hoja A4 sin márgenes también en los navegadores que no respetan @page con nombre (Safari del iPhone) */}
       <style>{'@page { size: A4; margin: 0; }'}</style>
       {/* 1 · Portada */}

@@ -12,7 +12,7 @@
 //                                              con fondo: true responde enseguida y lo hace en segundo plano
 //   { accion: "estimar_precios", prospecto_id, todas? } → estima en segundo plano el costo de las soluciones de la carpeta
 //                                              (mercado + tipo de intervención); responde enseguida { estimando }
-//   { accion: "corregir_propuesta", id, hoja, pedido } → corrige los textos de la propuesta (botón "Corregir con IA",
+//   { accion: "corregir_propuesta", id, hoja, pedido, visibles? } → corrige los textos de la propuesta (botón "Corregir con IA",
 //                                              en la hoja donde está el socio) → { respuesta, cambios, antes }
 //   { accion: "restaurar_textos_propuesta", id, textos } → "Deshacer": deja los textos como estaban (`antes`)
 //   { accion: "meta_diagnostico", usuario? } → qué permisos tiene el token, qué ve y si puede leer cuentas (sin mostrar el token)
@@ -422,11 +422,12 @@ Deno.serve(async (req) => {
     }
 
     if (body.accion === 'corregir_propuesta') {
-      const b = body as { id?: string; hoja?: unknown; pedido?: unknown }
+      const b = body as { id?: string; hoja?: unknown; pedido?: unknown; visibles?: unknown }
       const pedido = typeof b.pedido === 'string' ? b.pedido.trim().slice(0, 1500) : ''
       if (!llamador.socio || !b.id || !pedido) return json({ error: 'Pedido inválido.' }, 400)
       if (!hayClaude()) return json({ error: 'Falta cargar la clave de Anthropic.', falta: 'anthropic' }, 503)
-      return json(await corregirPropuesta(ctx, b.id, typeof b.hoja === 'string' ? b.hoja : '', pedido))
+      const visibles = typeof b.visibles === 'string' ? b.visibles.slice(0, 8000) : ''
+      return json(await corregirPropuesta(ctx, b.id, typeof b.hoja === 'string' ? b.hoja : '', pedido, visibles))
     }
 
     if (body.accion === 'restaurar_textos_propuesta') {

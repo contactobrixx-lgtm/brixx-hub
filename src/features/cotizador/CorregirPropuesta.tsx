@@ -19,7 +19,7 @@ const EJEMPLOS: Record<string, string> = {
   portada: 'Ej.: la introducción más corta y directa',
   punto: 'Ej.: el segundo dolor, que hable de las cotizaciones por WhatsApp',
   servicios: 'Ej.: el catálogo como etapa 2 aparte, con el precio del hub',
-  seguridad: 'Esta hoja se edita en el formulario de la propuesta',
+  seguridad: 'Ej.: sacá el punto de los dos administradores',
   inversion: 'Ej.: que el pago se pueda hacer en 3 cuotas',
   conclusion: 'Ej.: el último "después", más concreto',
 }
@@ -116,7 +116,9 @@ export function CorregirPropuesta({
     setError(null)
     setResultado(null)
     try {
-      const r = await corregirPropuesta(id, hoja?.clave ?? '', texto)
+      // Lo que se ve en la hoja (también los rótulos fijos), así Claude puede cambiar cualquier texto
+      const visibles = (hojaVisible()?.el.innerText ?? '').replace(/\n{3,}/g, '\n\n').slice(0, 8000)
+      const r = await corregirPropuesta(id, hoja?.clave ?? '', texto, visibles)
       setResultado(r)
       if (r.cambios.length) {
         setPedido('')
@@ -201,7 +203,10 @@ export function CorregirPropuesta({
           </div>
 
           <div className="mt-2 flex items-center justify-between gap-2">
-            <span className="text-xs text-tenue" title="Cambia textos, precios, etapas y opcionales (la carpeta y el pipeline se actualizan). Sumar o sacar servicios, en el formulario.">
+            <span
+              className="text-xs text-tenue"
+              title="Cambia textos, precios, etapas y opcionales (la carpeta y el pipeline se actualizan). Sumar o sacar servicios, en el formulario."
+            >
               Textos, precios y etapas.
             </span>
             <button

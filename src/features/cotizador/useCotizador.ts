@@ -16,9 +16,7 @@ export function useCotizaciones() {
 
   /** Guarda cabecera + ítems (los ítems se reemplazan completos). */
   const guardarConItems = async (input: CotizacionInput, items: CotizacionItemInput[], id: string | null) => {
-    const q = id
-      ? supabase.from('cotizaciones').update(input).eq('id', id)
-      : supabase.from('cotizaciones').insert(input)
+    const q = id ? supabase.from('cotizaciones').update(input).eq('id', id) : supabase.from('cotizaciones').insert(input)
     const { data, error } = await q.select('id').single()
     if (error) throw new Error(error.message)
     const cotId = (data as { id: string }).id
@@ -110,10 +108,11 @@ async function llamarAgentes<T>(body: Record<string, unknown>): Promise<T> {
 
 /**
  * "Corregir con IA": Claude cambia solo lo que se pide en los textos de la propuesta, sabiendo en qué hoja está
- * parado el socio (portada, punto, servicios, seguridad, inversion, conclusion). También precios, etapas y opcionales.
+ * parado el socio (portada, punto, servicios, seguridad, inversion, conclusion). Sin límites: textos, rótulos fijos
+ * (con reemplazos), precios, etapas, opcionales, servicios que se suman o se sacan, descuento y la hoja de seguridad.
  */
-export const corregirPropuesta = (id: string, hoja: string, pedido: string) =>
-  llamarAgentes<CorreccionPropuesta>({ accion: 'corregir_propuesta', id, hoja, pedido })
+export const corregirPropuesta = (id: string, hoja: string, pedido: string, visibles = '') =>
+  llamarAgentes<CorreccionPropuesta>({ accion: 'corregir_propuesta', id, hoja, pedido, visibles })
 
 /** Deshace la última corrección: vuelve a dejar los textos como estaban */
 export const restaurarTextosPropuesta = (id: string, textos: unknown) => llamarAgentes<{ ok: boolean }>({ accion: 'restaurar_textos_propuesta', id, textos })
@@ -188,9 +187,7 @@ async function cargarCotizacion(id: string) {
     .eq('id', id)
     .maybeSingle()
   if (error) throw new Error(error.message)
-  return data as
-    | (Cotizacion & { prospectos: { nombre: string; empresa: string | null; email: string | null; telefono: string | null } | null })
-    | null
+  return data as (Cotizacion & { prospectos: { nombre: string; empresa: string | null; email: string | null; telefono: string | null } | null }) | null
 }
 
 /** Link público de la propuesta para mandarle al cliente (/p/<token>): lo crea si no existe. */

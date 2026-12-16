@@ -40,7 +40,11 @@ interface ItemEditable {
 
 /** Textos de varias líneas ↔ listas (una por línea; "Título: detalle" para los puntos) */
 const aLineas = (l?: string[]) => (l ?? []).join('\n')
-const deLineas = (t: string) => t.split('\n').map((x) => x.trim()).filter(Boolean)
+const deLineas = (t: string) =>
+  t
+    .split('\n')
+    .map((x) => x.trim())
+    .filter(Boolean)
 const aPuntos = (l?: { titulo: string; detalle: string }[]) => (l ?? []).map((x) => `${x.titulo}: ${x.detalle}`).join('\n')
 const dePuntos = (t: string) =>
   deLineas(t).map((x) => {
@@ -93,7 +97,13 @@ function etapasSugeridas(p: Prospecto | undefined): EtapaSugerida[] {
     // El costo de la solución en la carpeta (estimado por el hub o puesto por un socio) manda sobre el del catálogo
     if (s.servicio_id && s.precio) g.precios[s.servicio_id] = s.precio
   }
-  return grupos.map((g) => ({ titulo: g.titulos.join(' + ').slice(0, 120), detalle: g.detalles.join(' '), servicio_ids: g.ids, precios: g.precios, numero: g.numero }))
+  return grupos.map((g) => ({
+    titulo: g.titulos.join(' + ').slice(0, 120),
+    detalle: g.detalles.join(' '),
+    servicio_ids: g.ids,
+    precios: g.precios,
+    numero: g.numero,
+  }))
 }
 
 interface Props {
@@ -184,8 +194,13 @@ function FormInterno({ cotizacion: c, prospectoInicial, prospectos, servicios, t
     conclusion: p0.conclusion ?? '',
     telefono: p0.telefono ?? '',
   })
-  const campoProp = (k: keyof typeof prop) => ({ value: prop[k], onChange: (e: { target: { value: string } }) => setProp((x) => ({ ...x, [k]: e.target.value })) })
-  const [etapas, setEtapas] = useState<EtapaEditable[]>(() => (c?.etapas ?? []).map((e) => ({ key: nuevaKey(), titulo: e.titulo, detalle: e.detalle, plazo: e.plazo ?? '', estado: e.estado ?? '' })))
+  const campoProp = (k: keyof typeof prop) => ({
+    value: prop[k],
+    onChange: (e: { target: { value: string } }) => setProp((x) => ({ ...x, [k]: e.target.value })),
+  })
+  const [etapas, setEtapas] = useState<EtapaEditable[]>(() =>
+    (c?.etapas ?? []).map((e) => ({ key: nuevaKey(), titulo: e.titulo, detalle: e.detalle, plazo: e.plazo ?? '', estado: e.estado ?? '' })),
+  )
   const [error, setError] = useState<string | null>(null)
   const [guardando, setGuardando] = useState(false)
   const [confirmar, setConfirmar] = useState(false)
@@ -423,7 +438,12 @@ function FormInterno({ cotizacion: c, prospectoInicial, prospectos, servicios, t
           video_id: videoSel !== 'auto' && videoSel !== 'ninguno' ? videoSel : null,
           etapas: etapas
             .filter((e) => e.titulo.trim())
-            .map((e): EtapaCotizacion => ({ titulo: e.titulo.trim(), detalle: e.detalle.trim(), plazo: vacioANull(e.plazo), ...(e.estado ? { estado: e.estado } : {}) })),
+            .map((e): EtapaCotizacion => ({
+              titulo: e.titulo.trim(),
+              detalle: e.detalle.trim(),
+              plazo: vacioANull(e.plazo),
+              ...(e.estado ? { estado: e.estado } : {}),
+            })),
           propuesta: Object.fromEntries(
             Object.entries({
               subtitulo: prop.subtitulo.trim(),
@@ -500,7 +520,12 @@ function FormInterno({ cotizacion: c, prospectoInicial, prospectos, servicios, t
           )}
           <div className="ml-auto flex flex-wrap gap-2">
             {c && (
-              <Button variant="secundario" onClick={compartir} disabled={guardando} title="Link para mandarle la propuesta al cliente (se abre sin iniciar sesión)">
+              <Button
+                variant="secundario"
+                onClick={compartir}
+                disabled={guardando}
+                title="Link para mandarle la propuesta al cliente (se abre sin iniciar sesión)"
+              >
                 <Link2 className="size-[18px]" /> Link para el cliente
               </Button>
             )}
@@ -587,7 +612,9 @@ function FormInterno({ cotizacion: c, prospectoInicial, prospectos, servicios, t
               value={introduccion}
               onChange={(e) => setIntroduccion(e.target.value)}
               rows={4}
-              placeholder={prospectoId ? (escribiendoIntro ? 'Escribiendo con la carpeta del cliente…' : '') : 'Elegí el cliente y se completa sola con su carpeta.'}
+              placeholder={
+                prospectoId ? (escribiendoIntro ? 'Escribiendo con la carpeta del cliente…' : '') : 'Elegí el cliente y se completa sola con su carpeta.'
+              }
             />
             {prospectoId && (
               <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-tenue">
@@ -613,7 +640,10 @@ function FormInterno({ cotizacion: c, prospectoInicial, prospectos, servicios, t
               </div>
             )}
           </Field>
-          <Field label="Video del hub" ayuda="Va en la segunda hoja. Solo los videos ya guardados (abrilo y tocá Descargar una vez). En el PDF queda como link a la propuesta.">
+          <Field
+            label="Video del hub"
+            ayuda="Va en la segunda hoja. Solo los videos ya guardados (abrilo y tocá Descargar una vez). En el PDF queda como link a la propuesta."
+          >
             <Select value={videoSel} onChange={(e) => setVideoSel(e.target.value)}>
               <option value="auto">Automático: el último video guardado del cliente</option>
               {videosCliente.map((v) => (
@@ -625,7 +655,10 @@ function FormInterno({ cotizacion: c, prospectoInicial, prospectos, servicios, t
               <option value="ninguno">Sin video</option>
             </Select>
           </Field>
-          <Field label="O un link de video" ayuda='Si lo cargás, va este en lugar del video del hub: una página del hub ("/material/….html"), un link de YouTube o un .mp4.'>
+          <Field
+            label="O un link de video"
+            ayuda='Si lo cargás, va este en lugar del video del hub: una página del hub ("/material/….html"), un link de YouTube o un .mp4.'
+          >
             <Input value={videoUrl} onChange={(e) => setVideoUrl(e.target.value)} placeholder="/material/setter-alcione-deco.html" />
           </Field>
           <div>
@@ -634,7 +667,8 @@ function FormInterno({ cotizacion: c, prospectoInicial, prospectos, servicios, t
               <div className="mb-3 rounded-xl bg-superficie p-3 ring-1 ring-borde">
                 <div className="text-sm font-semibold">De "Soluciones que le proponemos"</div>
                 <p className="mt-0.5 text-xs text-tenue">
-                  Marcá las que van en esta propuesta: cada etapa de la carpeta entra como una etapa, en el orden en que las marcás, con todos sus servicios del catálogo.
+                  Marcá las que van en esta propuesta: cada etapa de la carpeta entra como una etapa, en el orden en que las marcás, con todos sus servicios del
+                  catálogo.
                 </p>
                 <div className="mt-2 flex flex-col gap-1.5">
                   {sugeridas.map((s) => {
@@ -727,7 +761,11 @@ function FormInterno({ cotizacion: c, prospectoInicial, prospectos, servicios, t
                 </div>
               ))}
             </div>
-            <Button variant="secundario" className="mt-2" onClick={() => setEtapas((l) => [...l, { key: nuevaKey(), titulo: '', detalle: '', plazo: '', estado: '' }])}>
+            <Button
+              variant="secundario"
+              className="mt-2"
+              onClick={() => setEtapas((l) => [...l, { key: nuevaKey(), titulo: '', detalle: '', plazo: '', estado: '' }])}
+            >
               <Plus className="size-4" /> Agregar etapa
             </Button>
           </div>
@@ -804,7 +842,10 @@ function FormInterno({ cotizacion: c, prospectoInicial, prospectos, servicios, t
               <Field label="Introducción" ayuda="Vacío: el texto por defecto (permiso acotado de Meta, las cuentas siguen siendo del cliente).">
                 <Textarea {...campoProp('seguridad_intro')} rows={3} />
               </Field>
-              <Field label="Puntos" ayuda='Uno por línea, "Título: detalle". Vacío: los 6 por defecto (sin contraseñas, permiso revocable, no compromete plata, si falla no se pierde nada, botón para apagarlo, datos cuidados).'>
+              <Field
+                label="Puntos"
+                ayuda='Uno por línea, "Título: detalle". Vacío: los 6 por defecto (sin contraseñas, permiso revocable, no compromete plata, si falla no se pierde nada, botón para apagarlo, datos cuidados).'
+              >
                 <Textarea {...campoProp('seguridad_puntos')} rows={5} />
               </Field>
               <Field label="Lo que recomendamos" ayuda="Uno por línea.">
@@ -818,9 +859,7 @@ function FormInterno({ cotizacion: c, prospectoInicial, prospectos, servicios, t
         <section>
           <div className="mb-3 flex items-baseline justify-between">
             <h3 className="text-[19px] font-bold">Ítems</h3>
-            {moneda === 'ARS' && !tipoCambio && (
-              <span className="text-[13px] text-aviso">Sin tipo de cambio: los precios del catálogo se copian en USD.</span>
-            )}
+            {moneda === 'ARS' && !tipoCambio && <span className="text-[13px] text-aviso">Sin tipo de cambio: los precios del catálogo se copian en USD.</span>}
           </div>
           <div className="flex flex-col gap-2">
             {items.map((it) => (
@@ -842,7 +881,11 @@ function FormInterno({ cotizacion: c, prospectoInicial, prospectos, servicios, t
                     <Trash2 className="size-4" />
                   </Button>
                 </div>
-                <div className={etapas.length ? 'mt-2 grid grid-cols-[70px_1fr_1fr] gap-2 sm:grid-cols-[70px_1fr_1fr_110px]' : 'mt-2 grid grid-cols-[70px_1fr_1fr] gap-2'}>
+                <div
+                  className={
+                    etapas.length ? 'mt-2 grid grid-cols-[70px_1fr_1fr] gap-2 sm:grid-cols-[70px_1fr_1fr_110px]' : 'mt-2 grid grid-cols-[70px_1fr_1fr] gap-2'
+                  }
+                >
                   <label className="text-xs text-tenue">
                     Cant.
                     <Input value={it.cantidad} onChange={(e) => cambiar(it.key, 'cantidad', e.target.value)} inputMode="decimal" />
@@ -880,9 +923,25 @@ function FormInterno({ cotizacion: c, prospectoInicial, prospectos, servicios, t
                   <details className="col-span-full text-xs text-tenue">
                     <summary className="cursor-pointer py-1 font-semibold">Tarjeta en la propuesta</summary>
                     <div className="mt-1 flex flex-col gap-2">
-                      <Input value={it.resumen} onChange={(e) => cambiar(it.key, 'resumen', e.target.value)} placeholder="En una línea: qué es (ej.: Un asistente que atiende y vende a toda hora)" aria-label="Resumen" />
-                      <Textarea value={it.incluye} onChange={(e) => cambiar(it.key, 'incluye', e.target.value)} rows={3} placeholder="Qué incluye (uno por línea)" aria-label="Qué incluye" />
-                      <Input value={it.entregable} onChange={(e) => cambiar(it.key, 'entregable', e.target.value)} placeholder="Entregable (ej.: asistente activo en el WhatsApp del local)" aria-label="Entregable" />
+                      <Input
+                        value={it.resumen}
+                        onChange={(e) => cambiar(it.key, 'resumen', e.target.value)}
+                        placeholder="En una línea: qué es (ej.: Un asistente que atiende y vende a toda hora)"
+                        aria-label="Resumen"
+                      />
+                      <Textarea
+                        value={it.incluye}
+                        onChange={(e) => cambiar(it.key, 'incluye', e.target.value)}
+                        rows={3}
+                        placeholder="Qué incluye (uno por línea)"
+                        aria-label="Qué incluye"
+                      />
+                      <Input
+                        value={it.entregable}
+                        onChange={(e) => cambiar(it.key, 'entregable', e.target.value)}
+                        placeholder="Entregable (ej.: asistente activo en el WhatsApp del local)"
+                        aria-label="Entregable"
+                      />
                     </div>
                   </details>
                 </div>
@@ -913,7 +972,22 @@ function FormInterno({ cotizacion: c, prospectoInicial, prospectos, servicios, t
             <Button
               variant="secundario"
               onClick={() =>
-                setItems((l) => [...l, { key: nuevaKey(), servicio_id: null, descripcion: '', cantidad: '1', impl: '', mensual: '', etapa: etapas.length ? String(etapas.length) : '', opcional: false, resumen: '', incluye: '', entregable: '' }])
+                setItems((l) => [
+                  ...l,
+                  {
+                    key: nuevaKey(),
+                    servicio_id: null,
+                    descripcion: '',
+                    cantidad: '1',
+                    impl: '',
+                    mensual: '',
+                    etapa: etapas.length ? String(etapas.length) : '',
+                    opcional: false,
+                    resumen: '',
+                    incluye: '',
+                    entregable: '',
+                  },
+                ])
               }
             >
               <Plus className="size-4" /> Ítem libre
@@ -936,7 +1010,11 @@ function FormInterno({ cotizacion: c, prospectoInicial, prospectos, servicios, t
             </div>
           </div>
           <div className="mt-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5">
-            <label htmlFor="acordado" className="text-suave" title="Si se cerró a otro precio (por ejemplo, otra moneda o un descuento puntual): reemplaza al total de implementación en la propuesta, el pipeline y las finanzas.">
+            <label
+              htmlFor="acordado"
+              className="text-suave"
+              title="Si se cerró a otro precio (por ejemplo, otra moneda o un descuento puntual): reemplaza al total de implementación en la propuesta, el pipeline y las finanzas."
+            >
               Precio acordado (opcional)
             </label>
             <div className="flex shrink-0 gap-2">
@@ -947,7 +1025,14 @@ function FormInterno({ cotizacion: c, prospectoInicial, prospectos, servicios, t
                 </Select>
               </div>
               <div className="w-32">
-                <Input id="acordado" value={acordado} onChange={(e) => setAcordado(e.target.value)} inputMode="decimal" className="text-right" placeholder="—" />
+                <Input
+                  id="acordado"
+                  value={acordado}
+                  onChange={(e) => setAcordado(e.target.value)}
+                  inputMode="decimal"
+                  className="text-right"
+                  placeholder="—"
+                />
               </div>
             </div>
           </div>
@@ -962,7 +1047,12 @@ function FormInterno({ cotizacion: c, prospectoInicial, prospectos, servicios, t
         </section>
 
         <Field label="Notas y condiciones" ayuda="Internas: no aparecen en la propuesta. Las condiciones para el cliente van en los textos de la propuesta.">
-          <Textarea value={notas} onChange={(e) => setNotas(e.target.value)} rows={4} placeholder="50% de anticipo y 50% contra entrega. Plazo estimado: 4 semanas." />
+          <Textarea
+            value={notas}
+            onChange={(e) => setNotas(e.target.value)}
+            rows={4}
+            placeholder="50% de anticipo y 50% contra entrega. Plazo estimado: 4 semanas."
+          />
         </Field>
 
         {link && (

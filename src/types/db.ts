@@ -291,6 +291,8 @@ export interface ContenidoPropuesta {
   seguridad?: { intro?: string; puntos?: { titulo: string; detalle: string }[]; recomendaciones?: string[] }
   /** true: la propuesta va sin la hoja de seguridad */
   sin_seguridad?: boolean
+  /** Reemplazos de cualquier texto que se ve en la propuesta (también los rótulos fijos), puestos por "Corregir con IA" */
+  reemplazos?: { de: string; a: string }[]
 }
 
 export interface EtapaCotizacion {
