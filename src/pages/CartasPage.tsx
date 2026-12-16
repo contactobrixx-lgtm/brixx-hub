@@ -145,9 +145,10 @@ function TarjetaCarta({ c, onPersonalizar }: { c: Carta; onPersonalizar: () => v
   const w = palabras(c.tipo)
   return (
     <article className="flex min-w-0 flex-col overflow-hidden rounded-2xl border border-borde bg-superficie">
-      <Link to={`/cartas/${c.id}`} className="relative block aspect-[16/9] bg-elevada">
+      {/* Todas las portadas a la misma proporción (4:3): la foto va absoluta para que su tamaño no estire la tarjeta */}
+      <Link to={`/cartas/${c.id}`} className="relative block aspect-[4/3] overflow-hidden bg-elevada">
         {portada ? (
-          <img src={urlCartas(portada)} alt="" className="size-full object-cover" loading="lazy" />
+          <img src={urlCartas(portada)} alt="" className="absolute inset-0 size-full object-cover" loading="lazy" />
         ) : (
           <span className="grid size-full place-items-center text-tenue">
             <UtensilsCrossed className="size-8" />
