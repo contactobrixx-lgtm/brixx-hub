@@ -1,6 +1,7 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { FolderOpen, Plus, Search, Sparkles } from 'lucide-react'
+import { Plus, Search, Sparkles } from 'lucide-react'
+import { LogoCliente } from '../features/clientes/LogoCliente'
 import { ETAPAS_ABIERTAS, ETAPAS_GANADAS, type Prospecto } from '../types/db'
 import { useAuth } from '../auth/AuthProvider'
 import { useMiembros, useProspectos } from '../features/pipeline/useProspectos'
@@ -9,8 +10,7 @@ import { useDemosParaSelector } from '../features/fichas/useFichas'
 import { ESTILO_ETAPA } from '../features/pipeline/etapas'
 import { useGrabaciones } from '../features/grabaciones/useGrabaciones'
 import { IntervencionForm } from '../features/grabaciones/IntervencionForm'
-import { lineaDeAnalisis } from '../features/grabaciones/estados'
-import { useHistoriaClientes, type ItemHistoria } from '../features/clientes/useClientes'
+import { describirClientes, useHistoriaClientes, useLogosClientes, type ItemHistoria } from '../features/clientes/useClientes'
 import { LinksCliente } from '../features/clientes/LinksCliente'
 import { PageHeader } from '../components/layout/PageHeader'
 import { Button } from '../components/ui/Button'
@@ -32,15 +32,16 @@ const FILTROS: { valor: Filtro; label: string; incluye: (p: Prospecto) => boolea
 
 const sinTildes = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
 
-function TarjetaCliente({ p, historia }: { p: Prospecto; historia: ItemHistoria[] }) {
+function TarjetaCliente({ p, historia, logo }: { p: Prospecto; historia: ItemHistoria[]; logo?: string }) {
   const estilo = ESTILO_ETAPA[p.etapa]
   const ultima = historia[0]
-  const objetivo = p.sintesis?.objetivos?.[0] ?? (ultima ? lineaDeAnalisis(ultima.analisis) : null)
+  // Qué es la empresa (0090); mientras el hub la escribe, el rubro
+  const descripcion = p.descripcion?.trim() || null
   const datos = [p.rubro, p.industria].filter(Boolean).join(' · ')
   return (
     <article className="relative flex min-w-0 flex-col rounded-2xl border border-borde bg-superficie p-4 transition-colors hover:border-borde-fuerte">
       <div className="flex items-start gap-3">
-        <FolderOpen className="mt-0.5 size-5 shrink-0 text-tenue" />
+        <LogoCliente url={logo} nombre={p.empresa || p.nombre} className="size-11" />
         <div className="min-w-0 flex-1">
           <Link to={`/clientes/${p.id}`} className="block truncate text-[17px] font-semibold after:absolute after:inset-0 after:rounded-2xl">
             {p.empresa || p.nombre}
@@ -50,8 +51,8 @@ function TarjetaCliente({ p, historia }: { p: Prospecto; historia: ItemHistoria[
         <span className={`shrink-0 rounded-md px-[9px] py-[3px] text-xs font-semibold ${estilo.fondo} ${estilo.texto}`}>{ETAPA_LABEL[p.etapa]}</span>
       </div>
 
-      <p className={`mt-3 line-clamp-2 min-h-10 text-sm ${objetivo ? 'text-suave' : 'text-tenue'}`}>
-        {objetivo ?? 'Todavía sin intervenciones: cargá un audio o un chat para armar su carpeta.'}
+      <p className={`mt-3 line-clamp-2 min-h-10 text-sm ${descripcion ? 'text-suave' : 'text-tenue'}`}>
+        {descripcion ?? (datos ? `${datos}.` : 'Todavía sin descripción: cargala en Datos o cargá una intervención.')}
       </p>
 
       <div className="mt-3 flex items-center gap-2 border-t border-borde pt-2.5">
@@ -67,7 +68,16 @@ function TarjetaCliente({ p, historia }: { p: Prospecto; historia: ItemHistoria[
 }
 
 export function ClientesPage() {
-  const { prospectos, cargando, error, guardar, eliminar, ordenAlFinal } = useProspectos()
+  const { prospectos, cargando, error, guardar, eliminar, ordenAlFinal, recargar } = useProspectos()
+  const logos = useLogosClientes(prospectos)
+  // Las carpetas sin descripción de la empresa: el hub la escribe (una vez por sesión) y se relee
+  const faltanDescripciones = prospectos.some((p) => p.etapa !== 'perdido' && !p.descripcion?.trim() && 'descripcion' in p)
+  useEffect(() => {
+    if (!faltanDescripciones) return
+    describirClientes().then((n) => {
+      if (n > 0) recargar()
+    })
+  }, [faltanDescripciones, recargar])
   const { porCliente, cargando: cargandoHistoria } = useHistoriaClientes()
   const { crearIntervencion } = useGrabaciones()
   const { miembro } = useAuth()
@@ -143,7 +153,7 @@ export function ClientesPage() {
       ) : (
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {visibles.map((p) => (
-            <TarjetaCliente key={p.id} p={p} historia={porCliente.get(p.id) ?? []} />
+            <TarjetaCliente key={p.id} p={p} historia={porCliente.get(p.id) ?? []} logo={logos[p.id]} />
           ))}
         </div>
       )}

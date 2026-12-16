@@ -17,6 +17,7 @@ const objeto = (properties: Record<string, unknown>) => ({
 })
 
 export const ESQUEMA_SINTESIS = objeto({
+  descripcion: texto,
   situacion: texto,
   objetivos: lista(texto),
   soluciones: lista(objeto({ solucion: texto, servicio_id: textoONull, servicio: texto })),
@@ -31,6 +32,9 @@ audios y reuniones. Los socios tienen demasiada información suelta: tu trabajo 
 Sé muy concreto, frases cortas, y no repitas la misma idea en dos campos.
 
 Qué devolver (español rioplatense, con voseo, sin markdown):
+- descripcion: en UNA oración corta (máx. ~120 caracteres), qué es la empresa: qué hace o vende, a quién y dónde \
+("Distribuidora de accesorios para celulares en Tucumán, para técnicos, mayoristas y consumidor final"). Sin objetivos, \
+problemas ni lo que le proponemos. Si <carpeta_actual> ya la tiene y sigue siendo cierta, dejala igual.
 - situacion: en UNA oración, en qué punto estamos con él (qué pasó último y qué está pendiente de quién).
 - objetivos: de 1 a 4 objetivos del cliente (el resultado que busca para su negocio, no el servicio), cortos.
 - soluciones: de 1 a 8 soluciones digitales que brixx le propone según esos objetivos, una por servicio. En "servicio" el servicio \
@@ -72,6 +76,7 @@ falta_saber que la intervención nueva responde).
 Reglas: basate solo en el material. Si hay muy poca información, decilo en situacion y poné en hacer_ahora cómo conseguirla.`
 
 type SintesisGuardada = {
+  descripcion?: string
   situacion?: string
   objetivos?: string[]
   soluciones?: { solucion: string; servicio?: string }[]
@@ -88,6 +93,7 @@ export function sintesisComoTexto(s: unknown): string {
   const x = (s ?? null) as SintesisGuardada | null
   if (!x || typeof x !== 'object') return ''
   return [
+    x.descripcion ? `Qué es la empresa: ${x.descripcion}` : '',
     x.situacion ? `Situación: ${x.situacion}` : '',
     x.objetivos?.length ? `Objetivos: ${x.objetivos.join('; ')}` : '',
     x.soluciones?.length ? `Soluciones propuestas: ${x.soluciones.map((y) => `${y.solucion}${y.servicio ? ` (${y.servicio})` : ''}`).join('; ')}` : '',
@@ -128,7 +134,9 @@ export async function armarMaterial(db: SupabaseClient, prospectoId: string): Pr
     db.from('reuniones').select('id, titulo, inicio, notas').eq('prospecto_id', prospectoId).order('inicio'),
     db
       .from('cotizaciones')
-      .select('numero, titulo, estado, fecha, descuento_pct, precio_acordado, moneda_acordado, moneda, cotizacion_items(descripcion, cantidad, precio_implementacion, precio_mensual, opcional)')
+      .select(
+        'numero, titulo, estado, fecha, descuento_pct, precio_acordado, moneda_acordado, moneda, cotizacion_items(descripcion, cantidad, precio_implementacion, precio_mensual, opcional)',
+      )
       .eq('prospecto_id', prospectoId)
       .order('fecha'),
     db.from('servicios').select('id, nombre, descripcion, precio_implementacion, precio_mensual').eq('activo', true).order('orden'),
@@ -275,7 +283,8 @@ export function conservarPrecios(anterior: unknown, nueva: { soluciones?: { solu
   const sinEtapa = (t: string) => comparable(t.replace(/^\s*etapa\s*\d+\s*(\([^)]*\))?\s*[:.\-–—]\s*/i, ''))
   const porTexto = new Map(previas.map((s) => [sinEtapa(s.solucion), s.precio]))
   const porServicio = new Map<string, unknown>()
-  for (const s of previas) if (s.servicio_id) porServicio.set(s.servicio_id, previas.filter((x) => x.servicio_id === s.servicio_id).length === 1 ? s.precio : undefined)
+  for (const s of previas)
+    if (s.servicio_id) porServicio.set(s.servicio_id, previas.filter((x) => x.servicio_id === s.servicio_id).length === 1 ? s.precio : undefined)
   nueva.soluciones = (nueva.soluciones ?? []).map((s) => {
     const precio = porTexto.get(sinEtapa(s.solucion)) ?? (s.servicio_id ? porServicio.get(s.servicio_id) : undefined)
     return precio ? { ...s, precio } : s
@@ -285,14 +294,24 @@ export function conservarPrecios(anterior: unknown, nueva: { soluciones?: { solu
 
 /** Arma la síntesis y la guarda en el prospecto. */
 export async function sintetizarYGuardar(db: SupabaseClient, prospectoId: string) {
-  const { data: previa } = await db.from('prospectos').select('sintesis').eq('id', prospectoId).maybeSingle()
+  const { data: previa } = await db.from('prospectos').select('sintesis, descripcion').eq('id', prospectoId).maybeSingle()
   const { sintesis } = await sintetizar(db, prospectoId)
   conservarChecklist(previa?.sintesis, sintesis as { hacer_ahora?: Tarea[] })
   conservarPrecios(previa?.sintesis, sintesis as { soluciones?: { solucion: string; servicio_id?: string | null }[] })
   // Etapas con precio en la propuesta: 1 o 2 (las demás, "A definir")
   const x = sintesis as { etapas_con_precio?: number }
   x.etapas_con_precio = Number(x.etapas_con_precio) === 1 ? 1 : 2
-  const { error } = await db.from('prospectos').update({ sintesis, sintesis_at: new Date().toISOString() }).eq('id', prospectoId)
+  // La descripción de la empresa: la de la síntesis pasa a la carpeta si está vacía o si nadie la cambió a mano
+  const nueva = String((sintesis as { descripcion?: string }).descripcion ?? '')
+    .trim()
+    .slice(0, 240)
+  const actual = String(previa?.descripcion ?? '').trim()
+  const anteriorAuto = String((previa?.sintesis as { descripcion?: string } | null)?.descripcion ?? '').trim()
+  const descripcion = nueva && (!actual || actual === anteriorAuto) ? { descripcion: nueva } : {}
+  const { error } = await db
+    .from('prospectos')
+    .update({ sintesis, sintesis_at: new Date().toISOString(), ...descripcion })
+    .eq('id', prospectoId)
   if (error) throw new Error(`No se pudo guardar el resumen: ${error.message}`)
   return sintesis
 }

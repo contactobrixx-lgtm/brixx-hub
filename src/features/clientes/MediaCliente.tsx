@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
-import { FileText, Globe, Loader2, MapPin, Plus, Search, X } from 'lucide-react'
+import { BadgeCheck, FileText, Globe, Loader2, MapPin, Plus, Search, X } from 'lucide-react'
 import { IconoInstagram } from '../../components/ui/IconoInstagram'
 import type { MediaCliente as Media } from '../../types/db'
-import { borrarMedia, subirMedia, urlsMedia } from './useClientes'
+import { borrarMedia, subirMedia, urlsMedia, logoDe, marcarLogo } from './useClientes'
 
 /**
  * Media del cliente, dentro de "Datos": la carta física actual (gastronomía), el logo, fotos de la marca o del local,
@@ -59,6 +59,15 @@ export function MediaCliente({
       setSubiendo(false)
     }
   }
+  const logo = logoDe(media)?.path
+  const elegirLogo = async (path: string) => {
+    setError(null)
+    try {
+      cambio(await marcarLogo(prospectoId, media, path))
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'No se pudo marcar el logo.')
+    }
+  }
   const sacar = async (path: string) => {
     setError(null)
     try {
@@ -72,7 +81,7 @@ export function MediaCliente({
     <div className="mt-3 border-t border-borde pt-3">
       <div className="mb-2 flex items-baseline gap-2">
         <span className="text-sm font-semibold">Media</span>
-        <span className="min-w-0 truncate text-xs text-tenue">Carta actual, logo, fotos de la marca o del local</span>
+        <span className="min-w-0 truncate text-xs text-tenue">Carta actual, logo, fotos de la marca o del local · el tilde marca el logo</span>
       </div>
       <div className="grid grid-cols-4 gap-2">
         {media.map((m) => (
@@ -97,6 +106,19 @@ export function MediaCliente({
                   return <Icono className="size-3" />
                 })()}
               </span>
+            )}
+            {m.tipo === 'imagen' && (
+              <button
+                type="button"
+                onClick={() => elegirLogo(m.path)}
+                aria-label={m.path === logo ? 'Es el logo' : 'Usar como logo'}
+                title={m.path === logo ? (m.logo ? 'Es el logo (tocá para sacarlo)' : 'Es el logo') : 'Usar como logo'}
+                className={`absolute top-1 left-1 flex size-6 cursor-pointer items-center justify-center rounded-full bg-fondo/85 transition-opacity focus-visible:opacity-100 ${
+                  m.path === logo ? 'text-acento-texto opacity-100' : 'text-suave opacity-0 group-hover:opacity-100 hover:text-texto'
+                }`}
+              >
+                <BadgeCheck className="size-3.5" />
+              </button>
             )}
             <button
               type="button"

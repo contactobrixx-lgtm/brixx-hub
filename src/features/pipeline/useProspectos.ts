@@ -28,9 +28,7 @@ export function useProspectos() {
   }, [recargar])
 
   const guardar = async (input: ProspectoInput, id: string | null) => {
-    const { error } = id
-      ? await supabase.from('prospectos').update(input).eq('id', id)
-      : await supabase.from('prospectos').insert(input)
+    const { error } = id ? await supabase.from('prospectos').update(input).eq('id', id) : await supabase.from('prospectos').insert(input)
     if (error) throw new Error(error.message)
     await recargar()
   }
@@ -44,9 +42,7 @@ export function useProspectos() {
   /** Mueve una tarjeta (optimista: actualiza la UI antes de que responda la base). */
   const mover = async (id: string, etapa: Etapa, orden: number) => {
     const previo = prospectos
-    setProspectos((lista) =>
-      lista.map((p) => (p.id === id ? { ...p, etapa, orden } : p)).sort((a, b) => a.orden - b.orden),
-    )
+    setProspectos((lista) => lista.map((p) => (p.id === id ? { ...p, etapa, orden } : p)).sort((a, b) => a.orden - b.orden))
     const { error } = await supabase.from('prospectos').update({ etapa, orden }).eq('id', id)
     if (error) {
       setProspectos(previo)
@@ -55,10 +51,9 @@ export function useProspectos() {
   }
 
   /** Orden para agregar una tarjeta al final de una columna. */
-  const ordenAlFinal = (etapa: Etapa) =>
-    prospectos.filter((p) => p.etapa === etapa).reduce((max, p) => Math.max(max, p.orden), 0) + 1
+  const ordenAlFinal = (etapa: Etapa) => prospectos.filter((p) => p.etapa === etapa).reduce((max, p) => Math.max(max, p.orden), 0) + 1
 
-  return { prospectos, cargando, error, guardar, eliminar, mover, ordenAlFinal }
+  return { prospectos, cargando, error, guardar, eliminar, mover, ordenAlFinal, recargar }
 }
 
 export function useMiembros() {

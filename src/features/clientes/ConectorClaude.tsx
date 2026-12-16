@@ -15,13 +15,11 @@ export function ConectorClaude({ abierto, onCerrar }: { abierto: boolean; onCerr
   useEffect(() => {
     if (!abierto || url) return
     let vivo = true
-    supabase.functions
-      .invoke('conector', { body: { accion: 'enlace' } })
-      .then(({ data, error }) => {
-        if (!vivo) return
-        if (error || !data?.url) setError('No se pudo obtener el enlace. ¿Ya se publicó la función "conector"?')
-        else setUrl(data.url as string)
-      })
+    supabase.functions.invoke('conector', { body: { accion: 'enlace' } }).then(({ data, error }) => {
+      if (!vivo) return
+      if (error || !data?.url) setError('No se pudo obtener el enlace. ¿Ya se publicó la función "conector"?')
+      else setUrl(data.url as string)
+    })
     return () => {
       vivo = false
     }
@@ -41,8 +39,8 @@ export function ConectorClaude({ abierto, onCerrar }: { abierto: boolean; onCerr
   return (
     <Modal abierto={abierto} onCerrar={onCerrar} titulo="Conectar con Claude">
       <p className="text-suave">
-        Con este conector, los chats de Claude (la web o la app de escritorio) buscan clientes del hub, cargan clientes nuevos como
-        intervención (el hub los analiza y crea su carpeta en el pipeline) y completan sus datos. Jarvis ve todo lo que se cargue.
+        Con este conector, los chats de Claude (la web o la app de escritorio) buscan clientes del hub, cargan clientes nuevos como intervención (el hub los
+        analiza y crea su carpeta en el pipeline) y completan sus datos. Jarvis ve todo lo que se cargue.
       </p>
 
       <h3 className="mt-6 mb-2 text-base font-semibold">Enlace</h3>
@@ -74,8 +72,8 @@ export function ConectorClaude({ abierto, onCerrar }: { abierto: boolean; onCerr
       <div className="mt-6 flex items-start gap-2 rounded-[10px] bg-aviso-tenue px-3.5 py-3 text-sm text-aviso">
         <ShieldAlert className="mt-0.5 size-4 shrink-0" />
         <span>
-          El enlace es la llave: quien lo tenga puede leer y cargar clientes. No lo compartas fuera de los socios. Si se filtra, se cambia
-          cargando el secret CONECTOR_VERSION en Supabase.
+          El enlace es la llave: quien lo tenga puede leer y cargar clientes. No lo compartas fuera de los socios. Si se filtra, se cambia cargando el secret
+          CONECTOR_VERSION en Supabase.
         </span>
       </div>
     </Modal>
