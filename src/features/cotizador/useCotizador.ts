@@ -110,7 +110,7 @@ async function llamarAgentes<T>(body: Record<string, unknown>): Promise<T> {
 
 /**
  * "Corregir con IA": Claude cambia solo lo que se pide en los textos de la propuesta, sabiendo en qué hoja está
- * parado el socio (portada, punto, servicios, seguridad, inversion, conclusion). Nunca toca precios ni servicios.
+ * parado el socio (portada, punto, servicios, seguridad, inversion, conclusion). También precios, etapas y opcionales.
  */
 export const corregirPropuesta = (id: string, hoja: string, pedido: string) =>
   llamarAgentes<CorreccionPropuesta>({ accion: 'corregir_propuesta', id, hoja, pedido })
