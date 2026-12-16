@@ -54,7 +54,7 @@ const decodificar = (s: string) =>
 
 const limpio = (s: string | null | undefined) => (s ? decodificar(s).replace(/\s+/g, ' ').trim() : '')
 
-async function bajar(url: string): Promise<{ html: string; url: string } | null> {
+export async function bajar(url: string): Promise<{ html: string; url: string } | null> {
   try {
     const r = await fetch(url, {
       headers: { 'user-agent': AGENTE, accept: 'text/html,*/*;q=0.5', 'accept-language': 'es-AR,es;q=0.9' },
@@ -68,7 +68,7 @@ async function bajar(url: string): Promise<{ html: string; url: string } | null>
   }
 }
 
-function metas(html: string, nombre: string): string[] {
+export function metas(html: string, nombre: string): string[] {
   const re = new RegExp(
     `<meta[^>]+(?:name|property|itemprop)=["']${nombre}["'][^>]*content=["']([^"']*)["']|<meta[^>]+content=["']([^"']*)["'][^>]*(?:name|property|itemprop)=["']${nombre}["']`,
     'gi',
@@ -83,7 +83,7 @@ function esFoto(u: string): boolean {
   return /\.(jpe?g|png|webp)(\?|$)/i.test(u) || /(image|img|foto|photo|picture|upload|media|static|cdn)/i.test(u)
 }
 
-function fotosDe(html: string, base: string): string[] {
+export function fotosDe(html: string, base: string): string[] {
   const crudas = [
     ...metas(html, 'og:image'),
     ...metas(html, 'og:image:url'),
