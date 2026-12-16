@@ -5,13 +5,35 @@ import type { Carta, CartaPublica, DisenoTienda, EscenaCampana, LookTienda, Mone
 
 /** URL pública de un archivo de la carta (bucket público "cartas") */
 /** URL pública de un archivo de la carta: del bucket o, si la ruta empieza con "/", del sitio (material cargado a mano) */
-export const urlCartas = (path: string) =>
-  path.startsWith('/') ? path : supabase.storage.from('cartas').getPublicUrl(path).data.publicUrl
+export const urlCartas = (path: string) => (path.startsWith('/') ? path : supabase.storage.from('cartas').getPublicUrl(path).data.publicUrl)
 
 /** Link público de la carta (se abre sin iniciar sesión: QR de la mesa, Instagram) */
 export const linkCarta = (c: Pick<Carta, 'token_publico'>) => `/c/${c.token_publico}`
 
 /** Una carta que sigue "armando" después de 6 minutos se cortó */
+/** Lo que manda el formulario: una plantilla por rubro o una carta personalizada para una marca */
+export interface NuevaCarta {
+  nombre: string
+  tipo: TipoCarta
+  diseno: DisenoTienda
+  es_plantilla: boolean
+  rubro: string
+  plantilla_id: string | null
+  pedido: string
+  prospecto_id: string | null
+  moneda: MonedaCarta
+  whatsapp: string
+  fotos: boolean
+}
+
+/** La lista de una plantilla como texto para el pedido de la personalizada (uno por línea, como en el formulario) */
+export const pedidoDePlantilla = (c: Carta) =>
+  c.platos
+    .map((p) =>
+      [p.nombre, p.precio ? String(p.precio) : '', c.tipo === 'tienda' && p.medida ? `${p.medida} cm` : (p.descripcion ?? '')].filter(Boolean).join(' — '),
+    )
+    .join('\n')
+
 export const cartaColgada = (c: Carta) => c.estado === 'armando' && Date.now() - new Date(c.updated_at).getTime() > 6 * 60_000
 
 export const MONEDAS: MonedaCarta[] = ['ARS', 'USD', 'EUR']
@@ -19,8 +41,34 @@ export const MONEDAS: MonedaCarta[] = ['ARS', 'USD', 'EUR']
 /** Las palabras de una carta de bar o de una tienda (e-commerce) */
 export function palabras(tipo: TipoCarta | null | undefined) {
   return tipo === 'tienda'
-    ? { tipoArticulo: 'la tienda', uno: 'producto', varios: 'productos', Uno: 'Producto', carta: 'tienda', Carta: 'Tienda', Cartas: 'Tienda 3D', lugar: 'la tienda', verAR: 'Ver en tu casa', donde: 'en tu casa', pedir: 'Comprar por WhatsApp', quiero: 'Quiero comprar' }
-    : { tipoArticulo: 'la carta', uno: 'plato', varios: 'platos', Uno: 'Plato', carta: 'carta', Carta: 'Carta', Cartas: 'Carta 3D', lugar: 'el bar o restaurante', verAR: 'Ver en tu mesa', donde: 'en tu mesa', pedir: 'Pedir por WhatsApp', quiero: 'Quiero pedir' }
+    ? {
+        tipoArticulo: 'la tienda',
+        uno: 'producto',
+        varios: 'productos',
+        Uno: 'Producto',
+        carta: 'tienda',
+        Carta: 'Tienda',
+        Cartas: 'Tienda 3D',
+        lugar: 'la tienda',
+        verAR: 'Ver en tu casa',
+        donde: 'en tu casa',
+        pedir: 'Comprar por WhatsApp',
+        quiero: 'Quiero comprar',
+      }
+    : {
+        tipoArticulo: 'la carta',
+        uno: 'plato',
+        varios: 'platos',
+        Uno: 'Plato',
+        carta: 'carta',
+        Carta: 'Carta',
+        Cartas: 'Carta 3D',
+        lugar: 'el bar o restaurante',
+        verAR: 'Ver en tu mesa',
+        donde: 'en tu mesa',
+        pedir: 'Pedir por WhatsApp',
+        quiero: 'Quiero pedir',
+      }
 }
 
 /** Link público de un producto o plato: abre la carta con él abierto (para el QR al lado del producto) */
@@ -50,7 +98,14 @@ async function agentes<T = Record<string, unknown>>(body: Record<string, unknown
   return data as T
 }
 
-const limpiar = (c: Carta): Carta => ({ ...c, platos: c.platos ?? [], paleta: c.paleta ?? [], campana: c.campana ?? [], looks: c.looks ?? [], diseno: c.diseno ?? 'running' })
+const limpiar = (c: Carta): Carta => ({
+  ...c,
+  platos: c.platos ?? [],
+  paleta: c.paleta ?? [],
+  campana: c.campana ?? [],
+  looks: c.looks ?? [],
+  diseno: c.diseno ?? 'running',
+})
 
 /** Todas las cartas (lista de /cartas) */
 export function useCartas() {
@@ -80,7 +135,7 @@ export function useCartas() {
   }, [armando, recargar])
 
   /** Claude escribe la carta y larga las fotos de los platos (tarda alrededor de un minuto) */
-  const crear = async (o: { nombre: string; tipo: TipoCarta; diseno: DisenoTienda; pedido: string; prospecto_id: string | null; moneda: MonedaCarta; whatsapp: string; fotos: boolean }) => {
+  const crear = async (o: NuevaCarta) => {
     const r = await agentes<{ id: string }>({ accion: 'armar_carta', ...o })
     await recargar()
     return r.id
@@ -128,10 +183,13 @@ export function useCarta(id: string | undefined) {
   const generando = !!carta?.platos.some(enCamino) || !!carta?.campana.some(campanaEnCamino)
   useEffect(() => {
     if (!armando && !generando) return
-    const t = setInterval(async () => {
-      if (generando && id) await agentes({ accion: 'carta_estado', id }).catch(() => null)
-      recargar()
-    }, armando ? 4000 : 6000)
+    const t = setInterval(
+      async () => {
+        if (generando && id) await agentes({ accion: 'carta_estado', id }).catch(() => null)
+        recargar()
+      },
+      armando ? 4000 : 6000,
+    )
     return () => clearInterval(t)
   }, [armando, generando, id, recargar])
 
@@ -210,7 +268,7 @@ export function useCarta(id: string | undefined) {
       const r = await agentes<{ looks: LookTienda[] }>({ accion: 'looks_carta', id, looks })
       setCarta((c) => (c ? { ...c, looks: r.looks } : c))
     },
-    editarDatos: async (datos: Partial<Pick<Carta, 'titulo' | 'subtitulo' | 'moneda' | 'whatsapp' | 'tipo' | 'diseno'>>) => {
+    editarDatos: async (datos: Partial<Pick<Carta, 'titulo' | 'subtitulo' | 'moneda' | 'whatsapp' | 'tipo' | 'diseno' | 'rubro'>>) => {
       const { error } = await supabase.from('cartas').update(datos).eq('id', id!)
       if (error) throw new Error(error.message)
       setCarta((c) => (c ? { ...c, ...datos } : c))
@@ -241,4 +299,18 @@ export function useCartaPublica(token: string | undefined) {
     })
   }, [token])
   return { carta, cargando }
+}
+
+/** Demos web: de cada ficha que es una carta o tienda personalizada, la página del hub para editar sus platos y el 3D */
+export function useCartasDeFichas(activo: boolean) {
+  const [mapa, setMapa] = useState<Record<string, string>>({})
+  useEffect(() => {
+    if (!activo) return
+    supabase
+      .from('cartas')
+      .select('id, ficha_id')
+      .not('ficha_id', 'is', null)
+      .then(({ data }) => setMapa(Object.fromEntries((data ?? []).map((c) => [c.ficha_id as string, `/cartas/${c.id}`]))))
+  }, [activo])
+  return mapa
 }

@@ -1,33 +1,43 @@
 import { useState } from 'react'
-import type { DisenoTienda, MonedaCarta, Prospecto, TipoCarta } from '../../types/db'
+import type { Carta, DisenoTienda, MonedaCarta, Prospecto, TipoCarta } from '../../types/db'
 import { Modal } from '../../components/ui/Modal'
 import { Button } from '../../components/ui/Button'
 import { Field, Input, Select, Textarea } from '../../components/ui/Field'
 import { Segmentado } from '../../components/ui/Badge'
 import { ErrorBox } from '../../components/ui/ErrorBox'
-import { MONEDAS, palabras } from './useCartas'
+import { MONEDAS, palabras, pedidoDePlantilla, type NuevaCarta } from './useCartas'
 
 interface Props {
   prospectos: Prospecto[]
   /** Si viene de la carpeta de un cliente */
   prospectoId?: string | null
   hayFotos: boolean
-  onCrear: (o: { nombre: string; tipo: TipoCarta; diseno: DisenoTienda; pedido: string; prospecto_id: string | null; moneda: MonedaCarta; whatsapp: string; fotos: boolean }) => Promise<string>
+  /** Para personalizar una plantilla para una marca; sin plantilla, el formulario arma una plantilla nueva por rubro */
+  plantilla?: Carta | null
+  /** Rubros de las plantillas que ya hay, para sugerir */
+  rubros?: string[]
+  onCrear: (o: NuevaCarta) => Promise<string>
   onCerrar: () => void
   onCreada: (id: string) => void
 }
 
-/** Nueva carta 3D (bar) o tienda 3D (e-commerce): Claude la escribe y, si hay clave de imágenes, larga la foto de cada plato o producto */
-export function CartaForm({ prospectos, prospectoId, hayFotos, onCrear, onCerrar, onCreada }: Props) {
+/**
+ * Nueva plantilla 3D (carta de bar o tienda) por rubro, o una personalizada para una marca a partir de una plantilla
+ * (`plantilla`): Claude la escribe y, si hay clave de imágenes, larga la foto de cada plato o producto. Las plantillas
+ * quedan en Plantillas 3D; las personalizadas, en Demos web y en la carpeta del cliente.
+ */
+export function CartaForm({ prospectos, prospectoId, hayFotos, plantilla, rubros = [], onCrear, onCerrar, onCreada }: Props) {
   const inicial = prospectos.find((p) => p.id === prospectoId)
-  const [tipo, setTipo] = useState<TipoCarta>('bar')
-  const [diseno, setDiseno] = useState<DisenoTienda>('running')
+  const esPlantilla = !plantilla && !prospectoId
+  const [tipo, setTipo] = useState<TipoCarta>(plantilla?.tipo ?? 'bar')
+  const [diseno, setDiseno] = useState<DisenoTienda>(plantilla?.diseno ?? 'running')
+  const [rubro, setRubro] = useState(plantilla?.rubro ?? inicial?.rubro ?? '')
   const urbana = tipo === 'tienda' && diseno === 'urbana'
   const w = palabras(tipo)
   const [nombre, setNombre] = useState(inicial ? inicial.empresa || inicial.nombre : '')
   const [cliente, setCliente] = useState(prospectoId ?? '')
-  const [pedido, setPedido] = useState('')
-  const [moneda, setMoneda] = useState<MonedaCarta>('ARS')
+  const [pedido, setPedido] = useState(plantilla ? pedidoDePlantilla(plantilla) : '')
+  const [moneda, setMoneda] = useState<MonedaCarta>(plantilla?.moneda ?? 'ARS')
   const [whatsapp, setWhatsapp] = useState('')
   const [fotos, setFotos] = useState(hayFotos)
   const [guardando, setGuardando] = useState(false)
@@ -37,15 +47,29 @@ export function CartaForm({ prospectos, prospectoId, hayFotos, onCrear, onCerrar
     setCliente(id)
     const p = prospectos.find((x) => x.id === id)
     if (p && !nombre.trim()) setNombre(p.empresa || p.nombre)
+    if (p?.rubro && !rubro.trim()) setRubro(p.rubro)
     if (p?.telefono && !whatsapp) setWhatsapp(p.telefono)
   }
 
   const crear = async () => {
-    if (!nombre.trim()) return setError(`Poné el nombre de ${w.lugar}.`)
+    if (!nombre.trim()) return setError(esPlantilla ? 'Poné un nombre para la plantilla.' : `Poné el nombre de la marca.`)
+    if (esPlantilla && !rubro.trim()) return setError('Poné el rubro de la plantilla (por ejemplo, Hamburguesería o Running).')
     setGuardando(true)
     setError(null)
     try {
-      const id = await onCrear({ nombre: nombre.trim(), tipo, diseno: tipo === 'tienda' ? diseno : 'running', pedido: pedido.trim(), prospecto_id: cliente || null, moneda, whatsapp: whatsapp.trim(), fotos })
+      const id = await onCrear({
+        nombre: nombre.trim(),
+        tipo,
+        diseno: tipo === 'tienda' ? diseno : 'running',
+        es_plantilla: esPlantilla,
+        rubro: rubro.trim(),
+        plantilla_id: plantilla?.id ?? null,
+        pedido: pedido.trim(),
+        prospecto_id: esPlantilla ? null : cliente || null,
+        moneda,
+        whatsapp: whatsapp.trim(),
+        fotos,
+      })
       onCreada(id)
     } catch (e) {
       setError(e instanceof Error ? e.message : 'No se pudo crear la carta.')
@@ -57,32 +81,38 @@ export function CartaForm({ prospectos, prospectoId, hayFotos, onCrear, onCerrar
     <Modal
       abierto
       onCerrar={onCerrar}
-      titulo={tipo === 'tienda' ? 'Nueva tienda 3D' : 'Nueva carta 3D'}
-      subtitulo={`Claude escribe ${w.tipoArticulo} y la foto de cada ${w.uno} sale con IA. El video y el 3D se piden o se suben después, ${w.uno} por ${w.uno}.`}
+      titulo={esPlantilla ? 'Nueva plantilla 3D' : plantilla ? 'Personalizar para una marca' : tipo === 'tienda' ? 'Nueva tienda 3D' : 'Nueva carta 3D'}
+      subtitulo={
+        esPlantilla
+          ? `Una plantilla general del rubro, con marca inventada, para mostrársela a cualquier negocio. La foto de cada ${w.uno} sale con IA; el video y el 3D se piden o se suben después.`
+          : `Sale de la plantilla «${plantilla?.titulo || plantilla?.nombre || ''}» con la marca, los colores y los ${w.varios} del cliente (también lee la media de su carpeta). Queda en Demos web.`
+      }
       pie={
         <>
           <Button variant="secundario" onClick={onCerrar}>
             Cancelar
           </Button>
           <Button onClick={crear} disabled={guardando}>
-            {guardando ? 'Creando…' : `Armar ${w.tipoArticulo}`}
+            {guardando ? 'Creando…' : esPlantilla ? 'Armar la plantilla' : `Armar ${w.tipoArticulo}`}
           </Button>
         </>
       }
     >
       <div className="flex flex-col gap-4">
         {error && <ErrorBox mensaje={error} />}
-        <Field label="Para quién">
-          <Segmentado
-            opciones={[
-              { valor: 'bar' as TipoCarta, label: 'Bar o restaurante' },
-              { valor: 'tienda' as TipoCarta, label: 'Tienda (e-commerce)' },
-            ]}
-            valor={tipo}
-            onChange={setTipo}
-          />
-        </Field>
-        {tipo === 'tienda' && (
+        {!plantilla && (
+          <Field label="Para quién">
+            <Segmentado
+              opciones={[
+                { valor: 'bar' as TipoCarta, label: 'Bar o restaurante' },
+                { valor: 'tienda' as TipoCarta, label: 'Tienda (e-commerce)' },
+              ]}
+              valor={tipo}
+              onChange={setTipo}
+            />
+          </Field>
+        )}
+        {tipo === 'tienda' && !plantilla && (
           <Field
             label="Diseño de la tienda"
             ayuda={
@@ -101,19 +131,56 @@ export function CartaForm({ prospectos, prospectoId, hayFotos, onCrear, onCerrar
             />
           </Field>
         )}
-        <Field label={tipo === 'tienda' ? 'Tienda' : 'Bar o restaurante'}>
-          <Input value={nombre} onChange={(e) => setNombre(e.target.value)} placeholder={urbana ? 'Ej.: Barrio Club' : tipo === 'tienda' ? 'Ej.: Runner Store' : 'Ej.: La Esquina Burger Bar'} />
+        {esPlantilla && (
+          <Field label="Rubro o industria" ayuda="Las plantillas se agrupan por rubro.">
+            <Input
+              value={rubro}
+              onChange={(e) => setRubro(e.target.value)}
+              list="rubros-plantillas"
+              placeholder={tipo === 'tienda' ? (urbana ? 'Ej.: Moda urbana' : 'Ej.: Running') : 'Ej.: Hamburguesería'}
+            />
+            <datalist id="rubros-plantillas">
+              {rubros.map((r) => (
+                <option key={r} value={r} />
+              ))}
+            </datalist>
+          </Field>
+        )}
+        <Field
+          label={esPlantilla ? 'Nombre de la plantilla' : 'Marca'}
+          ayuda={esPlantilla ? 'Solo para el hub: Claude inventa la marca que se ve en la plantilla.' : undefined}
+        >
+          <Input
+            value={nombre}
+            onChange={(e) => setNombre(e.target.value)}
+            placeholder={
+              esPlantilla
+                ? tipo === 'tienda'
+                  ? 'Ej.: Tienda de running'
+                  : 'Ej.: Hamburguesería urbana'
+                : urbana
+                  ? 'Ej.: Barrio Club'
+                  : tipo === 'tienda'
+                    ? 'Ej.: Runner Store'
+                    : 'Ej.: La Esquina Burger Bar'
+            }
+          />
         </Field>
-        <Field label="Carpeta del cliente (opcional)" ayuda={`Si es para un cliente o prospecto, ${w.tipoArticulo} queda en su carpeta y en Demos web con su nombre.`}>
-          <Select value={cliente} onChange={(e) => elegirCliente(e.target.value)}>
-            <option value="">Sin cliente (demo para mostrar)</option>
-            {prospectos.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.empresa || p.nombre}
-              </option>
-            ))}
-          </Select>
-        </Field>
+        {!esPlantilla && (
+          <Field
+            label="Carpeta del cliente"
+            ayuda={`${w.Carta} queda en su carpeta y en Demos web con su nombre; Claude usa su media (carta física, logo, fotos).`}
+          >
+            <Select value={cliente} onChange={(e) => elegirCliente(e.target.value)}>
+              <option value="">Sin carpeta (solo la marca)</option>
+              {prospectos.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.empresa || p.nombre}
+                </option>
+              ))}
+            </Select>
+          </Field>
+        )}
         {tipo === 'tienda' ? (
           <Field
             label="Productos y estilo (opcional)"
@@ -126,20 +193,32 @@ export function CartaForm({ prospectos, prospectoId, hayFotos, onCrear, onCerrar
               placeholder={
                 urbana
                   ? 'Marca de ropa urbana, estilo oversize.\nBuzo con capucha verde — 69999 — 70 cm\nCargo negro — 79999 — 105 cm'
-                  : 'Tienda de zapatillas de running.\nHyperboost Run blanca y gris — 189999 — 28 cm\nUltraboost negra — 219999 — 29 cm'} />
+                  : 'Tienda de zapatillas de running.\nHyperboost Run blanca y gris — 189999 — 28 cm\nUltraboost negra — 219999 — 29 cm'
+              }
+            />
           </Field>
         ) : (
           <Field
             label="Platos y estilo (opcional)"
             ayuda="Uno por línea, con precio si lo sabés: «Doble cheddar — 9800 — doble medallón, cheddar, panceta». Vacío: Claude arma una carta típica del rubro. También podés contar el estilo (rústico, moderno, de autor…)."
           >
-            <Textarea rows={8} value={pedido} onChange={(e) => setPedido(e.target.value)} placeholder={'Hamburguesería con cerveza artesanal, estilo urbano.\nDoble cheddar — 9800\nPapas con cheddar y verdeo — 6500\nIPA de la casa — 4200'} />
+            <Textarea
+              rows={8}
+              value={pedido}
+              onChange={(e) => setPedido(e.target.value)}
+              placeholder={
+                'Hamburguesería con cerveza artesanal, estilo urbano.\nDoble cheddar — 9800\nPapas con cheddar y verdeo — 6500\nIPA de la casa — 4200'
+              }
+            />
           </Field>
         )}
         <Field label="Moneda">
           <Segmentado opciones={MONEDAS.map((m) => ({ valor: m, label: m }))} valor={moneda} onChange={setMoneda} />
         </Field>
-        <Field label={tipo === 'tienda' ? 'WhatsApp para las compras (opcional)' : 'WhatsApp para los pedidos (opcional)'} ayuda="Con código de país, sin espacios: 5493815551234. Vacío: el botón abre WhatsApp para elegir a quién.">
+        <Field
+          label={tipo === 'tienda' ? 'WhatsApp para las compras (opcional)' : 'WhatsApp para los pedidos (opcional)'}
+          ayuda="Con código de país, sin espacios: 5493815551234. Vacío: el botón abre WhatsApp para elegir a quién."
+        >
           <Input value={whatsapp} onChange={(e) => setWhatsapp(e.target.value)} inputMode="tel" placeholder="5493815551234" />
         </Field>
         <label className="flex items-start gap-3 text-sm">

@@ -50,7 +50,7 @@ const PROYECTOS: Item[] = [
   { to: '/sistemas', label: 'Sistemas', icono: LayoutGrid },
   { to: '/demos', label: 'Demos web', icono: MonitorSmartphone },
   { to: '/herramientas', label: 'Herramientas', icono: Wrench },
-  { to: '/cartas', label: 'Cartas 3D', icono: UtensilsCrossed },
+  { to: '/cartas', label: 'Plantillas 3D', icono: UtensilsCrossed },
 ]
 
 /**
