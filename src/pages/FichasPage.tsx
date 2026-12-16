@@ -12,6 +12,7 @@ import { ErrorBox } from '../components/ui/ErrorBox'
 import { PantallaCarga } from '../components/ui/Spinner'
 import { Chip, Segmentado } from '../components/ui/Badge'
 import { cn } from '../components/ui/cn'
+import { useCartasDeFichas } from '../features/cartas/useCartas'
 
 type Filtro = 'vigentes' | 'archivados' | 'todos'
 
@@ -43,11 +44,9 @@ function Contenido({ seccion }: { seccion: Seccion }) {
   const [editando, setEditando] = useState<Ficha | null>(null)
   const [formAbierto, setFormAbierto] = useState(false)
   const t = TEXTOS[seccion]
+  const cartasEnHub = useCartasDeFichas(seccion === 'demo')
 
-  const categorias = useMemo(
-    () => Array.from(new Set(fichas.map((f) => f.categoria).filter((c): c is string => !!c))).sort(),
-    [fichas],
-  )
+  const categorias = useMemo(() => Array.from(new Set(fichas.map((f) => f.categoria).filter((c): c is string => !!c))).sort(), [fichas])
 
   const visibles = useMemo(() => {
     const q = busqueda.trim().toLowerCase()
@@ -56,16 +55,18 @@ function Contenido({ seccion }: { seccion: Seccion }) {
       if (filtro === 'archivados' && f.estado !== 'archivado') return false
       if (categoria && f.categoria !== categoria) return false
       if (!q) return true
-      return [f.nombre, f.cliente, f.categoria, f.descripcion, ...f.etiquetas]
-        .filter(Boolean)
-        .some((v) => v!.toLowerCase().includes(q))
+      return [f.nombre, f.cliente, f.categoria, f.descripcion, ...f.etiquetas].filter(Boolean).some((v) => v!.toLowerCase().includes(q))
     })
   }, [fichas, busqueda, filtro, categoria])
 
   // Fichas del mismo cliente van juntas en un mismo contorno (si son 2 o más)
   const bloques = useMemo(() => {
     const clave = (c: string | null) =>
-      (c ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[@\s]/g, '')
+      (c ?? '')
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .toLowerCase()
+        .replace(/[@\s]/g, '')
     const grupos = new Map<string, Ficha[]>()
     const orden: (Ficha | Ficha[])[] = []
     for (const f of visibles) {
@@ -90,6 +91,7 @@ function Contenido({ seccion }: { seccion: Seccion }) {
       key={f.id}
       ficha={f}
       imagenUrl={f.imagen_path ? imagenes[f.imagen_path] : undefined}
+      enHub={cartasEnHub[f.id]}
       onEditar={() => {
         setEditando(f)
         setFormAbierto(true)
@@ -118,12 +120,7 @@ function Contenido({ seccion }: { seccion: Seccion }) {
         <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center">
           <div className="relative sm:w-80">
             <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-tenue" />
-            <Input
-              value={busqueda}
-              onChange={(e) => setBusqueda(e.target.value)}
-              placeholder="Buscar por nombre, cliente, etiqueta…"
-              className="pl-9"
-            />
+            <Input value={busqueda} onChange={(e) => setBusqueda(e.target.value)} placeholder="Buscar por nombre, cliente, etiqueta…" className="pl-9" />
           </div>
           <Segmentado
             valor={filtro}
@@ -186,14 +183,7 @@ function Contenido({ seccion }: { seccion: Seccion }) {
                 <header className="flex items-baseline gap-2 px-2 pt-1 pb-3">
                   <h2 className="text-lg font-bold text-acento-texto">{b[0].cliente}</h2>
                   <span className="text-xs text-tenue">{b.length} webapps</span>
-                  <span
-                    className={cn(
-                      'ml-auto text-xs text-tenue',
-                      b.length === 2 ? 'sm:hidden' : b.length === 3 && 'xl:hidden',
-                    )}
-                  >
-                    Deslizá para ver más →
-                  </span>
+                  <span className={cn('ml-auto text-xs text-tenue', b.length === 2 ? 'sm:hidden' : b.length === 3 && 'xl:hidden')}>Deslizá para ver más →</span>
                 </header>
                 <div className="fila flex snap-x snap-mandatory gap-4 overflow-x-auto pb-1">{b.map(tarjeta)}</div>
               </section>

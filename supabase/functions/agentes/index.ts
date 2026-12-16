@@ -38,7 +38,7 @@
 //   { accion: "oportunidades", region?, enfoque? } → oportunidades potenciales de la región (Tucumán por defecto): rubros,
 //                                                zona, qué ofrecerles, mensaje para calentar y sus negocios en el mapa → { ok, id }
 //   { accion: "continuar_oportunidades", id }  → segundo paso de las oportunidades (se llama sola)
-//   Carta 3D para bares y Tienda 3D (cartas.ts): { accion: "armar_carta", nombre, tipo? (bar | tienda), diseno? (running | urbana), pedido?, prospecto_id?, moneda?, whatsapp?, fotos? } → { ok, id }
+//   Plantillas 3D: carta para bares y tienda (cartas.ts): { accion: "armar_carta", nombre, tipo? (bar | tienda), diseno? (running | urbana), es_plantilla?, rubro?, plantilla_id?, pedido?, prospecto_id?, moneda?, whatsapp?, fotos? } → { ok, id }
 //   (Claude escribe la carta y, con fotos, larga la foto de cada plato); "foto_plato" / "video_plato" / "modelo_plato" {id, plato_id};
 //   "carta_estado" {id} (consulta lo que está en camino, platos y campaña, y guarda lo listo); "campana_carta" {id, clave?, pedido?}
 //   (fotos de campaña de una tienda: portada y 2 categorías, ancha y alta; en segundo plano); "editar_platos" {id, platos}; "foto_real_plato"
@@ -661,17 +661,28 @@ Deno.serve(async (req) => {
             if (!nombre) return json({ error: tipo === 'tienda' ? 'Poné el nombre de la tienda.' : 'Poné el nombre del bar o restaurante.' }, 400)
             if (!hayClaude()) return json({ error: 'Falta cargar la clave de Anthropic.', falta: 'anthropic' }, 503)
             const moneda = ['ARS', 'USD', 'EUR'].includes(String(b.moneda)) ? String(b.moneda) : 'ARS'
+            // Plantilla general por rubro (sin cliente, no va a Demos web) o personalizada para una marca
+            const esPlantilla = b.es_plantilla === true
+            const rubro =
+              String(b.rubro ?? '')
+                .trim()
+                .slice(0, 60) || null
+            if (esPlantilla && !rubro) return json({ error: 'Poné el rubro de la plantilla.' }, 400)
+            const plantillaId = !esPlantilla && typeof b.plantilla_id === 'string' && b.plantilla_id ? b.plantilla_id : null
             const { data: fila, error } = await admin
               .from('cartas')
               .insert({
                 nombre,
                 tipo,
                 diseno,
+                es_plantilla: esPlantilla,
+                rubro,
+                plantilla_id: plantillaId,
                 pedido:
                   String(b.pedido ?? '')
                     .trim()
                     .slice(0, 4000) || null,
-                prospecto_id: b.prospecto_id || null,
+                prospecto_id: esPlantilla ? null : b.prospecto_id || null,
                 moneda,
                 whatsapp:
                   String(b.whatsapp ?? '')

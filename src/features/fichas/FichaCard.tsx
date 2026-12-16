@@ -1,5 +1,5 @@
 import { useNavigate } from 'react-router-dom'
-import { ExternalLink, Pencil } from 'lucide-react'
+import { Box, ExternalLink, Pencil } from 'lucide-react'
 import type { Ficha } from '../../types/db'
 import { Badge } from '../../components/ui/Badge'
 import { ESTADO_LABEL, iniciales } from '../../lib/format'
@@ -11,6 +11,8 @@ interface Props {
   ficha: Ficha
   imagenUrl?: string
   onEditar: () => void
+  /** Si la ficha es una carta o tienda 3D personalizada: su página del hub (platos, fotos y 3D) */
+  enHub?: string
 }
 
 function dominio(url: string) {
@@ -22,7 +24,7 @@ function dominio(url: string) {
   }
 }
 
-export function FichaCard({ ficha, imagenUrl, onEditar }: Props) {
+export function FichaCard({ ficha, imagenUrl, onEditar, enHub }: Props) {
   const navigate = useNavigate()
   const archivada = ficha.estado === 'archivado'
 
@@ -49,18 +51,10 @@ export function FichaCard({ ficha, imagenUrl, onEditar }: Props) {
         ) : (
           ficha.modo_apertura === 'iframe' && <PreviewSitio url={ficha.url} />
         )}
-        <button
-          onClick={() => abrirFicha(ficha, navigate)}
-          className="absolute inset-0 cursor-pointer"
-          aria-label={`Abrir ${ficha.nombre}`}
-        />
+        <button onClick={() => abrirFicha(ficha, navigate)} className="absolute inset-0 cursor-pointer" aria-label={`Abrir ${ficha.nombre}`} />
         <div className="pointer-events-none absolute top-3 left-3 flex gap-1.5">
           {ficha.categoria && <Badge className="bg-fondo/85 text-texto backdrop-blur">{ficha.categoria}</Badge>}
-          {ficha.estado !== 'activo' && (
-            <Badge tono={ficha.estado === 'en_desarrollo' ? 'aviso' : 'neutro'}>
-              {ESTADO_LABEL[ficha.estado]}
-            </Badge>
-          )}
+          {ficha.estado !== 'activo' && <Badge tono={ficha.estado === 'en_desarrollo' ? 'aviso' : 'neutro'}>{ESTADO_LABEL[ficha.estado]}</Badge>}
           {ficha.en_linea === false && (
             <span title={ficha.chequeo_detalle ?? 'No responde'}>
               <Badge tono="peligro">Caída</Badge>
@@ -79,6 +73,16 @@ export function FichaCard({ ficha, imagenUrl, onEditar }: Props) {
         >
           <ExternalLink className="size-3.5" />
         </button>
+        {enHub && (
+          <button
+            onClick={() => navigate(enHub)}
+            className="grid size-9 cursor-pointer place-items-center rounded-[10px] border border-borde-fuerte bg-fondo/85 text-suave backdrop-blur hover:text-texto"
+            aria-label="Platos, fotos y 3D"
+            title="Platos, fotos y 3D"
+          >
+            <Box className="size-3.5" />
+          </button>
+        )}
         <button
           onClick={onEditar}
           className="grid size-9 cursor-pointer place-items-center rounded-[10px] border border-borde-fuerte bg-fondo/85 text-suave backdrop-blur hover:text-texto"

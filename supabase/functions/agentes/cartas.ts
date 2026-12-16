@@ -390,7 +390,21 @@ export async function armarCarta(ctx: Contexto, id: string, o: { fotos: boolean 
       }
     }
     const tipo = tipoDe(c.tipo)
-    const texto = `${tipo === 'tienda' ? 'Tienda' : 'Lugar'}: ${c.nombre}\n${cliente}\n<pedido_del_socio>\n${c.pedido || (tipo === 'tienda' ? 'Un catálogo de demo típico del rubro.' : 'Una carta de demo típica del rubro.')}\n</pedido_del_socio>`
+    // Plantilla general por rubro o personalizada para una marca a partir de una plantilla
+    let base = ''
+    if (c.es_plantilla) {
+      base = `<plantilla>Es una PLANTILLA general del rubro "${c.rubro ?? ''}": sirve para mostrársela a cualquier negocio de ese rubro. Marca inventada (que no se parezca a ninguna real) y ${tipo === 'tienda' ? 'productos' : 'platos'} típicos del rubro.</plantilla>`
+    } else if (c.plantilla_id) {
+      const { data: pl } = await db.from('cartas').select('titulo, subtitulo, rubro, platos').eq('id', c.plantilla_id).maybeSingle()
+      if (pl) {
+        const lista = ((pl.platos ?? []) as Fila[])
+          .map((x) => `- ${x.categoria} · ${x.nombre}${x.precio ? ` — ${x.precio}` : ''}${x.descripcion ? `: ${x.descripcion}` : ''}`)
+          .join('\n')
+          .slice(0, 3000)
+        base = `<plantilla_base>Personalizá esta plantilla del rubro "${pl.rubro ?? ''}" ("${pl.titulo ?? ''}", ${pl.subtitulo ?? ''}) para la marca de arriba: su nombre, sus colores y sus ${tipo === 'tienda' ? 'productos' : 'platos'} y precios reales si están en el pedido o en su media; lo que no sepas, tomalo de la plantilla. Mantené la estructura de categorías y el estilo.\n${lista}\n</plantilla_base>`
+      }
+    }
+    const texto = `${tipo === 'tienda' ? 'Tienda' : 'Lugar'}: ${c.nombre}${c.rubro ? ` (rubro: ${c.rubro})` : ''}\n${cliente}\n${base}\n<pedido_del_socio>\n${c.pedido || (tipo === 'tienda' ? 'Un catálogo de demo típico del rubro.' : 'Una carta de demo típica del rubro.')}\n</pedido_del_socio>`
     // La media de la carpeta (la carta física actual, el logo, fotos; si no hay, la que el hub busca en sus redes):
     // Claude la mira para usar los platos o productos, los precios y los colores reales
     let media: Anthropic.Beta.BetaContentBlockParam[] = []
@@ -432,9 +446,10 @@ export async function armarCarta(ctx: Contexto, id: string, o: { fotos: boolean 
     const paleta = [hex(r.paleta.fondo, '#141110'), hex(r.paleta.superficie, '#1f1a17'), hex(r.paleta.acento, '#e8a33d'), hex(r.paleta.texto, '#f4ede4')]
     const titulo = r.titulo.trim().slice(0, 80) || String(c.nombre)
     const { data: p } = c.prospecto_id ? await db.from('prospectos').select('nombre, empresa').eq('id', c.prospecto_id).maybeSingle() : { data: null }
-    // La ficha en Demos web (la primera vez)
+    // La ficha en Demos web (la primera vez, solo las personalizadas)
+    // Las plantillas no van a Demos web: solo las personalizadas para una marca
     let fichaId = c.ficha_id as string | null
-    if (!fichaId) {
+    if (!fichaId && !c.es_plantilla) {
       const { data: f } = await db
         .from('fichas')
         .insert({
