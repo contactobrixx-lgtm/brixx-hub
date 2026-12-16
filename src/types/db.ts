@@ -78,7 +78,7 @@ export interface Prospecto {
   /** Lo de arriba de la carpeta del cliente: lo arma Claude con todo lo que se sabe de él. */
   sintesis: Sintesis | null
   sintesis_at: string | null
-  /** Archivos del cliente (carta física, logo, fotos de la marca…) en el bucket privado "clientes" (0083) */
+  /** Archivos del cliente (carta física, logo, fotos de la marca…) en el bucket privado "clientes" (0084) */
   media?: MediaCliente[]
   created_at: string
   updated_at: string
