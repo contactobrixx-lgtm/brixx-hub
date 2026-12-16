@@ -1,7 +1,17 @@
 import { useEffect, useRef, useState } from 'react'
 import { useParams } from 'react-router-dom'
-import { Loader2, Printer, Sparkles } from 'lucide-react'
-import { armarTextosPropuesta, sinTextosPropuesta, useCotizacionCompleta, useRedesPropuesta, useVideoPropuesta } from '../features/cotizador/useCotizador'
+import { Download, Loader2, Printer, Send, Sparkles } from 'lucide-react'
+import {
+  armarTextosPropuesta,
+  linkPublicoPropuesta,
+  sinTextosPropuesta,
+  useCotizacionCompleta,
+  useRedesPropuesta,
+  useVideoPropuesta,
+} from '../features/cotizador/useCotizador'
+import { descargarPropuestaPdf, nombrePdfPropuesta } from '../features/cotizador/pdfPropuesta'
+import { whatsapp } from '../features/mapa/useMapa'
+import { BotonIcono } from '../components/ui/BotonIcono'
 import { PropuestaImprimible } from '../features/cotizador/PropuestaImprimible'
 import { CorregirPropuesta } from '../features/cotizador/CorregirPropuesta'
 import { Button } from '../components/ui/Button'
@@ -25,6 +35,50 @@ export function CotizacionImprimiblePage() {
   const pedido = useRef(false)
   // La hoja de redes y competencia se arma sola (después de los textos, para no pisarse)
   const redes = useRedesPropuesta(c, recargar, escribiendo || (!!c && sinTextosPropuesta(c)))
+
+  const [accion, setAccion] = useState<string | null>(null)
+  const [aviso, setAviso] = useState<string | null>(null)
+  const cliente = c?.prospectos?.empresa || c?.prospectos?.nombre || ''
+
+  // Descargar: un PDF de verdad, sin pasar por el diálogo de imprimir
+  const descargar = async () => {
+    const raiz = document.querySelector<HTMLElement>('.propuesta')
+    if (!raiz || accion) return
+    setAviso(null)
+    try {
+      await descargarPropuestaPdf(raiz, nombrePdfPropuesta(cliente), (hecho, total) =>
+        setAccion(`Armando el PDF · hoja ${Math.min(hecho + 1, total)} de ${total}…`),
+      )
+    } catch (e) {
+      setAviso(e instanceof Error ? e.message : 'No se pudo armar el PDF.')
+    } finally {
+      setAccion(null)
+    }
+  }
+
+  // Enviar: el link para el cliente por WhatsApp a su número; si no tiene, compartir o copiar el link
+  const enviar = async () => {
+    if (!c || accion) return
+    setAviso(null)
+    setAccion('Preparando el link…')
+    try {
+      const link = await linkPublicoPropuesta(c.id, c.token_publico)
+      const nombre = c.prospectos?.nombre?.split(' ')[0]
+      const texto = `Hola${nombre ? ` ${nombre}` : ''}, te paso la propuesta de brixx${cliente ? ` para ${cliente}` : ''}: ${link}`
+      const wa = c.prospectos?.telefono ? whatsapp(c.prospectos.telefono) : null
+      if (wa) window.open(`${wa}?text=${encodeURIComponent(texto)}`, '_blank', 'noopener')
+      else if (navigator.share) await navigator.share({ title: `Propuesta para ${cliente}`, text: texto, url: link }).catch(() => undefined)
+      else {
+        await navigator.clipboard.writeText(link)
+        setAviso('Link para el cliente copiado.')
+      }
+      if (!c.token_publico) await recargar()
+    } catch (e) {
+      setAviso(e instanceof Error ? e.message : 'No se pudo preparar el link.')
+    } finally {
+      setAccion(null)
+    }
+  }
 
   const escribir = async () => {
     if (!c) return
@@ -76,9 +130,28 @@ export function CotizacionImprimiblePage() {
             <Sparkles className="size-[18px]" /> Armar los textos
           </Button>
         )}
-        <Button onClick={() => window.print()} disabled={escribiendo}>
-          <Printer className="size-[18px]" /> Imprimir / guardar PDF
-        </Button>
+        {(accion || aviso) && (
+          <span className="flex items-center gap-2 text-sm text-suave">
+            {accion && <Loader2 className="size-4 animate-spin" />}
+            {accion ?? aviso}
+          </span>
+        )}
+        <div className="flex items-center gap-1 rounded-xl bg-superficie p-1 ring-1 ring-borde">
+          <BotonIcono nombre="Imprimir" onClick={() => window.print()} deshabilitado={escribiendo || !!accion} className="size-10">
+            <Printer className="size-5" />
+          </BotonIcono>
+          <BotonIcono nombre="Descargar PDF" onClick={descargar} deshabilitado={escribiendo || !!accion} className="size-10">
+            <Download className="size-5" />
+          </BotonIcono>
+          <BotonIcono
+            nombre={c.prospectos?.telefono ? 'Enviar por WhatsApp' : 'Enviar el link al cliente'}
+            onClick={enviar}
+            deshabilitado={escribiendo || !!accion}
+            className="size-10"
+          >
+            <Send className="size-5" />
+          </BotonIcono>
+        </div>
       </div>
       <PropuestaImprimible c={c} videoHub={videoHub} />
       {!sinTextosPropuesta(c) && <CorregirPropuesta id={c.id} recargar={recargar} rehacerTodo={escribir} ocupado={escribiendo} />}
