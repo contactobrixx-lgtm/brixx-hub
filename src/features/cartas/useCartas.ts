@@ -147,7 +147,10 @@ export function useCartas() {
       ...c.campana.flatMap((e) => [e.ancha?.path, e.alta?.path]),
       ...c.looks.map((l) => l.foto),
     ].filter((x): x is string => !!x && !x.startsWith('/'))
-    if (paths.length) await supabase.storage.from('cartas').remove(paths)
+    // Los archivos que también usa otra carta (una plantilla y su copia personalizada) no se borran
+    const otras = JSON.stringify(cartas.filter((x) => x.id !== c.id).map((x) => [x.platos, x.campana, x.looks]))
+    const propios = paths.filter((x) => !otras.includes(x))
+    if (propios.length) await supabase.storage.from('cartas').remove(propios)
     const { error } = await supabase.from('cartas').delete().eq('id', c.id)
     if (error) throw new Error(error.message)
     await recargar()
