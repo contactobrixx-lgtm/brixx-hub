@@ -232,10 +232,10 @@ export function useLogosClientes(prospectos: Prospecto[]) {
   return logos
 }
 
-/** Pide la descripción de la empresa de las carpetas que no la tienen (una vez por sesión del navegador) */
+/** Pide la descripción de la empresa y el tipo de cliente de las carpetas que no los tienen (una vez por sesión del navegador) */
 export async function describirClientes(): Promise<number> {
-  if (sessionStorage.getItem('brixx-describir-clientes')) return 0
-  sessionStorage.setItem('brixx-describir-clientes', '1')
+  if (sessionStorage.getItem('brixx-describir-clientes-2')) return 0
+  sessionStorage.setItem('brixx-describir-clientes-2', '1')
   const { data, error } = await supabase.functions.invoke('agentes', { body: { accion: 'describir_clientes' } })
   if (error) return 0
   return Number(data?.completadas ?? 0)
