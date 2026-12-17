@@ -1272,3 +1272,32 @@ export interface SolucionTrabajo {
   created_at: string
   updated_at: string
 }
+
+/** Panel de redes de una marca (0093, skill panel-redes-brixx = herramienta "Estudio de contenido con IA") */
+export interface PanelRedes {
+  id: string
+  prospecto_id: string | null
+  propio: boolean
+  token: string
+  estado: 'pendiente' | 'trabajando' | 'listo' | 'error'
+  error: string | null
+  updated_at: string
+}
+
+/** El config.json de la skill panel-redes-brixx (assets/example_config.json), con las imágenes como URLs */
+export interface ConfigPanelRedes {
+  brand: string
+  handle: string
+  tagline: string
+  key: string
+  colors: { ink: string; cream: string; gold: string; gold2: string; goldd: string; dark: string }
+  logo: string
+  hero_photo: string
+  nonService?: string[]
+  snapshot?: { at: string; likes_comments: Record<string, [number, number]> }
+  posts: { n: number; name: string; file: string; hook: string; caption: string; tags: string; img: string; date?: string; link?: string }[]
+  est: Record<string, [number, number, number, string, string]>
+  hooks: Record<string, string[]>
+  default_date?: string
+  seguidores?: number
+}
