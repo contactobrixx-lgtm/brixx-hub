@@ -198,6 +198,81 @@ export async function fotosInstagram(usuario: string, cantidad = 6): Promise<{ p
   return { perfil: d.profile_picture_url ?? null, publicaciones }
 }
 
+/** El usuario de la cuenta de Instagram de empresa de brixx (para su propio panel de redes) */
+export async function usuarioPropio(): Promise<string> {
+  if (!metaConfigurado()) throw new ErrorMeta('Falta conectar la API de Meta (secret META_ACCESS_TOKEN).', 'sin_meta')
+  const id = await cuentaPropia()
+  const r = await fetch(`https://graph.facebook.com/${VERSION()}/${id}?fields=username`, {
+    headers: { Authorization: `Bearer ${Deno.env.get('META_ACCESS_TOKEN')}` },
+    signal: AbortSignal.timeout(10_000),
+  })
+  const j = await r.json().catch(() => null)
+  if (!r.ok || !j?.username) throw new ErrorMeta(`Meta no devolvió la cuenta de brixx: ${j?.error?.message ?? r.status}`, 'meta')
+  return String(j.username)
+}
+
+export interface PublicacionPanel {
+  id: string
+  caption: string
+  likes: number
+  comentarios: number
+  fecha: string
+  link: string
+  formato: string
+  imagen: string | null
+}
+
+/**
+ * Las últimas publicaciones de una cuenta de empresa o creador, con su imagen (de los videos, la miniatura), caption,
+ * me gusta y comentarios: para el panel de redes (skill panel-redes-brixx). Las URLs de Meta vencen: hay que bajarlas.
+ */
+export async function publicacionesInstagram(
+  usuario: string,
+  cantidad = 12,
+): Promise<{ usuario: string; nombre: string; bio: string; perfil: string | null; seguidores: number; publicaciones: PublicacionPanel[] }> {
+  if (!metaConfigurado()) throw new ErrorMeta('Falta conectar la API de Meta (secret META_ACCESS_TOKEN).', 'sin_meta')
+  const campos =
+    `business_discovery.username(${usuario}){username,name,biography,profile_picture_url,followers_count,` +
+    `media.limit(${Math.min(cantidad + 6, 30)}){id,caption,like_count,comments_count,media_type,media_product_type,media_url,thumbnail_url,timestamp,permalink}}`
+  const url = `https://graph.facebook.com/${VERSION()}/${await cuentaPropia()}?fields=${encodeURIComponent(campos)}`
+  const r = await fetch(url, { headers: { Authorization: `Bearer ${Deno.env.get('META_ACCESS_TOKEN')}` }, signal: AbortSignal.timeout(20_000) })
+  const j = await r.json().catch(() => null)
+  if (!r.ok || !j?.business_discovery) {
+    const msg = String(j?.error?.message ?? r.status)
+    throw new ErrorMeta(
+      /not.*found|cannot be found|does not exist|business/i.test(msg)
+        ? `No pude leer @${usuario}: tiene que ser una cuenta de empresa o creador (las personales no se pueden leer).`
+        : `Meta no devolvió @${usuario}: ${msg}`,
+      'no_encontrada',
+    )
+  }
+  const d = j.business_discovery
+  const publicaciones = ((d.media?.data ?? []) as Media[])
+    .map((m) => {
+      const x = m as Media & { media_url?: string; thumbnail_url?: string; id: string; permalink?: string }
+      return {
+        id: String(x.id),
+        caption: textoSeguro(x.caption ?? '', 2200),
+        likes: Number(x.like_count ?? 0),
+        comentarios: Number(x.comments_count ?? 0),
+        fecha: String(x.timestamp ?? '').slice(0, 10),
+        link: x.permalink ?? '',
+        formato: tipoDe(x),
+        imagen: (x.media_type === 'VIDEO' ? x.thumbnail_url : x.media_url) ?? x.thumbnail_url ?? null,
+      }
+    })
+    .filter((m) => m.imagen)
+    .slice(0, cantidad)
+  return {
+    usuario: String(d.username ?? usuario),
+    nombre: String(d.name ?? usuario),
+    bio: textoSeguro(d.biography ?? '', 400),
+    perfil: d.profile_picture_url ?? null,
+    seguidores: Number(d.followers_count ?? 0),
+    publicaciones,
+  }
+}
+
 export class ErrorMeta extends Error {
   constructor(
     mensaje: string,

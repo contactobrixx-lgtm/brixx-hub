@@ -1,8 +1,10 @@
-import { AtSign, ExternalLink, RefreshCw } from 'lucide-react'
+import { AtSign, ExternalLink, LayoutDashboard, Loader2, RefreshCw } from 'lucide-react'
 import type { Prospecto } from '../../types/db'
 import { Button } from '../../components/ui/Button'
+import { BotonIcono } from '../../components/ui/BotonIcono'
 import { ErrorBox } from '../../components/ui/ErrorBox'
 import { useInstagram } from './useInstagram'
+import { usePanelCliente } from '../redes/panelRedes'
 
 const num = (n: number | null | undefined) => (n == null ? '—' : n.toLocaleString('es-AR'))
 
@@ -36,6 +38,7 @@ export function InstagramCliente({ p }: { p: Prospecto }) {
       <div className="mb-3 flex items-center gap-2">
         <AtSign className="size-5 text-acento-texto" />
         <h2 className="min-w-0 flex-1 text-[19px] font-bold">Instagram</h2>
+        {p.instagram && <BotonPanel id={p.id} />}
         {p.instagram && (
           <Button size="sm" variant="secundario" onClick={actualizar} disabled={actualizando}>
             <RefreshCw className={`size-4 ${actualizando ? 'animate-spin' : ''}`} /> {ultima ? 'Actualizar' : 'Leer con Meta'}
@@ -135,5 +138,33 @@ export function InstagramCliente({ p }: { p: Prospecto }) {
         <pre className="mt-3 overflow-x-auto rounded-xl bg-elevada p-3 text-xs leading-relaxed whitespace-pre-wrap text-suave">{diagnostico.join('\n')}</pre>
       )}
     </section>
+  )
+}
+
+/**
+ * Panel de redes de la marca (herramienta "Estudio de contenido con IA"): sin panel, lo arma; mientras se arma, gira;
+ * listo, lo abre en otra pestaña (/redes/:token, link que se le puede mandar al cliente). Para rearmarlo, el botón del
+ * propio panel.
+ */
+function BotonPanel({ id }: { id: string }) {
+  const { panel, trabajando, error, armar } = usePanelCliente(id)
+  const listo = panel?.estado === 'listo'
+  const titulo = trabajando
+    ? 'Armando el panel de redes…'
+    : listo
+      ? 'Abrir el panel de redes'
+      : error
+        ? `Panel de redes: ${error} (tocá para reintentar)`
+        : 'Armar el panel de redes'
+  return (
+    <BotonIcono
+      nombre={titulo}
+      tono={error && !trabajando ? 'peligro' : 'acento'}
+      deshabilitado={trabajando}
+      className="size-9"
+      onClick={() => (listo ? window.open(`/redes/${panel!.token}`, '_blank', 'noopener') : armar(!!panel))}
+    >
+      {trabajando ? <Loader2 className="size-4 animate-spin" /> : <LayoutDashboard className="size-4" />}
+    </BotonIcono>
   )
 }

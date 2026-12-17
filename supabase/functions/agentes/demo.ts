@@ -440,7 +440,7 @@ export async function armarDemo(ctx: Contexto, id: string, o: OpcionesDemo = {})
     const d = await sumarMediaCliente(ctx, await sumarDrive(ctx, fila, o))
     const p = d.prospectos as Fila
     const cliente = nombreCliente(p)
-    const anterior = (d.contenido ?? null) as { plantilla?: unknown; pagina?: unknown } | null
+    const anterior = (d.contenido ?? null) as { plantilla?: unknown; pagina?: unknown; escenas?: unknown } | null
     const plantilla: Plantilla = esPlantilla(o.plantilla)
       ? o.plantilla
       : esPlantilla(anterior?.plantilla)
@@ -514,10 +514,15 @@ export async function armarDemo(ctx: Contexto, id: string, o: OpcionesDemo = {})
           .maybeSingle()
     const up = await ctx.db
       .from('demos_armadas')
-      // Una demo que abre una página propia del sitio (`pagina`, /material/…) la sigue abriendo al rehacerla
+      // Una demo que abre una página propia del sitio (`pagina`, /material/…) la sigue abriendo al rehacerla,
+      // y una con portada de escenas (`escenas`, la carga un socio) la conserva
       .update({
         estado: 'lista',
-        contenido: typeof anterior?.pagina === 'string' ? { ...r, pagina: anterior.pagina } : r,
+        contenido: {
+          ...r,
+          ...(typeof anterior?.pagina === 'string' ? { pagina: anterior.pagina } : {}),
+          ...(anterior?.escenas && typeof anterior.escenas === 'object' ? { escenas: anterior.escenas } : {}),
+        },
         titulo,
         ficha_id: ficha?.id ?? null,
         error: null,

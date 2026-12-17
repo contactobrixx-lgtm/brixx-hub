@@ -926,9 +926,35 @@ export interface LugarDemo {
   fechas: string
   como_llegar: string
 }
+export interface EscenaDemo {
+  /** Título gigante de la portada (2 o 3 palabras) */
+  grande: string
+  /** Título corto al lado del círculo elegido */
+  titulo: string
+  texto: string
+  /** Foto o video del material de la demo (`material[].path`) */
+  path: string
+}
+
+export interface EscenasDemo {
+  items: EscenaDemo[]
+  /** Etiqueta del lugar en la barra de reserva ("Dove") */
+  lugar: string
+  /** Título de las tarjetas de las paradas del mapa */
+  tappe_titulo: string
+  /** Foto de cada parada, en el orden de `mapa.lugares` (si falta, la de una escena) */
+  tappe_fotos: string[]
+}
+
 export interface ContenidoDemo {
   /** Página propia del sitio (`/material/…`) que la demo abre en lugar del diseño armado (catálogos hechos a mano) */
   pagina?: string
+  /**
+   * Portada con escenas (opcional, la carga un socio o una migración): fondo a todo el ancho que cambia de escena
+   * con un título gigante, las escenas en círculos a la derecha, una barra de reserva flotante y las paradas del
+   * mapa como tarjetas con foto. Se conserva al rehacer la demo.
+   */
+  escenas?: EscenasDemo | null
   idioma: string
   titulo: string
   marca: { nombre: string; eslogan: string }
@@ -1271,4 +1297,33 @@ export interface SolucionTrabajo {
   creado_por: string | null
   created_at: string
   updated_at: string
+}
+
+/** Panel de redes de una marca (0093, skill panel-redes-brixx = herramienta "Estudio de contenido con IA") */
+export interface PanelRedes {
+  id: string
+  prospecto_id: string | null
+  propio: boolean
+  token: string
+  estado: 'pendiente' | 'trabajando' | 'listo' | 'error'
+  error: string | null
+  updated_at: string
+}
+
+/** El config.json de la skill panel-redes-brixx (assets/example_config.json), con las imágenes como URLs */
+export interface ConfigPanelRedes {
+  brand: string
+  handle: string
+  tagline: string
+  key: string
+  colors: { ink: string; cream: string; gold: string; gold2: string; goldd: string; dark: string }
+  logo: string
+  hero_photo: string
+  nonService?: string[]
+  snapshot?: { at: string; likes_comments: Record<string, [number, number]> }
+  posts: { n: number; name: string; file: string; hook: string; caption: string; tags: string; img: string; date?: string; link?: string }[]
+  est: Record<string, [number, number, number, string, string]>
+  hooks: Record<string, string[]>
+  default_date?: string
+  seguidores?: number
 }

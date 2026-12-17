@@ -4,6 +4,7 @@ import { urlDemos } from './useDemos'
 import { Medio, plata, Titulo } from './piezas'
 import { Avance, Obras, Unidades } from './Inmuebles'
 import { ChatDemo } from './ChatDemo'
+import { EVENTO_RESERVA, HeroEscenas, Tappe, type PedidoReserva } from './Escenas'
 import './demo.css'
 
 // El mapa (MapLibre) pesa: se carga solo si la demo tiene mapa
@@ -61,11 +62,13 @@ export function DemoArmada({ c, material = [], videos: todos = [] }: { c: Conten
   const videosSueltos = videos.filter((v) => v.estado === 'listo' && v.path && !usados.has(v.imagen) && v.path !== videoPortada)
   const ahora = c.mapa?.lugares.find((l) => l.estado === 'ahora')
   if (galeria.length) anclas.unshift({ id: 'galeria', label: c.galeria_titulo || c.titulo })
+  // Portada con escenas (opcional): necesita al menos una escena con su foto en el material
+  const escenas = c.escenas?.items.some((e) => material.some((m) => m.path === e.path)) ? c.escenas : null
   let n = 0
   const numero = () => String(++n).padStart(2, '0')
 
   return (
-    <div className="demo" style={estilo} lang={c.idioma}>
+    <div className={`demo${escenas ? ' con-escenas' : ''}`} style={estilo} lang={c.idioma}>
       <div className="demo-aviso">{c.textos.aviso_demo}</div>
       <header className="demo-cabecera">
         <div className="demo-ancho demo-cabecera-fila">
@@ -88,7 +91,12 @@ export function DemoArmada({ c, material = [], videos: todos = [] }: { c: Conten
         </div>
       </header>
 
-      {partida ? (
+      {escenas ? (
+        <>
+          <HeroEscenas c={c} escenas={escenas} material={material} videoDe={videoDe} />
+          <Tappe c={c} escenas={escenas} material={material} />
+        </>
+      ) : partida ? (
         <section className="demo-hero-partida" id="inicio">
           <div className="demo-ancho demo-hero-partida-fila">
             <div className="demo-hero-partida-texto">
@@ -375,6 +383,21 @@ function Reservas({ c }: { c: ContenidoDemo }) {
   const [metodo, setMetodo] = useState(0)
   const [pagando, setPagando] = useState(false)
   const [codigo, setCodigo] = useState('')
+
+  // La barra de la portada con escenas manda el día, el tiempo y las personas ya elegidos
+  useEffect(() => {
+    const elegir = (e: Event) => {
+      const p = (e as CustomEvent<PedidoReserva>).detail
+      if (!p) return
+      setDia(Math.max(0, Math.min(13, p.dia)))
+      if ((r.duraciones.length ? r.duraciones : [1]).includes(p.durac)) setDurac(p.durac)
+      setPersonas(Math.max(1, Math.min(r.capacidad, p.personas)))
+      setHora(null)
+      setPaso(1)
+    }
+    window.addEventListener(EVENTO_RESERVA, elegir)
+    return () => window.removeEventListener(EVENTO_RESERVA, elegir)
+  }, [r.duraciones, r.capacidad])
 
   const fecha = dias[dia]
   // Turnos ya tomados de ejemplo: siempre los mismos para el mismo día

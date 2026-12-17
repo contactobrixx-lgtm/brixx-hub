@@ -14,6 +14,8 @@
 //                                              (mercado + tipo de intervención); responde enseguida { estimando }
 //   { accion: "corregir_propuesta", id, hoja, pedido, visibles? } → corrige los textos de la propuesta (botón "Corregir con IA",
 //                                              en la hoja donde está el socio) → { respuesta, cambios, antes }
+//   { accion: "panel_redes", prospecto_id | propio | token, rehacer? } → panel de redes de la marca (skill panel-redes-brixx):
+//                                              lee su Instagram, Claude escribe potencial y hooks → paneles_redes { estado, token }
 //   { accion: "redes_propuesta", id, rehacer? } → hoja "Tus redes hoy frente a tu rubro": copia el último informe de
 //                                              contenido del cliente a propuesta.redes o arranca el agente → { estado, motivo? }
 //   { accion: "restaurar_textos_propuesta", id, textos } → "Deshacer": deja los textos como estaban (`antes`)
@@ -72,6 +74,7 @@ import { sincronizarPropuestas } from './sincronizar.ts'
 import { empezarSolucion, verFlujo } from './soluciones.ts'
 import { armarContenido, empezarContenido, leerParametrosContenido } from './contenido.ts'
 import { redesPropuesta } from './redes.ts'
+import { pedirPanel } from './panel.ts'
 import { diagnosticoMeta, ErrorMeta, metaConfigurado, usuarioInstagram } from '../asistente/meta.ts'
 import { auditar } from './auditor.ts'
 import { armarMeta, empezarMeta, leerParametros } from './meta.ts'
@@ -431,6 +434,17 @@ Deno.serve(async (req) => {
       if (!hayClaude()) return json({ error: 'Falta cargar la clave de Anthropic.', falta: 'anthropic' }, 503)
       const visibles = typeof b.visibles === 'string' ? b.visibles.slice(0, 8000) : ''
       return json(await corregirPropuesta(ctx, b.id, typeof b.hoja === 'string' ? b.hoja : '', pedido, visibles))
+    }
+
+    // Panel de redes (Estudio de contenido con IA): el de un cliente, el de brixx o el de un link; lo arma en segundo plano
+    if (body.accion === 'panel_redes') {
+      const b = body as { prospecto_id?: string; propio?: boolean; token?: string; rehacer?: boolean }
+      if (!llamador.socio) return json({ error: 'Pedido inválido.' }, 400)
+      if (!b.prospecto_id && !b.propio && !b.token) return json({ error: 'Falta el cliente del panel.' }, 400)
+      if (!hayClaude()) return json({ error: 'Falta cargar la clave de Anthropic.' }, 400)
+      return json(
+        await pedirPanel(ctx, { prospectoId: b.prospecto_id ?? null, propio: b.propio === true, token: b.token ?? null }, b.rehacer === true, enSegundoPlano),
+      )
     }
 
     // Hoja de redes y competencia de la propuesta: copia el último informe de contenido del cliente o lo arranca
