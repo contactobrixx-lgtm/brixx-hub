@@ -10,5 +10,5 @@
 -- =====================================================================
 update public.demos_armadas
    set contenido = contenido || jsonb_build_object('escenas', $json${"items": [{"grande": "Sauna Valli", "titulo": "Il calore del legno", "texto": "Una sauna su ruote che ogni due settimane si sposta in una valle nuova.", "path": "/material/demo-sauna-valli/esterno.jpg"}, {"grande": "Tutta per voi", "titulo": "Un'ora privata", "texto": "Fino a sei persone, e quando arrivate è già calda.", "path": "/material/demo-sauna-valli/interno.jpg"}, {"grande": "Nata dal disegno", "titulo": "Progetto d'architetto", "texto": "Larice, pietra e vetro: pensata per il calore, costruita per viaggiare.", "path": "/material/demo-sauna-valli/progetto.jpg"}], "lugar": "Dove", "tappe_titulo": "Le prossime tappe.", "tappe_fotos": ["/material/demo-sauna-valli/esterno.jpg", "/material/demo-sauna-valli/interno.jpg", "/material/demo-sauna-valli/progetto.jpg"]}$json$::jsonb)
- where token = '8d123aff-b0fc-4659-aa8a-cea6f3de17be'
+ where token_publico = '8d123aff-b0fc-4659-aa8a-cea6f3de17be'
    and not (contenido ? 'escenas');
