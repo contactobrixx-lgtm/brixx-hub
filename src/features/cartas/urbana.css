@@ -534,6 +534,36 @@
   /* muchas fotos de producto vienen sobre gris muy claro (#f7f7f7): un toque de brillo las deja en blanco y se funden */
   filter: brightness(1.035);
 }
+/* La elegida como tela (tela.ts): el lienzo va encima de la foto y, cuando dibuja, la foto se apaga */
+.urbana-prenda-img {
+  position: relative;
+}
+.urbana-tela {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  transition: opacity 0.35s;
+}
+.urbana-tela.lista {
+  opacity: 1;
+}
+.urbana-tela .tela-lienzo {
+  display: block;
+  width: 100%;
+  height: 100%;
+  cursor: grab;
+}
+.urbana-tela .tela-lienzo:active {
+  cursor: grabbing;
+}
+.urbana-prenda-img:has(.urbana-tela.lista) img {
+  opacity: 0;
+}
+@media (hover: hover) {
+  .urbana-prenda.elegida:has(.urbana-tela.lista):hover {
+    animation: none;
+  }
+}
 .urbana-prenda:focus-visible {
   outline: 2px solid var(--u-acento);
   outline-offset: 4px;

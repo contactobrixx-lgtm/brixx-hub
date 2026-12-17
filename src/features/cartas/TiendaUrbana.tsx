@@ -12,7 +12,8 @@ import './urbana.css'
  * - Arriba, una franja de avisos que corre sola y la portada a pantalla completa (la foto de campaña o, si no hay, las
  *   fotos de los looks) con la barra encima, transparente y en blanco, y al centro abajo la colección, la marca y dos
  *   botones; al bajar, la barra vuelve a ser sólida. Menú lateral con búsqueda, secciones y categorías.
- * - Perchero: las prendas cuelgan de un caño; la elegida pasa adelante, más grande, y las demás quedan atrás. Al entrar,
+ * - Perchero: las prendas cuelgan de un caño; la elegida pasa adelante, más grande, y es tela de verdad (se mueve con
+ *   una brisa y se roza o se agarra con el mouse, `tela.ts`); las demás quedan atrás. Al entrar,
  *   la primera arranca sola y grande y las demás "caen" al perchero. Se elige tocando, con las flechas del teclado o,
  *   en el celular, deslizando (la del centro queda elegida).
  * - Probate el look: una fila de personas de cuerpo entero que se desliza con efecto de velocidad; la del centro queda
@@ -243,6 +244,9 @@ function Perchero({ prendas, c, onAbrir }: { prendas: PlatoPublico[]; c: CartaPu
   const [intro, setIntro] = useState(() => !sinMovimiento())
   const fila = useRef<HTMLDivElement>(null)
   const p = prendas[Math.min(elegida, prendas.length - 1)]
+  // la elegida es tela de verdad (tela.ts); si se la arrastró, el soltar no abre la ficha
+  const quieto = useMemo(sinMovimiento, [])
+  const arrastro = useRef(false)
 
   // Cuando el perchero aparece en pantalla: la primera prenda sola y grande; a los 1,2 s las demás caen al perchero
   const caja = useRef<HTMLDivElement>(null)
@@ -315,13 +319,21 @@ function Perchero({ prendas, c, onAbrir }: { prendas: PlatoPublico[]; c: CartaPu
             key={x.id}
             className={`urbana-prenda${i === elegida ? ' elegida' : ''}`}
             style={{ '--i': Math.abs(i - elegida) } as CSSProperties}
-            onClick={() => (i === elegida ? onAbrir(x) : elegir(i))}
+            onClick={() => {
+              if (arrastro.current) {
+                arrastro.current = false
+                return
+              }
+              if (i === elegida) onAbrir(x)
+              else elegir(i)
+            }}
             aria-label={i === elegida ? `Ver ${x.nombre}` : `Elegir ${x.nombre}`}
             aria-pressed={i === elegida}
           >
             <Gancho />
             <span className="urbana-prenda-img">
               <FotoColgada src={urlCartas(x.foto!)} eager={i < 6} />
+              {i === elegida && !quieto && <TelaColgada key={x.id} src={urlCartas(x.foto!)} arrastro={arrastro} />}
             </span>
           </button>
         ))}
@@ -346,6 +358,36 @@ function Perchero({ prendas, c, onAbrir }: { prendas: PlatoPublico[]; c: CartaPu
       </div>
     </div>
   )
+}
+
+/**
+ * La prenda elegida como tela: cuelga del gancho, la mueve una brisa y se puede rozar o agarrar con el mouse
+ * (tela.ts, con three.js, se carga solo cuando hace falta). Mientras carga, o sin WebGL, queda la foto de abajo.
+ */
+function TelaColgada({ src, arrastro }: { src: string; arrastro: { current: boolean } }) {
+  const caja = useRef<HTMLSpanElement>(null)
+  const [lista, setLista] = useState(false)
+  useEffect(() => {
+    let vivo = true
+    let destruir = () => {}
+    import('./tela').then(({ crearTela }) => {
+      if (!vivo || !caja.current) return
+      const t = crearTela(caja.current, src, {
+        lista: () => vivo && setLista(true),
+        alArrastrar: () => {
+          arrastro.current = true
+          // si el clic no llega (se soltó afuera), que no quede marcado
+          window.setTimeout(() => (arrastro.current = false), 400)
+        },
+      })
+      destruir = t.destruir
+    })
+    return () => {
+      vivo = false
+      destruir()
+    }
+  }, [src, arrastro])
+  return <span ref={caja} className={`urbana-tela${lista ? ' lista' : ''}`} aria-hidden="true" />
 }
 
 /** El gancho de la percha, sobre el caño */
