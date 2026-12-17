@@ -3,6 +3,7 @@ import { ArrowLeft, ArrowRight, Menu, Search, ShoppingBag, X } from 'lucide-reac
 import type { CartaPublica, LookTienda, PlatoPublico } from '../../types/db'
 import { precioCarta, urlCartas } from './useCartas'
 import { FotoCampana, Producto } from './TiendaVista'
+import { ProbadorTienda, sePuedeProbar } from './ProbadorTienda'
 import './carta.css'
 import './tienda.css'
 import './urbana.css'
@@ -18,6 +19,8 @@ import './urbana.css'
  *   en el celular, deslizando (la del centro queda elegida).
  * - Probate el look: una fila de personas de cuerpo entero que se desliza con efecto de velocidad; la del centro queda
  *   destacada y, al costado, sus prendas (cada una abre su ficha con el 3D).
+ * - Probador: maniquí con las medidas del cliente y la prenda puesta en su talle, con la holgura por zona y el talle
+ *   recomendado (`ProbadorTienda` + `probador.ts`). "Probátela" en el perchero lleva ahí con esa prenda.
  * - Catálogo con filtros y la misma ficha de producto que la tienda deportiva (3D, "Ver en tu casa", WhatsApp).
  * Las fotos van sobre blanco puro y se funden con el fondo de la página (mix-blend-mode: multiply).
  */
@@ -27,6 +30,8 @@ export function TiendaUrbana({ c, inicial }: { c: CartaPublica; inicial?: string
   const [filtro, setFiltro] = useState<string | null>(null)
   const prendas = useMemo(() => c.platos.filter((p) => p.foto).slice(0, 14), [c.platos])
   const looks = useMemo(() => (c.looks ?? []).filter((l) => l.foto), [c.looks])
+  const probables = useMemo(() => c.platos.filter(sePuedeProbar), [c.platos])
+  const [pedida, setPedida] = useState<{ id: string; vez: number } | null>(null)
   const portada = c.campana?.find((e) => e.clave === 'portada' && (e.ancha || e.alta)) ?? null
   const whatsapp = c.whatsapp ? `https://wa.me/${c.whatsapp}` : null
   const estilo = {
@@ -99,6 +104,7 @@ export function TiendaUrbana({ c, inicial }: { c: CartaPublica; inicial?: string
         <nav className="urbana-nav" aria-label="Secciones">
           {prendas.length > 0 && <button onClick={() => ir('coleccion')}>Colección</button>}
           {looks.length > 0 && <button onClick={() => ir('looks')}>Looks</button>}
+          {probables.length > 0 && <button onClick={() => ir('probador')}>Probador</button>}
           <button onClick={() => ir('catalogo')}>Catálogo</button>
         </nav>
         <div className="urbana-barra-der">
@@ -145,7 +151,19 @@ export function TiendaUrbana({ c, inicial }: { c: CartaPublica; inicial?: string
             <span>Nueva colección</span>
             {c.subtitulo && <span className="urbana-rotulo-tenue"> — {c.subtitulo}</span>}
           </p>
-          <Perchero prendas={prendas} c={c} onAbrir={setAbierto} />
+          <Perchero
+            prendas={prendas}
+            c={c}
+            onAbrir={setAbierto}
+            onProbar={
+              probables.length
+                ? (p) => {
+                    setPedida({ id: p.id, vez: Date.now() })
+                    setTimeout(() => ir('probador'), 30)
+                  }
+                : undefined
+            }
+          />
         </section>
       ) : (
         // todavía sin fotos: la portada es la marca, así la tienda no se ve vacía
@@ -160,6 +178,8 @@ export function TiendaUrbana({ c, inicial }: { c: CartaPublica; inicial?: string
       )}
 
       {looks.length > 0 && <Looks looks={looks} c={c} onAbrir={setAbierto} />}
+
+      {probables.length > 0 && <ProbadorTienda c={c} prendas={probables} pedida={pedida} onAbrir={setAbierto} />}
 
       <section id="catalogo" className="urbana-catalogo">
         <div className="urbana-cabecera">
@@ -206,6 +226,7 @@ export function TiendaUrbana({ c, inicial }: { c: CartaPublica; inicial?: string
           secciones={[
             ...(prendas.length > 0 ? [['coleccion', 'Colección'] as const] : []),
             ...(looks.length > 0 ? [['looks', 'Probate el look'] as const] : []),
+            ...(probables.length > 0 ? [['probador', 'Probador con tus medidas'] as const] : []),
             ['catalogo', 'Catálogo'] as const,
           ]}
           whatsapp={whatsapp}
@@ -239,7 +260,17 @@ export function TiendaUrbana({ c, inicial }: { c: CartaPublica; inicial?: string
 const sinMovimiento = () => typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
 
 /** El perchero: la prenda elegida pasa adelante; en el celular se desliza y queda elegida la del centro */
-function Perchero({ prendas, c, onAbrir }: { prendas: PlatoPublico[]; c: CartaPublica; onAbrir: (p: PlatoPublico) => void }) {
+function Perchero({
+  prendas,
+  c,
+  onAbrir,
+  onProbar,
+}: {
+  prendas: PlatoPublico[]
+  c: CartaPublica
+  onAbrir: (p: PlatoPublico) => void
+  onProbar?: (p: PlatoPublico) => void
+}) {
   const [elegida, setElegida] = useState(0)
   const [intro, setIntro] = useState(() => !sinMovimiento())
   const fila = useRef<HTMLDivElement>(null)
@@ -351,6 +382,11 @@ function Perchero({ prendas, c, onAbrir }: { prendas: PlatoPublico[]; c: CartaPu
           <button className="urbana-boton" onClick={() => onAbrir(p)}>
             {p.modelo ? 'Ver en 3D' : 'Ver prenda'}
           </button>
+          {onProbar && sePuedeProbar(p) && (
+            <button className="urbana-pastilla" onClick={() => onProbar(p)}>
+              Probátela
+            </button>
+          )}
           <button className="urbana-flecha" onClick={() => elegir(elegida + 1)} disabled={elegida === prendas.length - 1} aria-label="Prenda siguiente">
             <ArrowRight className="size-4" />
           </button>
