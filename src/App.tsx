@@ -23,6 +23,7 @@ import { AgentesPage } from './pages/AgentesPage'
 import { CampanaImprimiblePage } from './pages/CampanaImprimiblePage'
 import { PropuestaPublicaPage } from './pages/PropuestaPublicaPage'
 import { DemoPublicaPage } from './pages/DemoPublicaPage'
+import { PanelRedesPage } from './pages/PanelRedesPage'
 import { RevisionDemoPage } from './pages/RevisionDemoPage'
 import { CartasPage } from './pages/CartasPage'
 import { CartaPage } from './pages/CartaPage'
@@ -36,9 +37,8 @@ export default function App() {
         <div className="max-w-md">
           <h1 className="text-lg font-semibold">Falta configurar Supabase</h1>
           <p className="mt-2 text-sm text-suave">
-            Definí <code className="text-acento-texto">VITE_SUPABASE_URL</code> y{' '}
-            <code className="text-acento-texto">VITE_SUPABASE_ANON_KEY</code> en las variables de entorno (en Vercel:
-            Settings → Environment Variables) y volvé a desplegar.
+            Definí <code className="text-acento-texto">VITE_SUPABASE_URL</code> y <code className="text-acento-texto">VITE_SUPABASE_ANON_KEY</code> en las
+            variables de entorno (en Vercel: Settings → Environment Variables) y volvé a desplegar.
           </p>
         </div>
       </div>
@@ -53,6 +53,8 @@ export default function App() {
       <Route path="/d/:token" element={<DemoPublicaPage />} />
       <Route path="/c/:token" element={<CartaPublicaPage />} />
       <Route path="/r/:clave" element={<RevisionDemoPage />} />
+      {/* Panel de redes de una marca (Estudio de contenido con IA): público, con su link */}
+      <Route path="/redes/:token" element={<PanelRedesPage />} />
       <Route
         path="/nueva-clave"
         element={

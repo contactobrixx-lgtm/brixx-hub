@@ -1,0 +1,343 @@
+{
+ "brand": "Almalá",
+ "handle": "espacio.almala",
+ "tagline": "Almalá | Espacio Creativo",
+ "key": "almala",
+ "colors": {
+  "ink": "#1c1611",
+  "cream": "#fbf7ee",
+  "gold": "#e3bf62",
+  "gold2": "#f3dd9b",
+  "goldd": "#a47c2b",
+  "dark": "#1d1712"
+ },
+ "logo": "images/logo_white.png",
+ "hero_photo": "images/hero.jpg",
+ "nonService": [
+  "Intro",
+  "Contacto"
+ ],
+ "snapshot": {
+  "at": "17/12/2026 11:25",
+  "likes_comments": {
+   "1": [
+    2,
+    0
+   ],
+   "2": [
+    2,
+    0
+   ],
+   "3": [
+    2,
+    0
+   ],
+   "4": [
+    3,
+    0
+   ],
+   "5": [
+    3,
+    0
+   ],
+   "6": [
+    3,
+    0
+   ],
+   "7": [
+    3,
+    0
+   ],
+   "8": [
+    3,
+    1
+   ],
+   "9": [
+    3,
+    0
+   ],
+   "10": [
+    2,
+    0
+   ],
+   "11": [
+    2,
+    0
+   ],
+   "12": [
+    3,
+    0
+   ]
+  }
+ },
+ "est": {
+  "1": [
+   55,
+   50,
+   60,
+   "General",
+   "Sirve de portada; replicalo como reel \"un espacio, mil formas\" mostrando los 10 usos."
+  ],
+  "2": [
+   95,
+   90,
+   90,
+   "Creadores de contenido",
+   "Replicá el gancho con otros formatos de grabación: \"¿Hacés streams / videopodcast / reels y no tenés dónde?\""
+  ],
+  "3": [
+   90,
+   82,
+   92,
+   "Profes de yoga y movimiento",
+   "Mismo molde para pilates, danza, meditación o artes marciales: \"¿Sos profe de ___ y necesitás un espacio?\""
+  ],
+  "4": [
+   84,
+   80,
+   82,
+   "Talleristas",
+   "Un post por tipo de taller: cerámica, arte, escritura, cocina, bienestar."
+  ],
+  "5": [
+   55,
+   50,
+   55,
+   "Cierre / contacto",
+   "Usalo como última historia destacada con el CTA por DM."
+  ],
+  "6": [
+   80,
+   72,
+   75,
+   "Tarotistas y terapias alternativas",
+   "Mismo gancho para astrología, reiki, constelaciones, círculos de mujeres."
+  ],
+  "7": [
+   85,
+   85,
+   80,
+   "Músicos y DJs",
+   "Variantes: \"¿Sos DJ y necesitás un lugar para tus sets?\", ensayos de banda, clases de instrumento."
+  ],
+  "8": [
+   76,
+   74,
+   78,
+   "Equipos y emprendimientos",
+   "Variantes: reunión de equipo, planning, workshop corporativo, retiros cortos."
+  ],
+  "9": [
+   72,
+   70,
+   74,
+   "Profesionales de consulta",
+   "Psicólogos, coaches, nutricionistas, abogados: \"¿Atendés consultas y querés…?\""
+  ],
+  "10": [
+   82,
+   78,
+   80,
+   "Podcasters con ambiente hogareño",
+   "Mostrar el \"antes/después\" de una grabación en casa vs. en el espacio; sumar caso real."
+  ],
+  "11": [
+   78,
+   80,
+   80,
+   "Freelancers y equipos chicos",
+   "Replicá por rubro: \"¿Sos diseñador/a, dev, consultor/a y trabajás desde casa?\""
+  ],
+  "12": [
+   72,
+   66,
+   68,
+   "Eventos al aire libre",
+   "Sumar clima y estaciones: taller de primavera, brunch, picnic creativo."
+  ]
+ },
+ "hooks": {
+  "1": [
+   "¿Tenés un proyecto creativo y no sabés dónde arrancar?",
+   "Una casa, mil formas de usarla: ¿cuál es la tuya?",
+   "Tu idea necesita un lugar. Nosotros lo tenemos."
+  ],
+  "2": [
+   "¿Hacés videopodcast y tu living no da la talla?",
+   "¿Tu contenido merece un set profesional y no solo un rincón de casa?",
+   "¿Grabás en el celular y soñás con micrófonos de verdad?"
+  ],
+  "3": [
+   "¿Das clases de pilates y necesitás un lugar con luz natural?",
+   "¿Hacés meditación o sonoterapia y buscás un espacio que invite al silencio?",
+   "¿Querés dar un retiro de yoga de un día en una casa con jardín?"
+  ],
+  "4": [
+   "¿Das talleres de cerámica o arte y tu casa se te queda chica?",
+   "¿Dictás talleres de escritura o bienestar y buscás un espacio cálido?",
+   "¿Armás workshops de cocina o plantas y necesitás mesas amplias y patio?"
+  ],
+  "5": [
+   "¿Tenés una idea y no sabés si entra en el espacio? Escribinos.",
+   "Si lo podés imaginar, probablemente lo podamos armar acá.",
+   "Traé la idea. Hablamos por DM y la hacemos posible."
+  ],
+  "6": [
+   "¿Sos astróloga y buscás un lugar para tus lecturas grupales?",
+   "¿Hacés círculos de mujeres o constelaciones y necesitás un ambiente íntimo?",
+   "¿Hacés reiki o sonoterapia y querés un espacio con energía propia?"
+  ],
+  "7": [
+   "¿Sos DJ y necesitás un lugar para grabar tus sets?",
+   "¿Tu banda ensaya en un garage y merece un espacio con mejor sonido?",
+   "¿Das clases de guitarra o piano y buscás un lugar con onda?"
+  ],
+  "8": [
+   "¿Hacés el planning de tu equipo en un café ruidoso?",
+   "¿Tu workshop corporativo necesita un lugar que inspire?",
+   "¿Querés un retiro corto de equipo fuera de la oficina?"
+  ],
+  "9": [
+   "¿Sos psicólogo/a y querés un consultorio con calidez?",
+   "¿Sos coach o nutricionista y tus consultantes merecen un mejor lugar?",
+   "¿Atendés por turnos y buscás un consultorio por hora?"
+  ],
+  "10": [
+   "¿Tu podcast sigue grabándose en la cocina de tu casa?",
+   "¿Querés un set armado para grabar sin preocuparte del audio?",
+   "¿Tu podcast ya creció y necesita un lugar a su altura?"
+  ],
+  "11": [
+   "¿Sos diseñador/a y trabajás cansado/a de tu casa?",
+   "¿Sos freelancer y necesitás un lugar con identidad para trabajar?",
+   "¿Tu equipo remoto necesita un espacio para juntarse?"
+  ],
+  "12": [
+   "¿Querés un brunch creativo al aire libre y no tenés dónde?",
+   "¿Hacés talleres de primavera y buscás un patio con jardín?",
+   "¿Querés armar un picnic creativo con tu comunidad?"
+  ]
+ },
+ "posts": [
+  {
+   "n": 1,
+   "name": "Intro",
+   "file": "Post 01 Intro.jpg",
+   "hook": "Un espacio. Mil formas de usarlo.",
+   "caption": "Almalá es una casa antigua que se convirtió en espacio creativo.\n\nAcá se graba, se enseña, se crea y se reúne. Un mismo lugar, mil formas de usarlo.\n\nRecorré el perfil y mirá cuál es la tuya 👇",
+   "tags": "#almalá #espaciocreativo #casaantigua #estudiocreativo",
+   "img": "images/post-01.jpg",
+   "date": "2026-12-16"
+  },
+  {
+   "n": 2,
+   "name": "Podcast contenido",
+   "file": "Post 02 Podcast contenido.jpg",
+   "hook": "¿Sos creador de contenido y necesitás un lugar para grabarte?",
+   "caption": "Micrófonos, luz, dirección creativa y un equipo que te acompaña de la idea al episodio publicado.\n\nGrabá donde se siente bien grabar.\n\n📩 Consultá disponibilidad por DM.",
+   "tags": "#almalá #podcast #estudiodepodcast #creadordecontenido #alquilaestudio",
+   "img": "images/post-02.jpg",
+   "date": "2026-12-16"
+  },
+  {
+   "n": 3,
+   "name": "Yoga",
+   "file": "Post 03 Yoga.jpg",
+   "hook": "¿Sos profe de yoga y necesitás un espacio para tus clases?",
+   "caption": "Luz natural, piso de madera y un ambiente que acompaña tu práctica.\n\nClases individuales o grupales, por hora o por jornada.\n\n📩 Escribinos y coordinamos tu fecha.",
+   "tags": "#almalá #clasesdeyoga #profedeyoga #espaciodeyoga #bienestar",
+   "img": "images/post-03.jpg",
+   "date": "2026-12-16"
+  },
+  {
+   "n": 4,
+   "name": "Talleres",
+   "file": "Post 04 Talleres.jpg",
+   "hook": "¿Das talleres y no encontrás el espacio ideal?",
+   "caption": "Mesas amplias, luz natural y patio para que tu taller sea una experiencia.\n\nVos ponés el contenido, nosotros el espacio.\n\n📩 Escribinos y armamos tu fecha.",
+   "tags": "#almalá #talleres #workshops #espaciocreativo #experiencias",
+   "img": "images/post-04.jpg",
+   "date": "2026-12-16"
+  },
+  {
+   "n": 5,
+   "name": "Contacto",
+   "file": "Post 05 Contacto.jpg",
+   "hook": "Traé la idea. Nosotros ponemos el espacio.",
+   "caption": "Si tenés una idea para usar el espacio, contanos.\n\nGrabaciones, clases, talleres, sesiones, reuniones. Armamos la propuesta a tu medida.\n\n📩 Escribinos por DM.",
+   "tags": "#almalá #espaciocreativo #alquilaespacio #hablemos",
+   "img": "images/post-05.jpg",
+   "date": "2026-12-16"
+  },
+  {
+   "n": 6,
+   "name": "Tarot grupal",
+   "file": "Post 06 Tarot grupal.jpg",
+   "hook": "¿Hacés sesiones de tarot y buscás el ambiente justo?",
+   "caption": "Velas, madera antigua y silencio. Un ambiente que invita a conectar.\n\nSesiones privadas o en grupo, con la atmósfera lista.\n\n📩 Consultá disponibilidad por DM.",
+   "tags": "#almalá #tarot #rituales #espaciocreativo #bienestar",
+   "img": "images/post-06.jpg",
+   "date": "2026-12-16"
+  },
+  {
+   "n": 7,
+   "name": "Musica",
+   "file": "Post 07 Musica.jpg",
+   "hook": "¿Sos músico y necesitás un lugar para dar clases o ensayar?",
+   "caption": "El sonido necesita el espacio correcto.\n\nClases particulares, ensayos y registros acústicos en un ambiente cálido y cuidado.\n\n📩 Escribinos y coordinamos.",
+   "tags": "#almalá #clasesdemusica #ensayo #espaciomusical #musicos",
+   "img": "images/post-07.jpg",
+   "date": "2026-12-16"
+  },
+  {
+   "n": 8,
+   "name": "Reuniones",
+   "file": "Post 08 Reuniones.jpg",
+   "hook": "¿Tu equipo siempre se reúne en el mismo café?",
+   "caption": "No todas las reuniones tienen que ser en un café ruidoso.\n\nAlquilá Almalá por hora o por jornada para brainstorms, retros y workshops.\n\n📩 Consultá disponibilidad por DM.",
+   "tags": "#almalá #coworking #reuniondeequipo #workshop #espaciocreativo",
+   "img": "images/post-08.jpg",
+   "date": "2026-12-16"
+  },
+  {
+   "n": 9,
+   "name": "Consultas",
+   "file": "Post 09 Consultas.jpg",
+   "hook": "¿Atendés consultas y querés un espacio que inspire confianza?",
+   "caption": "Tus consultantes merecen un lugar que esté a la altura de tu trabajo.\n\nUn ambiente cálido y privado para sesiones 1 a 1.\n\n📩 Reservá tu turno por DM.",
+   "tags": "#almalá #consultas #terapia #coach #espacioprofesional",
+   "img": "images/post-09.jpg",
+   "date": "2026-12-16"
+  },
+  {
+   "n": 10,
+   "name": "Podcast casa",
+   "file": "Post 10 Podcast casa.jpg",
+   "hook": "¿Tenés un podcast y lo grabás en la cocina de tu casa?",
+   "caption": "Ya es hora de que tu podcast tenga el set que se merece.\n\nSet armado, audio profesional y edición. Vos solo hablás.\n\n📩 Reservá tu turno por DM.",
+   "tags": "#almalá #podcasting #estudioboho #audioprofesional #alquilaestudio",
+   "img": "images/post-10.jpg",
+   "date": "2026-12-16"
+  },
+  {
+   "n": 11,
+   "name": "Cowork",
+   "file": "Post 11 Cowork.jpg",
+   "hook": "¿Buscás un espacio con onda para trabajar en equipo?",
+   "caption": "Un espacio con identidad cambia la dinámica de cualquier equipo.\n\nCowork y reuniones en un lugar con luz, calidez y diseño.\n\n📩 Alquilá por horas o días. Escribinos.",
+   "tags": "#almalá #cowork #trabajoenequipo #espaciocreativo #oficinacreativa",
+   "img": "images/post-11.jpg",
+   "date": "2026-12-16"
+  },
+  {
+   "n": 12,
+   "name": "Aire libre",
+   "file": "Post 12 Aire libre.jpg",
+   "hook": "¿Querés dar un taller al aire libre y no sabés dónde?",
+   "caption": "Patio, jardín y todo listo para armar tu experiencia al aire libre.\n\nKokedamas, plantas, encuentros: traé la idea.\n\n📩 Escribinos y vemos tu fecha.",
+   "tags": "#almalá #talleralairelibre #kokedama #plantas #experiencias",
+   "img": "images/post-12.jpg",
+   "date": "2026-12-16"
+  }
+ ]
+}
