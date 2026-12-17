@@ -73,7 +73,7 @@ export function ClientesPage() {
   const { prospectos, cargando, error, guardar, eliminar, ordenAlFinal, recargar } = useProspectos()
   const logos = useLogosClientes(prospectos)
   // Las carpetas sin descripción de la empresa: el hub la escribe (una vez por sesión) y se relee
-  // (y sin tipo de cliente, 0094, si nadie lo eligió a mano)
+  // (y sin tipo de cliente, 0096, si nadie lo eligió a mano)
   const faltanDescripciones = prospectos.some(
     (p) => p.etapa !== 'perdido' && (('descripcion' in p && !p.descripcion?.trim()) || ('tipo_cliente' in p && !p.tipo_cliente && !p.tipo_cliente_manual)),
   )
@@ -132,7 +132,7 @@ export function ClientesPage() {
       />
       {error && <ErrorBox mensaje={error} />}
 
-      {/* Tipo de cliente (0094): tocar el elegido otra vez lo saca */}
+      {/* Tipo de cliente (0096): tocar el elegido otra vez lo saca */}
       <div className="-mx-4 mb-2.5 flex items-center gap-2 overflow-x-auto px-4 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:px-0 [&>*]:shrink-0">
         {TIPOS_CLIENTE.map((t) => (
           <Chip

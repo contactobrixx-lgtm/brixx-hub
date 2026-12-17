@@ -84,14 +84,14 @@ export interface Prospecto {
   descripcion?: string | null
   /** Cuándo buscó el hub la media en sus redes (0085), para no repetir la búsqueda */
   media_buscada?: string | null
-  /** Tipo de cliente (0094): lo deduce el hub salvo que un socio lo elija (`tipo_cliente_manual`) */
+  /** Tipo de cliente (0096): lo deduce el hub salvo que un socio lo elija (`tipo_cliente_manual`) */
   tipo_cliente?: TipoCliente | null
   tipo_cliente_manual?: boolean
   created_at: string
   updated_at: string
 }
 
-/** Tipo de cliente (0094), según de dónde sale su plata. En sincronía con TIPOS_CLIENTE de grabaciones/sintesis.ts */
+/** Tipo de cliente (0096), según de dónde sale su plata. En sincronía con TIPOS_CLIENTE de grabaciones/sintesis.ts */
 export type TipoCliente = 'comercio' | 'creador' | 'infoproductor' | 'profesional'
 export const TIPOS_CLIENTE: { valor: TipoCliente; label: string; corto: string; ayuda: string }[] = [
   { valor: 'comercio', label: 'Comercios y organizaciones', corto: 'Comercio', ayuda: 'Negocio con marca, local o equipo' },

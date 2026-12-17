@@ -1,5 +1,5 @@
 -- =====================================================================
--- Brixx Hub — 0094: tipo de cliente
+-- Brixx Hub — 0096: tipo de cliente
 --
 -- prospectos.tipo_cliente: qué tipo de cliente es, según de dónde sale su plata (uno solo por carpeta):
 --   comercio      = Comercios y organizaciones (negocio con marca, local o equipo)

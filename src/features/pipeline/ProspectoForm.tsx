@@ -47,7 +47,7 @@ function FormInterno({ prospecto: p, etapaInicial, miembros, demos, emailActual,
   const [rubro, setRubro] = useState(p?.rubro ?? '')
   const [industria, setIndustria] = useState(p?.industria ?? '')
   const [descripcion, setDescripcion] = useState(p?.descripcion ?? '')
-  // Tipo de cliente (0094): '' = que lo decida el hub
+  // Tipo de cliente (0096): '' = que lo decida el hub
   const [tipo, setTipo] = useState<TipoCliente | ''>(p?.tipo_cliente_manual ? (p.tipo_cliente ?? '') : '')
   const [instagram, setInstagram] = useState(p?.instagram ?? '')
   const [web, setWeb] = useState(p?.web ?? '')
@@ -112,7 +112,7 @@ function FormInterno({ prospecto: p, etapaInicial, miembros, demos, emailActual,
             : {}),
           // Qué es la empresa (0090): solo si la base ya tiene la columna o se cargó algo
           ...((p && 'descripcion' in p) || descripcion.trim() ? { descripcion: vacioANull(descripcion) } : {}),
-          // Tipo de cliente (0094): elegido a mano queda fijo; "lo decide el hub" lo deja como estaba y el hub lo sigue ajustando
+          // Tipo de cliente (0096): elegido a mano queda fijo; "lo decide el hub" lo deja como estaba y el hub lo sigue ajustando
           ...((p && 'tipo_cliente' in p) || tipo
             ? tipo
               ? { tipo_cliente: tipo, tipo_cliente_manual: true }

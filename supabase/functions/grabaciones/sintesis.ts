@@ -16,7 +16,7 @@ const objeto = (properties: Record<string, unknown>) => ({
   additionalProperties: false,
 })
 
-/** Tipo de cliente (0094), según de dónde sale su plata. Mantener en sincronía con TIPOS_CLIENTE en src/types/db.ts. */
+/** Tipo de cliente (0096), según de dónde sale su plata. Mantener en sincronía con TIPOS_CLIENTE en src/types/db.ts. */
 export const TIPOS_CLIENTE = ['comercio', 'creador', 'infoproductor', 'profesional'] as const
 export type TipoCliente = (typeof TIPOS_CLIENTE)[number]
 export const tipoValido = (t: unknown): TipoCliente | null => ((TIPOS_CLIENTE as readonly string[]).includes(String(t)) ? (t as TipoCliente) : null)
@@ -330,7 +330,7 @@ export async function sintetizarYGuardar(db: SupabaseClient, prospectoId: string
   const actual = String(previa?.descripcion ?? '').trim()
   const anteriorAuto = String((previa?.sintesis as { descripcion?: string } | null)?.descripcion ?? '').trim()
   const descripcion = nueva && (!actual || actual === anteriorAuto) ? { descripcion: nueva } : {}
-  // El tipo de cliente (0094): solo si ningún socio lo eligió a mano
+  // El tipo de cliente (0096): solo si ningún socio lo eligió a mano
   const tipo = tipoValido((sintesis as { tipo_cliente?: string }).tipo_cliente)
   const tipoCliente = tipo && !previa?.tipo_cliente_manual ? { tipo_cliente: tipo } : {}
   const { error } = await db

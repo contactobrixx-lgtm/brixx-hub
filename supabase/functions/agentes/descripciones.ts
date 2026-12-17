@@ -1,4 +1,4 @@
-// Descripción de la empresa (0090) y tipo de cliente (0094) para las carpetas que todavía no los tienen: con lo que
+// Descripción de la empresa (0090) y tipo de cliente (0096) para las carpetas que todavía no los tienen: con lo que
 // ya hay en la carpeta (nombre, rubro, industria, web, Instagram, notas y la síntesis). Haiku, todas en un pedido.
 // La llama el hub al abrir /clientes si a alguna carpeta le falta algo; las nuevas salen de la síntesis. El tipo
 // elegido a mano por un socio (tipo_cliente_manual) no se toca.
