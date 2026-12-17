@@ -6,8 +6,9 @@ import type { Ajuste, Cuerpo, EstadoZona, Probador } from './probador'
 
 /**
  * Probador de la tienda urbana: el cliente pone su altura, pecho, cintura y cadera, elige prenda y talle, y ve la
- * prenda puesta en un maniquí con sus medidas (`probador.ts`, three.js cargado recién cuando la sección se acerca).
- * Dice cómo le queda en cada zona, qué largo tiene y qué talle le recomendamos; "Ver ajuste" pinta dónde tira la tela.
+ * prenda (su modelo 3D, el de "Ver en 3D") puesta en un maniquí con sus medidas (`probador.ts`, three.js cargado recién
+ * cuando la sección se acerca). Dice cómo le queda en cada zona, qué largo tiene y qué talle le recomendamos; "Ver
+ * ajuste" pinta cada zona según cómo queda.
  */
 
 const TALLES = ['S', 'M', 'L', 'XL']
@@ -21,9 +22,9 @@ const MEDIDAS: { clave: keyof Cuerpo; nombre: string; min: number; max: number }
 const ESTADO: Record<EstadoZona, string> = { ajustado: 'Te ajusta', justo: 'Justo', bien: 'Te queda bien', holgado: 'Holgado' }
 
 const texto = (p: PlatoPublico) => `${p.categoria} ${p.nombre}`
-/** Prendas que se pueden probar: con foto y largo; no bolsos ni accesorios */
+/** Prendas que se pueden probar: con modelo 3D y largo; no bolsos ni accesorios */
 export const sePuedeProbar = (p: PlatoPublico) =>
-  !!p.foto && !!p.medida && !/bols|cartera|mochila|accesori|gorr|sombrer|zapat|zapa|calzad|anteoj|lente|cintur[oó]n|bijou|reloj|bufanda|media/i.test(texto(p))
+  !!p.modelo && !!p.medida && !/bols|cartera|mochila|accesori|gorr|sombrer|zapat|zapa|calzad|anteoj|lente|cintur[oó]n|bijou|reloj|bufanda|media/i.test(texto(p))
 const esAbajo = (p: PlatoPublico) => /pantal|jean|short|bermuda|pollera|falda|jogger|cargo|calza/i.test(texto(p))
 const esAbrigo = (p: PlatoPublico) => /campera|tapado|puffer|abrigo|parka|saco|blazer|chaqueta|inflable/i.test(texto(p))
 
@@ -61,6 +62,7 @@ export function ProbadorTienda({ c, prendas, pedida, onAbrir }: { c: CartaPublic
             if (!vivo || !caja.current) return
             probador.current = crearProbador(caja.current, {
               alMedir: (a) => vivo && setAjuste(a),
+              cargando: () => vivo && setEstado('cargando'),
               lista: () => vivo && setEstado('listo'),
               alError: () => vivo && setEstado('error'),
             })
@@ -87,7 +89,7 @@ export function ProbadorTienda({ c, prendas, pedida, onAbrir }: { c: CartaPublic
   }, [cuerpo, montado])
 
   useEffect(() => {
-    if (montado && p) probador.current?.vestir({ src: urlCartas(p.foto!), medida: p.medida!, abajo: esAbajo(p), abrigo: esAbrigo(p) }, talle)
+    if (montado && p) probador.current?.vestir({ modelo: urlCartas(p.modelo!), medida: p.medida!, abajo: esAbajo(p), abrigo: esAbrigo(p) }, talle)
   }, [p, talle, montado])
 
   useEffect(() => probador.current?.verAjuste(verAjuste), [verAjuste, montado])
@@ -112,7 +114,7 @@ export function ProbadorTienda({ c, prendas, pedida, onAbrir }: { c: CartaPublic
         <div className="urbana-probador-escena">
           <div ref={caja} className="urbana-probador-lienzo" />
           {estado !== 'listo' && (
-            <p className="urbana-probador-estado">{estado === 'error' ? 'Este navegador no puede mostrar el probador en 3D.' : 'Armando el probador…'}</p>
+            <p className="urbana-probador-estado">{estado === 'error' ? 'Este navegador no puede mostrar el probador en 3D.' : 'Trayendo la prenda en 3D…'}</p>
           )}
           <button className={`urbana-probador-ajuste${verAjuste ? ' activo' : ''}`} onClick={() => setVerAjuste((v) => !v)} aria-pressed={verAjuste}>
             <Ruler className="size-4" strokeWidth={1.8} />
@@ -144,7 +146,7 @@ export function ProbadorTienda({ c, prendas, pedida, onAbrir }: { c: CartaPublic
                 }}
                 title={x.nombre}
               >
-                <img src={urlCartas(x.foto!)} alt={x.nombre} loading="lazy" />
+                {x.foto ? <img src={urlCartas(x.foto)} alt={x.nombre} loading="lazy" /> : <span>{x.nombre}</span>}
               </button>
             ))}
           </div>
@@ -218,7 +220,7 @@ export function ProbadorTienda({ c, prendas, pedida, onAbrir }: { c: CartaPublic
               Ver prenda
             </button>
           </div>
-          <p className="urbana-probador-nota">Holguras estimadas con la foto y el largo de cada prenda: contorno de la prenda menos el tuyo.</p>
+          <p className="urbana-probador-nota">Holguras estimadas con el modelo 3D y el largo de cada prenda: contorno de la prenda menos el tuyo.</p>
         </div>
       </div>
     </section>

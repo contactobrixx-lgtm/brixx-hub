@@ -47,7 +47,7 @@ export function crearTela(caja: HTMLElement, src: string, op: Opciones = {}): Te
 }
 
 /** Saca el fondo blanco (el que toca los bordes) y recorta la prenda. Devuelve la textura y la cobertura por celda. */
-export function silueta(img: HTMLImageElement) {
+function silueta(img: HTMLImageElement) {
   const k = Math.min(1, LADO_TEXTURA / Math.max(img.naturalWidth, img.naturalHeight))
   const W = Math.round(img.naturalWidth * k)
   const H = Math.round(img.naturalHeight * k)

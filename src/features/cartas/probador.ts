@@ -1,23 +1,23 @@
 import * as THREE from 'three'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
-import { silueta } from './tela'
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js'
 
 /**
  * Probador: un maniquí hecho a la medida del cliente (altura, pecho, cintura y cadera) y la prenda elegida, en el talle
- * elegido, puesta encima como tela que cae y se apoya en el cuerpo. Sin librerías de física (Verlet como `tela.ts`).
- * - La prenda sale de la foto (sobre blanco): la silueta da dos hojas, adelante y atrás, cosidas por los costados, los
- *   hombros y la entrepierna y abiertas en el cuello, la cintura del pantalón, el ruedo y los puños. Arranca envuelta
- *   como en la foto (la foto es la prenda vista de frente: su ancho es el diámetro, no medio contorno) y la gravedad y
- *   el cuerpo la acomodan: si es chica se estira (se ve en "Ver ajuste"), si es grande cae y hace pliegues.
+ * elegido, puesta encima. La prenda es su modelo 3D (el mismo de "Ver en 3D", hecho en Meshy):
  * - Tamaño real: la `medida` del producto es el largo del talle M; cada talle suma o resta 5,5% de ancho y 2,5% de largo.
+ * - Se apoya en el cuerpo: la costura del hombro va sobre el hombro (el pantalón, la pretina en la cintura) y cada parte
+ *   de la prenda se corre hacia afuera lo justo para no atravesar el cuerpo, conservando su forma y sus detalles
+ *   (bolsillos, solapas, costuras): una prenda grande queda suelta, una chica queda pegada al cuerpo.
  * - El maniquí son anillos elípticos por altura (proporciones de un cuerpo promedio escaladas con las medidas), piernas
- *   y brazos como cápsulas; los brazos se abren lo que piden las mangas de la foto.
- * - `medir` compara el contorno de la prenda con el del cuerpo en el pecho, la cintura y la cadera (holgura en cm) para
- *   cada talle y recomienda uno; es una estimación por la foto, no la tabla de talles del fabricante.
+ *   y brazos como cápsulas; los brazos se abren lo que piden las mangas del modelo.
+ * - `medir` corta el modelo en el pecho, la cintura y la cadera y compara su contorno con el del cuerpo (holgura en cm)
+ *   para cada talle y recomienda uno; es una estimación por el modelo, no la tabla de talles del fabricante.
  */
 
 export type Cuerpo = { altura: number; pecho: number; cintura: number; cadera: number }
-export type PrendaProbador = { src: string; medida: number; abajo: boolean; abrigo: boolean }
+export type PrendaProbador = { modelo: string; medida: number; abajo: boolean; abrigo: boolean }
 export type EstadoZona = 'ajustado' | 'justo' | 'bien' | 'holgado'
 export type Zona = { zona: string; holgura: number; estado: EstadoZona }
 export type Ajuste = { porTalle: Zona[][]; largo: string[]; recomendado: number }
@@ -33,6 +33,8 @@ export const CUERPO_INICIAL: Cuerpo = { altura: 175, pecho: 96, cintura: 82, cad
 
 type Opciones = {
   alMedir?: (a: Ajuste) => void
+  /** Está bajando el modelo de la prenda */
+  cargando?: () => void
   /** La prenda ya está puesta y dibujada */
   lista?: () => void
   alError?: () => void
@@ -53,7 +55,6 @@ function semiejes(contorno: number, k: number) {
   const a = contorno / (Math.PI * (3 * (1 + k) - Math.sqrt((3 + k) * (1 + 3 * k))))
   return [a, a * k] as const
 }
-const perimetro = (a: number, b: number) => Math.PI * (3 * (a + b) - Math.sqrt((3 * a + b) * (a + 3 * b)))
 
 function armarCuerpo(c: Cuerpo, angulo: number) {
   const H = c.altura
@@ -225,12 +226,10 @@ function mallaCuerpo(k: CuerpoArmado, mat: THREE.Material) {
   return g
 }
 
-// ---------------------------------------------------------------- medir
+// ---------------------------------------------------------------- contorno del cuerpo
 
-type Silueta = ReturnType<typeof silueta>
-
-/** Contorno de la envolvente del cuerpo a la altura y (torso y los brazos que quedan dentro de la prenda) */
-function contornoCuerpo(k: CuerpoArmado, y: number, x0: number, x1: number, pantalon: boolean) {
+/** Contorno del cuerpo a la altura y (torso o, más abajo, las dos piernas juntas) */
+function contornoCuerpo(k: CuerpoArmado, y: number) {
   const pts: [number, number][] = []
   const elipse = (cx: number, cz: number, a: number, b: number) => {
     for (let i = 0; i < 36; i++) {
@@ -247,21 +246,12 @@ function contornoCuerpo(k: CuerpoArmado, y: number, x0: number, x1: number, pant
       elipse(l * p.x, 0, p.r, p.r * 0.94)
     }
   }
-  if (!pantalon)
-    for (const b of k.brazos) {
-      for (let i = 0; i < b.puntos.length - 1; i++) {
-        const p = b.puntos[i]
-        const q = b.puntos[i + 1]
-        if ((y - p.y) * (y - q.y) > 0) continue
-        const t = (y - p.y) / (q.y - p.y || 1)
-        const x = p.x + (q.x - p.x) * t
-        const r = b.radios[i] + (b.radios[i + 1] - b.radios[i]) * t
-        // el brazo cuenta si la tela llega a él (aunque sea al borde de adentro): la prenda lo envuelve
-        if (x - r * 0.5 > x1 || x + r * 0.5 < x0) continue
-        elipse(x, p.z + (q.z - p.z) * t, r, r)
-      }
-    }
-  // envolvente convexa (cadena monótona) y su perímetro
+  return perimetroCasco(pts)
+}
+
+/** Perímetro de la envolvente convexa (cadena monótona) de puntos [x, z] */
+function perimetroCasco(pts: [number, number][]) {
+  if (pts.length < 3) return 0
   pts.sort((a, b) => a[0] - b[0] || a[1] - b[1])
   const cruz = (o: number[], a: number[], b: number[]) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0])
   const abajo: number[][] = []
@@ -285,19 +275,171 @@ function contornoCuerpo(k: CuerpoArmado, y: number, x0: number, x1: number, pant
   return per
 }
 
+// ---------------------------------------------------------------- la prenda: su modelo 3D
+
+type Modelo = {
+  /** cm: x centrado, y de 0 (ruedo) al alto, z centrado */
+  pos: Float32Array
+  uv: Float32Array | null
+  indice: Uint32Array
+  grupos: [number, number][]
+  materiales: THREE.Material[]
+  /** el vértice que representa a los que están en el mismo lugar (las costuras de la textura): normales sin cortes */
+  rep: Uint32Array
+  ancho: number
+  alto: number
+  /** de adelante a atrás es mucho más angosto que de costado (Meshy lo hizo casi plano, desde la foto de frente) */
+  plano: boolean
+  /** vista de frente: u de izquierda a derecha y v de arriba abajo (0..1) */
+  cubre: (u: number, v: number) => boolean
+}
+type Silueta = Pick<Modelo, 'ancho' | 'alto' | 'cubre'>
+
+const cargador = new GLTFLoader()
+
+async function cargarModelo(url: string): Promise<Modelo> {
+  const gltf = await cargador.loadAsync(url)
+  gltf.scene.updateMatrixWorld(true)
+  const mallas: THREE.Mesh[] = []
+  gltf.scene.traverse((o) => {
+    if ((o as THREE.Mesh).isMesh) mallas.push(o as THREE.Mesh)
+  })
+  if (!mallas.length) throw new Error('El modelo no tiene mallas')
+  let nv = 0
+  let ni = 0
+  for (const m of mallas) {
+    const P = m.geometry.attributes.position
+    nv += P.count
+    ni += m.geometry.index ? m.geometry.index.count : P.count
+  }
+  const pos = new Float32Array(nv * 3)
+  const conUv = mallas.every((m) => m.geometry.attributes.uv)
+  const uv = conUv ? new Float32Array(nv * 2) : null
+  const indice = new Uint32Array(ni)
+  const grupos: [number, number][] = []
+  const materiales: THREE.Material[] = []
+  const v = new THREE.Vector3()
+  let ov = 0
+  let oi = 0
+  for (const m of mallas) {
+    const g = m.geometry
+    const P = g.attributes.position
+    const U = g.attributes.uv
+    // a float: los modelos vienen cuantizados (enteros normalizados) y se los va a deformar
+    for (let i = 0; i < P.count; i++) {
+      v.fromBufferAttribute(P, i).applyMatrix4(m.matrixWorld)
+      const j = (ov + i) * 3
+      pos[j] = v.x * 100
+      pos[j + 1] = v.y * 100
+      pos[j + 2] = v.z * 100
+      if (uv && U) {
+        uv[(ov + i) * 2] = U.getX(i)
+        uv[(ov + i) * 2 + 1] = U.getY(i)
+      }
+    }
+    const cuenta = g.index ? g.index.count : P.count
+    for (let i = 0; i < cuenta; i++) indice[oi + i] = ov + (g.index ? g.index.getX(i) : i)
+    grupos.push([oi, cuenta])
+    const mat = (Array.isArray(m.material) ? m.material[0] : m.material).clone()
+    mat.side = THREE.DoubleSide
+    // "Ver ajuste": un color por vértice (rgb + cuánto) que se mezcla con la tela (multiplicar no se ve en telas oscuras)
+    mat.onBeforeCompile = (s) => {
+      s.vertexShader = s.vertexShader
+        .replace('#include <common>', '#include <common>\nattribute vec4 tinte;\nvarying vec4 vTinte;')
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvTinte = tinte;')
+      s.fragmentShader = s.fragmentShader
+        .replace('#include <common>', '#include <common>\nvarying vec4 vTinte;')
+        .replace('#include <map_fragment>', '#include <map_fragment>\ndiffuseColor.rgb = mix(diffuseColor.rgb, vTinte.rgb, vTinte.a);')
+    }
+    materiales.push(mat)
+    ov += P.count
+    oi += cuenta
+  }
+  // centrado: x y z al medio, el ruedo en y = 0
+  const min = [Infinity, Infinity, Infinity]
+  const max = [-Infinity, -Infinity, -Infinity]
+  for (let i = 0; i < nv; i++)
+    for (let c = 0; c < 3; c++) {
+      const x = pos[i * 3 + c]
+      if (x < min[c]) min[c] = x
+      if (x > max[c]) max[c] = x
+    }
+  const corr = [(min[0] + max[0]) / 2, min[1], (min[2] + max[2]) / 2]
+  for (let i = 0; i < nv; i++) for (let c = 0; c < 3; c++) pos[i * 3 + c] -= corr[c]
+  const ancho = max[0] - min[0]
+  const alto = max[1] - min[1]
+
+  // vértices repetidos (mismo lugar, otra coordenada de textura)
+  const rep = new Uint32Array(nv)
+  const vistos = new Map<string, number>()
+  for (let i = 0; i < nv; i++) {
+    const clave = `${Math.round(pos[i * 3] * 1000)},${Math.round(pos[i * 3 + 1] * 1000)},${Math.round(pos[i * 3 + 2] * 1000)}`
+    const r = vistos.get(clave)
+    if (r === undefined) {
+      vistos.set(clave, i)
+      rep[i] = i
+    } else rep[i] = r
+  }
+
+  // la silueta de frente, en una grilla: se pinta cada triángulo y se cierran los huecos chicos
+  const C = 140
+  const R = Math.min(420, Math.ceil((C * alto) / ancho))
+  let grilla = new Uint8Array(C * R)
+  const marcar = (x: number, y: number) => {
+    const c = Math.min(C - 1, Math.max(0, Math.floor(((x + ancho / 2) / ancho) * C)))
+    const r = Math.min(R - 1, Math.max(0, Math.floor(((alto - y) / alto) * R)))
+    grilla[r * C + c] = 1
+  }
+  const celda = ancho / C
+  for (let t = 0; t < ni; t += 3) {
+    const a = indice[t] * 3
+    const b = indice[t + 1] * 3
+    const c = indice[t + 2] * 3
+    const lado = Math.max(Math.hypot(pos[a] - pos[b], pos[a + 1] - pos[b + 1]), Math.hypot(pos[a] - pos[c], pos[a + 1] - pos[c + 1]), Math.hypot(pos[b] - pos[c], pos[b + 1] - pos[c + 1]))
+    const n = Math.max(1, Math.ceil(lado / celda))
+    for (let i = 0; i <= n; i++)
+      for (let j = 0; j <= n - i; j++) {
+        const wa = i / n
+        const wb = j / n
+        const wc = 1 - wa - wb
+        marcar(pos[a] * wa + pos[b] * wb + pos[c] * wc, pos[a + 1] * wa + pos[b + 1] * wb + pos[c + 1] * wc)
+      }
+  }
+  const pasar = (dilatar: boolean) => {
+    const sal = new Uint8Array(C * R)
+    for (let r = 0; r < R; r++)
+      for (let c = 0; c < C; c++) {
+        let v = dilatar ? 0 : 1
+        for (let dr = -1; dr <= 1; dr++)
+          for (let dc = -1; dc <= 1; dc++) {
+            const rr = r + dr
+            const cc = c + dc
+            const x = rr < 0 || rr >= R || cc < 0 || cc >= C ? 0 : grilla[rr * C + cc]
+            if (dilatar ? x : !x) v = dilatar ? 1 : 0
+          }
+        sal[r * C + c] = v
+      }
+    grilla = sal
+  }
+  pasar(true)
+  pasar(false)
+  const cubre = (u: number, vv: number) => {
+    if (u < 0 || u >= 1 || vv < 0 || vv >= 1) return false
+    return grilla[Math.floor(vv * R) * C + Math.floor(u * C)] === 1
+  }
+  const plano = max[2] - min[2] < 0.35 * ancho
+  return { pos, uv, indice, grupos, materiales, rep, ancho, alto, plano, cubre }
+}
+
 type Ubicacion = { arriba: number; ancho: number; alto: number }
 
-/** Profundidad de la prenda puesta respecto de su ancho en la foto: lo de arriba se ve sobre un maniquí invisible
- * (la foto muestra el diámetro); el pantalón, más plano */
-const PROFUNDIDAD = (abajo: boolean) => (abajo ? 0.45 : 0.75)
-
-/** Dónde va la prenda en el talle M: arriba de todo (cm) y su tamaño */
+/** Dónde va la prenda en ese talle: arriba de todo (cm) y su tamaño */
 function ubicar(sil: Silueta, p: PrendaProbador, k: CuerpoArmado, talle: number): Ubicacion {
   const alto = p.medida * largoTalle(talle)
   const ancho = alto * (sil.ancho / sil.alto) * anchoTalle(talle)
   if (p.abajo) return { arriba: 0.598 * k.H, ancho, alto }
   // la costura del hombro de la prenda (el borde de arriba a la altura del hombro del cuerpo) va apoyada sobre el
-  // hombro; así una capucha queda arriba y atrás, y un hombro caído baja por el brazo como en la foto
+  // hombro; así una capucha queda arriba y atrás, y un hombro caído baja por el brazo
   const xs = k.hombro - 7 * k.e
   let suma = 0
   let n = 0
@@ -346,6 +488,8 @@ function anguloBrazos(sil: Silueta, p: PrendaProbador, c: Cuerpo) {
   return puntos < 12 ? 12 : mejor
 }
 
+// ---------------------------------------------------------------- medir
+
 const RANGOS: Record<string, [number, number]> = {
   pecho: [6, 20],
   pechoAbrigo: [10, 30],
@@ -355,12 +499,24 @@ const RANGOS: Record<string, [number, number]> = {
   caderaPantalon: [4, 18],
 }
 const estadoDe = (h: number, [min, max]: [number, number]): EstadoZona => (h < 0 ? 'ajustado' : h < min ? 'justo' : h <= max ? 'bien' : 'holgado')
+/** La tela tiene grosor: el contorno de afuera del modelo es más grande que el de adentro (en un abrigo con volumen,
+ * como un inflable, bastante más) */
+const GROSOR = (m: Modelo, abrigo: boolean) => 2 * Math.PI * (abrigo && !m.plano ? 1.2 : 0.5)
 
-function medir(sil: Silueta, p: PrendaProbador, c: Cuerpo, angulo: number): Ajuste {
-  const k = armarCuerpo(c, angulo)
-  const H = c.altura
-  // en el pantalón, la cintura es la pretina (arriba de todo de la prenda)
-  const zonas: { zona: string; y: number; rango: [number, number] }[] = p.abajo
+/** Contorno de la prenda (modelo, cm) a la altura y, en el tramo de x0 a x1 */
+function contornoPrenda(m: Modelo, y: number, x0: number, x1: number) {
+  const pts: [number, number][] = []
+  const banda = Math.max(0.6, m.alto / 200)
+  for (let i = 0; i < m.pos.length; i += 3) {
+    const x = m.pos[i]
+    if (Math.abs(m.pos[i + 1] - y) < banda && x >= x0 && x <= x1) pts.push([x, m.pos[i + 2]])
+  }
+  return perimetroCasco(pts)
+}
+
+/** Altura (cm del cuerpo) de cada zona que se mide */
+function zonasDe(p: PrendaProbador, H: number) {
+  return p.abajo
     ? [
         { zona: 'Cintura', y: -1, rango: RANGOS.cinturaPantalon },
         { zona: 'Cadera', y: 0.52 * H, rango: RANGOS.caderaPantalon },
@@ -370,32 +526,47 @@ function medir(sil: Silueta, p: PrendaProbador, c: Cuerpo, angulo: number): Ajus
         { zona: 'Cintura', y: 0.61 * H, rango: RANGOS.cintura },
         { zona: 'Cadera', y: 0.52 * H, rango: RANGOS.cadera },
       ]
+}
+
+function medir(m: Modelo, p: PrendaProbador, c: Cuerpo, angulo: number): Ajuste & { alturas: number[][] } {
+  const k = armarCuerpo(c, angulo)
+  const H = c.altura
+  const zonas = zonasDe(p, H)
   const porTalle: Zona[][] = []
+  const alturas: number[][] = []
   const largo: string[] = []
   for (let t = 0; t < TALLES.length; t++) {
-    const u = ubicar(sil, p, k, t)
+    const u = ubicar(m, p, k, t)
     const lista: Zona[] = []
+    const ys: number[] = []
     for (const z of zonas) {
+      // en el pantalón, la cintura es la pretina (arriba de todo de la prenda)
       const y = z.y < 0 ? u.arriba - 0.03 * u.alto : z.y
       const vv = (u.arriba - y) / u.alto
       // el ruedo (elástico, puño) no cuenta: la zona tiene que caer en la prenda
       if (vv < 0.02 || vv > (p.abajo ? 0.97 : 0.88)) continue
-      // el tramo de tela que pasa por el centro, en esa altura
+      // el tramo de prenda que pasa por el centro, en esa altura
       const N = 240
       let i0 = N / 2
       let i1 = N / 2
-      if (!sil.cubre(0.5, vv)) continue
-      while (i0 > 0 && sil.cubre((i0 - 1) / N, vv)) i0--
-      while (i1 < N && sil.cubre((i1 + 1) / N, vv)) i1++
-      const x0 = (i0 / N - 0.5) * u.ancho
-      const x1 = (i1 / N - 0.5) * u.ancho
-      const hw = (x1 - x0) / 2
-      const tela = perimetro(hw, hw * PROFUNDIDAD(p.abajo))
-      const cuerpo = contornoCuerpo(k, y, x0, x1, p.abajo)
+      if (!m.cubre(0.5, vv)) continue
+      while (i0 > 0 && m.cubre((i0 - 1) / N, vv)) i0--
+      while (i1 < N && m.cubre((i1 + 1) / N, vv)) i1++
+      const escala = u.ancho / m.ancho
+      const mx0 = (i0 / N - 0.5) * m.ancho
+      const mx1 = (i1 / N - 0.5) * m.ancho
+      // un modelo casi plano es como la prenda extendida sobre la mesa: el contorno es dos veces el ancho
+      const casco = contornoPrenda(m, m.alto * (1 - vv), mx0, mx1)
+      const tela = Math.max(casco, m.plano ? 2 * (mx1 - mx0) : 0) * escala - GROSOR(m, p.abrigo)
+      if (tela <= 0) continue
+      // el cuerpo sin los brazos: la parte del cuerpo de la prenda envuelve el torso; los brazos van en las mangas
+      const cuerpo = contornoCuerpo(k, y)
       const holgura = Math.round(tela - cuerpo)
       lista.push({ zona: z.zona, holgura, estado: estadoDe(holgura, z.rango) })
+      ys.push(y)
     }
     porTalle.push(lista)
+    alturas.push(ys)
     const ruedo = u.arriba - u.alto
     if (p.abajo) {
       const d = Math.round(ruedo - 0.035 * H)
@@ -425,271 +596,321 @@ function medir(sil: Silueta, p: PrendaProbador, c: Cuerpo, angulo: number): Ajus
   })
   if (recomendado < 0) recomendado = porTalle.findIndex((zs) => zs.every((z) => z.estado !== 'ajustado'))
   if (recomendado < 0) recomendado = TALLES.length - 1
-  return { porTalle, largo, recomendado }
+  return { porTalle, largo, recomendado, alturas }
 }
 
-// ---------------------------------------------------------------- la prenda como tela
+// ---------------------------------------------------------------- ponerse la prenda
 
-const COLUMNAS = 30
-
-function armarTela(sil: Silueta, u: Ubicacion, abajo: boolean, menton: number, capucha: boolean) {
-  const cols = COLUMNAS
-  const celda = u.ancho / cols
-  const filas = Math.max(10, Math.round(u.alto / celda))
-  const celdaY = u.alto / filas
-  const conTela = new Uint8Array(cols * filas)
-  for (let f = 0; f < filas; f++)
-    for (let c = 0; c < cols; c++) {
-      let si = 0
-      for (let a = 0; a < 4 && !si; a++) for (let b = 0; b < 4 && !si; b++) if (sil.cubre((c + (a + 0.5) / 4) / cols, (f + (b + 0.5) / 4) / filas)) si = 1
-      conTela[f * cols + c] = si
+/** Superficie del cuerpo en (x, y): hasta dónde llega adelante y atrás (torso, piernas y, en lo de arriba, brazos) */
+function superficie(k: CuerpoArmado, x: number, y: number, pantalon: boolean): [number, number] | null {
+  let f = -Infinity
+  let b = Infinity
+  const top = k.torso[k.torso.length - 1].y
+  if (y >= k.torso[0].y && y <= top) {
+    const r = k.enTorso(y)
+    if (Math.abs(x) < r.a) {
+      const d = r.b * Math.sqrt(1 - (x / r.a) ** 2)
+      f = r.cz + d
+      b = r.cz - d
     }
-  const hay = (c: number, f: number) => c >= 0 && f >= 0 && c < cols && f < filas && conTela[f * cols + c] === 1
-  const V = (cols + 1) * (filas + 1)
-  const existe = new Uint8Array(V)
-  for (let f = 0; f < filas; f++)
-    for (let c = 0; c < cols; c++)
-      if (hay(c, f)) {
-        existe[f * (cols + 1) + c] = 1
-        existe[f * (cols + 1) + c + 1] = 1
-        existe[(f + 1) * (cols + 1) + c] = 1
-        existe[(f + 1) * (cols + 1) + c + 1] = 1
-      }
-  // profundidad inicial: cada tramo de cada fila se envuelve como media elipse (la foto es el frente)
-  const prof = new Float32Array(V)
-  for (let f = 0; f <= filas; f++) {
-    let c = 0
-    while (c <= cols) {
-      if (!existe[f * (cols + 1) + c]) {
-        c++
-        continue
-      }
-      const c0 = c
-      while (c <= cols && existe[f * (cols + 1) + c]) c++
-      const c1 = c - 1
-      const hw = ((c1 - c0) / 2) * celda
-      const cx = (c0 + c1) / 2
-      for (let i = c0; i <= c1; i++) {
-        const dx = (i - cx) * celda
-        prof[f * (cols + 1) + i] = PROFUNDIDAD(abajo) * Math.sqrt(Math.max(0, hw * hw - dx * dx))
+  }
+  if (y < k.pierna[0].y) {
+    const p = k.enPierna(y)
+    for (const l of [-1, 1]) {
+      const dx = x - l * p.x
+      if (Math.abs(dx) < p.r) {
+        const d = 0.94 * p.r * Math.sqrt(1 - (dx / p.r) ** 2)
+        f = Math.max(f, d)
+        b = Math.min(b, -d)
       }
     }
   }
-  // cerca de una costura la tela se achica hacia ella: la profundidad nunca pasa de lo que permite la distancia a la
-  // costura más cercana (así el borde escalonado de la grilla no hace dientes)
-  const costura: number[] = []
-  for (let f = 0; f <= filas; f++)
-    for (let c = 0; c <= cols; c++) {
-      const k = f * (cols + 1) + c
-      if (!existe[k]) continue
-      const tl = hay(c - 1, f - 1)
-      const tr = hay(c, f - 1)
-      const bl = hay(c - 1, f)
-      const br = hay(c, f)
-      if (tl && tr && bl && br) continue
-      if (!bl && !br) continue // ruedo, puños: abiertos
-      if (!tl && !tr) continue // arriba
-      costura.push(c * celda, f * celdaY)
-    }
-  for (let f = 0; f <= filas; f++)
-    for (let c = 0; c <= cols; c++) {
-      const k = f * (cols + 1) + c
-      if (!existe[k] || !prof[k]) continue
-      let d2 = Infinity
-      for (let n = 0; n < costura.length; n += 2) {
-        const dx = costura[n] - c * celda
-        const dy = costura[n + 1] - f * celdaY
-        const q = dx * dx + dy * dy
-        if (q < d2) d2 = q
-      }
-      const d = Math.sqrt(d2)
-      const r = PROFUNDIDAD(abajo) * Math.sqrt(Math.max(0, 2 * d * 14 - d * d))
-      if (d < 14 && r < prof[k]) prof[k] = r
-    }
-  // suavizar entre filas (donde la manga se junta con el cuerpo no salta)
-  for (let pasada = 0; pasada < 4; pasada++) {
-    const p2 = prof.slice()
-    for (let f = 1; f < filas; f++)
-      for (let c = 0; c <= cols; c++) {
-        const k = f * (cols + 1) + c
-        const ar = k - (cols + 1)
-        const ab = k + (cols + 1)
-        if (!existe[k] || !existe[ar] || !existe[ab] || prof[k] === 0) continue
-        p2[k] = (prof[k] * 2 + prof[ar] + prof[ab]) / 4
-      }
-    prof.set(p2)
-  }
-
-  // borde: cosido (comparten partícula adelante y atrás) salvo las aberturas
-  const cuelloMedio = 8 // cm desde el centro: lo de arriba ahí es el cuello
-  const adelante = new Int32Array(V).fill(-1)
-  const atras = new Int32Array(V).fill(-1)
-  const px: number[] = []
-  const uv: number[] = []
-  const espalda: number[] = []
-  const borde: number[] = []
-  const nuevo = (x: number, y: number, z: number, uu: number, vv: number, esp: number, b = 0) => {
-    px.push(x, y, z)
-    uv.push(uu, vv)
-    espalda.push(esp)
-    borde.push(b)
-    return px.length / 3 - 1
-  }
-  for (let f = 0; f <= filas; f++)
-    for (let c = 0; c <= cols; c++) {
-      const k = f * (cols + 1) + c
-      if (!existe[k]) continue
-      const tl = hay(c - 1, f - 1)
-      const tr = hay(c, f - 1)
-      const bl = hay(c - 1, f)
-      const br = hay(c, f)
-      const esBorde = !(tl && tr && bl && br)
-      // el borde de la grilla es escalonado: cada punto del borde se corre hasta el contorno real de la foto
-      let uu = c / cols
-      let vv = f / filas
-      const costado = esBorde && (tl || bl) !== (tr || br)
-      if (esBorde) {
-        const paso = costado ? 1 / cols : 1 / filas
-        let mejor = Infinity
-        let antes = costado ? sil.cubre(uu - 1.2 * paso, vv) : sil.cubre(uu, vv - 1.2 * paso)
-        for (let q = 1; q <= 48; q++) {
-          const s = (q / 20 - 1.2) * paso
-          const ahora = costado ? sil.cubre(uu + s, vv) : sil.cubre(uu, vv + s)
-          if (ahora !== antes && Math.abs(s) < Math.abs(mejor)) mejor = s - paso / 40
-          antes = ahora
-        }
-        if (mejor !== Infinity) {
-          if (costado) uu = Math.min(1, Math.max(0, uu + mejor))
-          else vv = Math.min(1, Math.max(0, vv + mejor))
+  if (!pantalon)
+    for (const br of k.brazos)
+      for (let i = 0; i < br.puntos.length - 1; i++) {
+        const p = br.puntos[i]
+        const q = br.puntos[i + 1]
+        if ((y - p.y) * (y - q.y) > 0) continue
+        const t = (y - p.y) / (q.y - p.y || 1)
+        const cx = p.x + (q.x - p.x) * t
+        const cz = p.z + (q.z - p.z) * t
+        const r = br.radios[i] + (br.radios[i + 1] - br.radios[i]) * t
+        const dx = x - cx
+        if (Math.abs(dx) < r) {
+          const d = Math.sqrt(r * r - dx * dx)
+          f = Math.max(f, cz + d)
+          b = Math.min(b, cz - d)
         }
       }
-      const x = (uu - 0.5) * u.ancho
-      const y = u.arriba - vv * u.alto
-      let cosido = esBorde
-      if (esBorde) {
-        const bajoVacio = !bl && !br && (tl || tr)
-        const arribaVacio = !tl && !tr && (bl || br)
-        if (bajoVacio) cosido = false
-        if (arribaVacio && (abajo || Math.abs(x) < cuelloMedio)) cosido = false
-      }
-      const z = cosido ? 0 : Math.max(prof[k], 0.6)
-      adelante[k] = nuevo(x, y, z, uu, 1 - vv, 0, cosido && costado ? 1 : 0)
-      atras[k] = cosido ? adelante[k] : nuevo(x, y, -z, uu, 1 - vv, 1)
-    }
-  const N = px.length / 3
-  const tris: number[] = []
-  for (let f = 0; f < filas; f++)
-    for (let c = 0; c < cols; c++) {
-      if (!hay(c, f)) continue
-      const k = f * (cols + 1) + c
-      const k2 = k + cols + 1
-      // con capucha, la parte de adelante que queda más arriba del mentón no se dibuja: es la abertura de la cara
-      // (se ve la capucha alrededor de la cabeza)
-      const cara = capucha && u.arriba - (f + 1) * celdaY > menton
-      if (!cara) tris.push(adelante[k], adelante[k2], adelante[k + 1], adelante[k + 1], adelante[k2], adelante[k2 + 1])
-      tris.push(atras[k], atras[k + 1], atras[k2], atras[k + 1], atras[k2 + 1], atras[k2])
-    }
-
-  // restricciones con el largo de la forma inicial
-  const vistas = new Set<number>()
-  const ri: number[] = []
-  const rl: number[] = []
-  const rk: number[] = []
-  const horizontal: number[] = []
-  const unir = (a: number, b: number, rig: number, hor = false) => {
-    if (a < 0 || b < 0 || a === b) return
-    const clave = a < b ? a * N + b : b * N + a
-    if (vistas.has(clave)) return
-    vistas.add(clave)
-    if (hor) horizontal.push(ri.length / 2)
-    ri.push(a, b)
-    rl.push(Math.hypot(px[a * 3] - px[b * 3], px[a * 3 + 1] - px[b * 3 + 1], px[a * 3 + 2] - px[b * 3 + 2]))
-    rk.push(rig)
-  }
-  for (const hoja of [adelante, atras]) {
-    const en = (c: number, f: number) => (c < 0 || f < 0 || c > cols || f > filas ? -1 : hoja[f * (cols + 1) + c])
-    for (let f = 0; f < filas; f++)
-      for (let c = 0; c < cols; c++) {
-        if (!hay(c, f)) continue
-        unir(en(c, f), en(c + 1, f), 1, true)
-        unir(en(c, f + 1), en(c + 1, f + 1), 1, true)
-        unir(en(c, f), en(c, f + 1), 1)
-        unir(en(c + 1, f), en(c + 1, f + 1), 1)
-        unir(en(c, f), en(c + 1, f + 1), 0.6)
-        unir(en(c + 1, f), en(c, f + 1), 0.6)
-        if (hay(c + 1, f)) unir(en(c, f), en(c + 2, f), 0.12)
-        if (hay(c, f + 1)) unir(en(c, f), en(c, f + 2), 0.2)
-      }
-  }
-  // arriba: la cintura del pantalón (y el cuello de lo de arriba) queda en su lugar
-  const fijo = new Float32Array(N)
-  for (let f = 0; f <= filas; f++)
-    for (let c = 0; c <= cols; c++) {
-      const k = f * (cols + 1) + c
-      if (!existe[k]) continue
-      const peso = abajo ? (f <= 1 ? 1 : 0) : f / filas < 0.05 ? 0.35 : 0
-      if (peso) {
-        fijo[adelante[k]] = peso
-        fijo[atras[k]] = peso
-      }
-    }
-  return {
-    N,
-    pos: Float32Array.from(px),
-    uv,
-    espalda,
-    borde,
-    tris,
-    RI: Int32Array.from(ri),
-    RL: Float32Array.from(rl),
-    RK: Float32Array.from(rk),
-    horizontal: Int32Array.from(horizontal),
-    fijo,
-    abajo,
-  }
+  return f > b ? [f, b] : null
 }
 
+const HOLGURA_MIN = 0.6 // cm entre el cuerpo y la tela
 
-/** El color de la prenda se estira hacia el fondo transparente (el alfa queda igual), para las costuras */
-function estirarColor(origen: HTMLCanvasElement) {
-  const W = origen.width
-  const H = origen.height
-  const cv = document.createElement('canvas')
-  cv.width = W
-  cv.height = H
-  const cx = cv.getContext('2d', { willReadFrequently: true })!
-  cx.drawImage(origen, 0, 0)
-  const datos = cx.getImageData(0, 0, W, H)
-  const d = datos.data
-  const de = new Int32Array(W * H).fill(-1)
-  let cola: number[] = []
-  for (let i = 0; i < W * H; i++)
-    if (d[i * 4 + 3] > 200) {
-      de[i] = i
-      cola.push(i)
+/**
+ * Lleva el modelo a su lugar en el cuerpo y lo separa del cuerpo lo justo: se mide, en una grilla de frente, cuánto
+ * se mete adentro del cuerpo la cara de adentro de la prenda (adelante y atrás por separado), se suaviza y se corre
+ * toda esa parte (las dos caras juntas, así conserva su forma); lo que todavía queda adentro se empuja a la superficie.
+ */
+function ponerPrenda(m: Modelo, ub: Ubicacion, k: CuerpoArmado, abajo: boolean) {
+  const sx = ub.ancho / m.ancho
+  const sy = ub.alto / m.alto
+  const n = m.pos.length / 3
+  const out = new Float32Array(m.pos.length)
+  // de adelante a atrás: el centro de la prenda a la altura del pecho (o la cadera) va en el centro del cuerpo
+  const yRef = abajo ? 0.52 * k.H : 0.7 * k.H
+  const yRefM = m.alto - (ub.arriba - yRef) / sy
+  let zmin = Infinity
+  let zmax = -Infinity
+  for (let i = 0; i < n; i++) {
+    const j = i * 3
+    if (Math.abs(m.pos[j + 1] - yRefM) < 2 && Math.abs(m.pos[j]) < m.ancho * 0.12) {
+      zmin = Math.min(zmin, m.pos[j + 2])
+      zmax = Math.max(zmax, m.pos[j + 2])
     }
-  while (cola.length) {
-    const sig: number[] = []
-    for (const i of cola) {
-      const x = i % W
-      const vecinos = [x > 0 ? i - 1 : -1, x < W - 1 ? i + 1 : -1, i - W, i + W]
-      for (const n of vecinos) {
-        if (n < 0 || n >= W * H || de[n] >= 0) continue
-        de[n] = de[i]
-        sig.push(n)
+  }
+  const zc = Number.isFinite(zmin) ? (zmin + zmax) / 2 : 0
+  const cz = k.enTorso(Math.max(yRef, k.torso[0].y)).cz
+  let x0 = Infinity
+  let x1 = -Infinity
+  let y0 = Infinity
+  let y1 = -Infinity
+  for (let i = 0; i < n; i++) {
+    const j = i * 3
+    const x = m.pos[j] * sx
+    const y = ub.arriba - (m.alto - m.pos[j + 1]) * sy
+    out[j] = x
+    out[j + 1] = y
+    out[j + 2] = (m.pos[j + 2] - zc) * sx + cz
+    if (x < x0) x0 = x
+    if (x > x1) x1 = x
+    if (y < y0) y0 = y
+    if (y > y1) y1 = y
+  }
+
+  // la grilla de frente
+  const T = 2.5
+  const C = Math.ceil((x1 - x0) / T) + 1
+  const R = Math.ceil((y1 - y0) / T) + 1
+  const celdaDe = (x: number, y: number) => Math.min(R - 1, Math.floor((y - y0) / T)) * C + Math.min(C - 1, Math.floor((x - x0) / T))
+  const medio = (x: number, y: number) => {
+    const s = superficie(k, x, y, abajo)
+    if (s) return (s[0] + s[1]) / 2
+    return y >= k.torso[0].y ? k.enTorso(Math.min(y, k.torso[k.torso.length - 1].y)).cz : 0
+  }
+  const adentroF = new Float32Array(C * R).fill(Infinity)
+  const adentroB = new Float32Array(C * R).fill(-Infinity)
+  const lado = new Float32Array(n) // + adelante, − atrás, con lo cerca que está del medio (para no abrir las costuras)
+  for (let i = 0; i < n; i++) {
+    const j = i * 3
+    const x = out[j]
+    const y = out[j + 1]
+    const z = out[j + 2]
+    const md = medio(x, y)
+    lado[i] = Math.max(-1, Math.min(1, (z - md) / 1.5))
+    const c = celdaDe(x, y)
+    if (z >= md) adentroF[c] = Math.min(adentroF[c], z)
+    else adentroB[c] = Math.max(adentroB[c], z)
+  }
+  // suavizado con pesos (las celdas sin dato no cuentan), de a filas y columnas
+  const suavizar = (val: Float32Array, peso: Float32Array, radio: number, pasadas: number) => {
+    let v = val
+    let p = peso
+    for (let pasada = 0; pasada < pasadas; pasada++)
+      for (const [dc, dr] of [
+        [1, 0],
+        [0, 1],
+      ]) {
+        const nv = new Float32Array(C * R)
+        const np = new Float32Array(C * R)
+        for (let r = 0; r < R; r++)
+          for (let c = 0; c < C; c++) {
+            let sv = 0
+            let sp = 0
+            let st = 0
+            for (let d = -radio; d <= radio; d++) {
+              const rr = r + d * dr
+              const cc = c + d * dc
+              if (rr < 0 || rr >= R || cc < 0 || cc >= C) continue
+              const w = radio + 1 - Math.abs(d)
+              sv += v[rr * C + cc] * p[rr * C + cc] * w
+              sp += p[rr * C + cc] * w
+              st += w
+            }
+            nv[r * C + c] = sp ? sv / sp : 0
+            np[r * C + c] = st ? sp / st : 0
+          }
+        v = nv
+        p = np
+      }
+    return v
+  }
+  // cuánto hay que correr cada parte: la cara de adentro se suaviza primero (sus bolsillos, solapas y pliegues no
+  // cuentan), así la prenda se corre parejo y no queda ondulada; lo poco que quede adentro lo arregla `chocar`
+  const campo = (adentro: Float32Array, adelante: boolean) => {
+    const peso = new Float32Array(C * R)
+    const cara = new Float32Array(C * R)
+    for (let i = 0; i < C * R; i++)
+      if (Number.isFinite(adentro[i])) {
+        peso[i] = 1
+        cara[i] = adentro[i]
+      }
+    const lisa = suavizar(cara, peso, 3, 3)
+    const val = new Float32Array(C * R)
+    const hay = new Float32Array(C * R)
+    for (let r = 0; r < R; r++)
+      for (let c = 0; c < C; c++) {
+        const i = r * C + c
+        if (!peso[i]) continue
+        hay[i] = 1
+        const s = superficie(k, x0 + (c + 0.5) * T, y0 + (r + 0.5) * T, abajo)
+        if (!s) continue
+        val[i] = adelante ? Math.max(0, s[0] + HOLGURA_MIN * 2 - lisa[i]) : Math.max(0, lisa[i] - (s[1] - HOLGURA_MIN * 2))
+      }
+    return suavizar(val, hay, 2, 2)
+  }
+  const empujeF = campo(adentroF, true)
+  const empujeB = campo(adentroB, false)
+  const muestra = (g: Float32Array, x: number, y: number) => {
+    const fx = Math.max(0, Math.min(C - 1.001, (x - x0) / T - 0.5))
+    const fy = Math.max(0, Math.min(R - 1.001, (y - y0) / T - 0.5))
+    const c = Math.floor(fx)
+    const r = Math.floor(fy)
+    const tx = fx - c
+    const ty = fy - r
+    const a = g[r * C + c] * (1 - tx) + g[r * C + Math.min(C - 1, c + 1)] * tx
+    const b = g[Math.min(R - 1, r + 1) * C + c] * (1 - tx) + g[Math.min(R - 1, r + 1) * C + Math.min(C - 1, c + 1)] * tx
+    return a * (1 - ty) + b * ty
+  }
+  for (let i = 0; i < n; i++) {
+    const j = i * 3
+    const l = lado[i]
+    if (l > 0) out[j + 2] += muestra(empujeF, out[j], out[j + 1]) * l
+    else if (l < 0) out[j + 2] += muestra(empujeB, out[j], out[j + 1]) * l
+    chocar(k, out, j, abajo)
+  }
+  return out
+}
+
+/** Si el punto quedó adentro del cuerpo, lo lleva a la superficie (torso, piernas, brazos, cuello y cabeza) */
+function chocar(k: CuerpoArmado, pos: Float32Array, j: number, pantalon: boolean) {
+  const M = HOLGURA_MIN * 0.6
+  let x = pos[j]
+  let y = pos[j + 1]
+  let z = pos[j + 2]
+  if (y > k.torso[0].y && y < 0.815 * k.H) {
+    const r = k.enTorso(y)
+    const a = r.a + M
+    const b = r.b + M
+    const dz = z - r.cz
+    const q = (x / a) ** 2 + (dz / b) ** 2
+    if (q < 1) {
+      if (q < 1e-6) z = r.cz + b
+      else {
+        const s = 1 / Math.sqrt(q)
+        x *= s
+        z = r.cz + dz * s
       }
     }
-    cola = sig
   }
-  for (let i = 0; i < W * H; i++)
-    if (d[i * 4 + 3] <= 200 && de[i] >= 0) {
-      const o = de[i] * 4
-      d[i * 4] = d[o]
-      d[i * 4 + 1] = d[o + 1]
-      d[i * 4 + 2] = d[o + 2]
+  if (y < k.pierna[0].y) {
+    const p = k.enPierna(y)
+    for (const l of [-1, 1]) {
+      const dx = x - l * p.x
+      const rr = p.r + M
+      const q = (dx / rr) ** 2 + (z / (rr * 0.94)) ** 2
+      if (q < 1) {
+        const s = 1 / Math.sqrt(Math.max(q, 1e-6))
+        x = l * p.x + dx * s
+        z *= s
+      }
     }
-  cx.putImageData(datos, 0, 0)
-  return cv
+  }
+  if (!pantalon) {
+    for (const c of k.capsulas) {
+      const abx = c.b.x - c.a.x
+      const aby = c.b.y - c.a.y
+      const abz = c.b.z - c.a.z
+      const l2 = abx * abx + aby * aby + abz * abz
+      let t = ((x - c.a.x) * abx + (y - c.a.y) * aby + (z - c.a.z) * abz) / l2
+      t = t < 0 ? 0 : t > 1 ? 1 : t
+      const qx = c.a.x + abx * t
+      const qy = c.a.y + aby * t
+      const qz = c.a.z + abz * t
+      const r = c.ra + (c.rb - c.ra) * t + M
+      const dx = x - qx
+      const dy = y - qy
+      const dz = z - qz
+      const d2 = dx * dx + dy * dy + dz * dz
+      if (d2 < r * r) {
+        const d = Math.sqrt(d2) || 1e-6
+        x = qx + (dx / d) * r
+        y = qy + (dy / d) * r
+        z = qz + (dz / d) * r
+      }
+    }
+    for (const el of k.elipsoides) {
+      const rx = el.r.x + M
+      const ry = el.r.y + M
+      const rz = el.r.z + M
+      const dx = (x - el.c.x) / rx
+      const dy = (y - el.c.y) / ry
+      const dz = (z - el.c.z) / rz
+      const q = dx * dx + dy * dy + dz * dz
+      if (q < 1) {
+        const s = 1 / Math.sqrt(Math.max(q, 1e-6))
+        x = el.c.x + dx * s * rx
+        y = el.c.y + dy * s * ry
+        z = el.c.z + dz * s * rz
+      }
+    }
+  }
+  pos[j] = x
+  pos[j + 1] = y
+  pos[j + 2] = z
+}
+
+/** Normales de la prenda deformada, sin cortes en las costuras de la textura */
+function normales(m: Modelo, pos: Float32Array, nor: Float32Array) {
+  nor.fill(0)
+  const { indice, rep } = m
+  for (let t = 0; t < indice.length; t += 3) {
+    const a = indice[t] * 3
+    const b = indice[t + 1] * 3
+    const c = indice[t + 2] * 3
+    const ux = pos[b] - pos[a]
+    const uy = pos[b + 1] - pos[a + 1]
+    const uz = pos[b + 2] - pos[a + 2]
+    const vx = pos[c] - pos[a]
+    const vy = pos[c + 1] - pos[a + 1]
+    const vz = pos[c + 2] - pos[a + 2]
+    const nx = uy * vz - uz * vy
+    const ny = uz * vx - ux * vz
+    const nz = ux * vy - uy * vx
+    for (const v of [indice[t], indice[t + 1], indice[t + 2]]) {
+      const r = rep[v] * 3
+      nor[r] += nx
+      nor[r + 1] += ny
+      nor[r + 2] += nz
+    }
+  }
+  for (let i = 0; i < rep.length; i++) {
+    const r = rep[i] * 3
+    const l = Math.hypot(nor[r], nor[r + 1], nor[r + 2]) || 1
+    const j = i * 3
+    if (rep[i] === i) {
+      nor[j] /= l
+      nor[j + 1] /= l
+      nor[j + 2] /= l
+    }
+  }
+  for (let i = 0; i < rep.length; i++)
+    if (rep[i] !== i) {
+      const r = rep[i] * 3
+      nor[i * 3] = nor[r]
+      nor[i * 3 + 1] = nor[r + 1]
+      nor[i * 3 + 2] = nor[r + 2]
+    }
 }
 
 // ---------------------------------------------------------------- escena
@@ -701,15 +922,25 @@ export function crearProbador(caja: HTMLElement, op: Opciones = {}): Probador {
   const render = new THREE.WebGLRenderer({ canvas: lienzo, alpha: true, antialias: true })
   render.setClearColor(0x000000, 0)
   render.outputColorSpace = THREE.SRGBColorSpace
+  render.toneMapping = THREE.ACESFilmicToneMapping
+  render.toneMappingExposure = 1.05
   const escena = new THREE.Scene()
-  escena.add(new THREE.HemisphereLight(0xffffff, 0xb9b2a6, 1.5))
-  const clave = new THREE.DirectionalLight(0xfff6ea, 2.1)
+  // reflejos suaves de estudio (como la escena de "Ver en 3D") + luz principal cálida, relleno y contraluz
+  const pmrem = new THREE.PMREMGenerator(render)
+  const sala = new RoomEnvironment()
+  const entorno = pmrem.fromScene(sala, 0.04).texture
+  sala.dispose()
+  pmrem.dispose()
+  escena.environment = entorno
+  escena.environmentIntensity = 0.55
+  escena.add(new THREE.HemisphereLight(0xffffff, 0xb9b2a6, 0.7))
+  const clave = new THREE.DirectionalLight(0xfff6ea, 1.6)
   clave.position.set(-70, 220, 160)
   escena.add(clave)
-  const relleno = new THREE.DirectionalLight(0xe9efff, 0.6)
+  const relleno = new THREE.DirectionalLight(0xe9efff, 0.45)
   relleno.position.set(140, 90, 40)
   escena.add(relleno)
-  const contra = new THREE.DirectionalLight(0xffffff, 0.8)
+  const contra = new THREE.DirectionalLight(0xffffff, 0.7)
   contra.position.set(0, 120, -200)
   escena.add(contra)
 
@@ -733,8 +964,8 @@ export function crearProbador(caja: HTMLElement, op: Opciones = {}): Probador {
   const controles = new OrbitControls(camara, lienzo)
   controles.enableDamping = true
   controles.enablePan = false
-  controles.minAzimuthAngle = -1.2
-  controles.maxAzimuthAngle = 1.2
+  controles.minAzimuthAngle = -Math.PI
+  controles.maxAzimuthAngle = Math.PI
   controles.minPolarAngle = 1.15
   controles.maxPolarAngle = 1.75
   controles.rotateSpeed = 0.6
@@ -753,66 +984,13 @@ export function crearProbador(caja: HTMLElement, op: Opciones = {}): Probador {
   let k = armarCuerpo(cuerpo, 12)
   let maniqui = mallaCuerpo(k, matCuerpo)
   escena.add(maniqui)
-  let tela: ReturnType<typeof armarTela> | null = null
+  const modelos = new Map<string, Promise<Modelo>>()
+  const listos = new Set<string>()
   let malla: THREE.Mesh | null = null
-  let prev = new Float32Array(0)
-  let tension = new Float32Array(0)
-  let atrTension: THREE.BufferAttribute | null = null
-  let atrPos: THREE.BufferAttribute | null = null
-  const siluetas = new Map<string, Promise<Silueta>>()
-  let textura: THREE.Texture | null = null
-  let texturaDe = ''
+  let mallaDe: Modelo | null = null
+  let medida: (Ajuste & { alturas: number[][] }) | null = null
   let pedido = 0
   let vivo = true
-  let simularHasta = 0
-
-  const matTela = new THREE.ShaderMaterial({
-    uniforms: { mapa: { value: null }, ajuste: { value: 0 } },
-    side: THREE.DoubleSide,
-    vertexShader: /* glsl */ `
-      attribute float espalda;
-      attribute float tension;
-      attribute float borde;
-      varying vec2 vUv;
-      varying vec3 vN;
-      varying float vEsp;
-      varying float vT;
-      varying float vB;
-      void main() {
-        vUv = uv;
-        vB = borde;
-        vN = normalize(normal);
-        vEsp = espalda;
-        vT = tension;
-        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-      }`,
-    fragmentShader: /* glsl */ `
-      uniform sampler2D mapa;
-      uniform float ajuste;
-      varying vec2 vUv;
-      varying vec3 vN;
-      varying float vEsp;
-      varying float vT;
-      varying float vB;
-      void main() {
-        vec4 t = texture2D(mapa, vUv);
-        // en las costuras no se recorta (el color se estiró hacia afuera): así no quedan rendijas al costado
-        if (t.a < 0.5 && vB < 0.6) discard;
-        vec3 n = normalize(vN);
-        if (!gl_FrontFacing) n = -n;
-        vec3 l1 = normalize(vec3(-0.3, 0.75, 0.6));
-        vec3 l2 = normalize(vec3(0.8, 0.4, 0.3));
-        float luz = 0.5 + 0.48 * max(dot(n, l1), 0.0) + 0.14 * max(dot(n, l2), 0.0) + 0.08 * (n.y * 0.5 + 0.5);
-        luz = luz / 0.97;
-        vec3 col = t.rgb * luz * (1.0 - 0.14 * vEsp);
-        if (ajuste > 0.5) {
-          vec3 calor = mix(vec3(0.25, 0.72, 0.48), vec3(1.0, 0.78, 0.2), smoothstep(0.015, 0.05, vT));
-          calor = mix(calor, vec3(0.93, 0.22, 0.16), smoothstep(0.05, 0.1, vT));
-          col = mix(col, calor * (0.45 + 0.55 * luz), 0.32 + 0.4 * smoothstep(0.015, 0.08, vT));
-        }
-        gl_FragColor = vec4(col, 1.0);
-      }`,
-  })
 
   // ---- cámara ----
   let ancho = 1
@@ -841,191 +1019,50 @@ export function crearProbador(caja: HTMLElement, op: Opciones = {}): Probador {
     dibujar()
   }
 
-  // ---- choques con el cuerpo ----
-  const M = 0.7 // grosor de la tela
-  // al vestir, el cuerpo crece de a poco adentro de la prenda (así nada arranca atravesado)
-  let crece = 1
-  const choque = (pos: Float32Array, pv: Float32Array, i: number) => {
-    const g = 0.3 + 0.7 * crece
-    const j = i * 3
-    let x = pos[j]
-    let y = pos[j + 1]
-    let z = pos[j + 2]
-    let toco = false
-    // torso
-    if (y > k.torso[0].y && y < 0.815 * k.H) {
-      const r = k.enTorso(y)
-      const a = r.a * g + M
-      const b = r.b * g + M
-      const dz = z - r.cz
-      const q = (x / a) ** 2 + (dz / b) ** 2
-      if (q < 1) {
-        if (q < 1e-6) z = r.cz + b
-        else {
-          const s = 1 / Math.sqrt(q)
-          x *= s
-          z = r.cz + dz * s
-        }
-        toco = true
-      }
-    }
-    // piernas
-    if (y < k.pierna[0].y) {
-      const p = k.enPierna(y)
-      for (const l of [-1, 1]) {
-        const dx = x - l * p.x
-        const rr = p.r * g + M
-        const q = (dx / rr) ** 2 + (z / (rr * 0.94)) ** 2
-        if (q < 1) {
-          const s = 1 / Math.sqrt(Math.max(q, 1e-6))
-          x = l * p.x + dx * s
-          z *= s
-          toco = true
-        }
-      }
-    }
-    // hombros, brazos, cuello
-    for (const c of k.capsulas) {
-      const abx = c.b.x - c.a.x
-      const aby = c.b.y - c.a.y
-      const abz = c.b.z - c.a.z
-      const l2 = abx * abx + aby * aby + abz * abz
-      let t = ((x - c.a.x) * abx + (y - c.a.y) * aby + (z - c.a.z) * abz) / l2
-      t = t < 0 ? 0 : t > 1 ? 1 : t
-      const qx = c.a.x + abx * t
-      const qy = c.a.y + aby * t
-      const qz = c.a.z + abz * t
-      const r = (c.ra + (c.rb - c.ra) * t) * g + M
-      const dx = x - qx
-      const dy = y - qy
-      const dz = z - qz
-      const d2 = dx * dx + dy * dy + dz * dz
-      if (d2 < r * r) {
-        const d = Math.sqrt(d2) || 1e-6
-        x = qx + (dx / d) * r
-        y = qy + (dy / d) * r
-        z = qz + (dz / d) * r
-        toco = true
-      }
-    }
-    for (const el of k.elipsoides) {
-      const rx = el.r.x * g + M
-      const ry = el.r.y * g + M
-      const rz = el.r.z * g + M
-      const dx = (x - el.c.x) / rx
-      const dy = (y - el.c.y) / ry
-      const dz = (z - el.c.z) / rz
-      const q = dx * dx + dy * dy + dz * dz
-      if (q < 1) {
-        const s = 1 / Math.sqrt(Math.max(q, 1e-6))
-        x = el.c.x + dx * s * rx
-        y = el.c.y + dy * s * ry
-        z = el.c.z + dz * s * rz
-        toco = true
-      }
-    }
-    if (y < 0.3) {
-      y = 0.3
-      toco = true
-    }
-    if (toco) {
-      // roce: frena el deslizamiento sobre el cuerpo
-      pv[j] += (x - pv[j]) * 0.45
-      pv[j + 1] += (y - pv[j + 1]) * 0.45
-      pv[j + 2] += (z - pv[j + 2]) * 0.45
-      pos[j] = x
-      pos[j + 1] = y
-      pos[j + 2] = z
-    }
+  // ---- "Ver ajuste": cada zona se tiñe según cómo queda (suelto, justo, tira) ----
+  const COLORES: Record<EstadoZona, [number, number, number]> = {
+    holgado: [0.3, 0.72, 0.5],
+    bien: [0.3, 0.72, 0.5],
+    justo: [1, 0.78, 0.2],
+    ajustado: [0.93, 0.22, 0.16],
   }
-
-  let fijoY = new Float32Array(0)
-  let fijoX = new Float32Array(0)
-  const GRAVEDAD = -620
-  const AMORT = 0.986
-  const SUB = 3
-  const ITER = 6
-  const paso = (h: number) => {
-    if (!tela) return
-    const { pos, N, RI, RL, RK, fijo } = tela
-    const h2 = h * h
-    crece = Math.min(1, crece + 1 / 120)
-    for (let i = 0; i < N; i++) {
-      const j = i * 3
-      const x = pos[j]
-      const y = pos[j + 1]
-      const z = pos[j + 2]
-      pos[j] = x + (x - prev[j]) * AMORT
-      pos[j + 1] = y + (y - prev[j + 1]) * AMORT + GRAVEDAD * h2
-      pos[j + 2] = z + (z - prev[j + 2]) * AMORT
-      prev[j] = x
-      prev[j + 1] = y
-      prev[j + 2] = z
-    }
-    const R = RL.length
-    for (let it = 0; it < ITER; it++) {
-      // una vuelta para cada lado, así la tela no se corre hacia un costado
-      const ida = (it & 1) === 0
-      for (let n = 0; n < R; n++) {
-        const r = ida ? n : R - 1 - n
-        const a = RI[r * 2] * 3
-        const b = RI[r * 2 + 1] * 3
-        const dx = pos[b] - pos[a]
-        const dy = pos[b + 1] - pos[a + 1]
-        const dz = pos[b + 2] - pos[a + 2]
-        const d = Math.sqrt(dx * dx + dy * dy + dz * dz) || 1e-6
-        const c = ((d - RL[r]) / d) * 0.5 * RK[r]
-        pos[a] += dx * c
-        pos[a + 1] += dy * c
-        pos[a + 2] += dz * c
-        pos[b] -= dx * c
-        pos[b + 1] -= dy * c
-        pos[b + 2] -= dz * c
+  const colorear = () => {
+    if (!malla) return
+    const col = malla.geometry.getAttribute('tinte') as THREE.BufferAttribute
+    const arr = col.array as Float32Array
+    const pos = malla.geometry.getAttribute('position').array as Float32Array
+    const zonas = medida?.porTalle[talle] ?? []
+    const ys = medida?.alturas[talle] ?? []
+    if (!ajuste || !zonas.length) arr.fill(0)
+    else
+      for (let i = 0; i < arr.length / 4; i++) {
+        const y = pos[i * 3 + 1]
+        let sw = 0
+        const t = [0, 0, 0]
+        zonas.forEach((z, n) => {
+          const w = Math.exp(-(((y - ys[n]) / 7) ** 2))
+          const c = COLORES[z.estado]
+          t[0] += c[0] * w
+          t[1] += c[1] * w
+          t[2] += c[2] * w
+          sw += w
+        })
+        for (let c = 0; c < 3; c++) arr[i * 4 + c] = sw ? t[c] / sw : 0
+        arr[i * 4 + 3] = 0.55 * Math.min(1, sw)
       }
-      for (let i = 0; i < N; i++) {
-        if (fijo[i]) {
-          pos[i * 3] += (fijoX[i] - pos[i * 3]) * fijo[i]
-          pos[i * 3 + 1] += (fijoY[i] - pos[i * 3 + 1]) * fijo[i]
-        }
-        choque(pos, prev, i)
-      }
-    }
-  }
-
-  const medirTension = () => {
-    if (!tela || !atrTension) return
-    const { pos, RI, RL, horizontal } = tela
-    tension.fill(0)
-    for (let n = 0; n < horizontal.length; n++) {
-      const r = horizontal[n]
-      const a = RI[r * 2]
-      const b = RI[r * 2 + 1]
-      const d = Math.hypot(pos[b * 3] - pos[a * 3], pos[b * 3 + 1] - pos[a * 3 + 1], pos[b * 3 + 2] - pos[a * 3 + 2])
-      const s = Math.max(0, d / RL[r] - 1)
-      if (s > tension[a]) tension[a] = s
-      if (s > tension[b]) tension[b] = s
-    }
-    atrTension.needsUpdate = true
+    col.needsUpdate = true
   }
 
   // ---- vestir ----
-  const cargar = (src: string) => {
-    let p = siluetas.get(src)
+  const cargar = (url: string) => {
+    let p = modelos.get(url)
     if (!p) {
-      p = new Promise<Silueta>((ok, mal) => {
-        const img = new Image()
-        img.crossOrigin = 'anonymous'
-        img.onload = () => {
-          try {
-            ok(silueta(img))
-          } catch (e) {
-            mal(e)
-          }
-        }
-        img.onerror = mal
-        img.src = src
+      p = cargarModelo(url).then((m) => {
+        listos.add(url)
+        return m
       })
-      siluetas.set(src, p)
+      p.catch(() => modelos.delete(url))
+      modelos.set(url, p)
     }
     return p
   }
@@ -1034,15 +1071,16 @@ export function crearProbador(caja: HTMLElement, op: Opciones = {}): Probador {
     const n = ++pedido
     if (!prenda) return
     const p = prenda
-    let sil: Silueta
+    if (!listos.has(p.modelo)) op.cargando?.()
+    let m: Modelo
     try {
-      sil = await cargar(p.src)
+      m = await cargar(p.modelo)
     } catch {
       if (n === pedido) op.alError?.()
       return
     }
     if (n !== pedido || !vivo) return
-    const angulo = anguloBrazos(sil, p, cuerpo)
+    const angulo = anguloBrazos(m, p, cuerpo)
     // maniquí nuevo (las medidas o los brazos pueden haber cambiado)
     escena.remove(maniqui)
     maniqui.traverse((o) => (o as THREE.Mesh).geometry?.dispose())
@@ -1050,82 +1088,56 @@ export function crearProbador(caja: HTMLElement, op: Opciones = {}): Probador {
     maniqui = mallaCuerpo(k, matCuerpo)
     escena.add(maniqui)
     sombra.scale.set(k.hombro * 3.4, k.hombro * 2.6, 1)
-    op.alMedir?.(medir(sil, p, cuerpo, angulo))
+    medida = medir(m, p, cuerpo, angulo)
+    op.alMedir?.(medida)
 
-    // la prenda
-    if (malla) {
-      escena.remove(malla)
-      malla.geometry.dispose()
+    const pos = ponerPrenda(m, ubicar(m, p, k, talle), k, p.abajo)
+    if (malla && mallaDe === m) {
+      const atr = malla.geometry.getAttribute('position') as THREE.BufferAttribute
+      ;(atr.array as Float32Array).set(pos)
+      atr.needsUpdate = true
+    } else {
+      if (malla) {
+        escena.remove(malla)
+        malla.geometry.dispose()
+      }
+      const geo = new THREE.BufferGeometry()
+      geo.setAttribute('position', new THREE.BufferAttribute(pos, 3))
+      geo.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(pos.length), 3))
+      if (m.uv) geo.setAttribute('uv', new THREE.BufferAttribute(m.uv, 2))
+      geo.setAttribute('tinte', new THREE.BufferAttribute(new Float32Array((pos.length / 3) * 4), 4))
+      geo.setIndex(new THREE.BufferAttribute(m.indice, 1))
+      m.grupos.forEach(([inicio, cuenta], i) => geo.addGroup(inicio, cuenta, i))
+      malla = new THREE.Mesh(geo, m.materiales)
+      malla.frustumCulled = false
+      mallaDe = m
+      escena.add(malla)
     }
-    const ub = ubicar(sil, p, k, talle)
-    tela = armarTela(sil, ub, p.abajo, 0.87 * k.H, !p.abajo && ub.arriba > 0.805 * k.H + 5.6 * k.e + 13 * k.e)
-    crece = 0
-    prev = tela.pos.slice()
-    fijoY = new Float32Array(tela.N)
-    fijoX = new Float32Array(tela.N)
-    for (let i = 0; i < tela.N; i++) {
-      fijoX[i] = tela.pos[i * 3]
-      fijoY[i] = tela.pos[i * 3 + 1]
-    }
-    tension = new Float32Array(tela.N)
-    if (texturaDe !== p.src) {
-      textura?.dispose()
-      textura = new THREE.CanvasTexture(estirarColor(sil.tex))
-      textura.anisotropy = 4
-      texturaDe = p.src
-      matTela.uniforms.mapa.value = textura
-    }
-    const geo = new THREE.BufferGeometry()
-    atrPos = new THREE.BufferAttribute(tela.pos, 3)
-    atrPos.setUsage(THREE.DynamicDrawUsage)
-    geo.setAttribute('position', atrPos)
-    geo.setAttribute('uv', new THREE.Float32BufferAttribute(tela.uv, 2))
-    geo.setAttribute('espalda', new THREE.Float32BufferAttribute(tela.espalda, 1))
-    geo.setAttribute('borde', new THREE.Float32BufferAttribute(tela.borde, 1))
-    atrTension = new THREE.BufferAttribute(tension, 1)
-    atrTension.setUsage(THREE.DynamicDrawUsage)
-    geo.setAttribute('tension', atrTension)
-    geo.setIndex(tela.tris)
-    malla = new THREE.Mesh(geo, matTela)
-    malla.frustumCulled = false
-    escena.add(malla)
-    // que se acomode un poco antes de mostrarla; el resto cae a la vista
-    for (let i = 0; i < 40; i++) paso(1 / 180)
+    const atrN = malla!.geometry.getAttribute('normal') as THREE.BufferAttribute
+    normales(m, malla!.geometry.getAttribute('position').array as Float32Array, atrN.array as Float32Array)
+    atrN.needsUpdate = true
+    malla!.geometry.computeBoundingSphere()
+    colorear()
     encuadrar(false)
-    simularHasta = performance.now() + 4500
-    arrancar()
     op.lista?.()
   }
 
-  // ---- bucle ----
+  // ---- bucle: solo mientras se gira ----
   let cuadro = 0
   let visible = true
-  const dibujar = () => {
-    if (malla && tela) {
-      atrPos!.needsUpdate = true
-      malla.geometry.computeVertexNormals()
-      if (ajuste) medirTension()
-    }
-    render.render(escena, camara)
-  }
+  const dibujar = () => render.render(escena, camara)
   const bucle = () => {
     cuadro = 0
     if (!visible || document.hidden) return
-    const ahora = performance.now()
     const moviendo = controles.update()
-    if (ahora < simularHasta) for (let s = 0; s < SUB; s++) paso(1 / 180)
     dibujar()
-    if (ahora < simularHasta || moviendo) cuadro = requestAnimationFrame(bucle)
+    if (moviendo) cuadro = requestAnimationFrame(bucle)
   }
   const arrancar = () => {
     if (!cuadro && visible && !document.hidden) cuadro = requestAnimationFrame(bucle)
   }
   controles.addEventListener('change', arrancar)
-  controles.addEventListener('start', () => {
-    // al girar, la tela sigue viva un rato (se ve cómo se mueve)
-    simularHasta = Math.max(simularHasta, performance.now() + 1500)
-    arrancar()
-  })
+  controles.addEventListener('start', arrancar)
   const io = new IntersectionObserver((es) => {
     visible = es.some((e) => e.isIntersecting)
     if (visible) arrancar()
@@ -1158,7 +1170,7 @@ export function crearProbador(caja: HTMLElement, op: Opciones = {}): Probador {
     },
     verAjuste(si) {
       ajuste = si
-      matTela.uniforms.ajuste.value = si ? 1 : 0
+      colorear()
       dibujar()
     },
     destruir() {
@@ -1168,14 +1180,17 @@ export function crearProbador(caja: HTMLElement, op: Opciones = {}): Probador {
       ro.disconnect()
       document.removeEventListener('visibilitychange', alVisibilidad)
       controles.dispose()
-      escena.traverse((o) => {
-        const m = o as THREE.Mesh
-        m.geometry?.dispose()
-      })
+      escena.traverse((o) => (o as THREE.Mesh).geometry?.dispose())
+      for (const p of modelos.values())
+        p.then((m) =>
+          m.materiales.forEach((mat) => {
+            for (const v of Object.values(mat)) if (v instanceof THREE.Texture) v.dispose()
+            mat.dispose()
+          }),
+        ).catch(() => {})
       matCuerpo.dispose()
-      matTela.dispose()
-      textura?.dispose()
       texSombra.dispose()
+      entorno.dispose()
       render.dispose()
       render.forceContextLoss()
       lienzo.remove()
