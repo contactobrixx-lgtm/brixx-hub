@@ -84,14 +84,28 @@ export interface Prospecto {
   descripcion?: string | null
   /** Cuándo buscó el hub la media en sus redes (0085), para no repetir la búsqueda */
   media_buscada?: string | null
+  /** Tipo de cliente (0094): lo deduce el hub salvo que un socio lo elija (`tipo_cliente_manual`) */
+  tipo_cliente?: TipoCliente | null
+  tipo_cliente_manual?: boolean
   created_at: string
   updated_at: string
 }
+
+/** Tipo de cliente (0094), según de dónde sale su plata. En sincronía con TIPOS_CLIENTE de grabaciones/sintesis.ts */
+export type TipoCliente = 'comercio' | 'creador' | 'infoproductor' | 'profesional'
+export const TIPOS_CLIENTE: { valor: TipoCliente; label: string; corto: string; ayuda: string }[] = [
+  { valor: 'comercio', label: 'Comercios y organizaciones', corto: 'Comercio', ayuda: 'Negocio con marca, local o equipo' },
+  { valor: 'creador', label: 'Creadores de contenido', corto: 'Creador', ayuda: 'Vive de su audiencia: canjes, publicidad, colaboraciones' },
+  { valor: 'infoproductor', label: 'Infoproductores', corto: 'Infoproductor', ayuda: 'Vende lo que sabe: cursos, ebooks, mentorías grupales' },
+  { valor: 'profesional', label: 'Profesionales', corto: 'Profesional', ayuda: 'La marca es la persona: turnos, consultas, honorarios' },
+]
 
 /** Mantener en sincronía con ESQUEMA_SINTESIS en supabase/functions/grabaciones/sintesis.ts. */
 export interface Sintesis {
   /** Qué es la empresa (pasa a prospectos.descripcion si está vacía o nadie la cambió) */
   descripcion?: string
+  /** El tipo de cliente que deduce Claude (pasa a prospectos.tipo_cliente si no es manual) */
+  tipo_cliente?: string
   situacion: string
   objetivos: string[]
   soluciones: { solucion: string; servicio_id: string | null; servicio: string; precio?: PrecioSolucion | null }[]
@@ -148,8 +162,10 @@ export type ProspectoInput = Omit<
   | 'media'
   | 'media_buscada'
   | 'descripcion'
+  | 'tipo_cliente'
+  | 'tipo_cliente_manual'
 > &
-  Partial<Pick<Prospecto, 'instagram' | 'web' | 'industria' | 'descripcion'>>
+  Partial<Pick<Prospecto, 'instagram' | 'web' | 'industria' | 'descripcion' | 'tipo_cliente' | 'tipo_cliente_manual'>>
 
 export interface Miembro {
   email: string
