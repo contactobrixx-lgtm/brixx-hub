@@ -120,6 +120,7 @@
 .demo-dias b { display: block; font-size: 22px; font-family: var(--font-display, serif); }
 .demo-dias .elegido { background: var(--d-primario); border-color: var(--d-primario); color: #fff; }
 .demo-dias .elegido small { color: rgba(255,255,255,.8); }
+.demo-dias button:disabled { background: var(--d-suave); border-color: transparent; color: var(--d-tenue); opacity: .55; cursor: not-allowed; text-decoration: line-through; }
 .demo-segmentado { display: inline-flex; gap: 4px; padding: 4px; border-radius: 999px; background: var(--d-suave); margin-bottom: 20px; flex-wrap: wrap; }
 .demo-segmentado button { border: 0; background: transparent; padding: 8px 16px; border-radius: 999px; font-weight: 600; color: var(--d-tenue); }
 .demo-segmentado .elegido { background: #fff; color: var(--d-primario); box-shadow: 0 1px 4px rgba(0,0,0,.08); }
@@ -490,6 +491,23 @@
 .demo-rbarra-texto small { font-size: 12.5px; color: var(--d-tenue); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .demo-rbarra-campo select { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer; font-size: 16px; color-scheme: light; background: #fff; color: #1d1d1f; }
 .demo-rbarra-campo option { background: #fff; color: #1d1d1f; }
+.demo-rbarra button.demo-rbarra-campo { border: 0; background: transparent; text-align: left; font: inherit; color: inherit; }
+.demo-rbarra-campo.abierto { background: var(--d-suave); }
+.demo-cal { position: absolute; bottom: calc(100% + 12px); left: 0; z-index: 5; width: min(360px, 100%); padding: 16px; border-radius: 20px; background: #fff; color: #1d1d1f; box-shadow: 0 24px 60px rgba(0,0,0,.22), 0 2px 8px rgba(0,0,0,.08); }
+.demo-cal-cabeza { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+.demo-cal-cabeza b { font-size: 15px; font-weight: 600; text-transform: capitalize; color: var(--d-primario); }
+.demo-cal-cabeza button { width: 32px; height: 32px; border-radius: 50%; border: 1px solid var(--d-borde); background: #fff; font-size: 18px; line-height: 1; color: var(--d-primario); cursor: pointer; }
+.demo-cal-cabeza button:disabled { opacity: .3; cursor: default; }
+.demo-cal-grilla { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+.demo-cal-sem { text-align: center; font-size: 11px; font-weight: 600; letter-spacing: .06em; color: var(--d-tenue); text-transform: uppercase; padding-bottom: 4px; }
+.demo-cal-grilla button, .demo-cal-horas button { height: 38px; border-radius: 10px; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; transition: background .15s, border-color .15s; }
+.demo-cal .libre { background: #fff; border: 1px solid var(--d-borde); color: #1d1d1f; }
+.demo-cal .libre:hover { border-color: var(--d-primario); }
+.demo-cal .elegido { background: var(--d-primario); border: 1px solid var(--d-primario); color: #fff; }
+.demo-cal .lleno { background: #e9e9ea; border: 1px solid #e9e9ea; color: #a4a4a8; text-decoration: line-through; cursor: not-allowed; }
+.demo-cal .fuera { background: transparent; border: 0; color: #c9c9cc; cursor: default; font-weight: 400; }
+.demo-cal-etiqueta { margin: 14px 0 8px; font-size: 12px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--d-tenue); }
+.demo-cal-horas { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
 .demo-rbarra-ir { flex: none; display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-width: 56px; padding: 0 20px; border: 0; border-radius: 16px; background: var(--d-primario); color: #fff !important; font-weight: 600; transition: filter .15s, transform .15s; }
 .demo-rbarra-ir:hover { filter: brightness(1.15); }
 .demo-rbarra-ir:active { transform: scale(.97); }
@@ -531,6 +549,7 @@
   .demo-rbarra-campo { padding: 8px 10px; }
   .demo-rbarra-campo + .demo-rbarra-campo::before { display: none; }
   .demo-rbarra-ir { grid-column: 1 / -1; min-height: 46px; }
+  .demo-cal { width: 100%; }
   .demo-tappe-grilla { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 900px) and (min-width: 0px) {
