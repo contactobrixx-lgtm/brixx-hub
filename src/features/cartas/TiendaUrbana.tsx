@@ -42,7 +42,13 @@ export function TiendaUrbana({ c, inicial }: { c: CartaPublica; inicial?: string
   } as CSSProperties
 
   const ir = (id: string) => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-  const visibles = filtro ? c.platos.filter((p) => p.categoria === filtro) : c.platos
+  const [busqueda, setBusqueda] = useState('')
+  const visibles = useMemo(() => {
+    const q = comparable(busqueda.trim())
+    return c.platos.filter(
+      (p) => (!filtro || p.categoria === filtro) && (!q || comparable(`${p.nombre} ${p.categoria} ${p.descripcion ?? ''}`).includes(q)),
+    )
+  }, [c.platos, filtro, busqueda])
 
   // Portada a pantalla completa: la foto de campaña o, si no hay, las de los looks (en el celular, la primera)
   const fotosPortada = portada ? [] : looks.slice(0, 3).map((l) => l.foto!)
@@ -98,7 +104,8 @@ export function TiendaUrbana({ c, inicial }: { c: CartaPublica; inicial?: string
             <Menu className="size-6" strokeWidth={1.6} />
           </button>
           <button className="urbana-marca" onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}>
-            {c.titulo}
+            {c.logo && <img className="urbana-logo" src={urlCartas(c.logo)} alt="" />}
+            <span>{c.titulo}</span>
           </button>
         </div>
         <nav className="urbana-nav" aria-label="Secciones">
@@ -145,7 +152,11 @@ export function TiendaUrbana({ c, inicial }: { c: CartaPublica; inicial?: string
       )}
 
       {prendas.length > 0 ? (
-        <section id="coleccion" className="urbana-coleccion">
+        <section
+          id="coleccion"
+          className={`urbana-coleccion${c.fondo ? ' con-fondo' : ''}`}
+          style={c.fondo ? ({ '--u-local': `url("${urlCartas(c.fondo)}")` } as CSSProperties) : undefined}
+        >
           <p className="urbana-rotulo">
             <span>Nueva colección</span>
             {c.subtitulo && <span className="urbana-rotulo-tenue"> — {c.subtitulo}</span>}
@@ -169,6 +180,15 @@ export function TiendaUrbana({ c, inicial }: { c: CartaPublica; inicial?: string
       <section id="catalogo" className="urbana-catalogo">
         <div className="urbana-cabecera">
           <h2>Catálogo</h2>
+          <label className="urbana-buscador">
+            <Search className="size-[18px]" strokeWidth={1.8} />
+            <input type="search" value={busqueda} onChange={(e) => setBusqueda(e.target.value)} placeholder="Buscar en el catálogo" aria-label="Buscar en el catálogo" />
+            {busqueda && (
+              <button onClick={() => setBusqueda('')} aria-label="Borrar la búsqueda">
+                <X className="size-4" />
+              </button>
+            )}
+          </label>
           <div className="urbana-filtros" role="tablist" aria-label="Categorías">
             <button role="tab" aria-selected={!filtro} className={`urbana-pastilla${!filtro ? ' activa' : ''}`} onClick={() => setFiltro(null)}>
               Todo
@@ -180,6 +200,19 @@ export function TiendaUrbana({ c, inicial }: { c: CartaPublica; inicial?: string
             ))}
           </div>
         </div>
+        {visibles.length === 0 && (
+          <p className="urbana-vacio">
+            No encontramos “{busqueda.trim()}”{filtro ? ` en ${filtro}` : ''}.{' '}
+            <button
+              onClick={() => {
+                setBusqueda('')
+                setFiltro(null)
+              }}
+            >
+              Ver todo
+            </button>
+          </p>
+        )}
         <div className="urbana-grilla">
           {visibles.map((p, i) => (
             <button key={p.id} className="urbana-tarjeta" onClick={() => abrir(p)}>
@@ -322,7 +355,11 @@ function Perchero({
         e.preventDefault()
       }}
     >
-      <div className="urbana-cano" aria-hidden="true" />
+      <div className="urbana-rack" aria-hidden="true">
+        <span className="urbana-poste izq" />
+        <span className="urbana-poste der" />
+        <span className="urbana-cano" />
+      </div>
       <div ref={fila} className="urbana-fila" onScroll={enScroll}>
         {prendas.map((x, i) => (
           <button
@@ -369,8 +406,11 @@ function Perchero({
 function Gancho() {
   return (
     <svg className="urbana-gancho" viewBox="0 0 60 34" aria-hidden="true">
-      <path d="M30 13 C30 8, 36 7.5, 36 3.5 C36 0.5, 31 -0.2, 29 2.4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-      <path d="M30 13 L4 31 L56 31 Z" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" />
+      {/* alambre cromado: una línea oscura y, encima, el brillo */}
+      <path d="M30 13 C30 8, 36 7.5, 36 3.5 C36 0.5, 31 -0.2, 29 2.4" fill="none" stroke="#4a4e55" strokeWidth="2.6" strokeLinecap="round" />
+      <path d="M30 13 L4 31 L56 31 Z" fill="none" stroke="#4a4e55" strokeWidth="2.6" strokeLinejoin="round" />
+      <path d="M30 13 C30 8, 36 7.5, 36 3.5 C36 0.5, 31 -0.2, 29 2.4" fill="none" stroke="#e9ecef" strokeWidth="0.9" strokeLinecap="round" />
+      <path d="M30 13 L4 31 L56 31 Z" fill="none" stroke="#d9dde2" strokeWidth="0.9" strokeLinejoin="round" />
     </svg>
   )
 }
@@ -530,7 +570,7 @@ function FotoColgada({ src, eager }: { src: string; eager: boolean }) {
     img.crossOrigin = 'anonymous'
     img.onload = () => {
       try {
-        const url = recortarBlanco(img)
+        const url = sinFondo(img)
         if (vivo && url) setRecorte(url)
       } catch {
         /* sin permiso para leer la imagen (CORS): queda la foto tal cual */
@@ -544,53 +584,102 @@ function FotoColgada({ src, eager }: { src: string; eager: boolean }) {
   return <img src={recorte ?? src} alt="" loading={eager ? 'eager' : 'lazy'} draggable={false} />
 }
 
-function recortarBlanco(img: HTMLImageElement): string | null {
+/**
+ * La prenda sin fondo, para que cuelgue sola en el perchero: el fondo (blanco o de un color parejo, como el que deja
+ * el hub al pasar las fotos de su web a fondo blanco) se vuelve transparente rellenando desde los bordes, así no se
+ * come los blancos de adentro de la prenda; después se recorta justo (arriba sin margen, para que toque el gancho).
+ */
+function sinFondo(img: HTMLImageElement): string | null {
   const W = img.naturalWidth
   const H = img.naturalHeight
   if (!W || !H) return null
-  // se busca el contorno en una copia chica (rápido) y se recorta la grande
-  const k = Math.min(1, 200 / Math.max(W, H))
+  const k = Math.min(1, 900 / Math.max(W, H))
   const w = Math.max(1, Math.round(W * k))
   const h = Math.max(1, Math.round(H * k))
-  const chico = document.createElement('canvas')
-  chico.width = w
-  chico.height = h
-  const cx = chico.getContext('2d', { willReadFrequently: true })
+  const lienzo = document.createElement('canvas')
+  lienzo.width = w
+  lienzo.height = h
+  const cx = lienzo.getContext('2d', { willReadFrequently: true })
   if (!cx) return null
   cx.drawImage(img, 0, 0, w, h)
-  const d = cx.getImageData(0, 0, w, h).data
+  const datos = cx.getImageData(0, 0, w, h)
+  const d = datos.data
+
+  // El color del fondo: el promedio del borde. Si el borde no es parejo (una foto con ambiente), no se toca.
+  let r = 0
+  let g = 0
+  let b = 0
+  let n = 0
+  const borde: number[] = []
+  for (let x = 0; x < w; x++) borde.push(x, (h - 1) * w + x)
+  for (let y = 1; y < h - 1; y++) borde.push(y * w, y * w + w - 1)
+  for (const p of borde) {
+    r += d[p * 4]
+    g += d[p * 4 + 1]
+    b += d[p * 4 + 2]
+    n++
+  }
+  r /= n
+  g /= n
+  b /= n
+  let desvio = 0
+  for (const p of borde) desvio += Math.abs(d[p * 4] - r) + Math.abs(d[p * 4 + 1] - g) + Math.abs(d[p * 4 + 2] - b)
+  desvio /= n * 3
+  if (desvio > 14) return null
+  const tolerancia = 30 + desvio * 1.5
+  const distancia = (i: number) => (Math.abs(d[i] - r) + Math.abs(d[i + 1] - g) + Math.abs(d[i + 2] - b)) / 3
+
+  // Relleno desde los bordes
+  const fuera = new Uint8Array(w * h)
+  const cola = new Int32Array(w * h)
+  let ini = 0
+  let fin = 0
+  for (const p of borde)
+    if (!fuera[p] && distancia(p * 4) < tolerancia) {
+      fuera[p] = 1
+      cola[fin++] = p
+    }
+  while (ini < fin) {
+    const p = cola[ini++]
+    const x = p % w
+    const y = (p - x) / w
+    const vecinos = [x > 0 ? p - 1 : -1, x < w - 1 ? p + 1 : -1, y > 0 ? p - w : -1, y < h - 1 ? p + w : -1]
+    for (const v of vecinos)
+      if (v >= 0 && !fuera[v] && distancia(v * 4) < tolerancia) {
+        fuera[v] = 1
+        cola[fin++] = v
+      }
+  }
+  // casi todo fondo o casi nada: no es una prenda sobre un fondo parejo
+  if (fin < w * h * 0.04 || fin > w * h * 0.97) return null
+
   let x0 = w
   let y0 = h
   let x1 = -1
   let y1 = -1
-  for (let y = 0; y < h; y++)
-    for (let x = 0; x < w; x++) {
-      const i = (y * w + x) * 4
-      if (Math.min(d[i], d[i + 1], d[i + 2]) < 232) {
-        if (x < x0) x0 = x
-        if (x > x1) x1 = x
-        if (y < y0) y0 = y
-        if (y > y1) y1 = y
-      }
+  for (let p = 0; p < w * h; p++) {
+    const i = p * 4
+    if (fuera[p]) {
+      d[i + 3] = 0
+      continue
     }
+    // el contorno, suave: lo que toca el fondo y se le parece queda semitransparente
+    const x = p % w
+    const y = (p - x) / w
+    const toca = (x > 0 && fuera[p - 1]) || (x < w - 1 && fuera[p + 1]) || (y > 0 && fuera[p - w]) || (y < h - 1 && fuera[p + w])
+    if (toca) d[i + 3] = Math.round(255 * Math.min(1, Math.max(0.35, distancia(i) / (tolerancia * 2))))
+    if (x < x0) x0 = x
+    if (x > x1) x1 = x
+    if (y < y0) y0 = y
+    if (y > y1) y1 = y
+  }
   if (x1 < 0) return null
-  // margen chico a los costados y abajo; arriba nada, para que toque el gancho
-  const m = Math.round(w * 0.04)
-  const sx = Math.max(0, (x0 - m) / k)
-  const sy = Math.max(0, y0 / k)
-  const ex = Math.min(W, (x1 + 1 + m) / k)
-  const ey = Math.min(H, (y1 + 1 + m) / k)
-  // si casi no hay margen para sacar, no vale la pena
-  if (sx < W * 0.03 && sy < H * 0.03 && W - ex < W * 0.03 && H - ey < H * 0.03) return null
-  const grande = document.createElement('canvas')
-  grande.width = Math.round(ex - sx)
-  grande.height = Math.round(ey - sy)
-  const gx = grande.getContext('2d')
-  if (!gx) return null
-  gx.fillStyle = '#ffffff'
-  gx.fillRect(0, 0, grande.width, grande.height)
-  gx.drawImage(img, sx, sy, ex - sx, ey - sy, 0, 0, grande.width, grande.height)
-  return grande.toDataURL('image/jpeg', 0.9)
+  cx.putImageData(datos, 0, 0)
+  const recorte = document.createElement('canvas')
+  recorte.width = x1 - x0 + 1
+  recorte.height = y1 - y0 + 1
+  recorte.getContext('2d')!.drawImage(lienzo, x0, y0, recorte.width, recorte.height, 0, 0, recorte.width, recorte.height)
+  return recorte.toDataURL('image/png')
 }
 
 const comparable = (t: string) => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')

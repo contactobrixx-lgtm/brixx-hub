@@ -13,6 +13,7 @@ import { cartaColgada, linkCarta, linkPlato, palabras, precioCarta, urlCartas, u
 import { LineaProveedores } from './CartasPage'
 import { CampanaTienda } from '../features/cartas/CampanaTienda'
 import { LooksTienda } from '../features/cartas/LooksTienda'
+import { IdentidadTienda } from '../features/cartas/IdentidadTienda'
 import { CartaForm } from '../features/cartas/CartaForm'
 import { useProspectos } from '../features/pipeline/useProspectos'
 
@@ -104,6 +105,7 @@ export function CartaPage() {
           </div>
           <h1 className="truncate text-[28px] leading-[1.1] font-bold sm:text-[34px]">{carta.titulo || carta.nombre}</h1>
           {carta.subtitulo && <p className="mt-1 text-tenue">{carta.subtitulo}</p>}
+          <Fuentes carta={carta} />
         </div>
         <div className="flex flex-wrap gap-2">
           {carta.titulo && (
@@ -185,6 +187,17 @@ export function CartaPage() {
             </Button>
           )}
         </div>
+      )}
+
+      {carta.tipo === 'tienda' && carta.estado !== 'armando' && (
+        <IdentidadTienda
+          carta={carta}
+          hayRecorte={!!p?.recorte}
+          onInstagram={c.identidad}
+          onSubir={c.subirIdentidad}
+          onQuitarFondos={() => c.quitarFondos()}
+          onDeshacer={c.deshacerFondo}
+        />
       )}
 
       {carta.tipo === 'tienda' && carta.diseno === 'urbana' && carta.estado !== 'armando' && (
@@ -308,7 +321,18 @@ function FilaPlato({
       <div className="flex min-w-0 flex-1 flex-col gap-2">
         <div className="flex min-w-0 items-baseline justify-between gap-3">
           <div className="min-w-0">
-            <p className="text-xs text-tenue">{pl.categoria}</p>
+            <p className="flex items-center gap-1.5 text-xs text-tenue">
+              {pl.categoria}
+              {pl.origen === 'muestra' && <span className="rounded border border-acento/50 px-1.5 text-[11px] text-acento-texto">Muestra 3D de brixx</span>}
+              {pl.origen === 'web' &&
+                (pl.url ? (
+                  <a href={pl.url} target="_blank" rel="noreferrer" className="rounded border border-borde-fuerte px-1.5 text-[11px] hover:text-texto">
+                    De su web ↗
+                  </a>
+                ) : (
+                  <span className="rounded border border-borde-fuerte px-1.5 text-[11px]">De su web</span>
+                ))}
+            </p>
             <h2 className="truncate text-lg font-bold">{pl.nombre}</h2>
           </div>
           <span className="shrink-0 font-semibold tabular">{precioCarta(pl.precio, carta.moneda)}</span>
@@ -549,5 +573,23 @@ function EditarCarta({ carta, onCerrar, onGuardar }: { carta: Carta; onCerrar: (
         </div>
       </div>
     </Modal>
+  )
+}
+
+/** Personalizada con su Instagram y su web (0099): qué encontraron los agentes, en una línea */
+function Fuentes({ carta }: { carta: Carta }) {
+  const f = carta.fuentes
+  if (!f) return null
+  const muestras = carta.platos.filter((p) => p.origen === 'muestra').length
+  const partes = [
+    f.instagram && `@${f.instagram.usuario} · ${f.instagram.seguidores.toLocaleString('es-AR')} seguidores`,
+    f.web && `${f.web.productos} ${palabras(carta.tipo).varios} de su web`,
+    muestras && `${muestras} ${muestras === 1 ? 'muestra' : 'muestras'} en 3D`,
+  ].filter(Boolean)
+  return (
+    <p className="mt-1.5 text-[13px] text-tenue" title={f.avisos.join('\n') || undefined}>
+      {partes.join(' · ')}
+      {f.avisos.length > 0 && <span className="text-aviso"> · {f.avisos[0]}</span>}
+    </p>
   )
 }

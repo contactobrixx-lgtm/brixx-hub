@@ -158,6 +158,9 @@
   height: 44px;
 }
 .urbana .urbana-marca {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
   min-width: 0;
   font-size: 21px;
   font-weight: 800;
@@ -165,6 +168,21 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+.urbana-marca > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* El logo de su Instagram, redondo como en el perfil */
+.urbana-logo {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  border-radius: 999px;
+  object-fit: cover;
+  background: #fff;
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 0.08);
 }
 .urbana-nav {
   display: flex;
@@ -405,9 +423,45 @@
   }
 }
 
-/* El perchero */
+/* El perchero, en el local: la foto del local (de su Instagram o subida) desenfocada y con un velo del color de la
+   página, así las prendas se leen; sin foto, un local dibujado (pared con luz cenital y piso) */
 .urbana-coleccion {
-  padding: 28px 0 40px;
+  position: relative;
+  isolation: isolate;
+  padding: 28px 0 32px;
+  background:
+    radial-gradient(60% 55% at 50% 0%, rgb(255 255 255 / 0.55), transparent 70%),
+    linear-gradient(to bottom, color-mix(in srgb, var(--u-fondo) 92%, #8a7f70) 0%, var(--u-fondo) 62%, color-mix(in srgb, var(--u-fondo) 78%, #5d5346) 62.2%, color-mix(in srgb, var(--u-fondo) 88%, #5d5346) 100%);
+  overflow: hidden;
+}
+.urbana-coleccion.con-fondo {
+  background: var(--u-fondo);
+}
+.urbana-coleccion.con-fondo::before,
+.urbana-coleccion.con-fondo::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+}
+.urbana-coleccion.con-fondo::before {
+  inset: -12px;
+  background: var(--u-local) center / cover no-repeat;
+  filter: blur(3px) saturate(0.9);
+}
+.urbana-coleccion.con-fondo::after {
+  background: linear-gradient(
+    to bottom,
+    color-mix(in srgb, var(--u-fondo) 40%, transparent) 0%,
+    color-mix(in srgb, var(--u-fondo) 22%, transparent) 45%,
+    color-mix(in srgb, var(--u-fondo) 70%, transparent) 78%,
+    color-mix(in srgb, var(--u-fondo) 92%, transparent) 100%
+  );
+}
+.urbana-coleccion.con-fondo .urbana-rotulo,
+.urbana-coleccion.con-fondo .urbana-elegida {
+  text-shadow: 0 1px 12px color-mix(in srgb, var(--u-fondo) 85%, transparent);
 }
 .urbana-rotulo {
   margin: 0 0 6px;
@@ -429,41 +483,84 @@
   position: relative;
   outline: none;
 }
-.urbana-perchero:focus-visible .urbana-cano {
-  background: var(--u-acento);
+/* Perchero de metal cromado: el caño (con brillo arriba y sombra abajo), dos parantes y sus pies sobre el piso */
+.urbana-rack {
+  --metal: linear-gradient(to bottom, #3e4248 0%, #f6f7f9 28%, #b7bcc3 52%, #6c7179 78%, #2f3237 100%);
+  --metal-v: linear-gradient(to right, #3e4248 0%, #eef0f3 32%, #a9aeb6 58%, #5e636a 82%, #2f3237 100%);
+  position: absolute;
+  inset: 26px var(--u-gutter) 0;
+  pointer-events: none;
+  transition: opacity 0.6s;
 }
 .urbana-cano {
   position: absolute;
-  top: 30px;
-  left: var(--u-gutter);
-  right: var(--u-gutter);
-  height: 3px;
-  border-radius: 3px;
-  background: var(--u-tinta);
-  transition: opacity 0.6s;
+  top: 0;
+  left: -6px;
+  right: -6px;
+  height: 8px;
+  border-radius: 8px;
+  background: var(--metal);
+  box-shadow: 0 3px 6px rgb(0 0 0 / 0.22);
+  z-index: 1;
 }
 .urbana-cano::before,
 .urbana-cano::after {
   content: '';
   position: absolute;
-  top: -5px;
-  width: 13px;
-  height: 13px;
+  top: -3px;
+  width: 14px;
+  height: 14px;
   border-radius: 999px;
-  background: var(--u-tinta);
+  background: radial-gradient(circle at 35% 30%, #ffffff, #a3a8b0 45%, #3a3d42 100%);
 }
 .urbana-cano::before {
-  left: -4px;
+  left: -6px;
 }
 .urbana-cano::after {
-  right: -4px;
+  right: -6px;
+}
+.urbana-poste {
+  position: absolute;
+  top: 2px;
+  bottom: 10px;
+  width: 7px;
+  border-radius: 4px;
+  background: var(--metal-v);
+}
+.urbana-poste.izq {
+  left: 0;
+}
+.urbana-poste.der {
+  right: 0;
+}
+/* el pie: una barra baja con ruedas, y su sombra en el piso */
+.urbana-poste::after {
+  content: '';
+  position: absolute;
+  bottom: -6px;
+  left: 50%;
+  width: 54px;
+  height: 7px;
+  translate: -50% 0;
+  border-radius: 4px;
+  background: var(--metal);
+  box-shadow:
+    -22px 7px 0 -1px #26282c,
+    22px 7px 0 -1px #26282c,
+    0 12px 14px rgb(0 0 0 / 0.28);
+}
+.urbana-perchero:focus-visible .urbana-cano {
+  box-shadow:
+    0 0 0 2px var(--u-acento),
+    0 3px 6px rgb(0 0 0 / 0.22);
 }
 .urbana-fila {
   display: flex;
   justify-content: safe center;
   gap: 4px;
-  /* lugar para el gancho arriba y para la prenda elegida, que crece hacia abajo */
-  padding: 22px calc(50% - var(--u-ancho) / 2) 16%;
+  align-items: flex-start;
+  /* lugar para el gancho arriba y para la prenda elegida, que crece hacia abajo (lo justo: el nombre va pegado) */
+  padding: 22px calc(50% - var(--u-ancho) / 2) calc(var(--u-ancho) * 0.24);
   overflow-x: auto;
   scroll-snap-type: x mandatory;
   scrollbar-width: none;
@@ -475,7 +572,7 @@
 @media (min-width: 860px) {
   .urbana-fila {
     gap: 6px;
-    padding-bottom: 84px;
+    padding-bottom: calc(var(--u-ancho) * 0.42);
   }
 }
 .urbana-prenda {
@@ -486,7 +583,9 @@
   align-items: center;
   padding: 0 !important;
   scroll-snap-align: center;
-  /* la mezcla va en la prenda entera: con escala y opacidad, la de la foto sola queda aislada del fondo */
+  /* las fotos se ven recortadas (sin fondo); si quedan con el blanco (sin permiso para leerlas), la mezcla lo funde
+     con la pared. Va en la prenda entera: con escala y opacidad, la de la foto sola queda aislada del fondo. Sobre la
+     foto del local no: oscurecería la prenda */
   mix-blend-mode: multiply;
   transform-origin: 50% 8px;
   transform: scale(0.9);
@@ -511,10 +610,14 @@
     transform: scale(1.32);
   }
 }
+.urbana-coleccion.con-fondo .urbana-prenda {
+  mix-blend-mode: normal;
+}
 .urbana-gancho {
   width: 46%;
   max-width: 64px;
   color: var(--u-tinta);
+  filter: drop-shadow(0 1px 1px rgb(0 0 0 / 0.25));
   margin-top: -14px;
   flex: none;
 }
@@ -522,17 +625,18 @@
   display: block;
   width: 100%;
   margin-top: -4px;
-  aspect-ratio: 3 / 4;
 }
+/* cada prenda con su largo real (recortada, sin aire abajo); las muy largas, con tope */
 .urbana-prenda-img img {
+  display: block;
   width: 100%;
-  height: 100%;
+  height: auto;
+  max-height: calc(var(--u-ancho) * 1.5);
   object-fit: contain;
+  filter: drop-shadow(0 10px 14px rgb(0 0 0 / 0.16)) brightness(1.035);
   object-position: top;
   pointer-events: none;
   mix-blend-mode: normal;
-  /* muchas fotos de producto vienen sobre gris muy claro (#f7f7f7): un toque de brillo las deja en blanco y se funden */
-  filter: brightness(1.035);
 }
 .urbana-prenda:focus-visible {
   outline: 2px solid var(--u-acento);
@@ -540,7 +644,7 @@
   border-radius: 8px;
 }
 /* Al entrar: una prenda sola y grande; las demás llegan cayendo al perchero */
-.urbana-perchero.intro .urbana-cano {
+.urbana-perchero.intro .urbana-rack {
   opacity: 0;
 }
 .urbana-perchero.intro .urbana-prenda:not(.elegida) {
@@ -562,8 +666,8 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 6px;
-  margin-top: 4px;
+  gap: 2px;
+  margin-top: 0;
   padding: 0 var(--u-gutter);
   text-align: center;
   transition: opacity 0.5s 0.3s;
@@ -587,7 +691,25 @@
   justify-content: center;
   align-items: center;
   gap: 10px;
-  margin-top: 10px;
+  margin-top: 8px;
+}
+/* En el celular, las flechas y los dos botones en una sola fila */
+@media (max-width: 480px) {
+  .urbana-acciones {
+    flex-wrap: nowrap;
+    gap: 6px;
+    padding: 0 4px;
+  }
+  .urbana-acciones .urbana-boton {
+    padding-inline: 14px;
+    font-size: 14px;
+    white-space: nowrap;
+  }
+  .urbana-acciones .urbana-flecha {
+    flex: none;
+    width: 40px;
+    height: 40px;
+  }
 }
 
 /* Botones */
@@ -835,7 +957,49 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Catálogo */
+/* Catálogo: buscador y filtros */
+.urbana-buscador {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: min(100%, 320px);
+  height: 44px;
+  padding: 0 6px 0 16px;
+  border: 1.5px solid var(--u-tinta);
+  border-radius: 999px;
+}
+.urbana-buscador input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 15px;
+}
+.urbana-buscador input::-webkit-search-cancel-button {
+  display: none;
+}
+.urbana-buscador:focus-within {
+  border-color: var(--u-acento);
+}
+.urbana-buscador button {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 999px;
+}
+.urbana-vacio {
+  padding: 8px var(--u-gutter) 24px;
+  color: var(--u-tenue);
+}
+.urbana-vacio button {
+  color: var(--u-tinta);
+  font-weight: 600;
+  text-decoration: underline;
+}
 .urbana-filtros {
   display: flex;
   gap: 8px;

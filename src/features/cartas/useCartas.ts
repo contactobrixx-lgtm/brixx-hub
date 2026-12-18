@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { FunctionsHttpError } from '@supabase/supabase-js'
 import { supabase } from '../../lib/supabase'
 import type { Carta, CartaPublica, DisenoTienda, EscenaCampana, LookTienda, MonedaCarta, PlatoCarta, TipoCarta } from '../../types/db'
@@ -21,6 +21,9 @@ export interface NuevaCarta {
   plantilla_id: string | null
   pedido: string
   prospecto_id: string | null
+  /** Personalizada (0099): Instagram y web actual de la marca */
+  instagram?: string
+  web?: string
   moneda: MonedaCarta
   whatsapp: string
   fotos: boolean
@@ -84,6 +87,8 @@ export interface ProveedoresCarta {
   fotos: string[]
   videos: string[]
   modelos: string[]
+  /** Sacar el fondo de las fotos (Gemini u OpenAI) */
+  recorte?: boolean
 }
 
 async function agentes<T = Record<string, unknown>>(body: Record<string, unknown>): Promise<T> {
@@ -159,7 +164,7 @@ export function useCartas() {
   return { cartas, cargando, error, recargar, crear, eliminar }
 }
 
-const enCamino = (p: PlatoCarta) => [p.foto, p.video, p.modelo].some((x) => x?.estado === 'generando')
+const enCamino = (p: PlatoCarta) => [p.foto, p.video, p.modelo].some((x) => x?.estado === 'generando') || p.recorte === 'pendiente' || p.recorte === 'procesando'
 export const campanaEnCamino = (e: EscenaCampana) => [e.ancha, e.alta].some((x) => x?.estado === 'generando')
 
 /** Una carta con sus platos; mientras algo está en camino, le pregunta a la función cada 6 s (ella guarda lo listo) */
@@ -181,6 +186,20 @@ export function useCarta(id: string | undefined) {
       .then((r) => setProveedores(r.proveedores))
       .catch(() => setProveedores({ fotos: [], videos: [], modelos: [] }))
   }, [recargar])
+
+  // Fotos en cola para sacarles el fondo y nadie trabajando (recién personalizada, o se cortó): se larga una vez por visita
+  const lanzado = useRef(false)
+  useEffect(() => {
+    if (!carta || lanzado.current) return
+    const ahora = Date.now()
+    const pendientes = carta.platos.some((p) => p.recorte === 'pendiente')
+    const cortados = carta.platos.some((p) => p.recorte === 'procesando' && ahora - new Date(p.recorte_desde ?? 0).getTime() > 4 * 60_000)
+    const trabajando = carta.platos.some((p) => p.recorte === 'procesando' && ahora - new Date(p.recorte_desde ?? 0).getTime() <= 4 * 60_000)
+    if ((pendientes || cortados) && !trabajando && carta.estado === 'lista') {
+      lanzado.current = true
+      agentes({ accion: 'fondos_carta', id: carta.id }).catch(() => null)
+    }
+  }, [carta])
 
   const armando = carta?.estado === 'armando' && !cartaColgada(carta)
   const generando = !!carta?.platos.some(enCamino) || !!carta?.campana.some(campanaEnCamino)
@@ -271,6 +290,31 @@ export function useCarta(id: string | undefined) {
       const r = await agentes<{ looks: LookTienda[] }>({ accion: 'looks_carta', id, looks })
       setCarta((c) => (c ? { ...c, looks: r.looks } : c))
     },
+    /** Identidad de la tienda (0101): logo y foto del local desde su Instagram */
+    identidad: async () => {
+      const r = await agentes<{ logo: string | null; fondo: string | null; aviso?: string }>({ accion: 'identidad_carta', id, pisar: true })
+      setCarta((c) => (c ? { ...c, logo: r.logo, fondo: r.fondo } : c))
+      return r.aviso ?? null
+    },
+    /** Sube (o saca, con null) el logo o la foto del local */
+    subirIdentidad: async (que: 'logo' | 'fondo', archivo: File | null) => {
+      let path: string | null = null
+      if (archivo) {
+        const imagen = await aJpeg(archivo, que === 'logo' ? 600 : 2400)
+        path = `${id}/real-${que}-${Date.now().toString(36)}.jpg`
+        const { error } = await supabase.storage.from('cartas').upload(path, imagen, { contentType: 'image/jpeg' })
+        if (error) throw new Error(error.message)
+      }
+      await agentes({ accion: que === 'logo' ? 'logo_carta' : 'fondo_carta', id, path })
+      setCarta((c) => (c ? { ...c, [que]: path } : c))
+    },
+    /** Pasa a fondo blanco las fotos de su web (todas las que faltan o las pedidas); corre en segundo plano */
+    quitarFondos: async (ids?: string[]) => {
+      const r = await agentes<{ en_cola: number }>({ accion: 'fondos_carta', id, ids })
+      setTimeout(recargar, 1200)
+      return r.en_cola
+    },
+    deshacerFondo: (platoId: string) => accion('deshacer_fondo_plato', platoId),
     editarDatos: async (datos: Partial<Pick<Carta, 'titulo' | 'subtitulo' | 'moneda' | 'whatsapp' | 'tipo' | 'diseno' | 'rubro'>>) => {
       const { error } = await supabase.from('cartas').update(datos).eq('id', id!)
       if (error) throw new Error(error.message)

@@ -1016,7 +1016,30 @@ export interface ContenidoDemo {
   /** Banda de cifras debajo de la portada ("6 · personas", "85° · stufa a legna") */
   numeros?: { valor: string; etiqueta: string }[]
   /** Secciones editoriales (imagen o video + texto + puntos), alternadas: la experiencia, el proyecto, los materiales, las unidades… */
-  secciones?: { titulo: string; texto: string; puntos: { titulo: string; texto: string }[]; etiquetas: string[]; indice: number | null; path?: string | null }[]
+  secciones?: {
+    titulo: string
+    texto: string
+    puntos: { titulo: string; texto: string }[]
+    etiquetas: string[]
+    indice: number | null
+    path?: string | null
+    /** "Del dibujo a la obra": la sección pasa a un recorrido con el scroll (lo carga un socio o una migración; rehacer lo conserva) */
+    recorrido?: {
+      pasos: {
+        titulo: string
+        texto: string
+        path: string
+        /** Cómo entra la etapa: dibujo, grietas, entrar (por la puerta), alejar (por la ventana) o viaje (por las paradas del mapa) */
+        efecto?: 'dibujo' | 'grietas' | 'entrar' | 'alejar' | 'viaje' | null
+        /** El video avanza con el scroll */
+        scrub?: boolean | null
+        /** Punto por donde se entra o se sale ("50% 45%") */
+        origen?: string | null
+        /** Las etiquetas de la sección aparecen en esta etapa */
+        materiales?: boolean | null
+      }[]
+    } | null
+  }[]
   /** Ruta de la foto de la portada y de cada foto de la galería (la pone la función; manda sobre el índice) */
   portada_path?: string | null
   galeria_titulo?: string
@@ -1178,6 +1201,8 @@ export interface Herramienta {
   url: string | null
   notas: string | null
   orden: number
+  /** Ofrece cuentas de prueba (portal /estudio/:clave, 0097): el panel de redes */
+  cuentas_prueba?: boolean
   created_at: string
   updated_at: string
 }
@@ -1214,6 +1239,15 @@ export interface PlatoCarta {
   foto?: PiezaCarta | null
   video?: PiezaCarta | null
   modelo?: PiezaCarta | null
+  /** De dónde salió (0099): "web" = producto real de la web de la marca; "muestra" = muestra en 3D de brixx que se conserva de la plantilla */
+  origen?: 'web' | 'muestra' | null
+  /** Link al producto en la web de la marca */
+  url?: string | null
+  /** Foto sin fondo (0101): pendiente | procesando | listo | error, y la foto de antes */
+  recorte?: 'pendiente' | 'procesando' | 'listo' | 'error' | null
+  recorte_desde?: string | null
+  recorte_error?: string | null
+  foto_original?: string | null
 }
 export type MonedaCarta = 'ARS' | 'USD' | 'EUR'
 /** bar: carta de bar o restaurante; tienda: catálogo de e-commerce (0052) */
@@ -1269,6 +1303,18 @@ export interface Carta {
   token_publico: string
   ficha_id: string | null
   pedido_por: string | null
+  /** Personalizada para una marca (0099): su Instagram y su web actual, y lo que los agentes encontraron */
+  instagram?: string | null
+  web?: string | null
+  /** Tienda (0101): el logo de la marca (de su Instagram o subido) y una foto del local para el fondo del perchero */
+  logo?: string | null
+  fondo?: string | null
+  fuentes?: {
+    instagram: { usuario: string; seguidores: number } | null
+    web: { plataforma: string | null; productos: number } | null
+    avisos: string[]
+    fecha: string
+  } | null
   created_at: string
   updated_at: string
 }
@@ -1298,6 +1344,9 @@ export interface CartaPublica {
   campana?: { clave: string; ancha: string | null; alta: string | null }[]
   diseno?: DisenoTienda
   looks?: LookTienda[]
+  /** 0101: logo de la marca y foto del local (rutas en el bucket) */
+  logo?: string | null
+  fondo?: string | null
 }
 
 /** "Ver" y "Empezar" de una solución de la carpeta (0064): el flujo paso a paso y el checklist de implementación */
@@ -1342,4 +1391,16 @@ export interface ConfigPanelRedes {
   hooks: Record<string, string[]>
   default_date?: string
   seguidores?: number
+}
+
+/** Cuenta de prueba del panel de redes (0097): el creador entra con /estudio/<clave> y arma hasta `tope` sub-paneles */
+export interface EstudioCuenta {
+  id: string
+  nombre: string
+  clave: string
+  tope: number
+  activa: boolean
+  notas: string | null
+  created_at: string
+  updated_at: string
 }

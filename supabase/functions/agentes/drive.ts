@@ -99,12 +99,14 @@ export async function importarDrive(
   admin: SupabaseClient,
   demoId: string,
   links: string[],
-  o: { prefijo: 'm-' | 'c-'; de: 'socio' | 'cliente'; yaEstan?: string[]; max?: number },
+  o: { prefijo: 'm-' | 'c-'; de: 'socio' | 'cliente'; yaEstan?: string[]; max?: number; bucket?: string; soloFotos?: boolean },
 ): Promise<{ material: Material[]; avisos: string[] }> {
   const k = clave()
   if (!k) throw new Error('Falta la clave de Google para leer Drive (GOOGLE_DRIVE_API_KEY en los secrets de Supabase).')
   const yaEstan = new Set(o.yaEstan ?? [])
   const max = Math.min(o.max ?? MAX_DRIVE, MAX_DRIVE)
+  // El bucket de las demos por defecto; el panel de redes usa el suyo, que acepta solo fotos
+  const bucket = o.bucket ?? 'demos'
   const material: Material[] = []
   const avisos: string[] = []
   for (const link of links.filter(esLinkDrive).slice(0, 5)) {
@@ -115,8 +117,8 @@ export async function importarDrive(
       avisos.push(e instanceof Error ? e.message : String(e))
       continue
     }
-    const utiles = archivos.filter((a) => /^(image|video)\//.test(a.mimeType))
-    if (!utiles.length) avisos.push('En ese link de Drive no hay fotos ni videos.')
+    const utiles = archivos.filter((a) => (o.soloFotos ? /^image\//.test(a.mimeType) : /^(image|video)\//.test(a.mimeType)))
+    if (!utiles.length) avisos.push(o.soloFotos ? 'En ese link de Drive no hay fotos.' : 'En ese link de Drive no hay fotos ni videos.')
     for (const a of utiles) {
       if (material.length >= max) {
         avisos.push(`Se importaron los primeros ${max} archivos de Drive.`)
@@ -138,11 +140,11 @@ export async function importarDrive(
           const r = await fetch(`${API}/${a.id}?alt=media&key=${k}&supportsAllDrives=true`, { signal: AbortSignal.timeout(90_000) })
           if (!r.ok) throw new Error(`no se pudo bajar (${r.status})`)
           const ext = extVideo(a)
-          const sube = await admin.storage.from('demos').upload(`${base}.${ext}`, await r.blob(), { contentType: tipoVideo(ext), upsert: true })
+          const sube = await admin.storage.from(bucket).upload(`${base}.${ext}`, await r.blob(), { contentType: tipoVideo(ext), upsert: true })
           if (sube.error) throw new Error(sube.error.message)
           video = `${base}.${ext}`
         }
-        const sube = await admin.storage.from('demos').upload(`${base}.jpg`, cuadro, { contentType: cuadro.type, upsert: true })
+        const sube = await admin.storage.from(bucket).upload(`${base}.jpg`, cuadro, { contentType: cuadro.type, upsert: true })
         if (sube.error) throw new Error(sube.error.message)
         material.push({ path: `${base}.jpg`, video, nombre: a.name.replace(/\.[^.]+$/, '').slice(0, 80), ...medidas(a), de: o.de })
       } catch (e) {

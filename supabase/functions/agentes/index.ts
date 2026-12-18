@@ -42,16 +42,20 @@
 //   { accion: "oportunidades", region?, enfoque? } → oportunidades potenciales de la región (Tucumán por defecto): rubros,
 //                                                zona, qué ofrecerles, mensaje para calentar y sus negocios en el mapa → { ok, id }
 //   { accion: "continuar_oportunidades", id }  → segundo paso de las oportunidades (se llama sola)
-//   Plantillas 3D: carta para bares y tienda (cartas.ts): { accion: "armar_carta", nombre, tipo? (bar | tienda), diseno? (running | urbana), es_plantilla?, rubro?, plantilla_id?, pedido?, prospecto_id?, moneda?, whatsapp?, fotos? } → { ok, id }
-//   (Claude escribe la carta y, con fotos, larga la foto de cada plato); "foto_plato" / "video_plato" / "modelo_plato" {id, plato_id};
+//   Plantillas 3D: carta para bares y tienda (cartas.ts): { accion: "armar_carta", nombre, tipo? (bar | tienda), diseno? (running | urbana), es_plantilla?, rubro?, plantilla_id?, pedido?, prospecto_id?, instagram?, web?, moneda?, whatsapp?, fotos? } → { ok, id }
+//   (Claude escribe la carta y, con fotos, larga la foto de cada plato; con instagram y web, lee la identidad de la marca y TODOS
+//   los productos de su web, y conserva las muestras en 3D de la plantilla); "foto_plato" / "video_plato" / "modelo_plato" {id, plato_id};
 //   "carta_estado" {id} (consulta lo que está en camino, platos y campaña, y guarda lo listo); "campana_carta" {id, clave?, pedido?}
 //   (fotos de campaña de una tienda: portada y 2 categorías, ancha y alta; en segundo plano); "editar_platos" {id, platos}; "foto_real_plato"
-//   {id, plato_id, path}; "foto_real_campana" {id, clave, formato (ancha | alta), path}; "looks_carta" {id, looks: [{id, nombre, foto, productos}]}; "modelo_real_plato" {id, plato_id, path (.glb), path_ios? (.usdz)}; "proveedores_carta" → qué hay para fotos, videos y modelos 3D
+//   {id, plato_id, path}; "identidad_carta" {id, pisar?} (logo y foto del local desde su Instagram); "logo_carta" / "fondo_carta" {id, path | null};
+//   "fondos_carta" {id, ids?} (prendas sin fondo con IA, en segundo plano); "deshacer_fondo_plato" {id, plato_id}; "foto_real_campana" {id, clave, formato (ancha | alta), path}; "looks_carta" {id, looks: [{id, nombre, foto, productos}]}; "modelo_real_plato" {id, plato_id, path (.glb), path_ios? (.usdz)}; "proveedores_carta" → qué hay para fotos, videos y modelos 3D
 //   { accion: "demo_propiedad", busqueda_id, indice } → de una propiedad que encontró Jarvis en el mapa: carpeta de la
 //                                                  inmobiliaria + demo inmobiliaria con las fotos del aviso
 // armar_demo y rehacer_demo aceptan además plantilla (general | arquitectura | inmobiliaria) y drive (links de Drive).
 // También la llama el conector de Claude (función "conector", firmada con x-brixx-conector).
 // Sin sesión (link de revisión del cliente, validado por su token): revision_subida y revision_enviar (revision.ts)
+// Sin sesión (portal de prueba del panel de redes, validado por la clave de la cuenta): estudio_estado, estudio_subida,
+// estudio_guardar, estudio_rehacer y estudio_borrar (estudio.ts)
 //
 // Programados: preparador (brief antes de cada reunión), postventa (semanal), monitor (cada hora),
 // cobranzas (diario), financiero y ventas (mensuales). A pedido, desde la carpeta del cliente: propuesta (cotización en borrador +
@@ -84,6 +88,7 @@ import { armarOportunidades, empezarOportunidades, REGION_POR_DEFECTO } from './
 import { armarDemo, esPlantilla, MAX_MATERIAL, urlDemos, type Material } from './demo.ts'
 import { driveConfigurado, esLinkDrive, importarDrive } from './drive.ts'
 import { accionRevision, limpiarMaterial, nuevoCambio } from './revision.ts'
+import { accionEstudio } from './estudio.ts'
 import { indicacionVideo, proporcion } from './runway.ts'
 import { consultarEn, NOMBRE, pedirVideos, PROVEEDORES, proveedores, type Proveedor } from './video3d.ts'
 import { textoError } from '../asistente/errores.ts'
@@ -118,6 +123,7 @@ import {
   proveedoresCarta,
   type Plato,
 } from './cartas.ts'
+import { deshacerRecorte, identidadInstagram, pedirRecortes, procesarRecortes } from './tiendaIdentidad.ts'
 
 declare const EdgeRuntime: { waitUntil(p: Promise<unknown>): void } | undefined
 
@@ -306,6 +312,16 @@ Deno.serve(async (req) => {
       )
     } catch (e) {
       console.error('revisión', e)
+      return json({ error: e instanceof Error ? e.message : 'Error' }, 500)
+    }
+  }
+
+  // Portal de prueba del panel de redes: sin sesión, lo valida la clave de la cuenta
+  if (typeof body.accion === 'string' && body.accion.startsWith('estudio_')) {
+    try {
+      return await accionEstudio(admin, body as Record<string, unknown>, json, enSegundoPlano, hayClaude())
+    } catch (e) {
+      console.error('portal de redes', e)
       return json({ error: e instanceof Error ? e.message : 'Error' }, 500)
     }
   }
@@ -736,6 +752,17 @@ Deno.serve(async (req) => {
                     .trim()
                     .slice(0, 4000) || null,
                 prospecto_id: esPlantilla ? null : b.prospecto_id || null,
+                // Personalizada para una marca (0099): su Instagram y su web actual, que los agentes leen
+                instagram: esPlantilla
+                  ? null
+                  : String(b.instagram ?? '')
+                      .trim()
+                      .slice(0, 200) || null,
+                web: esPlantilla
+                  ? null
+                  : String(b.web ?? '')
+                      .trim()
+                      .slice(0, 300) || null,
                 moneda,
                 whatsapp:
                   String(b.whatsapp ?? '')
@@ -759,6 +786,28 @@ Deno.serve(async (req) => {
             enSegundoPlano(armarCampana(ctx, id, { clave, pedido: typeof b.pedido === 'string' ? b.pedido : undefined }))
             return json({ ok: true })
           }
+          // Identidad de la tienda (0101): logo y foto del local desde su Instagram, logo o fondo subidos, prendas sin fondo
+          case 'identidad_carta':
+            return json(await identidadInstagram(ctx, id, { pisar: b.pisar === true }))
+          case 'logo_carta':
+          case 'fondo_carta': {
+            const campo = b.accion === 'logo_carta' ? 'logo' : 'fondo'
+            const path = typeof b.path === 'string' && b.path ? b.path : null
+            if (path && !path.startsWith(`${id}/real-`)) return json({ error: 'Esa foto no es de esta tienda.' }, 400)
+            const { data: c } = await admin.from('cartas').select(campo).eq('id', id).maybeSingle()
+            const antes = (c as Record<string, string | null> | null)?.[campo]
+            await admin.from('cartas').update({ [campo]: path }).eq('id', id)
+            if (antes && antes !== path && antes.startsWith(`${id}/`)) await admin.storage.from('cartas').remove([antes])
+            return json({ [campo]: path })
+          }
+          case 'fondos_carta': {
+            const ids = Array.isArray(b.ids) ? (b.ids as unknown[]).map(String) : undefined
+            const n = await pedirRecortes(admin, id, ids)
+            enSegundoPlano(procesarRecortes(admin, id).catch((e) => console.error('sacar fondos', e)))
+            return json({ en_cola: n })
+          }
+          case 'deshacer_fondo_plato':
+            return json({ platos: await deshacerRecorte(admin, id, plato) })
           case 'looks_carta':
             return json({ looks: await guardarLooks(admin, id, b.looks) })
           case 'foto_real_campana':

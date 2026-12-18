@@ -37,7 +37,7 @@ export interface OpcionesRender {
   cambio?: string
 }
 
-const clave = (p: ProveedorRender) => Deno.env.get(p === 'gemini' ? 'GEMINI_API_KEY' : 'OPENAI_API_KEY')?.trim() || ''
+export const clave = (p: ProveedorRender) => Deno.env.get(p === 'gemini' ? 'GEMINI_API_KEY' : 'OPENAI_API_KEY')?.trim() || ''
 export const proveedoresRender = () => Object.fromEntries(PROVEEDORES_RENDER.map((p) => [p, { configurado: !!clave(p) }])) as Record<ProveedorRender, { configurado: boolean }>
 
 const ESTILOS: Record<string, string> = {
@@ -123,14 +123,30 @@ const aBase64 = (u: Uint8Array) => {
 }
 const deBase64 = (b: string) => Uint8Array.from(atob(b), (c) => c.charCodeAt(0))
 
-async function conGemini(pedido: string, imagenes: { datos: Uint8Array; tipo: string }[]): Promise<{ datos: Uint8Array; tipo: string }> {
-  const modelo = Deno.env.get('GEMINI_MODELO_IMAGEN')?.trim() || 'gemini-3-pro-image-preview'
+/** Opciones para otros usos (recortar productos, 0101): otro modelo y otra proporción */
+export interface OpcionesImagen {
+  modelo?: string
+  /** Gemini: "16:9", "3:4"… */
+  aspecto?: string
+  /** Gemini: "2K"; sin él, el del modelo (los modelos flash no lo aceptan) */
+  tamano?: string | null
+  /** OpenAI: "1536x1024", "1024x1536", "1024x1024" */
+  medida?: string
+}
+
+export async function conGemini(
+  pedido: string,
+  imagenes: { datos: Uint8Array; tipo: string }[],
+  o: OpcionesImagen = {},
+): Promise<{ datos: Uint8Array; tipo: string }> {
+  const modelo = o.modelo || Deno.env.get('GEMINI_MODELO_IMAGEN')?.trim() || 'gemini-3-pro-image-preview'
+  const tamano = o.tamano === undefined ? '2K' : o.tamano
   const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${modelo}:generateContent`, {
     method: 'POST',
     headers: { 'content-type': 'application/json', 'x-goog-api-key': clave('gemini') },
     body: JSON.stringify({
       contents: [{ role: 'user', parts: [...imagenes.map((i) => ({ inline_data: { mime_type: i.tipo, data: aBase64(i.datos) } })), { text: pedido }] }],
-      generationConfig: { responseModalities: ['IMAGE'], imageConfig: { aspectRatio: '16:9', imageSize: '2K' } },
+      generationConfig: { responseModalities: ['IMAGE'], imageConfig: { aspectRatio: o.aspecto ?? '16:9', ...(tamano ? { imageSize: tamano } : {}) } },
     }),
     signal: AbortSignal.timeout(130_000),
   })
@@ -144,11 +160,15 @@ async function conGemini(pedido: string, imagenes: { datos: Uint8Array; tipo: st
   throw new Error(`Gemini no devolvió una imagen${j?.candidates?.[0]?.finishReason ? ` (${j.candidates[0].finishReason})` : ''}.`)
 }
 
-async function conOpenAI(pedido: string, imagenes: { datos: Uint8Array; tipo: string }[]): Promise<{ datos: Uint8Array; tipo: string }> {
+export async function conOpenAI(
+  pedido: string,
+  imagenes: { datos: Uint8Array; tipo: string }[],
+  o: OpcionesImagen = {},
+): Promise<{ datos: Uint8Array; tipo: string }> {
   const f = new FormData()
-  f.append('model', Deno.env.get('OPENAI_MODELO_IMAGEN')?.trim() || 'gpt-image-2')
+  f.append('model', o.modelo || Deno.env.get('OPENAI_MODELO_IMAGEN')?.trim() || 'gpt-image-2')
   f.append('prompt', pedido)
-  f.append('size', '1536x1024')
+  f.append('size', o.medida ?? '1536x1024')
   f.append('quality', 'high')
   f.append('n', '1')
   imagenes.forEach((i, n) => f.append('image[]', new Blob([i.datos as Uint8Array<ArrayBuffer>], { type: i.tipo }), `imagen-${n}.${i.tipo.split('/')[1] ?? 'jpg'}`))

@@ -1,9 +1,11 @@
-import { ExternalLink, Pencil } from 'lucide-react'
+import { useState } from 'react'
+import { ExternalLink, Pencil, Users } from 'lucide-react'
 import type { Herramienta, Servicio } from '../../types/db'
 import { Badge } from '../../components/ui/Badge'
 import { Button } from '../../components/ui/Button'
 import { cn } from '../../components/ui/cn'
 import { precioServicio } from '../../lib/format'
+import { CuentasPrueba } from './CuentasPrueba'
 import { avance, COBRO_HERRAMIENTA, ESTADO_FUNCION, ESTADO_HERRAMIENTA } from './useHerramientas'
 
 const PUNTO = { hecho: 'bg-ok', en_curso: 'bg-aviso', pendiente: 'bg-borde-fuerte' } as const
@@ -13,6 +15,7 @@ export function HerramientaCard({ h, servicio, onEditar }: { h: Herramienta; ser
   const estado = ESTADO_HERRAMIENTA[h.estado]
   const pct = avance(h)
   const precio = servicio ? precioServicio(servicio) : null
+  const [cuentas, setCuentas] = useState(false)
   return (
     <article className="flex min-w-0 flex-col gap-4 rounded-2xl border border-borde bg-superficie p-5">
       <header className="flex min-w-0 items-start gap-3">
@@ -33,6 +36,11 @@ export function HerramientaCard({ h, servicio, onEditar }: { h: Herramienta; ser
           >
             <ExternalLink className="size-4" /> Demo
           </a>
+        )}
+        {h.cuentas_prueba && (
+          <Button variant="fantasma" size="icono" onClick={() => setCuentas(true)} aria-label="Cuentas de prueba" title="Cuentas de prueba">
+            <Users className="size-4" />
+          </Button>
         )}
         <Button variant="fantasma" size="icono" onClick={onEditar} aria-label={`Editar ${h.nombre}`} title="Editar">
           <Pencil className="size-4" />
@@ -76,7 +84,7 @@ export function HerramientaCard({ h, servicio, onEditar }: { h: Herramienta; ser
           </ul>
         </div>
       )}
-
+      {h.cuentas_prueba && <CuentasPrueba abierto={cuentas} onCerrar={() => setCuentas(false)} />}
     </article>
   )
 }
