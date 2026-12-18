@@ -440,7 +440,12 @@ export async function armarDemo(ctx: Contexto, id: string, o: OpcionesDemo = {})
     const d = await sumarMediaCliente(ctx, await sumarDrive(ctx, fila, o))
     const p = d.prospectos as Fila
     const cliente = nombreCliente(p)
-    const anterior = (d.contenido ?? null) as { plantilla?: unknown; pagina?: unknown; escenas?: unknown } | null
+    const anterior = (d.contenido ?? null) as {
+      plantilla?: unknown
+      pagina?: unknown
+      escenas?: unknown
+      secciones?: { path?: string | null; recorrido?: unknown }[]
+    } | null
     const plantilla: Plantilla = esPlantilla(o.plantilla)
       ? o.plantilla
       : esPlantilla(anterior?.plantilla)
@@ -482,6 +487,13 @@ export async function armarDemo(ctx: Contexto, id: string, o: OpcionesDemo = {})
     r.portada_path = r.portada != null ? material[r.portada].path : null
     r.galeria = r.galeria.map((g) => ({ ...g, path: material[g.indice].path }))
     r.secciones = (Array.isArray(r.secciones) ? r.secciones : []).map((x) => ({ ...x, path: valido(x.indice) ? material[x.indice!].path : null }))
+    // Una sección con recorrido ("Del dibujo a la obra", lo carga un socio) lo conserva: va a la sección con la misma
+    // imagen o, si no hay, a la del mismo lugar
+    const conRecorrido = (anterior?.secciones ?? []).map((x, i) => ({ ...x, i })).filter((x) => x.recorrido && typeof x.recorrido === 'object')
+    for (const x of conRecorrido) {
+      const destino = r.secciones.find((y) => x.path && y.path === x.path) ?? r.secciones[x.i]
+      if (destino && !(destino as { recorrido?: unknown }).recorrido) (destino as { recorrido?: unknown }).recorrido = x.recorrido
+    }
     const ruta = (i: unknown) => (valido(i) ? material[i as number].path : null)
     if (r.unidades?.items) r.unidades.items = r.unidades.items.map((u) => ({ ...u, path: ruta(u.indice), plano_path: ruta(u.plano) }))
     if (r.obras?.items) r.obras.items = r.obras.items.map((x) => ({ ...x, path: ruta(x.indice) }))
