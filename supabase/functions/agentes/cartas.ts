@@ -22,6 +22,7 @@ import { consultarEn, NOMBRE, pedirVideos, PROVEEDORES, proveedores as proveedor
 import { textoError } from '../asistente/errores.ts'
 import { metaConfigurado, publicacionesInstagram, usuarioInstagram } from '../asistente/meta.ts'
 import { productosDeWeb, type ProductoWeb } from './productosWeb.ts'
+import { identidadInstagram, recorteDisponible } from './tiendaIdentidad.ts'
 
 // ---------------------------------------------------------------------------------------------------------------
 // Tipos y utilidades
@@ -56,6 +57,11 @@ export interface Plato {
   origen?: 'web' | 'muestra' | null
   /** El link al producto en la web de la marca */
   url?: string | null
+  /** Foto sin fondo (0101): pendiente | procesando | listo | error, desde cuándo se procesa, por qué falló y la foto de antes */
+  recorte?: 'pendiente' | 'procesando' | 'listo' | 'error' | null
+  recorte_desde?: string | null
+  recorte_error?: string | null
+  foto_original?: string | null
 }
 
 /** Tope de platos o productos por carta (con la web de la marca entran todos sus productos, hasta este tope) */
@@ -593,6 +599,8 @@ export async function armarCarta(ctx: Contexto, id: string, o: { fotos: boolean 
           modelo: null,
           origen: 'web',
           url: x.url,
+          // En las tiendas, la foto de su web pasa a fondo blanco (la página la recorta): queda en cola
+          recorte: tipo === 'tienda' && fotosWeb[i] && recorteDisponible() ? 'pendiente' : null,
         }
       })
     }
@@ -643,6 +651,14 @@ export async function armarCarta(ctx: Contexto, id: string, o: { fotos: boolean 
       })
       .eq('id', id)
     if (up.error) throw new Error(up.error.message)
+    // Tienda con su Instagram: el logo para la barra y una foto del local para el fondo del perchero
+    if (tipo === 'tienda' && c.instagram) {
+      try {
+        await identidadInstagram(ctx, id)
+      } catch (e) {
+        console.error('identidad de la tienda', e)
+      }
+    }
     if (o.fotos && (proveedoresImagen().minimax || proveedoresImagen().runway)) {
       // Solo a los que no tienen foto (los de su web y las muestras ya la traen)
       for (const pl of platos.filter((x) => !x.foto)) {
@@ -877,6 +893,8 @@ export async function proveedoresCarta() {
     fotos: (Object.keys(img) as ProveedorImagen[]).filter((k) => img[k]).map((k) => NOMBRE_IMAGEN[k]),
     videos: PROVEEDORES.filter((p) => v[p].disponible).map((p) => NOMBRE[p]),
     modelos: (Object.keys(m) as Proveedor3D[]).filter((k) => m[k]).map((k) => NOMBRE_3D[k]),
+    /** Sacar el fondo de las fotos (0101): Gemini u OpenAI */
+    recorte: recorteDisponible(),
   }
 }
 
