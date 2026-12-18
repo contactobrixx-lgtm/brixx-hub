@@ -6,6 +6,7 @@ import { Avance, Obras, Unidades } from './Inmuebles'
 import { ChatDemo } from './ChatDemo'
 import { Recorrido } from './Recorrido'
 import { EVENTO_RESERVA, HeroEscenas, Tappe, type PedidoReserva } from './Escenas'
+import { DIAS_RESERVA, diaCompleto, diasReserva, horaLibre, turnosOcupados } from './disponibilidad'
 import './demo.css'
 
 // El mapa (MapLibre) pesa: se carga solo si la demo tiene mapa
@@ -394,11 +395,7 @@ function Reservas({ c }: { c: ContenidoDemo }) {
   const r = c.reservas!
   const t = c.textos
   const idioma = c.idioma
-  const dias = useMemo(() => {
-    const hoy = new Date()
-    hoy.setHours(0, 0, 0, 0)
-    return Array.from({ length: 14 }, (_, i) => new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate() + i))
-  }, [])
+  const dias = useMemo(diasReserva, [])
   const duraciones = r.duraciones.length ? r.duraciones : [1]
   const [paso, setPaso] = useState(1)
   const [dia, setDia] = useState(0)
@@ -415,10 +412,10 @@ function Reservas({ c }: { c: ContenidoDemo }) {
     const elegir = (e: Event) => {
       const p = (e as CustomEvent<PedidoReserva>).detail
       if (!p) return
-      setDia(Math.max(0, Math.min(13, p.dia)))
+      setDia(Math.max(0, Math.min(DIAS_RESERVA - 1, p.dia)))
       if ((r.duraciones.length ? r.duraciones : [1]).includes(p.durac)) setDurac(p.durac)
       setPersonas(Math.max(1, Math.min(r.capacidad, p.personas)))
-      setHora(null)
+      setHora(p.hora ?? null)
       setPaso(1)
     }
     window.addEventListener(EVENTO_RESERVA, elegir)
@@ -426,18 +423,9 @@ function Reservas({ c }: { c: ContenidoDemo }) {
   }, [r.duraciones, r.capacidad])
 
   const fecha = dias[dia]
-  // Turnos ya tomados de ejemplo: siempre los mismos para el mismo día
-  const ocupados = useMemo(() => {
-    const s = new Set<number>()
-    const semilla = fecha.getDate() * 7 + fecha.getMonth() * 13
-    const rango = Math.max(1, r.hasta - r.desde)
-    for (let i = 0; i < 3; i++) s.add(r.desde + ((semilla * (i + 3)) % rango))
-    return s
-  }, [fecha, r.desde, r.hasta])
-  const libre = (h: number) => {
-    for (let k = 0; k < durac; k++) if (h + k >= r.hasta || ocupados.has(h + k)) return false
-    return true
-  }
+  // Turnos ya tomados de ejemplo: siempre los mismos para el mismo día (los mismos que muestra la barra de la portada)
+  const ocupados = useMemo(() => turnosOcupados(fecha, r.desde, r.hasta), [fecha, r.desde, r.hasta])
+  const libre = (h: number) => horaLibre(h, durac, ocupados, r.hasta)
   const base = r.precio * durac * (r.precio_por === 'persona' ? personas : 1)
   const sumaExtras = r.extras.reduce((s, e, i) => s + (extras.has(i) ? e.precio * (e.por_persona ? personas : 1) : 0), 0)
   const total = base + sumaExtras
@@ -472,7 +460,13 @@ function Reservas({ c }: { c: ContenidoDemo }) {
             <p className="demo-etiqueta">{t.elegir_dia}</p>
             <div className="demo-dias">
               {dias.map((d, i) => (
-                <button key={i} className={i === dia ? 'elegido' : ''} onClick={() => (setDia(i), setHora(null))}>
+                <button
+                  key={i}
+                  className={i === dia ? 'elegido' : ''}
+                  disabled={diaCompleto(d, r.desde, r.hasta, durac)}
+                  title={diaCompleto(d, r.desde, r.hasta, durac) ? t.ocupado : undefined}
+                  onClick={() => (setDia(i), setHora(null))}
+                >
                   <small>{d.toLocaleDateString(idioma, { weekday: 'short' })}</small>
                   <b>{d.getDate()}</b>
                   <small>{d.toLocaleDateString(idioma, { month: 'short' })}</small>
