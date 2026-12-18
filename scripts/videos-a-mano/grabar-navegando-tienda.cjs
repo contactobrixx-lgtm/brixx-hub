@@ -25,7 +25,7 @@ ${[['q','w','e','r','t','y','u','i','o','p'], ['a','s','d','f','g','h','j','k','
   await p.evaluate(() => fetch('/material/tienda-drip/bolso-chateau.glb').then((r) => r.arrayBuffer()))
   await p.clock.install({ time: new Date('2026-12-18T19:30:00') })
   await p.reload()
-  await p.addStyleTag({ content: 'html{scroll-behavior:auto!important} .carta3d-sin-ar{display:none!important} .urbana-fila,.urbana-looks-fila{scroll-snap-type:none!important}' })
+  await p.addStyleTag({ content: 'html{scroll-behavior:auto!important} .carta3d-sin-ar{display:none!important} .urbana-fila,.urbana-looks-fila{scroll-snap-type:none!important} .estudio3d canvas{filter:saturate(.8) sepia(.1) contrast(1.03)}' })
   await p.evaluate((h) => document.body.insertAdjacentHTML('beforeend', h), TECLADO)
   await p.evaluate(() => document.fonts.ready); await p.clock.runFor(800)
 
