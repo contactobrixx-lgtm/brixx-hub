@@ -966,3 +966,8 @@
     transition: none;
   }
 }
+
+/* "Ver en tu casa" en la ficha: el acento de la tienda urbana es oscuro (bordó, verde inglés…), así que va en blanco */
+.urbana .tienda3d .carta3d-ar {
+  color: #fff !important;
+}

@@ -3,11 +3,13 @@ import '../../../src/index.css'
 import { TiendaUrbana } from '../../../src/features/cartas/TiendaUrbana'
 import type { CartaPublica } from '../../../src/types/db'
 const d = '/material/tienda-drip/'
+// ?marca=… cambia el nombre de la tienda (para los videos de demo con una marca inventada)
+const marca = new URLSearchParams(location.search).get('marca') || 'Drip Store'
 const pl = (id: string, categoria: string, nombre: string, descripcion: string, precio: number, medida: number, foto: string, modelo: string | null) => ({
   id, categoria, nombre, descripcion, precio, medida, foto: d + foto, video: null,
   modelo: modelo ? d + modelo + '.glb' : null, modelo_ios: modelo ? d + modelo + '.usdz' : null })
 const c = {
-  nombre: 'Drip Store', tipo: 'tienda', titulo: 'Drip Store', subtitulo: 'Invierno en paño', moneda: 'ARS', whatsapp: '5493810000000', diseno: 'urbana',
+  nombre: marca, tipo: 'tienda', titulo: marca, subtitulo: 'Invierno en paño', moneda: 'ARS', whatsapp: '5493810000000', diseno: 'urbana',
   paleta: ['#eee8df', '#e3dbcf', '#8a2424', '#1b1512'],
   platos: [
     pl('drip-bolso-chateau', 'Bolsos', 'Bolso de Viaje Château', 'Bolso de cuero grabado con monograma, bordes y manijas bordó, correa regulable y parches bordados de viaje.', 219000, 50, 'bolso-chateau.jpg', 'bolso-chateau'),
