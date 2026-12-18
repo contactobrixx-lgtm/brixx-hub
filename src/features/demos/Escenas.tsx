@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { ContenidoDemo, EscenasDemo, MaterialDemo } from '../../types/db'
 import { urlDemos } from './useDemos'
 import { plata } from './piezas'
@@ -137,7 +137,13 @@ export function HeroEscenas({
   )
 }
 
-/** Barra blanca flotante: dónde, qué día, cuánto tiempo y cuántos; el botón lleva a reservas con todo elegido */
+type Pop = 'dove' | 'giorno' | 'tempo' | 'persone'
+
+/**
+ * Barra blanca flotante: dónde, qué día, cuánto tiempo y cuántos; el botón lleva a reservas con todo elegido. Cada
+ * campo abre su ventanita blanca (todas con el mismo estilo que el calendario) para abajo de la barra; mientras está
+ * abierta, la portada suma abajo el lugar que ocupa, así no tapa la sección siguiente.
+ */
 function BarraReserva({ c, lugar }: { c: ContenidoDemo; lugar: string }) {
   const r = c.reservas!
   const t = c.textos
@@ -149,75 +155,92 @@ function BarraReserva({ c, lugar }: { c: ContenidoDemo; lugar: string }) {
   // El primer día con algún turno libre
   const [dia, setDia] = useState(() => Math.max(0, dias.findIndex((d) => !diaCompleto(d, r.desde, r.hasta, durac))))
   const [hora, setHora] = useState<number | null>(null)
-  const [calendario, setCalendario] = useState(false)
+  const [abierto, setAbierto] = useState<Pop | null>(null)
   const [personas, setPersonas] = useState(Math.min(2, Math.max(1, r.capacidad)))
+  const raiz = useRef<HTMLDivElement>(null)
+  const pop = useRef<HTMLDivElement>(null)
   const fecha = (d: Date) => d.toLocaleDateString(c.idioma, { weekday: 'short', day: 'numeric', month: 'short' })
   const horas = (n: number) => `${n} ${n === 1 ? t.hora : t.horas}`
+  const alternar = (p: Pop) => setAbierto((x) => (x === p ? null : p))
+  const cerrar = () => setAbierto(null)
 
   const ir = () => {
+    setAbierto(null)
     window.dispatchEvent(new CustomEvent<PedidoReserva>(EVENTO_RESERVA, { detail: { dia, durac, personas, hora } }))
     document.getElementById('reservas')?.scrollIntoView({ behavior: reducido() ? 'auto' : 'smooth' })
   }
 
+  // Cerrar tocando afuera o con Esc
+  useEffect(() => {
+    if (!abierto) return
+    const fuera = (e: PointerEvent) => {
+      const el = e.target as HTMLElement
+      if (!pop.current?.contains(el) && !el.closest?.('.demo-rbarra-campo')) setAbierto(null)
+    }
+    const tecla = (e: KeyboardEvent) => e.key === 'Escape' && setAbierto(null)
+    document.addEventListener('pointerdown', fuera)
+    document.addEventListener('keydown', tecla)
+    return () => {
+      document.removeEventListener('pointerdown', fuera)
+      document.removeEventListener('keydown', tecla)
+    }
+  }, [abierto])
+
+  // La ventanita va debajo de su campo (sin salirse de la barra) y la portada crece lo que haga falta abajo
+  useLayoutEffect(() => {
+    const barra = raiz.current
+    const seccion = barra?.closest<HTMLElement>('.demo-escenas')
+    if (!barra || !seccion) return
+    if (!abierto || !pop.current) {
+      seccion.style.marginBottom = ''
+      return
+    }
+    const p = pop.current
+    const medir = () => {
+      const campo = barra.querySelector<HTMLElement>(`[data-pop="${abierto}"]`)
+      const ancho = barra.clientWidth
+      const x = campo ? campo.getBoundingClientRect().left - barra.getBoundingClientRect().left : 0
+      p.style.left = `${Math.max(0, Math.min(x, ancho - p.offsetWidth))}px`
+      const sobra = p.getBoundingClientRect().bottom + 24 - seccion.getBoundingClientRect().bottom
+      seccion.style.marginBottom = `${Math.max(0, Math.ceil(sobra))}px`
+    }
+    medir()
+    const obs = new ResizeObserver(medir)
+    obs.observe(p)
+    obs.observe(barra)
+    return () => obs.disconnect()
+  }, [abierto])
+  useEffect(() => () => {
+    const s = raiz.current?.closest<HTMLElement>('.demo-escenas')
+    if (s) s.style.marginBottom = ''
+  }, [])
+
+  const campo = (p: Pop, icono: string, etiqueta: string, valor: string) => (
+    <button
+      type="button"
+      data-pop={p}
+      className={`demo-rbarra-campo${abierto === p ? ' abierto' : ''}`}
+      onClick={() => alternar(p)}
+      aria-expanded={abierto === p}
+      aria-label={etiqueta}
+    >
+      <span className="demo-rbarra-icono" aria-hidden>
+        {icono}
+      </span>
+      <span className="demo-rbarra-texto">
+        <b>{etiqueta}</b>
+        <small>{valor}</small>
+      </span>
+    </button>
+  )
+
   return (
-    <div className="demo-ancho demo-rbarra">
+    <div ref={raiz} className="demo-ancho demo-rbarra">
       <div className="demo-rbarra-fila">
-        {lugares.length > 0 && (
-          <Campo etiqueta={lugar} valor={lugares[donde]?.nombre ?? ''} icono="📍">
-            <select value={donde} onChange={(e) => setDonde(Number(e.target.value))} aria-label={lugar}>
-              {lugares.map((l, i) => (
-                <option key={l.nombre} value={i}>
-                  {l.nombre} · {l.fechas}
-                </option>
-              ))}
-            </select>
-          </Campo>
-        )}
-        <button
-          type="button"
-          className={`demo-rbarra-campo${calendario ? ' abierto' : ''}`}
-          onClick={() => setCalendario((x) => !x)}
-          aria-expanded={calendario}
-          aria-label={t.elegir_dia}
-        >
-          <span className="demo-rbarra-icono" aria-hidden>
-            🗓
-          </span>
-          <span className="demo-rbarra-texto">
-            <b>{t.elegir_dia}</b>
-            <small>
-              {fecha(dias[dia])}
-              {hora != null ? ` · ${hora}:00` : ''}
-            </small>
-          </span>
-        </button>
-        <Campo etiqueta={t.cuanto_tiempo} valor={horas(durac)} icono="⏱">
-          <select
-            value={durac}
-            onChange={(e) => {
-              const d = Number(e.target.value)
-              setDurac(d)
-              // Si con la nueva duración la hora elegida ya no entra, se saca
-              if (hora != null && !horaLibre(hora, d, turnosOcupados(dias[dia], r.desde, r.hasta), r.hasta)) setHora(null)
-            }}
-            aria-label={t.cuanto_tiempo}
-          >
-            {duraciones.map((d) => (
-              <option key={d} value={d}>
-                {horas(d)}
-              </option>
-            ))}
-          </select>
-        </Campo>
-        <Campo etiqueta={t.personas} valor={String(personas)} icono="👥">
-          <select value={personas} onChange={(e) => setPersonas(Number(e.target.value))} aria-label={t.personas}>
-            {Array.from({ length: Math.max(1, r.capacidad) }, (_, i) => i + 1).map((n) => (
-              <option key={n} value={n}>
-                {n}
-              </option>
-            ))}
-          </select>
-        </Campo>
+        {lugares.length > 0 && campo('dove', '📍', lugar, lugares[donde]?.nombre ?? '')}
+        {campo('giorno', '🗓', t.elegir_dia, `${fecha(dias[dia])}${hora != null ? ` · ${hora}:00` : ''}`)}
+        {campo('tempo', '⏱', t.cuanto_tiempo, horas(durac))}
+        {campo('persone', '👥', t.personas, String(personas))}
         <button type="button" className="demo-rbarra-ir" onClick={ir} aria-label={t.reservar}>
           <span>{t.reservar}</span>
           <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden>
@@ -225,17 +248,67 @@ function BarraReserva({ c, lugar }: { c: ContenidoDemo; lugar: string }) {
           </svg>
         </button>
       </div>
-      {calendario && (
-        <Calendario
-          c={c}
-          dias={dias}
-          dia={dia}
-          hora={hora}
-          durac={durac}
-          elegirDia={(i) => (setDia(i), setHora(null))}
-          elegirHora={(h) => (setHora(h), setCalendario(false))}
-          cerrar={() => setCalendario(false)}
-        />
+      {abierto && (
+        <div ref={pop} className={`demo-cal${abierto === 'dove' ? ' ancho' : ''}`} role="dialog" aria-label={abierto}>
+          {abierto === 'giorno' && (
+            <Calendario
+              c={c}
+              dias={dias}
+              dia={dia}
+              hora={hora}
+              durac={durac}
+              elegirDia={(i) => (setDia(i), setHora(null))}
+              elegirHora={(h) => (setHora(h), cerrar())}
+            />
+          )}
+          {abierto === 'dove' && (
+            <>
+              <p className="demo-cal-etiqueta primero">{lugar}</p>
+              <div className="demo-cal-lugares">
+                {lugares.map((l, i) => (
+                  <button key={l.nombre} type="button" className={i === donde ? 'elegido' : 'libre'} onClick={() => (setDonde(i), cerrar())}>
+                    <b>{l.nombre}</b>
+                    <small>{l.fechas}</small>
+                  </button>
+                ))}
+              </div>
+            </>
+          )}
+          {abierto === 'tempo' && (
+            <>
+              <p className="demo-cal-etiqueta primero">{t.cuanto_tiempo}</p>
+              <div className="demo-cal-opciones">
+                {duraciones.map((d) => (
+                  <button
+                    key={d}
+                    type="button"
+                    className={d === durac ? 'elegido' : 'libre'}
+                    onClick={() => {
+                      setDurac(d)
+                      // Si con la nueva duración la hora elegida ya no entra, se saca
+                      if (hora != null && !horaLibre(hora, d, turnosOcupados(dias[dia], r.desde, r.hasta), r.hasta)) setHora(null)
+                      cerrar()
+                    }}
+                  >
+                    {horas(d)}
+                  </button>
+                ))}
+              </div>
+            </>
+          )}
+          {abierto === 'persone' && (
+            <>
+              <p className="demo-cal-etiqueta primero">{t.personas}</p>
+              <div className="demo-cal-horas">
+                {Array.from({ length: Math.max(1, r.capacidad) }, (_, i) => i + 1).map((n) => (
+                  <button key={n} type="button" className={n === personas ? 'elegido' : 'libre'} onClick={() => (setPersonas(n), cerrar())}>
+                    {n}
+                  </button>
+                ))}
+              </div>
+            </>
+          )}
+        </div>
       )}
     </div>
   )
@@ -253,7 +326,6 @@ function Calendario({
   durac,
   elegirDia,
   elegirHora,
-  cerrar,
 }: {
   c: ContenidoDemo
   dias: Date[]
@@ -262,11 +334,9 @@ function Calendario({
   durac: number
   elegirDia: (i: number) => void
   elegirHora: (h: number) => void
-  cerrar: () => void
 }) {
   const r = c.reservas!
   const t = c.textos
-  const caja = useRef<HTMLDivElement>(null)
   const meses = useMemo(() => {
     const vistos: Date[] = []
     for (const d of dias) if (!vistos.some((m) => m.getMonth() === d.getMonth() && m.getFullYear() === d.getFullYear())) vistos.push(new Date(d.getFullYear(), d.getMonth(), 1))
@@ -274,20 +344,6 @@ function Calendario({
   }, [dias])
   const [mes, setMes] = useState(() => Math.max(0, meses.findIndex((m) => m.getMonth() === dias[dia].getMonth())))
   const m = meses[mes]
-
-  useEffect(() => {
-    const fuera = (e: PointerEvent) => {
-      const el = caja.current
-      if (el && !el.contains(e.target as Node) && !(e.target as HTMLElement).closest?.('.demo-rbarra-campo.abierto')) cerrar()
-    }
-    const tecla = (e: KeyboardEvent) => e.key === 'Escape' && cerrar()
-    document.addEventListener('pointerdown', fuera)
-    document.addEventListener('keydown', tecla)
-    return () => {
-      document.removeEventListener('pointerdown', fuera)
-      document.removeEventListener('keydown', tecla)
-    }
-  }, [cerrar])
 
   // Semana desde el lunes
   const inicio = (m.getDay() + 6) % 7
@@ -297,7 +353,7 @@ function Calendario({
   const ocupados = turnosOcupados(dias[dia], r.desde, r.hasta)
 
   return (
-    <div ref={caja} className="demo-cal" role="dialog" aria-label={t.elegir_dia}>
+    <>
       <div className="demo-cal-cabeza">
         <button type="button" onClick={() => setMes(mes - 1)} disabled={mes === 0} aria-label="‹">
           ‹
@@ -346,22 +402,7 @@ function Calendario({
           )
         })}
       </div>
-    </div>
-  )
-}
-
-function Campo({ etiqueta, valor, icono, children }: { etiqueta: string; valor: string; icono: string; children: React.ReactNode }) {
-  return (
-    <label className="demo-rbarra-campo">
-      <span className="demo-rbarra-icono" aria-hidden>
-        {icono}
-      </span>
-      <span className="demo-rbarra-texto">
-        <b>{etiqueta}</b>
-        <small>{valor}</small>
-      </span>
-      {children}
-    </label>
+    </>
   )
 }
 
