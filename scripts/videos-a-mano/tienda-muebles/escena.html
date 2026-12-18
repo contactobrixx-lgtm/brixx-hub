@@ -1,0 +1,82 @@
+<!doctype html>
+<!-- Pone los modelos 3D de la tienda sobre una foto del living a tamaño real: una cámara que copia la de la foto
+     (altura, inclinación y campo de visión), el piso como receptor de sombras y luz de la ventana.
+     ?foto=pov1&modelos=sillon-nube-verde:x:z:giro,...&h=1.4&pitch=-12&fov=62  ·  window.poner(params) y window.render() para grabar. -->
+<html><head><meta charset="utf-8"><style>
+html,body{margin:0;background:#000;overflow:hidden}
+#foto{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+canvas{position:absolute;inset:0}
+</style></head><body>
+<img id="foto">
+<script type="module">
+import * as THREE from 'three'
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js'
+const q = new URLSearchParams(location.search)
+const W = innerWidth, H = innerHeight
+const foto = document.getElementById('foto')
+foto.src = '/material/tienda-muebles/' + (q.get('foto') || 'pov1') + '.jpg'
+if (q.get('sinfoto')) foto.style.display = 'none'
+const r = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true })
+r.setPixelRatio(devicePixelRatio); r.setSize(W, H)
+r.toneMapping = THREE.ACESFilmicToneMapping; r.outputColorSpace = THREE.SRGBColorSpace
+r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap
+document.body.appendChild(r.domElement)
+const escena = new THREE.Scene(); window.__e = escena
+escena.environment = new THREE.PMREMGenerator(r).fromScene(new RoomEnvironment(), 0.04).texture
+const cam = new THREE.PerspectiveCamera(62, W / H, 0.05, 50)
+// luz de la ventana (a la izquierda) + cenital suave para la sombra de contacto
+const sol = new THREE.DirectionalLight(0xfff4e6, 1.6); sol.castShadow = true
+sol.shadow.mapSize.set(2048, 2048); sol.shadow.radius = 14; sol.shadow.blurSamples = 24; sol.shadow.bias = -0.0004
+Object.assign(sol.shadow.camera, { left: -4, right: 4, top: 4, bottom: -4, near: 0.1, far: 20 })
+const arriba = new THREE.DirectionalLight(0xffffff, 0.6); arriba.castShadow = true
+arriba.shadow.mapSize.set(2048, 2048); arriba.shadow.radius = 5; arriba.shadow.blurSamples = 16; arriba.shadow.bias = -0.0004
+Object.assign(arriba.shadow.camera, { left: -4, right: 4, top: 4, bottom: -4, near: 0.1, far: 20 })
+escena.add(sol, sol.target, arriba, arriba.target)
+const piso = new THREE.Mesh(new THREE.PlaneGeometry(30, 30), new THREE.ShadowMaterial({ opacity: 0.32 }))
+piso.rotation.x = -Math.PI / 2; piso.receiveShadow = true; escena.add(piso)
+const cargador = new GLTFLoader(), cache = {}
+const cargar = (n) => (cache[n] ||= new Promise((ok) => cargador.load('/material/tienda-muebles/' + n + '.glb', (g) => {
+  g.scene.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true } }); ok(g.scene)
+})))
+// sombra de contacto: un degradé oscuro debajo de cada modelo
+const cv = document.createElement('canvas'); cv.width = cv.height = 256
+{ const x = cv.getContext('2d'); const g = x.createRadialGradient(128, 128, 0, 128, 128, 128)
+  g.addColorStop(0, 'rgba(0,0,0,1)'); g.addColorStop(0.55, 'rgba(0,0,0,.55)'); g.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = g; x.fillRect(0, 0, 256, 256) }
+const texContacto = new THREE.CanvasTexture(cv)
+const puestos = []
+let P = {}
+window.poner = async (p) => {
+  P = { h: 1.4, pitch: -12, yaw: 0, fov: 62, exp: 1.0, sombra: 0.32, solx: -3, soly: 3, solz: 1, ...p }
+  cam.fov = P.fov; cam.aspect = W / H; cam.updateProjectionMatrix()
+  cam.position.set(0, P.h, 0); cam.rotation.set(THREE.MathUtils.degToRad(P.pitch), THREE.MathUtils.degToRad(P.yaw), 0, 'YXZ')
+  r.toneMappingExposure = P.exp; escena.environmentIntensity = P.env ?? 0.55; piso.material.opacity = P.sombra
+  for (const o of puestos) escena.remove(o); puestos.length = 0
+  for (const m of P.modelos || []) {
+    const base = await cargar(m.n); const o = base.clone()
+    const g = new THREE.Group(); g.add(o); g.position.set(m.x || 0, m.y || 0, m.z || 0)
+    if (m.px) { // apoyarlo en el punto de la foto (u, v de 0 a 1) a la altura m.y
+      cam.updateMatrixWorld(); const ray = new THREE.Raycaster(); ray.setFromCamera(new THREE.Vector2(m.px[0] * 2 - 1, 1 - m.px[1] * 2), cam)
+      const pt = new THREE.Vector3(); ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), -(m.y || 0)), pt); g.position.copy(pt) }
+    g.rotation.y = THREE.MathUtils.degToRad(m.giro || 0)
+    g.scale.setScalar(m.esc ?? 1); escena.add(g); puestos.push(g)
+    o.traverse((k) => { if (k.isMesh && k.material) { k.material = k.material.clone()
+      if (k.material.sheenColor) k.material.sheenColor.multiplyScalar(P.sheen ?? 0.45)
+      if (m.sinsombra) k.castShadow = false
+      } })
+    g.updateMatrixWorld(true); const caja = new THREE.Box3().setFromObject(o), tam = caja.getSize(new THREE.Vector3())
+    const cs = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: texContacto, transparent: true, opacity: P.contacto ?? 0.45, depthWrite: false }))
+    cs.rotation.x = -Math.PI / 2; cs.position.y = 0.002; cs.scale.set(tam.x * 1.08, tam.z * 1.15, 1)
+    const cc = g.worldToLocal(caja.getCenter(new THREE.Vector3())); cs.position.x = cc.x; cs.position.z = cc.z
+    cs.scale.set(tam.x * 1.08 / (m.esc ?? 1), tam.z * 1.15 / (m.esc ?? 1), 1)
+    if (!m.sincontacto) g.add(cs)
+  }
+  const c = puestos[0]?.position || new THREE.Vector3(0, 0, -3)
+  sol.position.set(c.x + P.solx, P.soly, c.z + P.solz); sol.target.position.copy(c)
+  arriba.position.set(c.x + 0.2, 6, c.z + 0.4); arriba.target.position.copy(c)
+  r.render(escena, cam)
+}
+window.render = () => r.render(escena, cam)
+window.listo = (async () => { await new Promise((ok) => (foto.complete ? ok() : (foto.onload = ok)))
+  if (q.get('p')) await window.poner(JSON.parse(q.get('p'))) })()
+</script></body></html>
