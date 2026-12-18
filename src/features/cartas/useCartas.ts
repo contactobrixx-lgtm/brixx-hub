@@ -21,6 +21,9 @@ export interface NuevaCarta {
   plantilla_id: string | null
   pedido: string
   prospecto_id: string | null
+  /** Personalizada (0099): Instagram y web actual de la marca */
+  instagram?: string
+  web?: string
   moneda: MonedaCarta
   whatsapp: string
   fotos: boolean

@@ -20,6 +20,8 @@ import { consultarVideo, runwayConfigurado, SinCreditoRunway } from './runway.ts
 import { minimaxConfigurado, SinCreditoMinimax } from './minimax.ts'
 import { consultarEn, NOMBRE, pedirVideos, PROVEEDORES, proveedores as proveedoresVideo, type Proveedor } from './video3d.ts'
 import { textoError } from '../asistente/errores.ts'
+import { metaConfigurado, publicacionesInstagram, usuarioInstagram } from '../asistente/meta.ts'
+import { productosDeWeb, type ProductoWeb } from './productosWeb.ts'
 
 // ---------------------------------------------------------------------------------------------------------------
 // Tipos y utilidades
@@ -49,9 +51,15 @@ export interface Plato {
   foto?: Pieza | null
   video?: Pieza | null
   modelo?: Pieza | null
+  /** De dónde salió (0099): "web" = un producto real de la web de la marca; "muestra" = un producto en 3D que armó
+   * brixx en la plantilla y se conserva como muestra; sin origen = lo escribió Claude o un socio */
+  origen?: 'web' | 'muestra' | null
+  /** El link al producto en la web de la marca */
+  url?: string | null
 }
 
-export const MAX_PLATOS = 16
+/** Tope de platos o productos por carta (con la web de la marca entran todos sus productos, hasta este tope) */
+export const MAX_PLATOS = 60
 
 /** URL pública de un archivo de la carta: del bucket o, si la ruta empieza con "/", del sitio (material cargado a mano) */
 export const urlCartas = (path: string) =>
@@ -70,7 +78,17 @@ const ESQUEMA_CARTA = objeto({
   subtitulo: T,
   moneda: { type: 'string', enum: ['ARS', 'USD', 'EUR'] },
   paleta: objeto({ fondo: T, superficie: T, acento: T, texto: T }),
-  platos: lista(objeto({ categoria: T, nombre: T, descripcion: T, precio: { type: 'number' }, medida: { type: 'number' }, indicacion: T })),
+  platos: lista(
+    objeto({
+      n: { type: 'integer', description: 'Número del producto en <productos_de_su_web>, o 0 si no viene de su web' },
+      categoria: T,
+      nombre: T,
+      descripcion: T,
+      precio: { type: 'number' },
+      medida: { type: 'number' },
+      indicacion: T,
+    }),
+  ),
 })
 
 interface CartaClaude {
@@ -78,7 +96,7 @@ interface CartaClaude {
   subtitulo: string
   moneda: 'ARS' | 'USD' | 'EUR'
   paleta: { fondo: string; superficie: string; acento: string; texto: string }
-  platos: { categoria: string; nombre: string; descripcion: string; precio: number; medida: number; indicacion: string }[]
+  platos: { n: number; categoria: string; nombre: string; descripcion: string; precio: number; medida: number; indicacion: string }[]
 }
 
 const SISTEMA_CARTA = `Armás cartas digitales para bares y restaurantes de Argentina: una carta que se ve en el celular (por QR en la mesa o desde Instagram) con cada plato en foto de estudio, video girando y 3D.
@@ -356,6 +374,44 @@ async function copiar(db: SupabaseClient, url: string, path: string, tipo: strin
   return path
 }
 
+const TIPOS_IMAGEN: Record<string, string> = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' }
+
+/** Copia una imagen de la web o de Instagram al bucket (jpeg, png o webp de hasta 9 MB); null si no se pudo */
+async function copiarImagen(db: SupabaseClient, url: string, base: string): Promise<string | null> {
+  try {
+    const r = await fetch(url, { headers: { 'user-agent': 'Mozilla/5.0 (compatible; brixx-hub/1.0)' }, signal: AbortSignal.timeout(15_000) })
+    const tipo = (r.headers.get('content-type') ?? '').split(';')[0].trim().toLowerCase()
+    if (!r.ok || !TIPOS_IMAGEN[tipo]) return null
+    const datos = await r.blob()
+    if (datos.size < 2000 || datos.size > 9_000_000) return null
+    const path = `${base}.${TIPOS_IMAGEN[tipo]}`
+    const { error } = await db.storage.from('cartas').upload(path, datos, { contentType: tipo, upsert: true })
+    return error ? null : path
+  } catch {
+    return null
+  }
+}
+
+async function enTandas<T, R>(items: T[], cuantos: number, f: (x: T, i: number) => Promise<R>): Promise<R[]> {
+  const salida: R[] = new Array(items.length)
+  let i = 0
+  await Promise.all(
+    Array.from({ length: Math.min(cuantos, items.length) }, async () => {
+      while (i < items.length) {
+        const k = i++
+        salida[k] = await f(items[k], k)
+      }
+    }),
+  )
+  return salida
+}
+
+const comparableNombre = (s: string) =>
+  sinTildes(s)
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim()
+
 /** La indicación del video: la cámara gira alrededor del plato */
 const INDICACION_VIDEO: Record<TipoCarta, string> = {
   bar:
@@ -404,7 +460,73 @@ export async function armarCarta(ctx: Contexto, id: string, o: { fotos: boolean 
         base = `<plantilla_base>Personalizá esta plantilla del rubro "${pl.rubro ?? ''}" ("${pl.titulo ?? ''}", ${pl.subtitulo ?? ''}) para la marca de arriba: su nombre, sus colores y sus ${tipo === 'tienda' ? 'productos' : 'platos'} y precios reales si están en el pedido o en su media; lo que no sepas, tomalo de la plantilla. Mantené la estructura de categorías y el estilo.\n${lista}\n</plantilla_base>`
       }
     }
-    const texto = `${tipo === 'tienda' ? 'Tienda' : 'Lugar'}: ${c.nombre}${c.rubro ? ` (rubro: ${c.rubro})` : ''}\n${cliente}\n${base}\n<pedido_del_socio>\n${c.pedido || (tipo === 'tienda' ? 'Un catálogo de demo típico del rubro.' : 'Una carta de demo típica del rubro.')}\n</pedido_del_socio>`
+    // Los productos de muestra en 3D que armó brixx en la plantilla se conservan tal cual (con sus archivos)
+    let muestras: Plato[] = []
+    if (!c.es_plantilla && c.plantilla_id) {
+      const { data: pl } = await db.from('cartas').select('platos').eq('id', c.plantilla_id).maybeSingle()
+      muestras = ((pl?.platos ?? []) as Plato[])
+        .filter((x) => x.modelo?.estado === 'listo' && x.modelo.path)
+        .map((x) => ({ ...x, id: nuevoId(), categoria: tipo === 'tienda' ? 'Probalo en 3D' : 'En 3D', origen: 'muestra' as const, url: null }))
+    }
+
+    // Instagram de la marca (datos e identidad visual) y su web actual (datos y productos)
+    const avisos: string[] = []
+    let instagram = ''
+    let fuentesIg: { usuario: string; seguidores: number } | null = null
+    const imagenesIg: string[] = []
+    const usuario = c.instagram ? usuarioInstagram(String(c.instagram)) : null
+    if (usuario) {
+      try {
+        if (!metaConfigurado()) throw new Error('La lectura de Instagram no está disponible (falta la API de Meta).')
+        const ig = await publicacionesInstagram(usuario, 9)
+        fuentesIg = { usuario: ig.usuario, seguidores: ig.seguidores }
+        instagram = `<instagram>@${ig.usuario} · ${ig.nombre ?? ''} · ${ig.seguidores.toLocaleString('es-AR')} seguidores\nBio: ${ig.bio ?? ''}\nÚltimas publicaciones:\n${ig.publicaciones
+          .map((x) => `- ${x.caption.replace(/\s+/g, ' ').slice(0, 220)}`)
+          .join('\n')}\n</instagram>`
+        const copias = await Promise.all(
+          [ig.perfil, ...ig.publicaciones.slice(0, 4).map((x) => x.imagen)]
+            .filter((x): x is string => !!x)
+            .map((u, i) => copiarImagen(db, u, `${id}/ig-${Date.now().toString(36)}-${i}`)),
+        )
+        imagenesIg.push(...copias.filter((x): x is string => !!x))
+      } catch (e) {
+        avisos.push(`Instagram: ${e instanceof Error ? e.message : String(e)}`)
+      }
+    } else if (c.instagram) avisos.push('No entiendo ese Instagram: pegá el link del perfil o el @usuario.')
+
+    let deWeb: ProductoWeb[] = []
+    let textoWeb = ''
+    let plataforma: string | null = null
+    if (c.web) {
+      try {
+        const r = await productosDeWeb(String(c.web), MAX_PLATOS - muestras.length)
+        deWeb = r.productos
+        textoWeb = r.texto
+        plataforma = r.plataforma
+        avisos.push(...r.avisos)
+      } catch (e) {
+        avisos.push(`Web: ${e instanceof Error ? e.message : String(e)}`)
+      }
+    }
+    // La foto de cada producto de la web, al bucket (sus URLs pueden cambiar o bloquear)
+    const sello = Date.now().toString(36)
+    const fotosWeb = await enTandas(deWeb, 8, (x, i) => (x.imagen ? copiarImagen(db, x.imagen, `${id}/web-${sello}-${i + 1}`) : Promise.resolve(null)))
+
+    const marca = [
+      instagram,
+      textoWeb ? `<su_web>\n${String(c.web)}\n${textoWeb.slice(0, 2500)}\n</su_web>` : '',
+      deWeb.length
+        ? `<productos_de_su_web> Son sus ${tipo === 'tienda' ? 'productos' : 'platos'} reales: devolvé UNO por cada n, con el mismo nombre (podés acortarlo si es muy largo) y el mismo precio; no inventes otros, no sumes los de la plantilla ni saques ninguno. Agrupalos en categorías cortas (las de su web si tienen sentido) y escribí la descripción con su información.\n${deWeb
+            .map(
+              (x, i) =>
+                `n=${i + 1} · ${x.nombre}${x.precio ? ` — ${x.precio}${x.moneda ? ` ${x.moneda}` : ''}` : ' — sin precio'}${x.categoria ? ` · ${x.categoria}` : ''}${x.descripcion ? ` · ${x.descripcion.slice(0, 220)}` : ''}`,
+            )
+            .join('\n')}\n</productos_de_su_web>`
+        : '',
+    ]
+      .filter(Boolean)
+      .join('\n')
+    const texto = `${tipo === 'tienda' ? 'Tienda' : 'Lugar'}: ${c.nombre}${c.rubro ? ` (rubro: ${c.rubro})` : ''}\n${cliente}\n${marca}\n${base}\n<pedido_del_socio>\n${c.pedido || (deWeb.length ? 'Usá sus productos reales y su identidad visual.' : tipo === 'tienda' ? 'Un catálogo de demo típico del rubro.' : 'Una carta de demo típica del rubro.')}\n</pedido_del_socio>${instagram || textoWeb ? `\nEs una marca REAL: usá su nombre, su tono y los colores de su Instagram y su web (mirá las imágenes: el logo y sus fotos) para la paleta, dentro de las reglas de la paleta.` : ''}`
     // La media de la carpeta (la carta física actual, el logo, fotos; si no hay, la que el hub busca en sus redes):
     // Claude la mira para usar los platos o productos, los precios y los colores reales
     let media: Anthropic.Beta.BetaContentBlockParam[] = []
@@ -415,6 +537,11 @@ export async function armarCarta(ctx: Contexto, id: string, o: { fotos: boolean 
         console.error('Media del cliente para la carta:', e)
       }
     }
+    // Su logo, sus publicaciones y algunas fotos de sus productos, para la identidad visual
+    const deLaMarca: Anthropic.Beta.BetaContentBlockParam[] = [...imagenesIg, ...fotosWeb.filter((x): x is string => !!x).slice(0, 3)]
+      .slice(0, 8)
+      .map((path) => ({ type: 'image' as const, source: { type: 'url' as const, url: urlCartas(path) } }))
+    if (deLaMarca.length) media = [{ type: 'text', text: 'Imágenes de su Instagram y de su web:' }, ...deLaMarca, ...media]
     const r = await pensarJSON<CartaClaude>(ctx, {
       sistema: sistemaTienda(tipo, disenoDe(c.diseno)),
       pedido: media.length
@@ -429,9 +556,9 @@ export async function armarCarta(ctx: Contexto, id: string, o: { fotos: boolean 
           ]
         : texto,
       esquema: ESQUEMA_CARTA,
-      maxTokens: 8000,
+      maxTokens: deWeb.length > 20 ? 16000 : 8000,
     })
-    const platos: Plato[] = r.platos.slice(0, MAX_PLATOS).map((p) => ({
+    const escritos: Plato[] = r.platos.slice(0, MAX_PLATOS).map((p) => ({
       id: nuevoId(),
       categoria: p.categoria.trim().slice(0, 40) || 'Carta',
       nombre: p.nombre.trim().slice(0, 80),
@@ -443,6 +570,33 @@ export async function armarCarta(ctx: Contexto, id: string, o: { fotos: boolean 
       video: null,
       modelo: null,
     }))
+    // Con productos de su web, van TODOS (los datos de la web mandan; Claude solo agrupa y describe) y no se inventan
+    // otros; sin web, los que escribió Claude. Primero las muestras en 3D de brixx.
+    let platos: Plato[] = escritos
+    if (deWeb.length) {
+      const porN = new Map(r.platos.map((p, i) => [p.n, escritos[i]]))
+      const porNombre = new Map(escritos.map((p) => [comparableNombre(p.nombre), p]))
+      platos = deWeb.map((x, i) => {
+        const e = porN.get(i + 1) ?? porNombre.get(comparableNombre(x.nombre))
+        const nombre = (e?.nombre || x.nombre).slice(0, 80)
+        const descripcion = (e?.descripcion || x.descripcion).slice(0, 240)
+        return {
+          id: nuevoId(),
+          categoria: (e?.categoria || x.categoria || (tipo === 'tienda' ? 'Catálogo' : 'Carta')).slice(0, 40),
+          nombre,
+          descripcion,
+          precio: x.precio ?? e?.precio ?? null,
+          medida: tipo === 'tienda' ? (e?.medida ?? null) : null,
+          indicacion: e?.indicacion || indicacionSimple(tipo, nombre, descripcion, disenoDe(c.diseno)),
+          foto: fotosWeb[i] ? { estado: 'listo', path: fotosWeb[i], real: true, creado: new Date().toISOString() } : null,
+          video: null,
+          modelo: null,
+          origen: 'web',
+          url: x.url,
+        }
+      })
+    }
+    platos = [...muestras, ...platos].slice(0, MAX_PLATOS)
     const paleta = [hex(r.paleta.fondo, '#141110'), hex(r.paleta.superficie, '#1f1a17'), hex(r.paleta.acento, '#e8a33d'), hex(r.paleta.texto, '#f4ede4')]
     const titulo = r.titulo.trim().slice(0, 80) || String(c.nombre)
     const { data: p } = c.prospecto_id ? await db.from('prospectos').select('nombre, empresa').eq('id', c.prospecto_id).maybeSingle() : { data: null }
@@ -482,11 +636,16 @@ export async function armarCarta(ctx: Contexto, id: string, o: { fotos: boolean 
         estado: 'lista',
         error: null,
         ficha_id: fichaId,
+        fuentes:
+          c.instagram || c.web
+            ? { instagram: fuentesIg, web: c.web ? { plataforma, productos: deWeb.length } : null, avisos, fecha: new Date().toISOString() }
+            : null,
       })
       .eq('id', id)
     if (up.error) throw new Error(up.error.message)
     if (o.fotos && (proveedoresImagen().minimax || proveedoresImagen().runway)) {
-      for (const pl of platos) {
+      // Solo a los que no tienen foto (los de su web y las muestras ya la traen)
+      for (const pl of platos.filter((x) => !x.foto)) {
         await pedirFoto(db, id, pl.id).catch((e) => console.error('foto', e))
       }
     }
@@ -684,7 +843,8 @@ export async function editarPlatos(db: SupabaseClient, id: string, lista: Partia
     .filter((p) => !quedan.has(p.id))
     .flatMap((p) => [p.foto?.path, p.video?.path, p.modelo?.path, p.modelo?.path_ios])
     .filter((x): x is string => !!x)
-  if (borrar.length) await db.storage.from('cartas').remove(borrar.filter((x) => !x.startsWith('/')))
+  // Solo los archivos de esta carta: las muestras en 3D usan los de su plantilla
+  if (borrar.length) await db.storage.from('cartas').remove(borrar.filter((x) => x.startsWith(`${id}/`)))
   await db.from('cartas').update({ platos }).eq('id', id)
   return platos
 }

@@ -1225,6 +1225,10 @@ export interface PlatoCarta {
   foto?: PiezaCarta | null
   video?: PiezaCarta | null
   modelo?: PiezaCarta | null
+  /** De dónde salió (0099): "web" = producto real de la web de la marca; "muestra" = muestra en 3D de brixx que se conserva de la plantilla */
+  origen?: 'web' | 'muestra' | null
+  /** Link al producto en la web de la marca */
+  url?: string | null
 }
 export type MonedaCarta = 'ARS' | 'USD' | 'EUR'
 /** bar: carta de bar o restaurante; tienda: catálogo de e-commerce (0052) */
@@ -1280,6 +1284,15 @@ export interface Carta {
   token_publico: string
   ficha_id: string | null
   pedido_por: string | null
+  /** Personalizada para una marca (0099): su Instagram y su web actual, y lo que los agentes encontraron */
+  instagram?: string | null
+  web?: string | null
+  fuentes?: {
+    instagram: { usuario: string; seguidores: number } | null
+    web: { plataforma: string | null; productos: number } | null
+    avisos: string[]
+    fecha: string
+  } | null
   created_at: string
   updated_at: string
 }

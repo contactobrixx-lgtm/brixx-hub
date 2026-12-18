@@ -70,7 +70,7 @@ Reglas: basate solo en el material. Si hay muy poca información, decilo en en_u
 const MAX_URLS = 5
 const MAX_TEXTO_URL = 3000
 
-function urlSegura(u: string): URL | null {
+export function urlSegura(u: string): URL | null {
   try {
     const url = new URL(u.trim().match(/^https?:\/\//i) ? u.trim() : `https://${u.trim()}`)
     if (!['http:', 'https:'].includes(url.protocol)) return null
@@ -83,7 +83,7 @@ function urlSegura(u: string): URL | null {
   }
 }
 
-const decodificar = (s: string) =>
+export const decodificar = (s: string) =>
   s
     .replace(/&amp;/g, '&')
     .replace(/&quot;/g, '"')
@@ -92,7 +92,7 @@ const decodificar = (s: string) =>
     .replace(/&gt;/g, '>')
     .replace(/&nbsp;/g, ' ')
 
-function meta(html: string, nombre: string): string | null {
+export function meta(html: string, nombre: string): string | null {
   const re = new RegExp(`<meta[^>]+(?:name|property)=["']${nombre}["'][^>]*content=["']([^"']*)["']|<meta[^>]+content=["']([^"']*)["'][^>]*(?:name|property)=["']${nombre}["']`, 'i')
   const m = html.match(re)
   return m ? decodificar(m[1] ?? m[2] ?? '').trim() || null : null

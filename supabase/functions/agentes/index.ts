@@ -42,8 +42,9 @@
 //   { accion: "oportunidades", region?, enfoque? } → oportunidades potenciales de la región (Tucumán por defecto): rubros,
 //                                                zona, qué ofrecerles, mensaje para calentar y sus negocios en el mapa → { ok, id }
 //   { accion: "continuar_oportunidades", id }  → segundo paso de las oportunidades (se llama sola)
-//   Plantillas 3D: carta para bares y tienda (cartas.ts): { accion: "armar_carta", nombre, tipo? (bar | tienda), diseno? (running | urbana), es_plantilla?, rubro?, plantilla_id?, pedido?, prospecto_id?, moneda?, whatsapp?, fotos? } → { ok, id }
-//   (Claude escribe la carta y, con fotos, larga la foto de cada plato); "foto_plato" / "video_plato" / "modelo_plato" {id, plato_id};
+//   Plantillas 3D: carta para bares y tienda (cartas.ts): { accion: "armar_carta", nombre, tipo? (bar | tienda), diseno? (running | urbana), es_plantilla?, rubro?, plantilla_id?, pedido?, prospecto_id?, instagram?, web?, moneda?, whatsapp?, fotos? } → { ok, id }
+//   (Claude escribe la carta y, con fotos, larga la foto de cada plato; con instagram y web, lee la identidad de la marca y TODOS
+//   los productos de su web, y conserva las muestras en 3D de la plantilla); "foto_plato" / "video_plato" / "modelo_plato" {id, plato_id};
 //   "carta_estado" {id} (consulta lo que está en camino, platos y campaña, y guarda lo listo); "campana_carta" {id, clave?, pedido?}
 //   (fotos de campaña de una tienda: portada y 2 categorías, ancha y alta; en segundo plano); "editar_platos" {id, platos}; "foto_real_plato"
 //   {id, plato_id, path}; "foto_real_campana" {id, clave, formato (ancha | alta), path}; "looks_carta" {id, looks: [{id, nombre, foto, productos}]}; "modelo_real_plato" {id, plato_id, path (.glb), path_ios? (.usdz)}; "proveedores_carta" → qué hay para fotos, videos y modelos 3D
@@ -749,6 +750,17 @@ Deno.serve(async (req) => {
                     .trim()
                     .slice(0, 4000) || null,
                 prospecto_id: esPlantilla ? null : b.prospecto_id || null,
+                // Personalizada para una marca (0099): su Instagram y su web actual, que los agentes leen
+                instagram: esPlantilla
+                  ? null
+                  : String(b.instagram ?? '')
+                      .trim()
+                      .slice(0, 200) || null,
+                web: esPlantilla
+                  ? null
+                  : String(b.web ?? '')
+                      .trim()
+                      .slice(0, 300) || null,
                 moneda,
                 whatsapp:
                   String(b.whatsapp ?? '')
