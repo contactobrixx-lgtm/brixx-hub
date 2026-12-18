@@ -188,18 +188,29 @@ export function useCarta(id: string | undefined) {
   }, [recargar])
 
   // Fotos en cola para sacarles el fondo y nadie trabajando (recién personalizada, o se cortó): se larga una vez por visita
+  // Fotos para sacarles el fondo y nadie trabajando: las que quedaron en cola (o se cortaron) y, en las tiendas, las
+  // de su web que nunca se procesaron (tiendas armadas antes de la 0101). Se larga una vez por visita.
   const lanzado = useRef(false)
   useEffect(() => {
-    if (!carta || lanzado.current) return
+    if (!carta || !proveedores || lanzado.current || carta.estado !== 'lista') return
     const ahora = Date.now()
-    const pendientes = carta.platos.some((p) => p.recorte === 'pendiente')
-    const cortados = carta.platos.some((p) => p.recorte === 'procesando' && ahora - new Date(p.recorte_desde ?? 0).getTime() > 4 * 60_000)
-    const trabajando = carta.platos.some((p) => p.recorte === 'procesando' && ahora - new Date(p.recorte_desde ?? 0).getTime() <= 4 * 60_000)
-    if ((pendientes || cortados) && !trabajando && carta.estado === 'lista') {
+    const vieja = (p: PlatoCarta) => ahora - new Date(p.recorte_desde ?? 0).getTime() > 4 * 60_000
+    if (carta.platos.some((p) => p.recorte === 'procesando' && !vieja(p))) return
+    const ids = carta.platos
+      .filter(
+        (p) =>
+          p.recorte === 'pendiente' ||
+          (p.recorte === 'procesando' && vieja(p)) ||
+          (carta.tipo === 'tienda' && !p.recorte && p.origen === 'web' && p.foto?.estado === 'listo' && !!p.foto.real),
+      )
+      .map((p) => p.id)
+    if (ids.length && proveedores.recorte) {
       lanzado.current = true
-      agentes({ accion: 'fondos_carta', id: carta.id }).catch(() => null)
+      agentes({ accion: 'fondos_carta', id: carta.id, ids })
+        .then(() => setTimeout(recargar, 1200))
+        .catch(() => null)
     }
-  }, [carta])
+  }, [carta, proveedores, recargar])
 
   const armando = carta?.estado === 'armando' && !cartaColgada(carta)
   const generando = !!carta?.platos.some(enCamino) || !!carta?.campana.some(campanaEnCamino)

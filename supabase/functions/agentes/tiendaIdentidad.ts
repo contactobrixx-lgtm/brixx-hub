@@ -91,6 +91,12 @@ export async function identidadInstagram(ctx: Contexto, id: string, o: { pisar?:
 
 export const recorteDisponible = () => Boolean(clave('gemini') || clave('openai'))
 
+const PEDIDO_TRANSPARENTE =
+  'Product cutout for an online store. Keep the product EXACTLY as it is in the photo: the same shape, proportions, colors, fabric, ' +
+  'texture, prints, logos, text and the same angle. Do not redraw, improve, rotate or complete it. Remove everything that is not the product ' +
+  '(background, wall, floor, hanger, hands, mannequin, props, other items) and leave the product alone, whole and centered, on a fully ' +
+  'transparent background, with clean natural edges, no shadow and no halo. Output only the image.'
+
 const PEDIDO_RECORTE =
   'Product cutout for an online store. Keep the product EXACTLY as it is in the photo: the same shape, proportions, colors, fabric, ' +
   'texture, prints, logos, text and the same angle. Do not redraw, improve, rotate or complete it. Remove everything that is not the product ' +
@@ -129,7 +135,9 @@ export async function procesarRecortes(db: SupabaseClient, id: string, hasta = D
     (p) => p.recorte === 'pendiente' || (p.recorte === 'procesando' && ahora - new Date(p.recorte_desde ?? 0).getTime() > VENCE_MS),
   )
   if (!cola.length) return
-  const usar = clave('gemini') ? 'gemini' : clave('openai') ? 'openai' : null
+  // OpenAI primero: devuelve el PNG con fondo transparente de verdad (las prendas claras no pierden bordes); Gemini
+  // lo deja en blanco puro y la tienda lo vuelve transparente
+  const usar = clave('openai') ? 'openai' : clave('gemini') ? 'gemini' : null
   if (!usar) throw new Error('Falta cargar la clave de Gemini (GEMINI_API_KEY) o de OpenAI (OPENAI_API_KEY) en Supabase para sacar los fondos.')
 
   // Un solo guardado a la vez: cada uno relee la carta y cambia solo su plato
@@ -160,7 +168,10 @@ export async function procesarRecortes(db: SupabaseClient, id: string, hasta = D
                   aspecto: '3:4',
                   tamano: null,
                 })
-              : await conOpenAI(PEDIDO_RECORTE, [imagen], { medida: '1024x1536' })
+              : await conOpenAI(PEDIDO_TRANSPARENTE, [imagen], { medida: '1024x1536', transparente: true, calidad: 'medium' }).catch(() =>
+                  // si el modelo no acepta fondo transparente, en blanco puro
+                  conOpenAI(PEDIDO_RECORTE, [imagen], { medida: '1024x1536', calidad: 'medium' }),
+                )
           const ext = TIPOS[sale.tipo] ?? 'png'
           const path = `${id}/sinfondo-${p.id}-${Date.now().toString(36)}.${ext}`
           const sube = await db.storage.from('cartas').upload(path, sale.datos, {
