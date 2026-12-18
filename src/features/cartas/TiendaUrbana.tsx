@@ -51,8 +51,11 @@ export function TiendaUrbana({ c, inicial }: { c: CartaPublica; inicial?: string
   }, [c.platos, filtro, busqueda])
 
   // Portada a pantalla completa: la foto de campaña o, si no hay, las de los looks (en el celular, la primera)
-  const fotosPortada = portada ? [] : looks.slice(0, 3).map((l) => l.foto!)
-  const conPortada = !!portada || fotosPortada.length > 0
+  // Sin foto de campaña: las de los looks; si tampoco hay, la foto de su local y, si no, las de la tienda modelo
+  // (Drip Store), así la portada siempre tiene una imagen de marca
+  const fotosLooks = looks.slice(0, 3).map((l) => l.foto!)
+  const fotosPortada = portada ? [] : fotosLooks.length ? fotosLooks : c.fondo ? [c.fondo] : PORTADA_MODELO
+  const conPortada = true
   const refPortada = useRef<HTMLElement>(null)
   const refTextoPortada = useRef<HTMLDivElement>(null)
   const [sobre, setSobre] = useState(conPortada)
@@ -141,6 +144,7 @@ export function TiendaUrbana({ c, inicial }: { c: CartaPublica; inicial?: string
             </div>
           )}
           <div ref={refTextoPortada} className="urbana-portada-texto">
+            {c.logo && <img className="urbana-portada-logo" src={urlCartas(c.logo)} alt={c.titulo ?? ''} />}
             <p>{c.subtitulo ? `Nueva colección · ${c.subtitulo}` : 'Nueva colección'}</p>
             <h2>{c.titulo}</h2>
             <div className="urbana-portada-botones">
@@ -767,6 +771,9 @@ function FotoTarjeta({ src }: { src: string }) {
   const limpia = !!a?.limpia
   return <img className={limpia ? 'limpia' : 'con-fondo'} src={(limpia && a?.url) || src} alt="" loading="lazy" draggable={false} />
 }
+
+/** Portada de reserva: las fotos de la tienda modelo (Drip Store) */
+const PORTADA_MODELO = ['/material/tienda-drip/look-sastrero.jpg', '/material/tienda-drip/look-tapado.jpg', '/material/tienda-drip/look-puffer.jpg']
 
 const comparable = (t: string) => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
 
