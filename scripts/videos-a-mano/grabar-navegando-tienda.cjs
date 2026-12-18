@@ -25,7 +25,7 @@ ${[['q','w','e','r','t','y','u','i','o','p'], ['a','s','d','f','g','h','j','k','
   await p.evaluate(() => fetch('/material/tienda-drip/bolso-chateau.glb').then((r) => r.arrayBuffer()))
   await p.clock.install({ time: new Date('2026-12-18T19:30:00') })
   await p.reload()
-  await p.addStyleTag({ content: 'html{scroll-behavior:auto!important} .carta3d-sin-ar{display:none!important}' })
+  await p.addStyleTag({ content: 'html{scroll-behavior:auto!important} .carta3d-sin-ar{display:none!important} .urbana-fila,.urbana-looks-fila{scroll-snap-type:none!important}' })
   await p.evaluate((h) => document.body.insertAdjacentHTML('beforeend', h), TECLADO)
   await p.evaluate(() => document.fonts.ready); await p.clock.runFor(800)
 
@@ -91,7 +91,7 @@ ${[['q','w','e','r','t','y','u','i','o','p'], ['a','s','d','f','g','h','j','k','
   await desplazar(await arriba('#coleccion', 52), 2.75, 3.75)
   // C · el perchero, deslizando de prenda en prenda
   const fila = '.urbana-fila', prenda = '.urbana-prenda'
-  for (const [n, s] of [[1, 5.4], [2, 6.9], [3, 8.4], [4, 9.9]]) await deslizarFila(fila, prenda, n, s, s + 0.55)
+  for (const [n, s] of [[1, 5.2], [2, 6.7], [3, 8.2], [4, 9.7]]) await deslizarFila(fila, prenda, n, s, s + 0.85)
   // D · el buscador: menú, "bol" y el bolso
   await tocar('[aria-label="Abrir el menú"]', 11.3)
   await tocar('.urbana-menu-buscar input', 12.4, 0, false)
@@ -100,47 +100,48 @@ ${[['q','w','e','r','t','y','u','i','o','p'], ['a','s','d','f','g','h','j','k','
   await tocar('.urbana-menu-item', 14.7, 0, false)
   await teclado(false, 14.75)
   await p.evaluate(() => document.querySelector('.urbana-menu-item').click())
-  // E · el bolso en 3D: girarlo, Detalle, fondos y volver
+  // E · la ficha abre con la foto; toca 3D y el bolso aparece en 3D: girarlo, Detalle, fondos y volver
+  await tocar('.tienda3d-pastilla', 17.3, 0)
   while (!(await p.$('.estudio3d-barra'))) await cuadro()
   console.log('3D listo en', t().toFixed(2))
-  await hasta(16.0)
+  await hasta(19.0)
   // en el iPhone aparece "Ver en tu casa" (acá no hay realidad aumentada: se pone el mismo botón)
   await p.evaluate(() => { const e = document.querySelector('.estudio3d'); if (e && !e.querySelector('.carta3d-ar')) e.insertAdjacentHTML('beforeend', '<button class="carta3d-ar">Ver en tu casa</button>') })
-  await arrastrar(300, 215, 100, 235, 17.0, 18.1)
-  await tocar('.estudio3d-vista', 19.2, 2)
-  await arrastrar(120, 230, 280, 215, 20.5, 21.3)
-  await tocar('.estudio3d-fondo', 22.4, 1)
-  await tocar('.estudio3d-fondo', 23.8, 2)
-  await tocar('.estudio3d-fondo', 25.2, 0)
-  await tocar('.estudio3d-vista', 26.0, 0)
+  await arrastrar(300, 215, 100, 235, 20.0, 21.1)
+  await tocar('.estudio3d-vista', 22.2, 2)
+  await arrastrar(120, 230, 280, 215, 23.5, 24.3)
+  await tocar('.estudio3d-fondo', 25.4, 1)
+  await tocar('.estudio3d-fondo', 26.8, 2)
+  await tocar('.estudio3d-fondo', 28.2, 0)
+  await tocar('.estudio3d-vista', 29.0, 0)
   // F · Ver en tu casa (simulado aparte)
-  await tocar('.carta3d-ar', 27.4, 0, false)
-  await hasta(27.6); tramo('ar')
-  const AR = 11.9; linea.ar = { a: 27.6, dur: AR }
-  for (let i = 0; i <= 14; i++) { const k = ease(i / 14); linea.toques.push({ t: 27.6 + 3.7 + 1.4 * i / 14, x: 270 - 130 * k, y: 600 + 8 * k }) }
-  linea.toques.push({ t: 27.6 + 11.4, x: 38, y: 80 })
-  f = Math.round((27.6 + AR) * FPS); tramo('pag')
+  await tocar('.carta3d-ar', 30.4, 0, false)
+  const A0 = 30.6; await hasta(A0); tramo('ar')
+  const AR = 15.7; linea.ar = { a: A0, dur: AR }
+  for (let i = 0; i <= 14; i++) { const k = ease(i / 14); linea.toques.push({ t: A0 + 3.7 + 1.4 * i / 14, x: 270 - 130 * k, y: 600 + 8 * k }) }
+  linea.toques.push({ t: A0 + 15.2, x: 38, y: 80 })
+  f = Math.round((A0 + AR) * FPS); tramo('pag')
   // G · de vuelta en la ficha: baja a ver precio, compra y ficha; sube y cierra
-  await desplazar(430, 40.2, 41.4, '.tienda3d-velo', 'top', [200, 560, 200, 260])
-  await desplazar(0, 42.2, 42.8, '.tienda3d-velo', 'top', [200, 260, 200, 520])
-  await tocar('.tienda3d-cerrar', 43.3)
+  await desplazar(430, 47.0, 48.2, '.tienda3d-velo', 'top', [200, 560, 200, 260])
+  await desplazar(0, 49.0, 49.6, '.tienda3d-velo', 'top', [200, 260, 200, 520])
+  await tocar('.tienda3d-cerrar', 50.1)
   // H · Probate el look: pasa al segundo y baja a sus prendas
-  await bajar(await arriba('#looks', 52), 43.9, 45.0)
-  await deslizarFila('.urbana-looks-fila', '.urbana-look', 1, 46.0, 46.6)
-  await bajar(await arriba('.urbana-looks-panel', 60), 47.6, 48.5)
+  await bajar(await arriba('#looks', 52), 50.7, 51.8)
+  await deslizarFila('.urbana-looks-fila', '.urbana-look', 1, 52.8, 53.6)
+  await bajar(await arriba('.urbana-looks-panel', 60), 54.4, 55.3)
   // I · el catálogo: filtro Camperas, Todo y bajar por la grilla
-  await bajar(await arriba('#catalogo', 52), 49.8, 51.0)
-  await tocar('.urbana-pastilla', 52.0, 2)
-  await tocar('.urbana-pastilla', 53.6, 0)
-  await bajar((await arriba('#catalogo', 52)) + 520, 54.3, 55.4)
+  await bajar(await arriba('#catalogo', 52), 56.6, 57.8)
+  await tocar('.urbana-pastilla', 58.8, 2)
+  await tocar('.urbana-pastilla', 60.4, 0)
+  await bajar((await arriba('#catalogo', 52)) + 520, 61.1, 62.2)
   // J · vuelve al look y lo compra por WhatsApp (simulado aparte)
-  await subir(await arriba('.urbana-looks-panel', 60), 56.4, 57.8)
-  await tocar('.urbana-looks-panel .urbana-boton', 58.6, 0, false)
+  await subir(await arriba('.urbana-looks-panel', 60), 63.2, 64.6)
+  await tocar('.urbana-looks-panel .urbana-boton', 65.4, 0, false)
   linea.texto = await p.evaluate(() => decodeURIComponent(new URL(document.querySelector('.urbana-looks-panel .urbana-boton').href).searchParams.get('text')))
-  await hasta(58.8); tramo('wa')
-  const WA = 7.4; linea.wa = { a: 58.8, dur: WA }
-  linea.toques.push({ t: 58.8 + 2.2, x: 365, y: 803 })
-  f = Math.round((58.8 + WA) * FPS); tramo('fin')
+  await hasta(65.6); tramo('wa')
+  const WA = 7.4; linea.wa = { a: 65.6, dur: WA }
+  linea.toques.push({ t: 65.6 + 2.2, x: 365, y: 803 })
+  f = Math.round((65.6 + WA) * FPS); tramo('fin')
   linea.cuadros = f
   fs.writeFileSync(`${OUT}/linea.json`, JSON.stringify(linea))
   await b.close()

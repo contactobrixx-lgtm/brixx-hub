@@ -274,9 +274,10 @@ function Carrusel({ children, clave, ancho }: { children: ReactNode; clave: stri
   )
 }
 
-export function Producto({ p, c, onCerrar }: { p: PlatoPublico; c: CartaPublica; onCerrar: () => void }) {
+/** `inicio`: la vista con la que abre (si el producto la tiene); sin ella, el 3D */
+export function Producto({ p, c, onCerrar, inicio }: { p: PlatoPublico; c: CartaPublica; onCerrar: () => void; inicio?: Vista }) {
   const vistas: Vista[] = [p.modelo ? '3d' : null, p.foto ? 'foto' : null, p.video ? 'video' : null].filter((x): x is Vista => !!x)
-  const [vista, setVista] = useState<Vista | null>(vistas[0] ?? null)
+  const [vista, setVista] = useState<Vista | null>(inicio && vistas.includes(inicio) ? inicio : (vistas[0] ?? null))
 
   useEffect(() => {
     const esc = (e: KeyboardEvent) => e.key === 'Escape' && onCerrar()

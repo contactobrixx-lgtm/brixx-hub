@@ -22,6 +22,12 @@ import './urbana.css'
  */
 export function TiendaUrbana({ c, inicial }: { c: CartaPublica; inicial?: string | null }) {
   const [abierto, setAbierto] = useState<PlatoPublico | null>(() => c.platos.find((p) => p.id === inicial) ?? null)
+  // La ficha abre con la foto de la prenda (y de ahí al 3D), salvo desde "Ver en 3D" del perchero o el link de un producto (QR)
+  const [en3D, setEn3D] = useState(() => !!c.platos.find((p) => p.id === inicial))
+  const abrir = (p: PlatoPublico, tres = false) => {
+    setEn3D(tres)
+    setAbierto(p)
+  }
   const categorias = useMemo(() => [...new Set(c.platos.map((p) => p.categoria))], [c.platos])
   const [filtro, setFiltro] = useState<string | null>(null)
   const prendas = useMemo(() => c.platos.filter((p) => p.foto).slice(0, 14), [c.platos])
@@ -144,7 +150,7 @@ export function TiendaUrbana({ c, inicial }: { c: CartaPublica; inicial?: string
             <span>Nueva colección</span>
             {c.subtitulo && <span className="urbana-rotulo-tenue"> — {c.subtitulo}</span>}
           </p>
-          <Perchero prendas={prendas} c={c} onAbrir={setAbierto} />
+          <Perchero prendas={prendas} c={c} onAbrir={(p) => abrir(p, true)} />
         </section>
       ) : (
         // todavía sin fotos: la portada es la marca, así la tienda no se ve vacía
@@ -158,7 +164,7 @@ export function TiendaUrbana({ c, inicial }: { c: CartaPublica; inicial?: string
         </section>
       )}
 
-      {looks.length > 0 && <Looks looks={looks} c={c} onAbrir={setAbierto} />}
+      {looks.length > 0 && <Looks looks={looks} c={c} onAbrir={(p) => abrir(p)} />}
 
       <section id="catalogo" className="urbana-catalogo">
         <div className="urbana-cabecera">
@@ -176,7 +182,7 @@ export function TiendaUrbana({ c, inicial }: { c: CartaPublica; inicial?: string
         </div>
         <div className="urbana-grilla">
           {visibles.map((p, i) => (
-            <button key={p.id} className="urbana-tarjeta" onClick={() => setAbierto(p)}>
+            <button key={p.id} className="urbana-tarjeta" onClick={() => abrir(p)}>
               <div className="urbana-tarjeta-img">
                 {p.foto ? <img src={urlCartas(p.foto)} alt="" loading="lazy" /> : <span>{p.nombre.slice(0, 1)}</span>}
                 {p.modelo && <span className="urbana-3d">3D</span>}
@@ -220,7 +226,7 @@ export function TiendaUrbana({ c, inicial }: { c: CartaPublica; inicial?: string
           }}
           onAbrir={(p) => {
             setMenu(null)
-            setAbierto(p)
+            abrir(p)
           }}
         />
       )}
@@ -228,7 +234,7 @@ export function TiendaUrbana({ c, inicial }: { c: CartaPublica; inicial?: string
       {abierto && (
         // La ficha del producto es la de la tienda deportiva (3D, "Ver en tu casa", WhatsApp), con sus estilos
         <div className="tienda3d tienda3d-solo" style={{ '--t-acento': c.paleta[2] || '#1f6b3a' } as CSSProperties}>
-          <Producto p={abierto} c={c} onCerrar={() => setAbierto(null)} />
+          <Producto p={abierto} c={c} onCerrar={() => setAbierto(null)} inicio={en3D ? '3d' : 'foto'} />
         </div>
       )}
     </div>
