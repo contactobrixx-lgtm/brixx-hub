@@ -24,19 +24,29 @@
     <span>Tienda 3D · tráiler · 0:45</span>
     <button id="h" type="button">Horizontal</button>
     <button id="ve" type="button" class="borde">Vertical</button>
+    <button id="mo" type="button">Música original</button>
+    <button id="mf" type="button" class="borde">Flower in a Hurricane</button>
     <a id="d" href="trailer-tienda-3d.mp4" download>Descargar video</a>
+    <a id="sm" href="trailer-tienda-3d-flower-sin-musica-vertical.mp4" download class="borde" hidden>Sin música (para la historia)</a>
   </div>
 </main>
 <script>
   const v = document.getElementById('v'), d = document.getElementById('d');
   const h = document.getElementById('h'), ve = document.getElementById('ve');
-  function poner(vertical) {
-    const base = vertical ? 'trailer-tienda-3d-vertical' : 'trailer-tienda-3d';
-    v.src = base + '.mp4'; v.poster = base + '.jpg'; d.href = base + '.mp4';
+  const mo = document.getElementById('mo'), mf = document.getElementById('mf'), sm = document.getElementById('sm');
+  // Flower in a Hurricane: mismo tráiler con los cortes al beat de la canción (drop en el segundo 6).
+  let vertical = false, flower = location.search.includes('musica=flower');
+  function poner() {
+    const base = 'trailer-tienda-3d' + (flower ? '-flower' : '') + (vertical ? '-vertical' : '');
+    v.src = base + '.mp4'; v.poster = 'trailer-tienda-3d' + (vertical ? '-vertical' : '') + '.jpg'; d.href = base + '.mp4';
     h.className = vertical ? 'borde' : ''; ve.className = vertical ? '' : 'borde';
+    mo.className = flower ? 'borde' : ''; mf.className = flower ? '' : 'borde';
+    sm.hidden = !flower;
   }
-  h.onclick = () => poner(false); ve.onclick = () => poner(true);
-  if (location.search.includes('formato=vertical') || matchMedia('(max-width: 700px)').matches) poner(true);
+  h.onclick = () => { vertical = false; poner(); }; ve.onclick = () => { vertical = true; poner(); };
+  mo.onclick = () => { flower = false; poner(); }; mf.onclick = () => { flower = true; poner(); };
+  vertical = location.search.includes('formato=vertical') || matchMedia('(max-width: 700px)').matches;
+  poner();
 </script>
 </body>
 </html>
