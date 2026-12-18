@@ -217,7 +217,7 @@ export function TiendaUrbana({ c, inicial }: { c: CartaPublica; inicial?: string
           {visibles.map((p, i) => (
             <button key={p.id} className="urbana-tarjeta" onClick={() => abrir(p)}>
               <div className="urbana-tarjeta-img">
-                {p.foto ? <img src={urlCartas(p.foto)} alt="" loading="lazy" /> : <span>{p.nombre.slice(0, 1)}</span>}
+                {p.foto ? <FotoTarjeta src={urlCartas(p.foto)} /> : <span>{p.nombre.slice(0, 1)}</span>}
                 {p.modelo && <span className="urbana-3d">3D</span>}
               </div>
               <span className="urbana-num">{String(i + 1).padStart(2, '0')}</span>
@@ -360,22 +360,16 @@ function Perchero({
       </div>
       <div ref={fila} className="urbana-fila" onScroll={enScroll}>
         {prendas.map((x, i) => (
-          <button
+          <PrendaColgada
             key={x.id}
-            className={`urbana-prenda ${comoCuelga(x)}${i === elegida ? ' elegida' : ''}`}
-            style={{ '--i': Math.abs(i - elegida) } as CSSProperties}
+            x={x}
+            i={i}
+            elegida={elegida}
             onClick={() => {
               if (i === elegida) onAbrir(x)
               else elegir(i)
             }}
-            aria-label={i === elegida ? `Ver ${x.nombre}` : `Elegir ${x.nombre}`}
-            aria-pressed={i === elegida}
-          >
-            <Percha tipo={comoCuelga(x)} />
-            <span className="urbana-prenda-img">
-              <FotoColgada src={urlCartas(x.foto!)} eager={i < 6} />
-            </span>
-          </button>
+          />
         ))}
       </div>
       <div className="urbana-elegida" aria-live="polite">
@@ -401,6 +395,31 @@ function Perchero({
 }
 
 /** El gancho de la percha, sobre el caño */
+/**
+ * Una prenda del perchero: limpia (sin fondo) cuelga de su percha; si la foto trae fondo (todavía no se le sacó),
+ * cuelga como una foto enmarcada de un gancho, entera, en lugar de recortarla mal.
+ */
+function PrendaColgada({ x, i, elegida, onClick }: { x: PlatoPublico; i: number; elegida: number; onClick: () => void }) {
+  const src = urlCartas(x.foto!)
+  const a = useFoto(src)
+  const conFondo = a !== null && !a.limpia
+  const tipo: Cuelga = conFondo ? 'gancho' : comoCuelga(x)
+  return (
+    <button
+      className={`urbana-prenda ${tipo}${conFondo ? ' enmarcada' : ''}${i === elegida ? ' elegida' : ''}`}
+      style={{ '--i': Math.abs(i - elegida), '--n': i } as CSSProperties}
+      onClick={onClick}
+      aria-label={i === elegida ? `Ver ${x.nombre}` : `Elegir ${x.nombre}`}
+      aria-pressed={i === elegida}
+    >
+      <Percha tipo={tipo} />
+      <span className="urbana-prenda-img">
+        {a ? <img src={(a.limpia && a.url) || src} alt="" draggable={false} /> : <span className="urbana-prenda-espera" />}
+      </span>
+    </button>
+  )
+}
+
 /** Cómo cuelga: la prenda de arriba en una percha de madera, el pantalón o la pollera del travesaño, un bolso de un gancho */
 type Cuelga = 'arriba' | 'abajo' | 'gancho'
 function comoCuelga(p: PlatoPublico): Cuelga {
@@ -432,7 +451,8 @@ function Percha({ tipo }: { tipo: Cuelga }) {
         </linearGradient>
       </defs>
       {tipo !== 'gancho' && (
-        <g>
+        // en la prenda de arriba los brazos van más cortos: quedan adentro, se ve solo el gancho
+        <g transform={tipo === 'arriba' ? 'translate(60 0) scale(0.68 1) translate(-60 0)' : undefined}>
           {/* brazos curvos de madera, más gruesos al centro */}
           <path
             d="M60 22.5 C49 23.5 30 33 9 45.5 C5.5 47.6 4.6 51.2 7.6 52.4 C10 53.3 12.5 51.9 15.5 50.2 C33 40.4 50 30.8 60 30.6 C70 30.8 87 40.4 104.5 50.2 C107.5 51.9 110 53.3 112.4 52.4 C115.4 51.2 114.5 47.6 111 45.5 C90 33 71 23.5 60 22.5 Z"
@@ -596,126 +616,156 @@ function whatsappLook(c: CartaPublica, look: LookTienda, prendas: PlatoPublico[]
   return c.whatsapp ? `https://wa.me/${c.whatsapp}?text=${encodeURIComponent(texto)}` : `https://wa.me/?text=${encodeURIComponent(`${texto} (de ${c.titulo})`)}`
 }
 
-/** Recorta el blanco de alrededor de la prenda, así cuelga justo del gancho aunque la foto venga con margen. */
-function FotoColgada({ src, eager }: { src: string; eager: boolean }) {
-  const [recorte, setRecorte] = useState<string | null>(null)
+/**
+ * Cómo viene cada foto: limpia (fondo transparente, o blanco parejo que se vuelve transparente) o con fondo (una pared,
+ * un piso: se deja entera). Nunca se borra un fondo con textura: se come la prenda. Se analiza una sola vez por foto.
+ */
+type FotoAnalizada = { url: string | null; limpia: boolean }
+const analizadas = new Map<string, Promise<FotoAnalizada>>()
+
+function analizarFoto(src: string): Promise<FotoAnalizada> {
+  let p = analizadas.get(src)
+  if (!p) {
+    p = new Promise<FotoAnalizada>((ok) => {
+      const img = new Image()
+      img.crossOrigin = 'anonymous'
+      img.onload = () => {
+        try {
+          ok(recortarFoto(img))
+        } catch {
+          ok({ url: null, limpia: false }) // sin permiso para leerla: queda tal cual
+        }
+      }
+      img.onerror = () => ok({ url: null, limpia: false })
+      img.src = src
+    })
+    analizadas.set(src, p)
+  }
+  return p
+}
+
+function useFoto(src: string | null): FotoAnalizada | null {
+  const [a, setA] = useState<FotoAnalizada | null>(null)
   useEffect(() => {
     let vivo = true
-    setRecorte(null)
-    const img = new Image()
-    img.crossOrigin = 'anonymous'
-    img.onload = () => {
-      try {
-        const url = sinFondo(img)
-        if (vivo && url) setRecorte(url)
-      } catch {
-        /* sin permiso para leer la imagen (CORS): queda la foto tal cual */
-      }
-    }
-    img.src = src
+    setA(null)
+    if (src) analizarFoto(src).then((x) => vivo && setA(x))
     return () => {
       vivo = false
     }
   }, [src])
-  return <img src={recorte ?? src} alt="" loading={eager ? 'eager' : 'lazy'} draggable={false} />
+  return a
 }
 
-/**
- * La prenda sin fondo, para que cuelgue sola en el perchero: el fondo (blanco o de un color parejo, como el que deja
- * el hub al pasar las fotos de su web a fondo blanco) se vuelve transparente rellenando desde los bordes, así no se
- * come los blancos de adentro de la prenda; después se recorta justo (arriba sin margen, para que toque el gancho).
- */
-function sinFondo(img: HTMLImageElement): string | null {
+function recortarFoto(img: HTMLImageElement): FotoAnalizada {
   const W = img.naturalWidth
   const H = img.naturalHeight
-  if (!W || !H) return null
-  const k = Math.min(1, 900 / Math.max(W, H))
+  if (!W || !H) return { url: null, limpia: false }
+  const k = Math.min(1, 1000 / Math.max(W, H))
   const w = Math.max(1, Math.round(W * k))
   const h = Math.max(1, Math.round(H * k))
   const lienzo = document.createElement('canvas')
   lienzo.width = w
   lienzo.height = h
-  const cx = lienzo.getContext('2d', { willReadFrequently: true })
-  if (!cx) return null
+  const cx = lienzo.getContext('2d', { willReadFrequently: true })!
   cx.drawImage(img, 0, 0, w, h)
   const datos = cx.getImageData(0, 0, w, h)
   const d = datos.data
-
-  // El color del fondo: el promedio del borde. Si el borde no es parejo (una foto con ambiente), no se toca.
-  let r = 0
-  let g = 0
-  let b = 0
-  let n = 0
   const borde: number[] = []
   for (let x = 0; x < w; x++) borde.push(x, (h - 1) * w + x)
   for (let y = 1; y < h - 1; y++) borde.push(y * w, y * w + w - 1)
-  for (const p of borde) {
+
+  // 1) Ya viene transparente (el recorte del hub con OpenAI): solo se recorta justo
+  const transparentes = borde.filter((p) => d[p * 4 + 3] < 16).length
+  if (transparentes > borde.length * 0.6) return { url: recortarPorAlfa(lienzo, d, w, h), limpia: true }
+
+  // 2) Fondo blanco (o casi) y parejo: se vuelve transparente rellenando desde los bordes, con tolerancia chica.
+  // Cuenta la mayoría del borde (la prenda puede tocar algún lado, como un pantalón largo)
+  const claros = borde.filter((p) => {
+    const i = p * 4
+    const mn = Math.min(d[i], d[i + 1], d[i + 2])
+    return mn >= 232 && Math.max(d[i], d[i + 1], d[i + 2]) - mn <= 12
+  })
+  if (claros.length < borde.length * 0.6) return { url: null, limpia: false }
+  let r = 0
+  let g = 0
+  let b = 0
+  for (const p of claros) {
     r += d[p * 4]
     g += d[p * 4 + 1]
     b += d[p * 4 + 2]
-    n++
   }
-  r /= n
-  g /= n
-  b /= n
+  r /= claros.length
+  g /= claros.length
+  b /= claros.length
   let desvio = 0
-  for (const p of borde) desvio += Math.abs(d[p * 4] - r) + Math.abs(d[p * 4 + 1] - g) + Math.abs(d[p * 4 + 2] - b)
-  desvio /= n * 3
-  if (desvio > 14) return null
-  const tolerancia = 30 + desvio * 1.5
-  const distancia = (i: number) => (Math.abs(d[i] - r) + Math.abs(d[i + 1] - g) + Math.abs(d[i + 2] - b)) / 3
+  for (const p of claros) desvio += Math.abs(d[p * 4] - r) + Math.abs(d[p * 4 + 1] - g) + Math.abs(d[p * 4 + 2] - b)
+  desvio /= claros.length * 3
+  if (desvio > 6) return { url: null, limpia: false }
 
-  // Relleno desde los bordes
+  const tol = 14
+  const dist = (i: number) => (Math.abs(d[i] - r) + Math.abs(d[i + 1] - g) + Math.abs(d[i + 2] - b)) / 3
   const fuera = new Uint8Array(w * h)
   const cola = new Int32Array(w * h)
   let ini = 0
   let fin = 0
   for (const p of borde)
-    if (!fuera[p] && distancia(p * 4) < tolerancia) {
+    if (!fuera[p] && dist(p * 4) < tol) {
       fuera[p] = 1
       cola[fin++] = p
     }
   while (ini < fin) {
     const p = cola[ini++]
     const x = p % w
-    const y = (p - x) / w
-    const vecinos = [x > 0 ? p - 1 : -1, x < w - 1 ? p + 1 : -1, y > 0 ? p - w : -1, y < h - 1 ? p + w : -1]
-    for (const v of vecinos)
-      if (v >= 0 && !fuera[v] && distancia(v * 4) < tolerancia) {
+    for (const v of [x > 0 ? p - 1 : -1, x < w - 1 ? p + 1 : -1, p - w, p + w])
+      if (v >= 0 && v < w * h && !fuera[v] && dist(v * 4) < tol) {
         fuera[v] = 1
         cola[fin++] = v
       }
   }
-  // casi todo fondo o casi nada: no es una prenda sobre un fondo parejo
-  if (fin < w * h * 0.04 || fin > w * h * 0.97) return null
-
-  let x0 = w
-  let y0 = h
-  let x1 = -1
-  let y1 = -1
+  if (fin < w * h * 0.05 || fin > w * h * 0.96) return { url: null, limpia: false }
   for (let p = 0; p < w * h; p++) {
     const i = p * 4
     if (fuera[p]) {
       d[i + 3] = 0
       continue
     }
-    // el contorno, suave: lo que toca el fondo y se le parece queda semitransparente
+    // borde suave: lo que toca el fondo y se le parece queda semitransparente
     const x = p % w
-    const y = (p - x) / w
-    const toca = (x > 0 && fuera[p - 1]) || (x < w - 1 && fuera[p + 1]) || (y > 0 && fuera[p - w]) || (y < h - 1 && fuera[p + w])
-    if (toca) d[i + 3] = Math.round(255 * Math.min(1, Math.max(0.35, distancia(i) / (tolerancia * 2))))
-    if (x < x0) x0 = x
-    if (x > x1) x1 = x
-    if (y < y0) y0 = y
-    if (y > y1) y1 = y
+    const toca = (x > 0 && fuera[p - 1]) || (x < w - 1 && fuera[p + 1]) || (p >= w && fuera[p - w]) || (p < w * h - w && fuera[p + w])
+    if (toca) d[i + 3] = Math.round(255 * Math.min(1, Math.max(0.3, dist(i) / (tol * 2.5))))
   }
-  if (x1 < 0) return null
   cx.putImageData(datos, 0, 0)
-  const recorte = document.createElement('canvas')
-  recorte.width = x1 - x0 + 1
-  recorte.height = y1 - y0 + 1
-  recorte.getContext('2d')!.drawImage(lienzo, x0, y0, recorte.width, recorte.height, 0, 0, recorte.width, recorte.height)
-  return recorte.toDataURL('image/png')
+  return { url: recortarPorAlfa(lienzo, d, w, h), limpia: true }
+}
+
+/** Recorta justo lo que se ve (arriba sin margen, para que toque la percha) */
+function recortarPorAlfa(lienzo: HTMLCanvasElement, d: Uint8ClampedArray, w: number, h: number): string {
+  let x0 = w
+  let y0 = h
+  let x1 = -1
+  let y1 = -1
+  for (let y = 0; y < h; y++)
+    for (let x = 0; x < w; x++)
+      if (d[(y * w + x) * 4 + 3] > 24) {
+        if (x < x0) x0 = x
+        if (x > x1) x1 = x
+        if (y < y0) y0 = y
+        if (y > y1) y1 = y
+      }
+  if (x1 < 0) return lienzo.toDataURL('image/png')
+  const c = document.createElement('canvas')
+  c.width = x1 - x0 + 1
+  c.height = y1 - y0 + 1
+  c.getContext('2d')!.drawImage(lienzo, x0, y0, c.width, c.height, 0, 0, c.width, c.height)
+  return c.toDataURL('image/png')
+}
+
+/** La foto de una tarjeta del catálogo: sin fondo, al centro; con fondo, ocupando la tarjeta entera */
+function FotoTarjeta({ src }: { src: string }) {
+  const a = useFoto(src)
+  const limpia = !!a?.limpia
+  return <img className={limpia ? 'limpia' : 'con-fondo'} src={(limpia && a?.url) || src} alt="" loading="lazy" draggable={false} />
 }
 
 const comparable = (t: string) => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')

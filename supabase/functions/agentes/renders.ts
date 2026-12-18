@@ -132,6 +132,9 @@ export interface OpcionesImagen {
   tamano?: string | null
   /** OpenAI: "1536x1024", "1024x1536", "1024x1024" */
   medida?: string
+  /** OpenAI: fondo transparente de verdad (PNG con canal alfa) y calidad */
+  transparente?: boolean
+  calidad?: 'low' | 'medium' | 'high'
 }
 
 export async function conGemini(
@@ -169,8 +172,12 @@ export async function conOpenAI(
   f.append('model', o.modelo || Deno.env.get('OPENAI_MODELO_IMAGEN')?.trim() || 'gpt-image-2')
   f.append('prompt', pedido)
   f.append('size', o.medida ?? '1536x1024')
-  f.append('quality', 'high')
+  f.append('quality', o.calidad ?? 'high')
   f.append('n', '1')
+  if (o.transparente) {
+    f.append('background', 'transparent')
+    f.append('output_format', 'png')
+  }
   imagenes.forEach((i, n) => f.append('image[]', new Blob([i.datos as Uint8Array<ArrayBuffer>], { type: i.tipo }), `imagen-${n}.${i.tipo.split('/')[1] ?? 'jpg'}`))
   const r = await fetch('https://api.openai.com/v1/images/edits', {
     method: 'POST',

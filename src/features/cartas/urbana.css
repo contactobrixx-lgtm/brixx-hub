@@ -599,6 +599,7 @@
   z-index: 0;
 }
 .urbana-prenda-img {
+  position: relative;
   display: block;
   width: 100%;
   z-index: 1;
@@ -612,6 +613,64 @@
 .urbana-prenda.gancho .urbana-prenda-img {
   margin-top: calc(var(--percha-y) + 36 * var(--pu));
   width: 86%;
+}
+/* La que todavía trae fondo: entera, como una foto enmarcada colgada del gancho (nunca recortada a medias) */
+.urbana-prenda.enmarcada .urbana-prenda-img {
+  width: 78%;
+}
+.urbana-prenda.enmarcada .urbana-prenda-img img {
+  aspect-ratio: 4 / 5;
+  object-fit: cover;
+  border-radius: 4px;
+  box-shadow: 0 0 0 4px #ffffff, 0 12px 22px rgb(0 0 0 / 0.18);
+  filter: none;
+}
+.urbana-prenda-espera {
+  display: block;
+  aspect-ratio: 4 / 5;
+}
+/* Viento: la prenda se hamaca apenas en el caño y la tela flamea (sutil), cada una a su ritmo */
+@keyframes urbana-viento {
+  0%,
+  100% {
+    rotate: -0.8deg;
+  }
+  50% {
+    rotate: 1deg;
+  }
+}
+@keyframes urbana-flamea {
+  0%,
+  100% {
+    transform: skewX(0deg) scaleX(1);
+  }
+  25% {
+    transform: skewX(1.6deg) scaleX(0.985);
+  }
+  50% {
+    transform: skewX(0.2deg) scaleX(1.012);
+  }
+  75% {
+    transform: skewX(-1.3deg) scaleX(0.99);
+  }
+}
+.urbana-prenda {
+  animation: urbana-viento 5.6s ease-in-out infinite;
+  animation-delay: calc(var(--n, 0) * -0.9s);
+}
+.urbana-prenda-img {
+  transform-origin: 50% 0;
+  animation: urbana-flamea 3.6s ease-in-out infinite;
+  animation-delay: calc(var(--n, 0) * -0.55s);
+}
+.urbana-prenda.enmarcada .urbana-prenda-img {
+  animation: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .urbana-prenda,
+  .urbana-prenda-img {
+    animation: none;
+  }
 }
 /* cada prenda con su largo real (recortada, sin aire abajo); las muy largas, con tope */
 .urbana-prenda-img img {
@@ -1039,6 +1098,13 @@
   object-fit: contain;
   filter: brightness(1.035);
   transition: transform 0.5s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+/* con fondo (una pared, un piso): la foto ocupa la tarjeta entera, sin marco blanco */
+.urbana-tarjeta-img img.con-fondo {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  filter: none;
 }
 .urbana-tarjeta:hover .urbana-tarjeta-img img {
   transform: scale(1.05);
