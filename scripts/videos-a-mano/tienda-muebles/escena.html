@@ -6,8 +6,34 @@
 html,body{margin:0;background:#000;overflow:hidden}
 #foto{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 canvas{position:absolute;inset:0}
+#ui{position:absolute;inset:0;display:none;font-family:-apple-system,'Inter Tight','Figtree',system-ui,sans-serif;color:#fff}
+#ui > *{position:absolute}
+.boton{width:44px;height:44px;border-radius:50%;background:rgba(60,60,60,.55);display:grid;place-items:center}
+#cerrar{left:16px;top:58px} #compartir{right:16px;top:58px}
+#modo{left:50%;top:62px;transform:translateX(-50%);display:flex;padding:3px;border-radius:10px;background:rgba(60,60,60,.55);font-size:14px;font-weight:600}
+#modo span{padding:7px 16px;border-radius:8px;color:rgba(255,255,255,.75)} #modo span.on{background:rgba(255,255,255,.9);color:#111}
+#ayuda{left:50%;top:470px;transform:translateX(-50%);padding:10px 16px;border-radius:12px;background:rgba(40,40,40,.6);font-size:15px;font-weight:600;white-space:nowrap}
+#cubo{left:50%;top:380px;width:70px;height:70px;margin-left:-35px;border:3px solid rgba(255,255,255,.9);border-radius:12px}
+#escala{left:50%;bottom:110px;transform:translateX(-50%);padding:6px 12px;border-radius:999px;background:rgba(40,40,40,.6);font-size:13px;font-weight:600}
+#obturador{left:50%;bottom:34px;width:64px;height:64px;margin-left:-35px;border-radius:50%;border:3px solid #fff;display:grid;place-items:center}
+#obturador i{width:52px;height:52px;border-radius:50%;background:#fff}
+#barra{left:0;right:0;top:0;height:47px;display:flex;justify-content:space-between;align-items:center;padding:6px 34px 0 44px;box-sizing:border-box;font-size:16px;font-weight:600}
+#barra .der{display:flex;gap:6px;align-items:center}
+#negro{position:absolute;inset:0;background:#000;opacity:0;pointer-events:none}
 </style></head><body>
 <img id="foto">
+<div id="ui">
+<div class="boton" id="cerrar"><svg width="18" height="18" viewBox="0 0 18 18"><path d="M3 3l12 12M15 3L3 15" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/></svg></div>
+<div id="modo"><span class="on">AR</span><span>Objeto</span></div>
+<div class="boton" id="compartir"><svg width="18" height="22" viewBox="0 0 18 22"><path d="M9 14V2M4.5 6.5L9 2l4.5 4.5M3 10v10h12V10" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+<div id="cubo"></div><div id="ayuda">Mové el iPhone para empezar</div>
+<div id="escala">100 %</div><div id="obturador"><i></i></div>
+<div id="barra"><span>19:30</span><span class="der">
+<svg width="18" height="12" viewBox="0 0 18 12"><rect x="0" y="8" width="3" height="4" rx="1" fill="#fff"/><rect x="5" y="5.5" width="3" height="6.5" rx="1" fill="#fff"/><rect x="10" y="3" width="3" height="9" rx="1" fill="#fff"/><rect x="15" y="0" width="3" height="12" rx="1" fill="#fff"/></svg>
+<svg width="16" height="12" viewBox="0 0 16 12"><path d="M8 11.5l2.3-2.6a3.3 3.3 0 0 0-4.6 0zM3.4 6.6a6.6 6.6 0 0 1 9.2 0l1.5-1.6a8.8 8.8 0 0 0-12.2 0zM.2 3.3a11 11 0 0 1 15.6 0L16 3A11.6 11.6 0 0 0 0 3z" fill="#fff"/></svg>
+<svg width="27" height="13" viewBox="0 0 27 13"><rect x=".5" y=".5" width="23" height="12" rx="3.5" fill="none" stroke="#fff" opacity=".5"/><rect x="2" y="2" width="17" height="9" rx="2" fill="#fff"/><rect x="25" y="4.5" width="1.6" height="4" rx=".8" fill="#fff" opacity=".5"/></svg>
+</span></div></div>
+<div id="negro"></div>
 <script type="module">
 import * as THREE from 'three'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
@@ -44,14 +70,14 @@ const cv = document.createElement('canvas'); cv.width = cv.height = 256
 { const x = cv.getContext('2d'); const g = x.createRadialGradient(128, 128, 0, 128, 128, 128)
   g.addColorStop(0, 'rgba(0,0,0,1)'); g.addColorStop(0.55, 'rgba(0,0,0,.55)'); g.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = g; x.fillRect(0, 0, 256, 256) }
 const texContacto = new THREE.CanvasTexture(cv)
-const puestos = []
+const puestos = [], bases = []; window.__puestos = puestos
 let P = {}
 window.poner = async (p) => {
   P = { h: 1.4, pitch: -12, yaw: 0, fov: 62, exp: 1.0, sombra: 0.32, solx: -3, soly: 3, solz: 1, ...p }
   cam.fov = P.fov; cam.aspect = W / H; cam.updateProjectionMatrix()
   cam.position.set(0, P.h, 0); cam.rotation.set(THREE.MathUtils.degToRad(P.pitch), THREE.MathUtils.degToRad(P.yaw), 0, 'YXZ')
   r.toneMappingExposure = P.exp; escena.environmentIntensity = P.env ?? 0.55; piso.material.opacity = P.sombra
-  for (const o of puestos) escena.remove(o); puestos.length = 0
+  for (const o of puestos) escena.remove(o); puestos.length = 0; bases.length = 0
   for (const m of P.modelos || []) {
     const base = await cargar(m.n); const o = base.clone()
     const g = new THREE.Group(); g.add(o); g.position.set(m.x || 0, m.y || 0, m.z || 0)
@@ -59,7 +85,7 @@ window.poner = async (p) => {
       cam.updateMatrixWorld(); const ray = new THREE.Raycaster(); ray.setFromCamera(new THREE.Vector2(m.px[0] * 2 - 1, 1 - m.px[1] * 2), cam)
       const pt = new THREE.Vector3(); ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), -(m.y || 0)), pt); g.position.copy(pt) }
     g.rotation.y = THREE.MathUtils.degToRad(m.giro || 0)
-    g.scale.setScalar(m.esc ?? 1); escena.add(g); puestos.push(g)
+    g.scale.setScalar(m.esc ?? 1); escena.add(g); puestos.push(g); bases.push({ y: g.position.y, giro: g.rotation.y, esc: m.esc ?? 1 })
     o.traverse((k) => { if (k.isMesh && k.material) { k.material = k.material.clone()
       if (k.material.sheenColor) k.material.sheenColor.multiplyScalar(P.sheen ?? 0.45)
       if (m.sinsombra) k.castShadow = false
@@ -77,6 +103,22 @@ window.poner = async (p) => {
   r.render(escena, cam)
 }
 window.render = () => r.render(escena, cam)
+// un cuadro: la mano que se mueve un poco (giro de cámara + la foto corrida igual), cada modelo con su giro extra y
+// cuánto cayó (0 = no está, 1 = apoyado), y la interfaz (buscar = cubo y ayuda, escala = el 100 %, negro = fundido)
+if (q.get('ui')) document.getElementById('ui').style.display = 'block'
+const $ = (id) => document.getElementById(id)
+window.cuadro = ({ t = 0, yaw = 0, pitch = 0, giros = [], caidas = [], buscar = 0, escala = 0, negro = 0 } = {}) => {
+  const d2r = THREE.MathUtils.degToRad, f = (H / 2) / Math.tan(d2r(P.fov / 2))
+  cam.rotation.set(d2r(P.pitch + pitch), d2r(P.yaw + yaw), 0, 'YXZ')
+  foto.style.transform = `translate(${f * Math.tan(d2r(yaw))}px, ${f * Math.tan(d2r(pitch))}px) scale(1.08)`
+  puestos.forEach((g, i) => { const b = bases[i], c = caidas[i] ?? 1
+    g.visible = c > 0.001; g.position.y = b.y + 0.35 * (1 - c) ** 2; g.rotation.y = b.giro + d2r(giros[i] || 0)
+    g.scale.setScalar(b.esc * (0.92 + 0.08 * c)) })
+  $('cubo').style.opacity = buscar; $('ayuda').style.opacity = buscar
+  $('cubo').style.transform = `rotate(${45 * buscar}deg) scale(${0.9 + 0.1 * Math.sin(t * 6)})`
+  $('escala').style.opacity = escala; $('negro').style.opacity = negro
+  r.render(escena, cam)
+}
 window.listo = (async () => { await new Promise((ok) => (foto.complete ? ok() : (foto.onload = ok)))
   if (q.get('p')) await window.poner(JSON.parse(q.get('p'))) })()
 </script></body></html>

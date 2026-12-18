@@ -93,6 +93,7 @@ function grabador(p, toma) {
   await g.hasta(3.4)
   const texto = await p3.evaluate(() => { const a = [...document.querySelectorAll('a')].find((x) => /wa\.me|whatsapp/.test(x.href)); return a ? decodeURIComponent(new URL(a.href).searchParams.get('text') || '') : '' })
   await b.close()
+  if (process.env.SOLO_TIENDA) { fs.writeFileSync(`${OUT}/toques.json`, JSON.stringify({ texto, toques })); return console.log('listo (solo tienda)') }
 
   // simulados: ar y wa
   const b2 = await chromium.launch({ args: ARGS })
