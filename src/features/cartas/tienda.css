@@ -652,8 +652,14 @@
   color: var(--t-tinta);
 }
 .tienda3d-vistas {
-  justify-content: center;
-  padding: 14px 16px 18px;
+  /* arriba de la foto o el 3D (a la izquierda; la X va a la derecha) */
+  position: absolute;
+  top: 14px;
+  left: 14px;
+  right: 70px;
+  z-index: 3;
+  justify-content: flex-start;
+  padding: 0;
 }
 .tienda3d-vistas .tienda3d-pastilla {
   min-height: 38px;
@@ -664,18 +670,9 @@
 .tienda3d-vistas .tienda3d-pastilla.activa {
   background: var(--t-tinta) !important;
 }
-@media (min-width: 960px) {
-  .tienda3d-vistas {
-    position: absolute;
-    left: 50%;
-    bottom: 24px;
-    transform: translateX(-50%);
-    padding: 0;
-  }
-  /* En la compu, con el 3D, los botones de vistas no tapan "Ver en tu casa" */
-  .tienda3d-galeria .carta3d-ar {
-    bottom: 80px;
-  }
+/* con las pestañas arriba, la barra del 3D (vistas y fondos) baja un poco */
+.tienda3d-galeria:has(.tienda3d-vistas) .estudio3d-barra {
+  top: 64px;
 }
 .tienda3d-info {
   display: flex;
