@@ -24,6 +24,7 @@ import { CampanaImprimiblePage } from './pages/CampanaImprimiblePage'
 import { PropuestaPublicaPage } from './pages/PropuestaPublicaPage'
 import { DemoPublicaPage } from './pages/DemoPublicaPage'
 import { PanelRedesPage } from './pages/PanelRedesPage'
+import { EstudioRedesPage } from './pages/EstudioRedesPage'
 import { RevisionDemoPage } from './pages/RevisionDemoPage'
 import { CartasPage } from './pages/CartasPage'
 import { CartaPage } from './pages/CartaPage'
@@ -55,6 +56,8 @@ export default function App() {
       <Route path="/r/:clave" element={<RevisionDemoPage />} />
       {/* Panel de redes de una marca (Estudio de contenido con IA): público, con su link */}
       <Route path="/redes/:token" element={<PanelRedesPage />} />
+      {/* Portal de prueba del panel de redes (cuenta de un creador): público, con su clave */}
+      <Route path="/estudio/:clave" element={<EstudioRedesPage />} />
       <Route
         path="/nueva-clave"
         element={

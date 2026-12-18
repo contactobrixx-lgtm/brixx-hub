@@ -4,12 +4,18 @@
 // "Competencia y contenido" si existe y Claude escribe lo que la skill pide por publicación: nombre corto, gancho,
 // potencial [gancho, demanda, replicabilidad, público, idea de réplica], 3 hooks de réplica, la paleta y la bajada.
 // Guarda el mismo config.json de la skill en paneles_redes.config; el hub lo dibuja con la plantilla de la skill en
-// /redes/:token. Para un cliente (su carpeta) o para brixx (propio: la demo de la herramienta).
+// /redes/:token. Para un cliente (su carpeta), para brixx (propio: la demo de la herramienta) o para un sub-panel del
+// portal de prueba (cuenta_id: la marca, el Instagram, la web, el Drive y las fotos los carga el creador).
+//
+// Fotos del cliente (portal): si Instagram no alcanza para 12 publicaciones (o la cuenta es personal y Meta no la deja
+// leer), sus fotos (subidas o de Drive) entran como "posts-catálogo": propuestas de publicación con gancho, sin números.
 
 import type Anthropic from 'npm:@anthropic-ai/sdk@1.8.0'
 import { MODELO_RAPIDO, nombreCliente, pensarJSON, type Contexto, type Fila } from './comun.ts'
 import { metaConfigurado, publicacionesInstagram, usuarioInstagram, usuarioPropio, type PublicacionPanel } from '../asistente/meta.ts'
 import { textoError } from '../asistente/errores.ts'
+import { leerUrl } from '../grabaciones/intervencion.ts'
+import { driveConfigurado, esLinkDrive, importarDrive } from './drive.ts'
 
 const BUCKET = 'paneles'
 const TIPOS: Record<string, string> = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' }
@@ -19,19 +25,30 @@ export interface Destino {
   prospectoId?: string | null
   propio?: boolean
   token?: string | null
+  /** Un sub-panel del portal de prueba (ya existe la fila) */
+  panelId?: string | null
 }
+
+/** Una foto del cliente en el bucket (portal de prueba) */
+export interface MediaPanel {
+  path: string
+  nombre?: string
+}
+
+const urlPublica = (ctx: Contexto, path: string) => ctx.db.storage.from(BUCKET).getPublicUrl(path).data.publicUrl
 
 /** La fila del panel (la crea si no existe), según cliente, brixx o token */
 async function filaPanel(ctx: Contexto, d: Destino): Promise<Fila> {
   let q = ctx.db.from('paneles_redes').select('*')
-  if (d.token) q = q.eq('token', d.token)
+  if (d.panelId) q = q.eq('id', d.panelId)
+  else if (d.token) q = q.eq('token', d.token)
   else if (d.propio) q = q.eq('propio', true)
   else if (d.prospectoId) q = q.eq('prospecto_id', d.prospectoId)
   else throw new Error('Falta el cliente del panel.')
   const { data, error } = await q.maybeSingle()
   if (error) throw new Error(error.message)
   if (data) return data as Fila
-  if (d.token) throw new Error('No encontré ese panel.')
+  if (d.token || d.panelId) throw new Error('No encontré ese panel.')
   const { data: nueva, error: e2 } = await ctx.db
     .from('paneles_redes')
     .insert({ prospecto_id: d.propio ? null : d.prospectoId, propio: !!d.propio, pedido_por: ctx.socio })
@@ -47,12 +64,19 @@ export async function pedirPanel(ctx: Contexto, d: Destino, rehacer: boolean, en
   const trabajando = fila.estado === 'trabajando' && Date.now() - new Date(String(fila.updated_at)).getTime() < 6 * 60_000
   if (trabajando) return { estado: 'trabajando', token: fila.token }
   if (fila.estado === 'listo' && !rehacer) return { estado: 'listo', token: fila.token }
-  if (!metaConfigurado()) throw new Error('Falta conectar la API de Meta para leer el Instagram.')
-  await ctx.db.from('paneles_redes').update({ estado: 'trabajando', error: null, pedido_por: ctx.socio }).eq('id', fila.id)
+  // En el portal puede armarse solo con las fotos del cliente
+  if (!metaConfigurado() && !fila.cuenta_id) throw new Error('Falta conectar la API de Meta para leer el Instagram.')
+  await ctx.db
+    .from('paneles_redes')
+    .update({ estado: 'trabajando', error: null, ...(fila.cuenta_id ? {} : { pedido_por: ctx.socio }) })
+    .eq('id', fila.id)
   enSegundoPlano(
     armarPanel(ctx, fila).catch(async (e) => {
       console.error('panel de redes', e)
-      await ctx.db.from('paneles_redes').update({ estado: 'error', error: textoError(e) }).eq('id', fila.id)
+      await ctx.db
+        .from('paneles_redes')
+        .update({ estado: 'error', error: textoError(e) })
+        .eq('id', fila.id)
     }),
   )
   return { estado: 'trabajando', token: fila.token }
@@ -78,7 +102,18 @@ async function copiar(ctx: Contexto, url: string, path: string): Promise<string 
 interface Escrito {
   tagline: string
   colores: { ink: string; cream: string; gold: string; gold2: string; goldd: string; dark: string }
-  posts: { n: number; nombre: string; hook: string; servicio: boolean; gancho: number; demanda: number; replicabilidad: number; publico: string; idea: string; hooks: string[] }[]
+  posts: {
+    n: number
+    nombre: string
+    hook: string
+    servicio: boolean
+    gancho: number
+    demanda: number
+    replicabilidad: number
+    publico: string
+    idea: string
+    hooks: string[]
+  }[]
 }
 
 const ESQUEMA = {
@@ -156,45 +191,141 @@ async function contextoContenido(ctx: Contexto, prospectoId: string | null): Pro
   return `<analisis_competencia>\nBrechas:\n${brechas.join('\n')}\nIdeas:\n${ideas.join('\n')}\n</analisis_competencia>`
 }
 
+/** Lo que hay que mostrar: las publicaciones de Instagram y, si faltan, las fotos del cliente como propuestas */
+interface PostPanel {
+  img: string
+  caption: string
+  likes: number
+  comentarios: number
+  fecha: string
+  formato: string
+  link: string
+  /** Foto del cliente que todavía no se publicó (post-catálogo) */
+  propuesta: boolean
+}
+
 async function armarPanel(ctx: Contexto, fila: Fila) {
   const propio = fila.propio === true
+  const portal = !!fila.cuenta_id
+  const id = String(fila.id)
+  const marca = Date.now()
   let p: Fila | null = null
-  if (!propio) {
-    const { data } = await ctx.db.from('prospectos').select('id, nombre, empresa, instagram, rubro, industria, descripcion').eq('id', fila.prospecto_id).maybeSingle()
+  if (!propio && !portal) {
+    const { data } = await ctx.db
+      .from('prospectos')
+      .select('id, nombre, empresa, instagram, rubro, industria, descripcion')
+      .eq('id', fila.prospecto_id)
+      .maybeSingle()
     p = data as Fila | null
     if (!p) throw new Error('No encontré la carpeta del cliente.')
   }
-  const usuario = propio ? await usuarioPropio() : p?.instagram ? usuarioInstagram(String(p.instagram)) : null
-  if (!usuario) throw new Error('Cargá el Instagram del cliente en su carpeta.')
-  const ig = await publicacionesInstagram(usuario, 12)
-  if (!ig.publicaciones.length) throw new Error(`@${usuario} no tiene publicaciones con imagen para armar el panel.`)
 
-  // Imágenes al bucket (en paralelo); las que no bajan se descartan
-  const id = String(fila.id)
-  const marca = Date.now()
-  const copias = await Promise.all(ig.publicaciones.map((x, i) => copiar(ctx, x.imagen!, `${id}/${marca}-post-${i + 1}`)))
-  const posts = ig.publicaciones.map((x, i) => ({ ...x, img: copias[i] })).filter((x): x is PublicacionPanel & { img: string } => !!x.img)
-  if (!posts.length) throw new Error('No pude bajar las imágenes de Instagram.')
-  const logo = ig.perfil ? await copiar(ctx, ig.perfil, `${id}/${marca}-perfil`) : null
+  // Portal: las fotos de Drive se copian al bucket (una vez cada una) y quedan con las subidas
+  let media = ((fila.media ?? []) as MediaPanel[]).filter((m) => typeof m?.path === 'string')
+  const avisos: string[] = []
+  if (portal && fila.drive && esLinkDrive(String(fila.drive))) {
+    if (!driveConfigurado()) avisos.push('Drive no está disponible: subí las fotos desde la compu o el celular.')
+    else {
+      const r = await importarDrive(ctx.db, id, [String(fila.drive)], {
+        prefijo: 'm-',
+        de: 'cliente',
+        bucket: BUCKET,
+        soloFotos: true,
+        yaEstan: media.map((m) => m.path),
+      })
+      avisos.push(...r.avisos)
+      if (r.material.length) {
+        media = [...media, ...r.material.map((m) => ({ path: m.path, nombre: m.nombre }))].slice(0, 40)
+        await ctx.db.from('paneles_redes').update({ media }).eq('id', id)
+      }
+    }
+  }
 
-  const brand = propio ? 'brixx' : nombreCliente(p)
+  const textoIg = portal ? fila.instagram : propio ? null : p?.instagram
+  const usuario = propio ? await usuarioPropio() : textoIg ? usuarioInstagram(String(textoIg)) : null
+  if (!usuario && !media.length) throw new Error(portal ? 'Pegá el Instagram de la marca o sumá fotos.' : 'Cargá el Instagram del cliente en su carpeta.')
+
+  // Instagram (en el portal, si falla y hay fotos, se sigue con las fotos)
+  let ig: Awaited<ReturnType<typeof publicacionesInstagram>> | null = null
+  if (usuario) {
+    try {
+      if (!metaConfigurado()) throw new Error('La lectura de Instagram no está disponible en este momento.')
+      ig = await publicacionesInstagram(usuario, 12)
+    } catch (e) {
+      if (!portal || !media.length) throw e
+      avisos.push(e instanceof Error ? e.message : String(e))
+    }
+  }
+
+  // Imágenes de Instagram al bucket (en paralelo); las que no bajan se descartan
+  const deIg = ig?.publicaciones ?? []
+  const copias = await Promise.all(deIg.map((x, i) => copiar(ctx, x.imagen!, `${id}/${marca}-post-${i + 1}`)))
+  const hoy = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Argentina/Buenos_Aires' })
+  const posts: PostPanel[] = [
+    ...deIg
+      .map((x, i) => ({ x, img: copias[i] }))
+      .filter((y): y is { x: PublicacionPanel; img: string } => !!y.img)
+      .map(({ x, img }) => ({
+        img,
+        caption: x.caption,
+        likes: x.likes,
+        comentarios: x.comentarios,
+        fecha: x.fecha,
+        formato: x.formato,
+        link: x.link,
+        propuesta: false,
+      })),
+  ]
+  // Las fotos del cliente completan hasta 12 como propuestas (posts-catálogo)
+  for (const m of media) {
+    if (posts.length >= 12) break
+    posts.push({ img: urlPublica(ctx, m.path), caption: '', likes: 0, comentarios: 0, fecha: hoy, formato: 'Propuesta', link: '', propuesta: true })
+  }
+  if (!posts.length) throw new Error(usuario ? `@${usuario} no tiene publicaciones con imagen para armar el panel.` : 'No hay fotos para armar el panel.')
+  const logo = ig?.perfil ? await copiar(ctx, ig.perfil, `${id}/${marca}-perfil`) : null
+
+  // La web de la marca (portal): título y texto, para entender qué hace
+  let web = ''
+  if (portal && fila.web) {
+    try {
+      web = (await leerUrl(String(fila.web))).slice(0, 1800)
+    } catch {
+      avisos.push('No pude leer la web.')
+    }
+  }
+
+  const brand = propio ? 'brixx' : portal ? String(fila.marca || ig?.nombre || usuario || 'Mi marca') : nombreCliente(p)
+  const handle = ig?.usuario ?? usuario ?? brand.toLowerCase().replace(/[^a-z0-9._]/g, '')
   const material = [
-    `<marca>${brand} (@${ig.usuario}) · ${ig.seguidores.toLocaleString('es-AR')} seguidores${propio ? ' · es la agencia brixx: el acento es su azul #2D61FE' : ''}`,
+    `<marca>${brand}${handle ? ` (@${handle})` : ''}${ig ? ` · ${ig.seguidores.toLocaleString('es-AR')} seguidores` : ''}${propio ? ' · es la agencia brixx: el acento es su azul #2D61FE' : ''}`,
     p?.rubro ? `Rubro: ${p.rubro}${p.industria ? ` (${p.industria})` : ''}` : '',
     p?.descripcion ? `Qué hace: ${p.descripcion}` : '',
-    ig.bio ? `Bio: ${ig.bio}` : '',
+    ig?.bio ? `Bio: ${ig.bio}` : '',
+    web ? `Su web:\n${web}` : '',
     '</marca>',
-    await contextoContenido(ctx, propio ? null : String(fila.prospecto_id)),
-    '<publicaciones> (n = 1 es la más nueva)',
-    ...posts.map((x, i) => `n=${i + 1} · ${x.fecha} · ${x.formato} · ${x.likes} me gusta, ${x.comentarios} comentarios\n${x.caption.slice(0, 700) || '(sin caption)'}`),
+    portal ? '' : await contextoContenido(ctx, propio ? null : String(fila.prospecto_id)),
+    '<publicaciones> (n = 1 es la más nueva; las PROPUESTA son fotos de la marca que todavía no se publicaron: escribí su nombre y un hook \
+de post-catálogo, "¿Sos X y necesitás Y?")',
+    ...posts.map((x, i) =>
+      x.propuesta
+        ? `n=${i + 1} · PROPUESTA (foto de la marca, sin publicar)`
+        : `n=${i + 1} · ${x.fecha} · ${x.formato} · ${x.likes} me gusta, ${x.comentarios} comentarios\n${x.caption.slice(0, 700) || '(sin caption)'}`,
+    ),
     '</publicaciones>',
   ]
     .filter(Boolean)
     .join('\n\n')
-  // Con algunas imágenes, para la paleta y lo que dice cada publicación
+  // Con algunas imágenes, para la paleta y lo que dice cada publicación (las propuestas se miran todas: no tienen caption)
+  const vistas = posts
+    .map((x, i) => ({ x, n: i + 1 }))
+    .filter(({ x, n }) => n <= 6 || x.propuesta)
+    .slice(0, 12)
   const imagenes: Anthropic.Beta.BetaContentBlockParam[] = [
     ...(logo ? [{ type: 'image' as const, source: { type: 'url' as const, url: logo } }] : []),
-    ...posts.slice(0, 6).map((x) => ({ type: 'image' as const, source: { type: 'url' as const, url: x.img } })),
+    ...vistas.flatMap(({ x, n }) => [
+      { type: 'text' as const, text: `Imagen de n=${n}` },
+      { type: 'image' as const, source: { type: 'url' as const, url: x.img } },
+    ]),
   ]
   const r = await pensarJSON<Escrito>(ctx, {
     modelo: MODELO_RAPIDO,
@@ -214,16 +345,29 @@ async function armarPanel(ctx: Contexto, fila: Fila) {
   if (propio) Object.assign(colores, { gold: '#2D61FE', gold2: '#C4CFFE', goldd: '#1e46c4' })
   const config = {
     brand,
-    handle: ig.usuario,
+    handle,
     tagline: r.tagline || brand,
-    key: ig.usuario.replace(/[^a-z0-9]/gi, '').toLowerCase() || 'panel',
+    // La clave de lo que el panel guarda en el navegador (calendario): una por panel
+    key: portal ? `p${id.replace(/-/g, '').slice(0, 12)}` : handle.replace(/[^a-z0-9]/gi, '').toLowerCase() || 'panel',
     colors: colores,
     logo: logo ?? posts[0].img,
     hero_photo: posts.find((x, i) => porN.get(i + 1)?.servicio !== false)?.img ?? posts[0].img,
-    nonService: posts.map((_, i) => porN.get(i + 1)).filter((x) => x && x.servicio === false).map((x) => x!.nombre),
+    nonService: posts
+      .map((_, i) => porN.get(i + 1))
+      .filter((x) => x && x.servicio === false)
+      .map((x) => x!.nombre),
     snapshot: {
-      at: new Date().toLocaleString('es-AR', { timeZone: 'America/Argentina/Buenos_Aires', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }),
-      likes_comments: Object.fromEntries(posts.map((x, i) => [String(i + 1), [x.likes, x.comentarios]])),
+      at: new Date().toLocaleString('es-AR', {
+        timeZone: 'America/Argentina/Buenos_Aires',
+        day: '2-digit',
+        month: '2-digit',
+        year: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+        hourCycle: 'h23',
+      }),
+      // Solo las publicadas (las propuestas no tienen números)
+      likes_comments: Object.fromEntries(posts.flatMap((x, i) => (x.propuesta ? [] : [[String(i + 1), [x.likes, x.comentarios]]]))),
     },
     posts: posts.map((x, i) => {
       const e = porN.get(i + 1)
@@ -234,7 +378,7 @@ async function armarPanel(ctx: Contexto, fila: Fila) {
         name: e?.nombre || `Post ${i + 1}`,
         file: `Post ${String(i + 1).padStart(2, '0')}.jpg`,
         hook: e?.hook || caption.split('\n')[0].slice(0, 120),
-        caption,
+        caption: caption || e?.hook || '',
         tags,
         img: x.img,
         date: x.fecha,
@@ -254,12 +398,14 @@ async function armarPanel(ctx: Contexto, fila: Fila) {
         return [String(i + 1), h]
       }),
     ),
-    seguidores: ig.seguidores,
+    seguidores: ig?.seguidores ?? 0,
+    avisos,
   }
 
   // Las imágenes de la versión anterior se borran (las nuevas tienen otro prefijo)
   const { data: viejas } = await ctx.db.storage.from(BUCKET).list(id, { limit: 100 })
-  const borrar = (viejas ?? []).map((f) => `${id}/${f.name}`).filter((n) => !n.includes(`/${marca}-`))
+  // (las fotos del cliente, m-…, quedan)
+  const borrar = (viejas ?? []).map((f) => `${id}/${f.name}`).filter((n) => !n.includes(`/${marca}-`) && !n.includes('/m-'))
   if (borrar.length) await ctx.db.storage.from(BUCKET).remove(borrar)
 
   const { error } = await ctx.db.from('paneles_redes').update({ estado: 'listo', error: null, config }).eq('id', id)
