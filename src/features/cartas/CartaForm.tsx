@@ -5,7 +5,7 @@ import { Button } from '../../components/ui/Button'
 import { Field, Input, Select, Textarea } from '../../components/ui/Field'
 import { Segmentado } from '../../components/ui/Badge'
 import { ErrorBox } from '../../components/ui/ErrorBox'
-import { MONEDAS, palabras, pedidoDePlantilla, type NuevaCarta } from './useCartas'
+import { MONEDAS, palabras, type NuevaCarta } from './useCartas'
 
 interface Props {
   prospectos: Prospecto[]
@@ -36,7 +36,10 @@ export function CartaForm({ prospectos, prospectoId, hayFotos, plantilla, rubros
   const w = palabras(tipo)
   const [nombre, setNombre] = useState(inicial ? inicial.empresa || inicial.nombre : '')
   const [cliente, setCliente] = useState(prospectoId ?? '')
-  const [pedido, setPedido] = useState(plantilla ? pedidoDePlantilla(plantilla) : '')
+  // Al personalizar, los productos salen de su web (o de la plantilla, si no hay web): el pedido queda para el estilo
+  const [pedido, setPedido] = useState('')
+  const [instagram, setInstagram] = useState(inicial?.instagram ?? '')
+  const [web, setWeb] = useState(inicial?.web ?? '')
   const [moneda, setMoneda] = useState<MonedaCarta>(plantilla?.moneda ?? 'ARS')
   const [whatsapp, setWhatsapp] = useState('')
   const [fotos, setFotos] = useState(hayFotos)
@@ -49,6 +52,8 @@ export function CartaForm({ prospectos, prospectoId, hayFotos, plantilla, rubros
     if (p && !nombre.trim()) setNombre(p.empresa || p.nombre)
     if (p?.rubro && !rubro.trim()) setRubro(p.rubro)
     if (p?.telefono && !whatsapp) setWhatsapp(p.telefono)
+    if (p?.instagram && !instagram.trim()) setInstagram(p.instagram)
+    if (p?.web && !web.trim()) setWeb(p.web)
   }
 
   const crear = async () => {
@@ -66,6 +71,8 @@ export function CartaForm({ prospectos, prospectoId, hayFotos, plantilla, rubros
         plantilla_id: plantilla?.id ?? null,
         pedido: pedido.trim(),
         prospecto_id: esPlantilla ? null : cliente || null,
+        instagram: esPlantilla ? '' : instagram.trim(),
+        web: esPlantilla ? '' : web.trim(),
         moneda,
         whatsapp: whatsapp.trim(),
         fotos,
@@ -85,7 +92,7 @@ export function CartaForm({ prospectos, prospectoId, hayFotos, plantilla, rubros
       subtitulo={
         esPlantilla
           ? `Una plantilla general del rubro, con marca inventada, para mostrársela a cualquier negocio. La foto de cada ${w.uno} sale con IA; el video y el 3D se piden o se suben después.`
-          : `Sale de la plantilla «${plantilla?.titulo || plantilla?.nombre || ''}» con la marca, los colores y los ${w.varios} del cliente (también lee la media de su carpeta). Queda en Demos web.`
+          : `Sale de la plantilla «${plantilla?.titulo || plantilla?.nombre || ''}»: los agentes leen su Instagram y su web, toman todos los ${w.varios} de su web y conservan las muestras en 3D de brixx. Queda en Demos web.`
       }
       pie={
         <>
@@ -181,13 +188,27 @@ export function CartaForm({ prospectos, prospectoId, hayFotos, plantilla, rubros
             </Select>
           </Field>
         )}
+        {!esPlantilla && (
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <Field label="Instagram" ayuda="Su identidad: logo, colores y tono.">
+              <Input value={instagram} onChange={(e) => setInstagram(e.target.value)} placeholder="instagram.com/marca o @marca" inputMode="url" />
+            </Field>
+            <Field label="Web actual" ayuda={`Se toman todos sus ${w.varios}, con precio y foto.`}>
+              <Input value={web} onChange={(e) => setWeb(e.target.value)} placeholder="marca.com" inputMode="url" />
+            </Field>
+          </div>
+        )}
         {tipo === 'tienda' ? (
           <Field
-            label="Productos y estilo (opcional)"
-            ayuda="Uno por línea, con precio y medida si los sabés: «Hyperboost Run blanca — 189999 — 28 cm». Vacío: Claude arma un catálogo típico del rubro. La medida (el lado más largo) es para verlo en tu casa a tamaño real."
+            label={plantilla ? 'Estilo o productos extra (opcional)' : 'Productos y estilo (opcional)'}
+            ayuda={
+              plantilla
+                ? 'Con la web cargada, los productos salen de ahí. Sin web, se adaptan los de la plantilla. Acá podés sumar el estilo o productos que no estén en la web: «Buzo verde — 69999 — 70 cm».'
+                : 'Uno por línea, con precio y medida si los sabés: «Hyperboost Run blanca — 189999 — 28 cm». Vacío: Claude arma un catálogo típico del rubro. La medida (el lado más largo) es para verlo en tu casa a tamaño real.'
+            }
           >
             <Textarea
-              rows={8}
+              rows={plantilla ? 4 : 8}
               value={pedido}
               onChange={(e) => setPedido(e.target.value)}
               placeholder={
@@ -199,11 +220,15 @@ export function CartaForm({ prospectos, prospectoId, hayFotos, plantilla, rubros
           </Field>
         ) : (
           <Field
-            label="Platos y estilo (opcional)"
-            ayuda="Uno por línea, con precio si lo sabés: «Doble cheddar — 9800 — doble medallón, cheddar, panceta». Vacío: Claude arma una carta típica del rubro. También podés contar el estilo (rústico, moderno, de autor…)."
+            label={plantilla ? 'Estilo o platos extra (opcional)' : 'Platos y estilo (opcional)'}
+            ayuda={
+              plantilla
+                ? 'Con la web cargada, los platos salen de ahí. Sin web, se adaptan los de la plantilla. Acá podés sumar el estilo o platos que no estén en la web.'
+                : 'Uno por línea, con precio si lo sabés: «Doble cheddar — 9800 — doble medallón, cheddar, panceta». Vacío: Claude arma una carta típica del rubro. También podés contar el estilo (rústico, moderno, de autor…).'
+            }
           >
             <Textarea
-              rows={8}
+              rows={plantilla ? 4 : 8}
               value={pedido}
               onChange={(e) => setPedido(e.target.value)}
               placeholder={
@@ -224,7 +249,7 @@ export function CartaForm({ prospectos, prospectoId, hayFotos, plantilla, rubros
         <label className="flex items-start gap-3 text-sm">
           <input type="checkbox" className="mt-1 size-4 accent-acento" checked={fotos} onChange={(e) => setFotos(e.target.checked)} disabled={!hayFotos} />
           <span>
-            <span className="font-semibold">Hacer las fotos de todos los {w.varios} con IA</span>
+            <span className="font-semibold">Hacer con IA las fotos de los {w.varios} que no tengan</span>
             <span className="block text-tenue">
               {hayFotos
                 ? `Gasta saldo de Hailuo o Runway (una foto por ${w.uno}).`
