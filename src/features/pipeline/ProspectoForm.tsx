@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState, type FormEvent } from 'react'
 import { Circle, CircleCheck, MessageCircle } from 'lucide-react'
-import { ETAPAS, type Etapa, type Miembro, type Moneda, type Prospecto, type ProspectoInput } from '../../types/db'
+import { ETAPAS, TIPOS_CLIENTE, type Etapa, type Miembro, type Moneda, type Prospecto, type ProspectoInput, type TipoCliente } from '../../types/db'
 import { Modal } from '../../components/ui/Modal'
 import { Button } from '../../components/ui/Button'
 import { Field, Input, Select, Textarea } from '../../components/ui/Field'
@@ -47,6 +47,8 @@ function FormInterno({ prospecto: p, etapaInicial, miembros, demos, emailActual,
   const [rubro, setRubro] = useState(p?.rubro ?? '')
   const [industria, setIndustria] = useState(p?.industria ?? '')
   const [descripcion, setDescripcion] = useState(p?.descripcion ?? '')
+  // Tipo de cliente (0096): '' = que lo decida el hub
+  const [tipo, setTipo] = useState<TipoCliente | ''>(p?.tipo_cliente_manual ? (p.tipo_cliente ?? '') : '')
   const [instagram, setInstagram] = useState(p?.instagram ?? '')
   const [web, setWeb] = useState(p?.web ?? '')
   const [telefono, setTelefono] = useState(p?.telefono ?? '')
@@ -110,6 +112,12 @@ function FormInterno({ prospecto: p, etapaInicial, miembros, demos, emailActual,
             : {}),
           // Qué es la empresa (0090): solo si la base ya tiene la columna o se cargó algo
           ...((p && 'descripcion' in p) || descripcion.trim() ? { descripcion: vacioANull(descripcion) } : {}),
+          // Tipo de cliente (0096): elegido a mano queda fijo; "lo decide el hub" lo deja como estaba y el hub lo sigue ajustando
+          ...((p && 'tipo_cliente' in p) || tipo
+            ? tipo
+              ? { tipo_cliente: tipo, tipo_cliente_manual: true }
+              : { tipo_cliente: p?.tipo_cliente_manual ? null : (p?.tipo_cliente ?? null), tipo_cliente_manual: false }
+            : {}),
           // Si cambia de columna desde el formulario, va al final de la nueva
           orden: p && p.etapa === etapa ? p.orden : ordenAlFinal(etapa),
         },
@@ -195,6 +203,18 @@ function FormInterno({ prospecto: p, etapaInicial, miembros, demos, emailActual,
           </Field>
           <Field label="Industria">
             <Input value={industria} onChange={(e) => setIndustria(e.target.value)} placeholder="Retail, servicios, salud…" />
+          </Field>
+          <Field label="Tipo de cliente" className="sm:col-span-2">
+            <Select value={tipo} onChange={(e) => setTipo(e.target.value as TipoCliente | '')}>
+              <option value="">
+                {`Que lo decida el hub${p?.tipo_cliente && !p.tipo_cliente_manual ? ` (hoy: ${TIPOS_CLIENTE.find((t) => t.valor === p.tipo_cliente)?.label})` : ''}`}
+              </option>
+              {TIPOS_CLIENTE.map((t) => (
+                <option key={t.valor} value={t.valor}>
+                  {t.label} · {t.ayuda}
+                </option>
+              ))}
+            </Select>
           </Field>
           <Field
             label="Descripción de la empresa"

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { ArrowLeft, IdCard, PackageCheck, Pencil, RefreshCw, Sparkles, X } from 'lucide-react'
 import { FichasCliente } from '../features/fichas/FichasCliente'
-import { ETAPAS_GANADAS, type MediaCliente as Media, type PrecioSolucion as Precio, type Sintesis } from '../types/db'
+import { ETAPAS_GANADAS, TIPOS_CLIENTE, type MediaCliente as Media, type PrecioSolucion as Precio, type Sintesis } from '../types/db'
 import { useAuth } from '../auth/AuthProvider'
 import { actualizarProspecto, useMiembros, useProspectos } from '../features/pipeline/useProspectos'
 import { ProspectoForm } from '../features/pipeline/ProspectoForm'
@@ -240,6 +240,11 @@ export function ClientePage() {
       <header className="mb-5">
         <div className="flex flex-wrap items-center gap-2">
           <span className={`rounded-md px-[9px] py-[3px] text-xs font-semibold ${estilo.fondo} ${estilo.texto}`}>{ETAPA_LABEL[p.etapa]}</span>
+          {p.tipo_cliente && (
+            <span className="rounded-md border border-borde-fuerte px-2 py-0.5 text-xs font-medium text-suave">
+              {TIPOS_CLIENTE.find((t) => t.valor === p.tipo_cliente)?.label}
+            </span>
+          )}
           {[p.rubro, p.industria].filter(Boolean).length > 0 && (
             <span className="text-sm text-tenue">{[p.rubro, p.industria].filter(Boolean).join(' · ')}</span>
           )}

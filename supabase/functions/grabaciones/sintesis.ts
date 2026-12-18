@@ -16,8 +16,24 @@ const objeto = (properties: Record<string, unknown>) => ({
   additionalProperties: false,
 })
 
+/** Tipo de cliente (0096), según de dónde sale su plata. Mantener en sincronía con TIPOS_CLIENTE en src/types/db.ts. */
+export const TIPOS_CLIENTE = ['comercio', 'creador', 'infoproductor', 'profesional'] as const
+export type TipoCliente = (typeof TIPOS_CLIENTE)[number]
+export const tipoValido = (t: unknown): TipoCliente | null => ((TIPOS_CLIENTE as readonly string[]).includes(String(t)) ? (t as TipoCliente) : null)
+export const REGLA_TIPOS = `Tipo de cliente, UNO solo, según de dónde sale su plata:
+  - comercio: comercios y organizaciones: un negocio con marca propia, local o equipo (gastronomía, retail, e-commerce, \
+inmobiliarias, clínicas, instituciones); vende productos o servicios a través del negocio.
+  - creador: creadores de contenido: su marca es la audiencia y viven de canjes, publicidad y colaboraciones con marcas.
+  - infoproductor: venden lo que saben empaquetado (cursos, ebooks, mentorías grupales, membresías) por Hotmart o Mercado Pago.
+  - profesional: la marca es la persona y vende su tiempo (médicos, abogados, contadores, arquitectos, coaches y entrenadores \
+uno a uno): turnos, consultas, honorarios.
+  Casos dudosos: si la marca es el nombre de la persona, profesional; si hay equipo y marca propia (clínica, estudio con \
+socios), comercio. Si ya vende su propio curso, ebook o membresía, infoproductor aunque tenga mucha audiencia. Coach o \
+entrenador uno a uno, profesional; con un programa grabado, infoproductor.`
+
 export const ESQUEMA_SINTESIS = objeto({
   descripcion: texto,
+  tipo_cliente: texto,
   situacion: texto,
   objetivos: lista(texto),
   soluciones: lista(objeto({ solucion: texto, servicio_id: textoONull, servicio: texto })),
@@ -35,6 +51,7 @@ Qué devolver (español rioplatense, con voseo, sin markdown):
 - descripcion: en UNA oración corta (máx. ~120 caracteres), qué es la empresa: qué hace o vende, a quién y dónde \
 ("Distribuidora de accesorios para celulares en Tucumán, para técnicos, mayoristas y consumidor final"). Sin objetivos, \
 problemas ni lo que le proponemos. Si <carpeta_actual> ya la tiene y sigue siendo cierta, dejala igual.
+- tipo_cliente: "comercio", "creador", "infoproductor" o "profesional". ${REGLA_TIPOS}
 - situacion: en UNA oración, en qué punto estamos con él (qué pasó último y qué está pendiente de quién).
 - objetivos: de 1 a 4 objetivos del cliente (el resultado que busca para su negocio, no el servicio), cortos.
 - soluciones: de 1 a 8 soluciones digitales que brixx le propone según esos objetivos, una por servicio. En "servicio" el servicio \
@@ -202,6 +219,7 @@ export async function armarMaterial(db: SupabaseClient, prospectoId: string): Pr
 <cliente>
 Nombre: ${p.empresa ? `${p.empresa} (contacto: ${p.nombre})` : p.nombre}
 Rubro: ${p.rubro ?? 'sin dato'} · Industria: ${p.industria ?? 'sin dato'}
+Tipo de cliente: ${p.tipo_cliente ? `${p.tipo_cliente}${p.tipo_cliente_manual ? ' (lo eligió un socio: respetalo)' : ''}` : 'sin dato'}
 Etapa en el pipeline: ${p.etapa}
 Instagram: ${p.instagram ?? 'sin dato'} · Web: ${p.web ?? 'sin dato'}
 Próxima acción cargada: ${p.proxima_accion ? `${p.proxima_accion}${p.fecha_proxima_accion ? ` (${p.fecha_proxima_accion})` : ''}` : 'ninguna'}
@@ -298,7 +316,7 @@ export function conservarPrecios(anterior: unknown, nueva: { soluciones?: { solu
 
 /** Arma la síntesis y la guarda en el prospecto. */
 export async function sintetizarYGuardar(db: SupabaseClient, prospectoId: string) {
-  const { data: previa } = await db.from('prospectos').select('sintesis, descripcion').eq('id', prospectoId).maybeSingle()
+  const { data: previa } = await db.from('prospectos').select('sintesis, descripcion, tipo_cliente_manual').eq('id', prospectoId).maybeSingle()
   const { sintesis } = await sintetizar(db, prospectoId)
   conservarChecklist(previa?.sintesis, sintesis as { hacer_ahora?: Tarea[] })
   conservarPrecios(previa?.sintesis, sintesis as { soluciones?: { solucion: string; servicio_id?: string | null }[] })
@@ -312,9 +330,12 @@ export async function sintetizarYGuardar(db: SupabaseClient, prospectoId: string
   const actual = String(previa?.descripcion ?? '').trim()
   const anteriorAuto = String((previa?.sintesis as { descripcion?: string } | null)?.descripcion ?? '').trim()
   const descripcion = nueva && (!actual || actual === anteriorAuto) ? { descripcion: nueva } : {}
+  // El tipo de cliente (0096): solo si ningún socio lo eligió a mano
+  const tipo = tipoValido((sintesis as { tipo_cliente?: string }).tipo_cliente)
+  const tipoCliente = tipo && !previa?.tipo_cliente_manual ? { tipo_cliente: tipo } : {}
   const { error } = await db
     .from('prospectos')
-    .update({ sintesis, sintesis_at: new Date().toISOString(), ...descripcion })
+    .update({ sintesis, sintesis_at: new Date().toISOString(), ...descripcion, ...tipoCliente })
     .eq('id', prospectoId)
   if (error) throw new Error(`No se pudo guardar el resumen: ${error.message}`)
   return sintesis

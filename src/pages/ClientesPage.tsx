@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { Plus, Search, Sparkles } from 'lucide-react'
 import { LogoCliente } from '../features/clientes/LogoCliente'
-import { ETAPAS_ABIERTAS, ETAPAS_GANADAS, type Prospecto } from '../types/db'
+import { ETAPAS_ABIERTAS, ETAPAS_GANADAS, TIPOS_CLIENTE, type Prospecto, type TipoCliente } from '../types/db'
 import { useAuth } from '../auth/AuthProvider'
 import { useMiembros, useProspectos } from '../features/pipeline/useProspectos'
 import { ProspectoForm } from '../features/pipeline/ProspectoForm'
@@ -38,6 +38,7 @@ function TarjetaCliente({ p, historia, logo }: { p: Prospecto; historia: ItemHis
   // Qué es la empresa (0090); mientras el hub la escribe, el rubro
   const descripcion = p.descripcion?.trim() || null
   const datos = [p.rubro, p.industria].filter(Boolean).join(' · ')
+  const tipo = TIPOS_CLIENTE.find((t) => t.valor === p.tipo_cliente)
   return (
     <article className="relative flex min-w-0 flex-col rounded-2xl border border-borde bg-superficie p-4 transition-colors hover:border-borde-fuerte">
       <div className="flex items-start gap-3">
@@ -56,6 +57,7 @@ function TarjetaCliente({ p, historia, logo }: { p: Prospecto; historia: ItemHis
       </p>
 
       <div className="mt-3 flex items-center gap-2 border-t border-borde pt-2.5">
+        {tipo && <span className="shrink-0 rounded-md border border-borde-fuerte px-2 py-0.5 text-xs font-medium text-suave">{tipo.corto}</span>}
         <span className="min-w-0 flex-1 truncate text-[13px] text-tenue">
           {historia.length
             ? `${historia.length} ${historia.length === 1 ? 'intervención' : 'intervenciones'} · última ${new Date(ultima.created_at).toLocaleDateString('es-AR', { day: 'numeric', month: 'short' })}`
@@ -71,7 +73,10 @@ export function ClientesPage() {
   const { prospectos, cargando, error, guardar, eliminar, ordenAlFinal, recargar } = useProspectos()
   const logos = useLogosClientes(prospectos)
   // Las carpetas sin descripción de la empresa: el hub la escribe (una vez por sesión) y se relee
-  const faltanDescripciones = prospectos.some((p) => p.etapa !== 'perdido' && !p.descripcion?.trim() && 'descripcion' in p)
+  // (y sin tipo de cliente, 0096, si nadie lo eligió a mano)
+  const faltanDescripciones = prospectos.some(
+    (p) => p.etapa !== 'perdido' && (('descripcion' in p && !p.descripcion?.trim()) || ('tipo_cliente' in p && !p.tipo_cliente && !p.tipo_cliente_manual)),
+  )
   useEffect(() => {
     if (!faltanDescripciones) return
     describirClientes().then((n) => {
@@ -86,6 +91,7 @@ export function ClientesPage() {
   const navigate = useNavigate()
 
   const [filtro, setFiltro] = useState<Filtro>('todos')
+  const [tipo, setTipo] = useState<TipoCliente | 'todos'>('todos')
   const [busqueda, setBusqueda] = useState('')
   const [nuevoCliente, setNuevoCliente] = useState(false)
   const [nuevaIntervencion, setNuevaIntervencion] = useState(false)
@@ -100,10 +106,12 @@ export function ClientesPage() {
   }, [prospectos, porCliente])
 
   const q = sinTildes(busqueda.trim())
+  // Los dos filtros se cruzan: la cantidad de cada chip cuenta con el otro filtro puesto
+  const deTipo = (p: Prospecto) => tipo === 'todos' || p.tipo_cliente === tipo
+  const deEstado = FILTROS.find((f) => f.valor === filtro)!.incluye
   const visibles = ordenados.filter(
     (p) =>
-      FILTROS.find((f) => f.valor === filtro)!.incluye(p) &&
-      (!q || sinTildes([p.nombre, p.empresa, p.rubro, p.industria, p.email, p.instagram].filter(Boolean).join(' ')).includes(q)),
+      deEstado(p) && deTipo(p) && (!q || sinTildes([p.nombre, p.empresa, p.rubro, p.industria, p.email, p.instagram].filter(Boolean).join(' ')).includes(q)),
   )
 
   return (
@@ -124,9 +132,29 @@ export function ClientesPage() {
       />
       {error && <ErrorBox mensaje={error} />}
 
+      {/* Tipo de cliente (0096): tocar el elegido otra vez lo saca */}
+      <div className="-mx-4 mb-2.5 flex items-center gap-2 overflow-x-auto px-4 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:px-0 [&>*]:shrink-0">
+        {TIPOS_CLIENTE.map((t) => (
+          <Chip
+            key={t.valor}
+            activo={tipo === t.valor}
+            onClick={() => setTipo(tipo === t.valor ? 'todos' : t.valor)}
+            cantidad={prospectos.filter((p) => deEstado(p) && p.tipo_cliente === t.valor).length}
+          >
+            <span title={t.ayuda} className="whitespace-nowrap">
+              {t.label}
+            </span>
+          </Chip>
+        ))}
+      </div>
       <div className="mb-5 flex flex-wrap items-center gap-2">
         {FILTROS.map((f) => (
-          <Chip key={f.valor} activo={filtro === f.valor} onClick={() => setFiltro(f.valor)} cantidad={prospectos.filter(f.incluye).length}>
+          <Chip
+            key={f.valor}
+            activo={filtro === f.valor}
+            onClick={() => setFiltro(f.valor)}
+            cantidad={prospectos.filter((p) => f.incluye(p) && deTipo(p)).length}
+          >
             {f.label}
           </Chip>
         ))}
