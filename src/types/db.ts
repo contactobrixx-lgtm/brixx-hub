@@ -1243,6 +1243,11 @@ export interface PlatoCarta {
   origen?: 'web' | 'muestra' | null
   /** Link al producto en la web de la marca */
   url?: string | null
+  /** Foto sin fondo (0101): pendiente | procesando | listo | error, y la foto de antes */
+  recorte?: 'pendiente' | 'procesando' | 'listo' | 'error' | null
+  recorte_desde?: string | null
+  recorte_error?: string | null
+  foto_original?: string | null
 }
 export type MonedaCarta = 'ARS' | 'USD' | 'EUR'
 /** bar: carta de bar o restaurante; tienda: catálogo de e-commerce (0052) */
@@ -1301,6 +1306,9 @@ export interface Carta {
   /** Personalizada para una marca (0099): su Instagram y su web actual, y lo que los agentes encontraron */
   instagram?: string | null
   web?: string | null
+  /** Tienda (0101): el logo de la marca (de su Instagram o subido) y una foto del local para el fondo del perchero */
+  logo?: string | null
+  fondo?: string | null
   fuentes?: {
     instagram: { usuario: string; seguidores: number } | null
     web: { plataforma: string | null; productos: number } | null
@@ -1336,6 +1344,9 @@ export interface CartaPublica {
   campana?: { clave: string; ancha: string | null; alta: string | null }[]
   diseno?: DisenoTienda
   looks?: LookTienda[]
+  /** 0101: logo de la marca y foto del local (rutas en el bucket) */
+  logo?: string | null
+  fondo?: string | null
 }
 
 /** "Ver" y "Empezar" de una solución de la carpeta (0064): el flujo paso a paso y el checklist de implementación */

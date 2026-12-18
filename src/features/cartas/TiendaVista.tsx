@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
-import { ArrowLeft, ArrowRight, Menu, ShoppingBag, X } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Menu, Ruler, ShoppingBag, X } from 'lucide-react'
 import type { CartaPublica, PlatoPublico } from '../../types/db'
 import { precioCarta, urlCartas } from './useCartas'
 import { VideoEnVista } from './CartaVista'
@@ -274,7 +274,8 @@ function Carrusel({ children, clave, ancho }: { children: ReactNode; clave: stri
   )
 }
 
-export function Producto({ p, c, onCerrar }: { p: PlatoPublico; c: CartaPublica; onCerrar: () => void }) {
+/** `onProbar`: la prenda se puede probar (tienda urbana): va el tag "Probador" junto a las vistas */
+export function Producto({ p, c, onCerrar, onProbar }: { p: PlatoPublico; c: CartaPublica; onCerrar: () => void; onProbar?: () => void }) {
   const vistas: Vista[] = [p.modelo ? '3d' : null, p.foto ? 'foto' : null, p.video ? 'video' : null].filter((x): x is Vista => !!x)
   const [vista, setVista] = useState<Vista | null>(vistas[0] ?? null)
 
@@ -326,13 +327,19 @@ export function Producto({ p, c, onCerrar }: { p: PlatoPublico; c: CartaPublica;
               <span className="tienda3d-inicial grande">{p.nombre.slice(0, 1)}</span>
             )}
           </div>
-          {vistas.length > 1 && (
+          {(vistas.length > 1 || onProbar) && (
             <div className="tienda3d-vistas tienda3d-pastillas" role="tablist">
-              {vistas.map((v) => (
-                <button key={v} role="tab" aria-selected={vista === v} className={`tienda3d-pastilla${vista === v ? ' activa' : ''}`} onClick={() => setVista(v)}>
-                  {v === '3d' ? '3D' : v === 'video' ? 'Video' : 'Foto'}
+              {vistas.length > 1 &&
+                vistas.map((v) => (
+                  <button key={v} role="tab" aria-selected={vista === v} className={`tienda3d-pastilla${vista === v ? ' activa' : ''}`} onClick={() => setVista(v)}>
+                    {v === '3d' ? '3D' : v === 'video' ? 'Video' : 'Foto'}
+                  </button>
+                ))}
+              {onProbar && (
+                <button className="tienda3d-pastilla tienda3d-probador" onClick={onProbar}>
+                  <Ruler className="size-4" /> Probador
                 </button>
-              ))}
+              )}
             </div>
           )}
         </div>

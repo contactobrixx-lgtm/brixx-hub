@@ -13,6 +13,7 @@ import { cartaColgada, linkCarta, linkPlato, palabras, precioCarta, urlCartas, u
 import { LineaProveedores } from './CartasPage'
 import { CampanaTienda } from '../features/cartas/CampanaTienda'
 import { LooksTienda } from '../features/cartas/LooksTienda'
+import { IdentidadTienda } from '../features/cartas/IdentidadTienda'
 import { CartaForm } from '../features/cartas/CartaForm'
 import { useProspectos } from '../features/pipeline/useProspectos'
 
@@ -186,6 +187,17 @@ export function CartaPage() {
             </Button>
           )}
         </div>
+      )}
+
+      {carta.tipo === 'tienda' && carta.estado !== 'armando' && (
+        <IdentidadTienda
+          carta={carta}
+          hayRecorte={!!p?.recorte}
+          onInstagram={c.identidad}
+          onSubir={c.subirIdentidad}
+          onQuitarFondos={() => c.quitarFondos()}
+          onDeshacer={c.deshacerFondo}
+        />
       )}
 
       {carta.tipo === 'tienda' && carta.diseno === 'urbana' && carta.estado !== 'armando' && (

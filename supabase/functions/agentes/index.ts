@@ -47,7 +47,8 @@
 //   los productos de su web, y conserva las muestras en 3D de la plantilla); "foto_plato" / "video_plato" / "modelo_plato" {id, plato_id};
 //   "carta_estado" {id} (consulta lo que está en camino, platos y campaña, y guarda lo listo); "campana_carta" {id, clave?, pedido?}
 //   (fotos de campaña de una tienda: portada y 2 categorías, ancha y alta; en segundo plano); "editar_platos" {id, platos}; "foto_real_plato"
-//   {id, plato_id, path}; "foto_real_campana" {id, clave, formato (ancha | alta), path}; "looks_carta" {id, looks: [{id, nombre, foto, productos}]}; "modelo_real_plato" {id, plato_id, path (.glb), path_ios? (.usdz)}; "proveedores_carta" → qué hay para fotos, videos y modelos 3D
+//   {id, plato_id, path}; "identidad_carta" {id, pisar?} (logo y foto del local desde su Instagram); "logo_carta" / "fondo_carta" {id, path | null};
+//   "fondos_carta" {id, ids?} (prendas sin fondo con IA, en segundo plano); "deshacer_fondo_plato" {id, plato_id}; "foto_real_campana" {id, clave, formato (ancha | alta), path}; "looks_carta" {id, looks: [{id, nombre, foto, productos}]}; "modelo_real_plato" {id, plato_id, path (.glb), path_ios? (.usdz)}; "proveedores_carta" → qué hay para fotos, videos y modelos 3D
 //   { accion: "demo_propiedad", busqueda_id, indice } → de una propiedad que encontró Jarvis en el mapa: carpeta de la
 //                                                  inmobiliaria + demo inmobiliaria con las fotos del aviso
 // armar_demo y rehacer_demo aceptan además plantilla (general | arquitectura | inmobiliaria) y drive (links de Drive).
@@ -122,6 +123,7 @@ import {
   proveedoresCarta,
   type Plato,
 } from './cartas.ts'
+import { deshacerRecorte, identidadInstagram, pedirRecortes, procesarRecortes } from './tiendaIdentidad.ts'
 
 declare const EdgeRuntime: { waitUntil(p: Promise<unknown>): void } | undefined
 
@@ -784,6 +786,28 @@ Deno.serve(async (req) => {
             enSegundoPlano(armarCampana(ctx, id, { clave, pedido: typeof b.pedido === 'string' ? b.pedido : undefined }))
             return json({ ok: true })
           }
+          // Identidad de la tienda (0101): logo y foto del local desde su Instagram, logo o fondo subidos, prendas sin fondo
+          case 'identidad_carta':
+            return json(await identidadInstagram(ctx, id, { pisar: b.pisar === true }))
+          case 'logo_carta':
+          case 'fondo_carta': {
+            const campo = b.accion === 'logo_carta' ? 'logo' : 'fondo'
+            const path = typeof b.path === 'string' && b.path ? b.path : null
+            if (path && !path.startsWith(`${id}/real-`)) return json({ error: 'Esa foto no es de esta tienda.' }, 400)
+            const { data: c } = await admin.from('cartas').select(campo).eq('id', id).maybeSingle()
+            const antes = (c as Record<string, string | null> | null)?.[campo]
+            await admin.from('cartas').update({ [campo]: path }).eq('id', id)
+            if (antes && antes !== path && antes.startsWith(`${id}/`)) await admin.storage.from('cartas').remove([antes])
+            return json({ [campo]: path })
+          }
+          case 'fondos_carta': {
+            const ids = Array.isArray(b.ids) ? (b.ids as unknown[]).map(String) : undefined
+            const n = await pedirRecortes(admin, id, ids)
+            enSegundoPlano(procesarRecortes(admin, id).catch((e) => console.error('sacar fondos', e)))
+            return json({ en_cola: n })
+          }
+          case 'deshacer_fondo_plato':
+            return json({ platos: await deshacerRecorte(admin, id, plato) })
           case 'looks_carta':
             return json({ looks: await guardarLooks(admin, id, b.looks) })
           case 'foto_real_campana':
