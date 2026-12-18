@@ -6,6 +6,9 @@
   --u-acento: #1f6b3a;
   --u-tenue: #77756f;
   --u-linea: rgb(18 18 18 / 0.12);
+  /* texto sobre la tinta (botones llenos) y fondo de las tarjetas */
+  --u-sobre: #ffffff;
+  --u-carta: #ffffff;
   --u-gutter: 16px;
   --u-ancho: 44vw;
   min-height: 100dvh;
@@ -357,7 +360,7 @@
   padding: 0 16px;
   border: 1px solid var(--u-linea);
   border-radius: 999px;
-  background: #ffffff;
+  background: var(--u-carta);
 }
 .urbana-menu-buscar input {
   flex: 1;
@@ -778,7 +781,7 @@
   padding: 0 28px !important;
   border-radius: 999px;
   background: var(--u-tinta) !important;
-  color: #ffffff !important;
+  color: var(--u-sobre) !important;
   font-size: 14px;
   font-weight: 600;
   letter-spacing: 0.06em;
@@ -806,7 +809,7 @@
 }
 .urbana-flecha:hover:not(:disabled) {
   background: var(--u-tinta) !important;
-  color: #ffffff !important;
+  color: var(--u-sobre) !important;
 }
 .urbana-flecha:disabled {
   opacity: 0.25;
@@ -985,7 +988,7 @@
   width: 58px;
   height: 58px;
   border-radius: 8px;
-  background: #ffffff;
+  background: var(--u-carta);
   overflow: hidden;
 }
 .urbana-mini img {
@@ -1099,7 +1102,7 @@
   width: 100%;
   aspect-ratio: 4 / 5;
   margin-bottom: 6px;
-  background: #ffffff;
+  background: var(--u-carta-foto, var(--u-carta));
   overflow: hidden;
 }
 .urbana-tarjeta-img img {
@@ -1197,4 +1200,176 @@
 /* "Ver en tu casa" en la ficha: el acento de la tienda urbana es oscuro (bordó, verde inglés…), así que va en blanco */
 .urbana .tienda3d .carta3d-ar {
   color: #fff !important;
+}
+
+/* ------------------------------------------------------------------------------------------------------------------
+   Logo de letras (wordmark): en la barra, en la portada y en el pie va solo, nítido (SVG o PNG), sin el nombre
+   ------------------------------------------------------------------------------------------------------------------ */
+.urbana .urbana-logo-ancho,
+.urbana .urbana-portada-marca,
+.urbana .urbana-pie-logo {
+  mix-blend-mode: normal;
+}
+.urbana-logo-ancho {
+  display: block;
+  height: 24px;
+  width: auto;
+  max-width: 42vw;
+}
+.urbana .urbana-portada .urbana-portada-marca {
+  width: clamp(220px, 42vw, 560px);
+  height: auto;
+  max-height: none;
+  object-fit: contain;
+  filter: drop-shadow(0 6px 24px rgb(0 0 0 / 0.45));
+}
+.urbana-pie-logo {
+  display: block;
+  width: min(100%, 1100px);
+  height: auto;
+}
+
+/* ------------------------------------------------------------------------------------------------------------------
+   Identidad oscura (como Reebs): negro, grano de película, fotos en blanco y negro con resplandor del acento
+   ------------------------------------------------------------------------------------------------------------------ */
+.urbana.oscura {
+  --u-tenue: #8d8d8d;
+  --u-linea: rgb(255 255 255 / 0.12);
+  --u-sobre: #050505;
+  --u-carta: #151515;
+  /* las fotos de producto van sobre un gris claro: la ropa oscura se lee (sobre negro se perdía) */
+  --u-carta-foto: #e7e7e7;
+  position: relative;
+}
+/* sobre fondo oscuro, "multiply" apaga las fotos y el logo */
+.urbana.oscura img {
+  mix-blend-mode: normal;
+}
+/* grano encima de todo, fijo y sin tocar los clics */
+.urbana.oscura::after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  pointer-events: none;
+  opacity: 0.09;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 0.9 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)'/%3E%3C/svg%3E");
+}
+.urbana.oscura .urbana-portada img:not(.urbana-portada-marca):not(.urbana-portada-logo) {
+  filter: grayscale(1) contrast(1.2) brightness(0.75);
+}
+/* resplandor del acento sobre la portada, como en su web */
+.urbana.oscura .urbana-portada::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background:
+    radial-gradient(38% 46% at 72% 32%, color-mix(in srgb, var(--u-acento) 70%, transparent), transparent 70%),
+    radial-gradient(30% 40% at 18% 70%, color-mix(in srgb, var(--u-acento) 45%, transparent), transparent 70%);
+  mix-blend-mode: screen;
+  filter: blur(8px);
+}
+.urbana.oscura .urbana-portada-texto {
+  z-index: 2;
+}
+/* perchero: pared negra con una luz del acento arriba; sin "multiply" (oscurecería las prendas) */
+.urbana.oscura .urbana-coleccion:not(.con-fondo) {
+  background:
+    radial-gradient(60% 55% at 50% 0%, color-mix(in srgb, var(--u-acento) 22%, transparent), transparent 72%),
+    var(--u-fondo);
+}
+.urbana.oscura .urbana-prenda {
+  mix-blend-mode: normal;
+}
+.urbana.oscura .urbana-prenda-img img {
+  filter: drop-shadow(0 14px 22px rgb(0 0 0 / 0.6));
+}
+.urbana.oscura .urbana-pie {
+  background: #000000;
+  color: var(--u-tinta);
+  border-top: 1px solid var(--u-linea);
+}
+.urbana.oscura .urbana-tarjeta-img img.limpia {
+  filter: none;
+}
+
+/* Categorías en bloques grandes: el primero alto a la izquierda, los demás apilados a la derecha */
+.urbana-categorias {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+  padding: 28px var(--u-gutter);
+}
+@media (min-width: 860px) {
+  .urbana-categorias {
+    grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
+    grid-auto-rows: clamp(200px, 22vw, 330px);
+    gap: 22px;
+  }
+  .urbana-categoria.grande {
+    grid-row: span 2;
+  }
+  .urbana-categorias.n2 .urbana-categoria.grande {
+    grid-row: span 1;
+  }
+  .urbana-categorias.n2 {
+    grid-auto-rows: clamp(260px, 30vw, 440px);
+  }
+}
+.urbana-categoria {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-height: 200px;
+  padding: 0 !important;
+  overflow: hidden;
+  background: #0b0b0b;
+  isolation: isolate;
+}
+.urbana-categoria img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  filter: grayscale(1) contrast(1.25) brightness(0.7);
+  transition:
+    transform 0.6s cubic-bezier(0.2, 0.8, 0.2, 1),
+    filter 0.4s;
+}
+.urbana-categoria.producto img {
+  object-fit: contain;
+  padding: 10% 12%;
+  filter: grayscale(1) contrast(1.15) brightness(1.15);
+}
+/* si la foto del producto trae fondo, la tarjeta entera en blanco y negro */
+.urbana-categoria.producto img.con-fondo {
+  object-fit: cover;
+  padding: 0;
+  filter: grayscale(1) contrast(1.25) brightness(0.7);
+}
+.urbana-categoria:hover img {
+  transform: scale(1.05);
+  filter: grayscale(0.6) contrast(1.2) brightness(0.8);
+}
+.urbana-categoria-luz {
+  position: absolute;
+  inset: -10%;
+  z-index: 1;
+  pointer-events: none;
+  background: radial-gradient(34% 42% at var(--x, 40%) var(--y, 50%), var(--u-acento), transparent 72%);
+  mix-blend-mode: screen;
+  opacity: 0.75;
+  filter: blur(14px);
+}
+.urbana-categoria-nombre {
+  position: relative;
+  z-index: 2;
+  color: #ffffff;
+  font-size: clamp(36px, 5.4vw, 76px);
+  font-weight: 800;
+  letter-spacing: -0.045em;
+  text-shadow: 0 2px 18px rgb(0 0 0 / 0.45);
 }

@@ -41,6 +41,12 @@ export function TiendaUrbana({ c, inicial }: { c: CartaPublica; inicial?: string
     '--t-acento': c.paleta[2] || '#1f6b3a',
   } as CSSProperties
 
+  // Identidad oscura (fondo casi negro, como Reebs): grano, fotos en blanco y negro con un resplandor del acento y
+  // las categorías en bloques grandes
+  const oscura = luminancia(c.paleta[0] || '#f4f3ef') < 0.2
+  const logo = c.logo ? urlCartas(c.logo) : null
+  const logoAncho = useLogoAncho(logo)
+
   const ir = (id: string) => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
   const [busqueda, setBusqueda] = useState('')
   const visibles = useMemo(() => {
@@ -86,7 +92,7 @@ export function TiendaUrbana({ c, inicial }: { c: CartaPublica; inicial?: string
   ]
 
   return (
-    <div className="urbana" style={estilo}>
+    <div className={`urbana${oscura ? ' oscura' : ''}`} style={estilo}>
       <div className="urbana-aviso" aria-label={avisos.join(' · ')}>
         <div className="urbana-aviso-pista" aria-hidden="true">
           {[0, 1].map((k) => (
@@ -107,8 +113,15 @@ export function TiendaUrbana({ c, inicial }: { c: CartaPublica; inicial?: string
             <Menu className="size-6" strokeWidth={1.6} />
           </button>
           <button className="urbana-marca" onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}>
-            {c.logo && <img className="urbana-logo" src={urlCartas(c.logo)} alt="" />}
-            <span>{c.titulo}</span>
+            {logo && logoAncho ? (
+              // logo de letras (wordmark): va solo, en lugar del nombre
+              <img className="urbana-logo-ancho" src={logo} alt={c.titulo ?? ''} />
+            ) : (
+              <>
+                {logo && <img className="urbana-logo" src={logo} alt="" />}
+                <span>{c.titulo}</span>
+              </>
+            )}
           </button>
         </div>
         <nav className="urbana-nav" aria-label="Secciones">
@@ -144,9 +157,9 @@ export function TiendaUrbana({ c, inicial }: { c: CartaPublica; inicial?: string
             </div>
           )}
           <div ref={refTextoPortada} className="urbana-portada-texto">
-            {c.logo && <img className="urbana-portada-logo" src={urlCartas(c.logo)} alt={c.titulo ?? ''} />}
+            {logo && !logoAncho && <img className="urbana-portada-logo" src={logo} alt={c.titulo ?? ''} />}
             <p>{c.subtitulo ? `Nueva colección · ${c.subtitulo}` : 'Nueva colección'}</p>
-            <h2>{c.titulo}</h2>
+            {logo && logoAncho ? <img className="urbana-portada-marca" src={logo} alt={c.titulo ?? ''} /> : <h2>{c.titulo}</h2>}
             <div className="urbana-portada-botones">
               <button onClick={() => ir(prendas.length > 0 ? 'coleccion' : 'catalogo')}>Ver la colección</button>
               <button onClick={() => ir(looks.length > 0 ? 'looks' : 'catalogo')}>{looks.length > 0 ? 'Probate el look' : 'Catálogo'}</button>
@@ -180,6 +193,19 @@ export function TiendaUrbana({ c, inicial }: { c: CartaPublica; inicial?: string
       )}
 
       {looks.length > 0 && <Looks looks={looks} c={c} onAbrir={(p) => abrir(p)} />}
+
+      {oscura && categorias.length > 1 && (
+        <BloquesCategorias
+          c={c}
+          categorias={categorias}
+          looks={looks}
+          onElegir={(cat) => {
+            setFiltro(cat)
+            setBusqueda('')
+            setTimeout(() => ir('catalogo'), 30)
+          }}
+        />
+      )}
 
       <section id="catalogo" className="urbana-catalogo">
         <div className="urbana-cabecera">
@@ -233,7 +259,7 @@ export function TiendaUrbana({ c, inicial }: { c: CartaPublica; inicial?: string
       </section>
 
       <footer className="urbana-pie">
-        <p className="urbana-pie-marca">{c.titulo}</p>
+        {logo && logoAncho ? <img className="urbana-pie-logo" src={logo} alt={c.titulo ?? ''} /> : <p className="urbana-pie-marca">{c.titulo}</p>}
         <div className="urbana-pie-fila">
           <span>Compra directa por WhatsApp · Envíos a todo el país</span>
           <span>Tienda de demo · imágenes y modelos generados con IA · hecha por brixx</span>
@@ -770,6 +796,59 @@ function FotoTarjeta({ src }: { src: string }) {
   const a = useFoto(src)
   const limpia = !!a?.limpia
   return <img className={limpia ? 'limpia' : 'con-fondo'} src={(limpia && a?.url) || src} alt="" loading="lazy" draggable={false} />
+}
+
+/** Bloques grandes por categoría (identidad oscura): la foto en blanco y negro con grano, un resplandor del acento y
+ * el nombre en blanco; el primero alto a la izquierda y los demás apilados. Llevan al catálogo filtrado. */
+function BloquesCategorias({
+  c,
+  categorias,
+  looks,
+  onElegir,
+}: {
+  c: CartaPublica
+  categorias: string[]
+  looks: LookTienda[]
+  onElegir: (cat: string) => void
+}) {
+  // como en su web: tres bloques (uno alto y dos apilados); el resto de las categorías está en los filtros del catálogo
+  const bloques = categorias.slice(0, 3).map((cat, i) => {
+    const prendas = c.platos.filter((p) => p.categoria === cat)
+    // una foto con gente si hay (un look que lleve una prenda de la categoría), si no la del local, si no la prenda
+    const look = looks.find((l) => l.productos?.some((id) => prendas.some((p) => p.id === id)))
+    const foto = look?.foto ?? (i === 0 && c.fondo ? c.fondo : null) ?? prendas.find((p) => p.foto)?.foto ?? null
+    return { cat, foto, producto: !look && !(i === 0 && c.fondo) }
+  })
+  return (
+    <section className={`urbana-categorias n${bloques.length}`} aria-label="Categorías">
+      {bloques.map((b, i) => (
+        <button key={b.cat} className={`urbana-categoria${i === 0 ? ' grande' : ''}${b.producto ? ' producto' : ''}`} onClick={() => onElegir(b.cat)}>
+          {b.foto && (b.producto ? <FotoTarjeta src={urlCartas(b.foto)} /> : <img src={urlCartas(b.foto)} alt="" loading="lazy" />)}
+          <span className="urbana-categoria-luz" style={{ '--x': `${[30, 70, 45, 60, 35][i]}%`, '--y': `${[60, 30, 55, 40, 65][i]}%` } as CSSProperties} />
+          <span className="urbana-categoria-nombre">{b.cat}</span>
+        </button>
+      ))}
+    </section>
+  )
+}
+
+/** ¿El logo es de letras (ancho)? Así va solo, en lugar del nombre, en vez de en un círculo */
+function useLogoAncho(src: string | null) {
+  const [ancho, setAncho] = useState(() => !!src && /\.svg(\?|$)/i.test(src))
+  useEffect(() => {
+    if (!src) return
+    const img = new Image()
+    img.onload = () => img.naturalWidth && img.naturalHeight && setAncho(img.naturalWidth / img.naturalHeight > 1.8)
+    img.src = src
+  }, [src])
+  return ancho
+}
+
+function luminancia(hex: string) {
+  const m = /^#?([0-9a-f]{6})$/i.exec(hex.trim())
+  if (!m) return 1
+  const n = parseInt(m[1], 16)
+  return (0.2126 * ((n >> 16) & 255) + 0.7152 * ((n >> 8) & 255) + 0.0722 * (n & 255)) / 255
 }
 
 /** Portada de reserva: las fotos de la tienda modelo (Drip Store) */
