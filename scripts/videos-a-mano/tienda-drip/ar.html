@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Ver en tu casa (simulado)</title>
+<!-- "Ver en tu casa" simulado para los videos de demo: la cámara del celular (una foto de un cuarto que se mueve como en la mano)
+     con el modelo 3D apoyado en el piso y la interfaz de la realidad aumentada del iPhone. window.render(t) dibuja el segundo t
+     (desde que se tocó "Ver en tu casa"). ?modelo=/material/…glb -->
+<script type="module" src="/material/comun/model-viewer.min.js"></script>
+<style>
+  html, body { margin: 0; width: 390px; height: 844px; overflow: hidden; background: #000; font-family: -apple-system, 'Inter Tight', 'Figtree', system-ui, sans-serif; }
+  #cam { position: absolute; inset: 0; overflow: hidden; }
+  #mundo { position: absolute; left: -60px; top: -60px; width: 510px; height: 964px; transform-origin: 50% 70%; }
+  #cuarto { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 58% 50%; filter: saturate(1.05) contrast(1.02); }
+  model-viewer { position: absolute; width: 250px; height: 250px; left: 140px; top: 455px; filter: saturate(.8) sepia(.12) contrast(1.03) blur(.3px); background: transparent; --poster-color: transparent; }
+  #sombra { position: absolute; left: 175px; top: 640px; width: 180px; height: 26px; border-radius: 50%; background: radial-gradient(closest-side, rgba(45,25,10,.5), rgba(45,25,10,0)); }
+  #sombra2 { position: absolute; left: 140px; top: 628px; width: 250px; height: 50px; border-radius: 50%; background: radial-gradient(closest-side, rgba(60,35,15,.28), rgba(60,35,15,0)); }
+  #grano { position: absolute; inset: 0; width: 100%; height: 100%; opacity: .09; mix-blend-mode: overlay; pointer-events: none; image-rendering: pixelated; }
+  #luz { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(120% 70% at 85% 20%, rgba(255,200,140,.10), transparent 60%), radial-gradient(140% 90% at 50% 60%, transparent 55%, rgba(30,15,5,.28)); }
+  #negro { position: absolute; inset: 0; background: #000; }
+  .ui { position: absolute; color: #fff; }
+  .boton { width: 44px; height: 44px; border-radius: 50%; background: rgba(60,60,60,.55); backdrop-filter: blur(10px); display: grid; place-items: center; }
+  #cerrar { left: 16px; top: 58px; }
+  #compartir { right: 16px; top: 58px; }
+  #modo { left: 50%; top: 62px; transform: translateX(-50%); display: flex; padding: 3px; border-radius: 10px; background: rgba(60,60,60,.55); font-size: 14px; font-weight: 600; }
+  #modo span { padding: 7px 16px; border-radius: 8px; color: rgba(255,255,255,.75); }
+  #modo span.on { background: rgba(255,255,255,.9); color: #111; }
+  #ayuda { left: 50%; top: 440px; transform: translateX(-50%); padding: 10px 16px; border-radius: 12px; background: rgba(40,40,40,.6); font-size: 15px; font-weight: 600; white-space: nowrap; text-align: center; }
+  #cubo { left: 50%; top: 340px; width: 70px; height: 70px; margin-left: -35px; border: 3px solid rgba(255,255,255,.9); border-radius: 12px; }
+  #escala { left: 50%; bottom: 110px; transform: translateX(-50%); padding: 6px 12px; border-radius: 999px; background: rgba(40,40,40,.6); font-size: 13px; font-weight: 600; }
+  #obturador { left: 50%; bottom: 34px; width: 64px; height: 64px; margin-left: -35px; border-radius: 50%; border: 3px solid #fff; display: grid; place-items: center; }
+  #obturador i { width: 52px; height: 52px; border-radius: 50%; background: #fff; }
+  #barra { left: 0; right: 0; top: 0; height: 47px; display: flex; justify-content: space-between; align-items: center; padding: 6px 34px 0 44px; box-sizing: border-box; font-size: 16px; font-weight: 600; }
+  #barra .der { display: flex; gap: 6px; align-items: center; }
+</style>
+</head>
+<body>
+<div id="cam">
+  <div id="mundo">
+    <img id="cuarto" src="/material/demo-torre-norte/dormitorio-principal.jpg" alt="" />
+    <div id="sombra2"></div>
+    <div id="sombra"></div>
+    <model-viewer id="mv" src="/material/tienda-drip/bolso-chateau.glb" camera-orbit="30deg 78deg 1.6m" field-of-view="30deg" environment-image="/material/demo-torre-norte/dormitorio-principal.jpg" exposure="1.35" shadow-intensity="1.6" shadow-softness="0.35" tone-mapping="agx" interaction-prompt="none" disable-zoom></model-viewer>
+  </div>
+</div>
+<canvas id="grano" width="195" height="422"></canvas>
+<div id="luz"></div>
+<div class="ui boton" id="cerrar"><svg width="18" height="18" viewBox="0 0 18 18"><path d="M3 3l12 12M15 3L3 15" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/></svg></div>
+<div class="ui" id="modo"><span class="on">AR</span><span>Objeto</span></div>
+<div class="ui boton" id="compartir"><svg width="18" height="22" viewBox="0 0 18 22"><path d="M9 14V2M4.5 6.5L9 2l4.5 4.5M3 10v10h12V10" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+<div class="ui" id="cubo"></div>
+<div class="ui" id="ayuda">Mové el iPhone para empezar</div>
+<div class="ui" id="escala">100 %</div>
+<div class="ui" id="obturador"><i></i></div>
+<div class="ui" id="barra"><span>19:30</span><span class="der">
+  <svg width="18" height="12" viewBox="0 0 18 12"><rect x="0" y="8" width="3" height="4" rx="1" fill="#fff"/><rect x="5" y="5.5" width="3" height="6.5" rx="1" fill="#fff"/><rect x="10" y="3" width="3" height="9" rx="1" fill="#fff"/><rect x="15" y="0" width="3" height="12" rx="1" fill="#fff"/></svg>
+  <svg width="16" height="12" viewBox="0 0 16 12"><path d="M8 11.5l2.3-2.6a3.3 3.3 0 0 0-4.6 0zM3.4 6.6a6.6 6.6 0 0 1 9.2 0l1.5-1.6a8.8 8.8 0 0 0-12.2 0zM.2 3.3a11 11 0 0 1 15.6 0L16 3A11.6 11.6 0 0 0 0 3z" fill="#fff"/></svg>
+  <svg width="27" height="13" viewBox="0 0 27 13"><rect x=".5" y=".5" width="23" height="12" rx="3.5" fill="none" stroke="#fff" opacity=".5"/><rect x="2" y="2" width="17" height="9" rx="2" fill="#fff"/><rect x="25" y="4.5" width="1.6" height="4" rx=".8" fill="#fff" opacity=".5"/></svg>
+</span></div>
+<div id="negro"></div>
+<script>
+  const mv = document.getElementById('mv'), mundo = document.getElementById('mundo')
+  const $ = (id) => document.getElementById(id)
+  const q = new URLSearchParams(location.search); if (q.get('modelo')) mv.src = q.get('modelo')
+  const clamp = (x) => Math.max(0, Math.min(1, x)), ease = (k) => (k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2)
+  const tramo = (t, a, b) => ease(clamp((t - a) / (b - a)))
+  // Tiempos (s desde el toque): entra la cámara, busca el piso, aparece el bolso, se gira con el dedo, la cámara camina
+  // alrededor del bolso (el cuarto pasa por detrás y se ven sus otras caras), se acerca y se cierra
+  const T = { cam: 0.35, piso: 2.3, gira: [3.7, 5.1], vuelta: [5.9, 11.4], acerca: [12.0, 14.0], cierra: 15.4 }
+  window.duracion = T.cierra + 0.3
+  window.listo = new Promise((r) => mv.addEventListener('load', r, { once: true }))
+  window.render = async (t) => {
+    $('negro').style.opacity = 1 - clamp(t / T.cam) + clamp((t - T.cierra) / 0.25)
+    // la mano: un vaivén suave, más grande mientras busca el piso
+    const busca = 1 - tramo(t, T.piso - 0.4, T.piso + 0.3)
+    const dx = Math.sin(t * 1.3) * (6 + 22 * busca) + Math.sin(t * 3.1) * 1.5
+    const dy = Math.cos(t * 1.1) * (4 + 14 * busca) + Math.sin(t * 2.7) * 1.2
+    const acerca = tramo(t, ...T.acerca)
+    // la vuelta: el cuarto se desliza detrás del bolso y la cámara se aleja un poco a mitad de camino
+    const kv = clamp((t - T.vuelta[0]) / (T.vuelta[1] - T.vuelta[0])), vuelta = ease(kv)
+    $('cuarto').style.objectPosition = `${58 - 15 * vuelta}% 50%`
+    const zoom = (1 + 0.18 * acerca) * (1 - 0.05 * Math.sin(Math.PI * kv))
+    mundo.style.transform = `translate(${dx - 30 * acerca}px, ${dy - 40 * acerca}px) scale(${zoom}) rotate(${Math.sin(t * 0.9) * 0.6}deg)`
+    // el bolso cae en el piso con un rebote
+    const k = clamp((t - T.piso) / 0.45)
+    const rebote = k <= 0 ? 0 : 1 + Math.sin(k * Math.PI) * 0.08 * (1 - k)
+    mv.style.opacity = clamp((t - T.piso) / 0.2)
+    $('sombra').style.opacity = clamp((t - T.piso - 0.25) / 0.3)
+    $('sombra2').style.opacity = $('sombra').style.opacity
+    // grano de la cámara del celular: distinto en cada cuadro
+    const g = $('grano').getContext('2d'), img = g.createImageData(195, 422)
+    let semilla = Math.floor(t * 30) * 9301 + 49297
+    for (let i = 0; i < img.data.length; i += 4) { semilla = (semilla * 9301 + 49297) % 233280; const v = 90 + (semilla / 233280) * 80; img.data[i] = img.data[i + 1] = img.data[i + 2] = v; img.data[i + 3] = 255 }
+    g.putImageData(img, 0, 0)
+    mv.style.transform = `scale(${0.75 + 0.25 * Math.min(1, k * 1.3) * rebote})`
+    $('cubo').style.opacity = busca * (0.6 + 0.4 * Math.sin(t * 5))
+    $('cubo').style.transform = `perspective(200px) rotateX(${55 + Math.sin(t * 2) * 10}deg) rotateZ(${t * 40}deg)`
+    $('ayuda').style.opacity = busca
+    $('escala').style.opacity = clamp((t - T.piso - 0.3) / 0.3) * (1 - clamp((t - T.gira[1] - 1.5) / 0.4))
+    const giro = 30 - 60 * tramo(t, ...T.gira) + 160 * vuelta + 15 * acerca
+    mv.cameraOrbit = `${giro}deg ${78 - 5 * Math.sin(Math.PI * kv) - 6 * acerca}deg 1.6m`
+    mv.jumpCameraToGoal()
+    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))
+  }
+</script>
+</body>
+</html>

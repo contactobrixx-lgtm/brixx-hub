@@ -664,15 +664,6 @@
 .tienda3d-vistas .tienda3d-pastilla.activa {
   background: var(--t-tinta) !important;
 }
-/* El probador (tienda urbana): con el acento, para que se vea que es otra cosa que una vista */
-.tienda3d-vistas .tienda3d-pastilla.tienda3d-probador {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  background: var(--t-acento) !important;
-  border-color: var(--t-acento) !important;
-  color: #ffffff !important;
-}
 @media (min-width: 960px) {
   .tienda3d-vistas {
     position: absolute;

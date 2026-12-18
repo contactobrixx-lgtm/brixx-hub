@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Video · Tienda 3D navegando</title>
+<meta name="robots" content="noindex" />
+<style>
+  /* Página estática, fuera de la app: azul de brixx */
+  :root { --fondo: #0b0b0b; --borde: #2a2a2a; --texto: #f4efe6; --tenue: #9a948c; --rojo: #2d61fe; }
+  * { box-sizing: border-box; margin: 0; }
+  html, body { height: 100%; background: var(--fondo); color: var(--texto); font-family: system-ui, sans-serif; }
+  main { min-height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 16px; }
+  video { width: auto; max-width: 100%; height: calc(100vh - 100px); max-height: 1280px; aspect-ratio: 1080 / 2338; border-radius: 14px; background: #000; box-shadow: 0 0 0 1px var(--borde); }
+  .pie { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; align-items: center; font-size: 14px; color: var(--tenue); }
+  a { color: #fff; background: var(--rojo); text-decoration: none; font-weight: 700; border-radius: 11px; padding: 10px 16px; }
+  a.borde { background: transparent; box-shadow: inset 0 0 0 1.5px var(--borde); }
+</style>
+</head>
+<body>
+<main>
+  <video src="video-tienda-3d.mp4" poster="video-tienda-3d.jpg" controls playsinline preload="metadata"></video>
+  <div class="pie"><span>Tienda online 3D · así se navega · 1:13</span><a href="video-tienda-3d.mp4" download>Descargar video</a></div>
+</main>
+</body>
+</html>
