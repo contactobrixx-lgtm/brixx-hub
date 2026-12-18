@@ -1024,7 +1024,21 @@ export interface ContenidoDemo {
     indice: number | null
     path?: string | null
     /** "Del dibujo a la obra": la sección pasa a un recorrido con el scroll (lo carga un socio o una migración; rehacer lo conserva) */
-    recorrido?: { pasos: { titulo: string; texto: string; path: string }[] } | null
+    recorrido?: {
+      pasos: {
+        titulo: string
+        texto: string
+        path: string
+        /** Cómo entra la etapa: dibujo, grietas, entrar (por la puerta), alejar (por la ventana) o viaje (por las paradas del mapa) */
+        efecto?: 'dibujo' | 'grietas' | 'entrar' | 'alejar' | 'viaje' | null
+        /** El video avanza con el scroll */
+        scrub?: boolean | null
+        /** Punto por donde se entra o se sale ("50% 45%") */
+        origen?: string | null
+        /** Las etiquetas de la sección aparecen en esta etapa */
+        materiales?: boolean | null
+      }[]
+    } | null
   }[]
   /** Ruta de la foto de la portada y de cada foto de la galería (la pone la función; manda sobre el índice) */
   portada_path?: string | null
