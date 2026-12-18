@@ -4,6 +4,7 @@ import { urlDemos } from './useDemos'
 import { Medio, plata, Titulo } from './piezas'
 import { Avance, Obras, Unidades } from './Inmuebles'
 import { ChatDemo } from './ChatDemo'
+import { Recorrido } from './Recorrido'
 import { EVENTO_RESERVA, HeroEscenas, Tappe, type PedidoReserva } from './Escenas'
 import './demo.css'
 
@@ -180,7 +181,15 @@ export function DemoArmada({ c, material = [], videos: todos = [] }: { c: Conten
         </div>
       )}
 
-      {secciones.map((x, i) => (
+      {secciones.map((x, i) => {
+        // "Del dibujo a la obra": una sección con recorrido avanza con el scroll
+        const pasos = (x.recorrido?.pasos ?? []).flatMap((pp) => {
+          const m = material.find((mm) => mm.path === pp.path)
+          return m ? [{ titulo: pp.titulo, texto: pp.texto, m, video: videoDe(m) }] : []
+        })
+        if (pasos.length >= 2)
+          return <Recorrido key={x.titulo} n={numero()} titulo={x.titulo} texto={x.texto} pasos={pasos} etiquetas={x.etiquetas} color={c.paleta.acento} />
+        return (
         <section key={x.titulo} className={`demo-bloque demo-seccion${i % 2 ? ' invertida' : ''}${x.m ? '' : ' sin-medio'}`}>
           <div className="demo-ancho demo-seccion-fila">
             {x.m && (
@@ -213,7 +222,8 @@ export function DemoArmada({ c, material = [], videos: todos = [] }: { c: Conten
             </div>
           </div>
         </section>
-      ))}
+        )
+      })}
 
       {!!c.obras?.items.length && <Obras c={c} n={numero()} foto={foto} videoDe={videoDe} />}
       {!!c.unidades?.items.length && <Unidades c={c} n={numero()} foto={foto} videoDe={videoDe} />}

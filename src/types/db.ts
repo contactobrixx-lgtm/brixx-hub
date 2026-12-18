@@ -1016,7 +1016,16 @@ export interface ContenidoDemo {
   /** Banda de cifras debajo de la portada ("6 · personas", "85° · stufa a legna") */
   numeros?: { valor: string; etiqueta: string }[]
   /** Secciones editoriales (imagen o video + texto + puntos), alternadas: la experiencia, el proyecto, los materiales, las unidades… */
-  secciones?: { titulo: string; texto: string; puntos: { titulo: string; texto: string }[]; etiquetas: string[]; indice: number | null; path?: string | null }[]
+  secciones?: {
+    titulo: string
+    texto: string
+    puntos: { titulo: string; texto: string }[]
+    etiquetas: string[]
+    indice: number | null
+    path?: string | null
+    /** "Del dibujo a la obra": la sección pasa a un recorrido con el scroll (lo carga un socio o una migración; rehacer lo conserva) */
+    recorrido?: { pasos: { titulo: string; texto: string; path: string }[] } | null
+  }[]
   /** Ruta de la foto de la portada y de cada foto de la galería (la pone la función; manda sobre el índice) */
   portada_path?: string | null
   galeria_titulo?: string
