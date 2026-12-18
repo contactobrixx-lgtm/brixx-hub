@@ -185,10 +185,22 @@ export function DemoArmada({ c, material = [], videos: todos = [] }: { c: Conten
         // "Del dibujo a la obra": una sección con recorrido avanza con el scroll
         const pasos = (x.recorrido?.pasos ?? []).flatMap((pp) => {
           const m = material.find((mm) => mm.path === pp.path)
-          return m ? [{ titulo: pp.titulo, texto: pp.texto, m, video: videoDe(m) }] : []
+          return m ? [{ ...pp, m, video: videoDe(m) }] : []
         })
         if (pasos.length >= 2)
-          return <Recorrido key={x.titulo} n={numero()} titulo={x.titulo} texto={x.texto} pasos={pasos} etiquetas={x.etiquetas} color={c.paleta.acento} />
+          return (
+            <Recorrido
+              key={x.titulo}
+              n={numero()}
+              titulo={x.titulo}
+              texto={x.texto}
+              pasos={pasos}
+              etiquetas={x.etiquetas}
+              color={c.paleta.acento}
+              paradas={c.mapa?.lugares ?? []}
+              estados={{ ahora: c.textos.ahora, proximo: c.textos.proximo, pronto: c.textos.pronto }}
+            />
+          )
         return (
         <section key={x.titulo} className={`demo-bloque demo-seccion${i % 2 ? ' invertida' : ''}${x.m ? '' : ' sin-medio'}`}>
           <div className="demo-ancho demo-seccion-fila">

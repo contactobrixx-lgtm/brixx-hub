@@ -565,15 +565,39 @@
 
 .demo-rec-marco { position: relative; height: min(calc(100svh - 120px), 760px); aspect-ratio: 4 / 5; max-width: 100%; justify-self: end; border-radius: 26px; overflow: hidden; background: radial-gradient(120% 90% at 50% 30%, color-mix(in srgb, var(--d-primario) 82%, #fff) 0%, var(--d-primario) 70%); box-shadow: 0 40px 90px rgba(0,0,0,.22); isolation: isolate; }
 .demo-rec-marco::before { content: ''; position: absolute; inset: 0; z-index: 0; background-image: linear-gradient(rgba(255,255,255,.05) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.05) 1px, transparent 1px); background-size: 32px 32px; }
-.demo-rec-capa { position: absolute; inset: 0; z-index: 1; transition: opacity .2s linear; }
+.demo-rec-capa { position: absolute; inset: 0; z-index: 1; overflow: hidden; will-change: transform, opacity; }
+.demo-rec-grietas { position: absolute; inset: 0; }
+.demo-rec-pedazo { position: absolute; inset: 0; background-size: cover; background-position: center; will-change: transform; }
+.demo-rec-grietas-lineas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.demo-rec-grietas-lineas polygon { fill: none; stroke: color-mix(in srgb, var(--d-acento) 55%, #fff); stroke-width: 1.6; vector-effect: non-scaling-stroke; filter: drop-shadow(0 0 2px var(--d-acento)) drop-shadow(0 0 6px color-mix(in srgb, var(--d-acento) 70%, #ff8a3c)); }
+.demo-rec-brillo { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(60% 50% at 50% 55%, color-mix(in srgb, var(--d-acento) 70%, #ff9a4a) 0%, transparent 70%); mix-blend-mode: screen; }
+.demo-rec-viaje { position: absolute; inset: 0; }
+.demo-rec-viaje svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.demo-rec-luna { fill: color-mix(in srgb, var(--d-acento) 35%, #fff); opacity: .85; filter: drop-shadow(0 0 18px color-mix(in srgb, var(--d-acento) 60%, #fff)); }
+.demo-rec-monte-3 { fill: color-mix(in srgb, var(--d-primario) 48%, var(--d-acento)); opacity: .7; }
+.demo-rec-monte-2 { fill: color-mix(in srgb, var(--d-primario) 70%, var(--d-acento)); }
+.demo-rec-monte-1 { fill: color-mix(in srgb, var(--d-primario) 92%, #000); }
+.demo-rec-camino { fill: none; stroke: rgba(255,255,255,.16); stroke-width: 2; stroke-dasharray: 6 8; }
+.demo-rec-ruta { fill: none; stroke: color-mix(in srgb, var(--d-acento) 70%, #fff); stroke-width: 2.4; filter: drop-shadow(0 0 4px var(--d-acento)); }
+.demo-rec-parada line { stroke: rgba(255,255,255,.35); stroke-width: 1; stroke-dasharray: 2 3; }
+.demo-rec-parada circle { fill: var(--d-primario); stroke: rgba(255,255,255,.6); stroke-width: 1.5; }
+.demo-rec-parada.pasada circle { fill: var(--d-acento); stroke: #fff; }
+.demo-rec-cabina rect { fill: color-mix(in srgb, var(--d-acento) 45%, #3a2616); stroke: rgba(0,0,0,.35); stroke-width: .6; }
+.demo-rec-cabina .vidrio { fill: #ffd9a0; filter: drop-shadow(0 0 4px #ffb766); }
+.demo-rec-cabina .rueda { fill: #111; stroke: rgba(255,255,255,.5); stroke-width: 1; }
+.demo-rec-cartel { position: absolute; top: 28%; display: flex; flex-direction: column; align-items: center; gap: 4px; width: 62%; text-align: center; color: #fff; pointer-events: none; }
+.demo-rec-cartel b { font-family: var(--d-serif, serif); font-weight: 500; font-size: clamp(22px, 2.4vw, 32px); line-height: 1.05; text-shadow: 0 4px 24px rgba(0,0,0,.4); }
+.demo-rec-cartel small { font-size: 12.5px; color: rgba(255,255,255,.75); letter-spacing: .02em; }
+.demo-rec-estado { padding: 5px 11px; border-radius: 999px; font-size: 10.5px; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; color: #fff; background: rgba(255,255,255,.14); border: 1px solid rgba(255,255,255,.25); }
+.demo-rec-estado.ahora { background: var(--d-acento); border-color: var(--d-acento); }
 .demo-rec-foto { position: absolute; inset: 0; will-change: opacity, transform, filter; }
 .demo-rec-foto img, .demo-rec-foto video { width: 100%; height: 100%; object-fit: cover; display: block; }
 .demo-rec-lineas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; pointer-events: none; mix-blend-mode: screen; filter: drop-shadow(0 0 3px color-mix(in srgb, var(--d-acento) 80%, #fff)) drop-shadow(0 0 10px var(--d-acento)); }
 .demo-rec-barrido { position: absolute; left: 0; right: 0; height: 2px; z-index: 2; background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--d-acento) 50%, #fff), transparent); box-shadow: 0 0 18px 4px color-mix(in srgb, var(--d-acento) 60%, transparent); pointer-events: none; }
-.demo-rec-contador { position: absolute; z-index: 3; left: 18px; top: 18px; display: flex; align-items: baseline; gap: 6px; padding: 8px 14px; border-radius: 999px; font-size: 12px; letter-spacing: .1em; color: rgba(255,255,255,.75); background: rgba(10,14,12,.38); border: 1px solid rgba(255,255,255,.18); backdrop-filter: blur(6px); }
+.demo-rec-contador { position: absolute; z-index: 60; left: 18px; top: 18px; display: flex; align-items: baseline; gap: 6px; padding: 8px 14px; border-radius: 999px; font-size: 12px; letter-spacing: .1em; color: rgba(255,255,255,.75); background: rgba(10,14,12,.38); border: 1px solid rgba(255,255,255,.18); backdrop-filter: blur(6px); }
 .demo-rec-contador b { font-size: 14px; color: #fff; }
 .demo-rec-contador span { margin-left: 8px; text-transform: uppercase; letter-spacing: .16em; font-size: 11px; color: #fff; }
-.demo-rec-materiales { position: absolute; z-index: 3; left: 16px; right: 16px; bottom: 16px; display: flex; flex-wrap: wrap; gap: 8px; }
+.demo-rec-materiales { position: absolute; z-index: 60; left: 16px; right: 16px; bottom: 16px; display: flex; flex-wrap: wrap; gap: 8px; }
 .demo-rec-materiales span { padding: 8px 14px; border-radius: 999px; font-size: 12.5px; font-weight: 600; color: var(--d-primario); background: rgba(255,255,255,.9); box-shadow: 0 8px 20px rgba(0,0,0,.18); }
 
 .demo-rec-quieto-grilla { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin-top: 22px; }
