@@ -79,7 +79,11 @@ export function DemoArmada({ c, material = [], videos: todos = [] }: { c: Conten
             {c.marca.nombre}
           </a>
           <nav className="demo-menu">
-            {anclas.slice(0, 5).map((a) => (
+            {(escenas
+              ? // Con escenas, el encabezado va sutil: sin lo que ya hace el botón ni los pasos (frases, no secciones)
+                anclas.filter((a) => `#${a.id}` !== destino && a.id !== 'pasos').slice(0, 3)
+              : anclas.slice(0, 5)
+            ).map((a) => (
               <a key={a.id} href={`#${a.id}`}>
                 {a.label}
               </a>
