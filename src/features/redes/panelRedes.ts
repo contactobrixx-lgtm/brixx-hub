@@ -50,8 +50,13 @@ export async function armarHtmlPanel(c: ConfigPanelRedes): Promise<string> {
   }
   let salida = t
   for (const [k, v] of Object.entries(rep)) salida = salida.split(k).join(v)
-  return salida
+  // La firma de la herramienta, chica al pie de todos los paneles (fuera de la plantilla de la skill, que queda igual)
+  return salida.replace(/<\/body>(?![\s\S]*<\/body>)/, `${FIRMA}</body>`)
 }
+
+const FIRMA =
+  '<footer style="text-align:center;padding:22px 16px 28px;font-size:11.5px;font-weight:400;letter-spacing:.02em;color:var(--mut)">' +
+  'Tecnología de <b style="font-weight:600">brixx</b></footer>'
 
 /** Pide (o rehace) el panel a la función; responde enseguida y se arma en segundo plano */
 export const pedirPanel = (d: { prospecto_id?: string; propio?: boolean; token?: string }, rehacer = false) =>

@@ -1178,6 +1178,8 @@ export interface Herramienta {
   url: string | null
   notas: string | null
   orden: number
+  /** Ofrece cuentas de prueba (portal /estudio/:clave, 0097): el panel de redes */
+  cuentas_prueba?: boolean
   created_at: string
   updated_at: string
 }
@@ -1342,4 +1344,16 @@ export interface ConfigPanelRedes {
   hooks: Record<string, string[]>
   default_date?: string
   seguidores?: number
+}
+
+/** Cuenta de prueba del panel de redes (0097): el creador entra con /estudio/<clave> y arma hasta `tope` sub-paneles */
+export interface EstudioCuenta {
+  id: string
+  nombre: string
+  clave: string
+  tope: number
+  activa: boolean
+  notas: string | null
+  created_at: string
+  updated_at: string
 }

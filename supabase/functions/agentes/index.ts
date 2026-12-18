@@ -52,6 +52,8 @@
 // armar_demo y rehacer_demo aceptan además plantilla (general | arquitectura | inmobiliaria) y drive (links de Drive).
 // También la llama el conector de Claude (función "conector", firmada con x-brixx-conector).
 // Sin sesión (link de revisión del cliente, validado por su token): revision_subida y revision_enviar (revision.ts)
+// Sin sesión (portal de prueba del panel de redes, validado por la clave de la cuenta): estudio_estado, estudio_subida,
+// estudio_guardar, estudio_rehacer y estudio_borrar (estudio.ts)
 //
 // Programados: preparador (brief antes de cada reunión), postventa (semanal), monitor (cada hora),
 // cobranzas (diario), financiero y ventas (mensuales). A pedido, desde la carpeta del cliente: propuesta (cotización en borrador +
@@ -84,6 +86,7 @@ import { armarOportunidades, empezarOportunidades, REGION_POR_DEFECTO } from './
 import { armarDemo, esPlantilla, MAX_MATERIAL, urlDemos, type Material } from './demo.ts'
 import { driveConfigurado, esLinkDrive, importarDrive } from './drive.ts'
 import { accionRevision, limpiarMaterial, nuevoCambio } from './revision.ts'
+import { accionEstudio } from './estudio.ts'
 import { indicacionVideo, proporcion } from './runway.ts'
 import { consultarEn, NOMBRE, pedirVideos, PROVEEDORES, proveedores, type Proveedor } from './video3d.ts'
 import { textoError } from '../asistente/errores.ts'
@@ -306,6 +309,16 @@ Deno.serve(async (req) => {
       )
     } catch (e) {
       console.error('revisión', e)
+      return json({ error: e instanceof Error ? e.message : 'Error' }, 500)
+    }
+  }
+
+  // Portal de prueba del panel de redes: sin sesión, lo valida la clave de la cuenta
+  if (typeof body.accion === 'string' && body.accion.startsWith('estudio_')) {
+    try {
+      return await accionEstudio(admin, body as Record<string, unknown>, json, enSegundoPlano, hayClaude())
+    } catch (e) {
+      console.error('portal de redes', e)
       return json({ error: e instanceof Error ? e.message : 'Error' }, 500)
     }
   }
