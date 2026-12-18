@@ -444,14 +444,14 @@
 .demo.con-escenas .demo-menu a:hover { color: #fff; }
 @media (max-width: 1000px) { .demo.con-escenas .demo-menu { display: none; } .demo.con-escenas .demo-cabecera .demo-boton { margin-left: auto; } }
 
-.demo-escenas { position: relative; height: max(640px, min(calc(100svh - 30px), 900px)); color: #fff; overflow: hidden; isolation: isolate; }
-.demo-escenas-fondos { position: absolute; inset: 0; z-index: -2; background: var(--d-primario); }
+.demo-escenas { position: relative; height: max(640px, min(calc(100svh - 30px), 900px)); color: #fff; overflow-x: clip; overflow-y: visible; isolation: isolate; z-index: 3; transition: margin-bottom .25s ease; }
+.demo-escenas-fondos { position: absolute; inset: 0; z-index: -2; overflow: hidden; background: var(--d-primario); }
 .demo-escenas-fondos img, .demo-escenas-fondos video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transform: scale(1.08); transition: opacity 1.2s ease, transform 8s ease-out; }
 .demo-escenas-fondos .activa { opacity: 1; transform: scale(1); }
 .demo-escenas-fondos::after { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(0,0,0,.42) 0%, rgba(0,0,0,.08) 34%, rgba(0,0,0,.08) 55%, transparent 70%); }
 
 /* Niebla: tres nubes grandes y borrosas que derivan despacio y un degradé al color de la página */
-.demo-escenas-niebla { position: absolute; left: 0; right: 0; bottom: 0; height: 46%; z-index: -1; pointer-events: none; background: linear-gradient(180deg, transparent 0%, color-mix(in srgb, var(--d-fondo) 35%, transparent) 45%, var(--d-fondo) 92%); }
+.demo-escenas-niebla { position: absolute; left: 0; right: 0; bottom: 0; height: 46%; z-index: -1; overflow: hidden; pointer-events: none; background: linear-gradient(180deg, transparent 0%, color-mix(in srgb, var(--d-fondo) 35%, transparent) 45%, var(--d-fondo) 92%); }
 .demo-escenas-niebla i { position: absolute; bottom: 8%; width: 70%; height: 70%; border-radius: 50%; background: radial-gradient(closest-side, color-mix(in srgb, #fff 80%, var(--d-fondo)) 0%, transparent 100%); filter: blur(18px); opacity: .85; animation: demo-niebla 38s ease-in-out infinite alternate; }
 .demo-escenas-niebla i:nth-child(1) { left: -15%; }
 .demo-escenas-niebla i:nth-child(2) { left: 30%; bottom: 2%; width: 60%; animation-duration: 46s; animation-delay: -12s; opacity: .7; }
@@ -493,7 +493,7 @@
 .demo-rbarra-campo option { background: #fff; color: #1d1d1f; }
 .demo-rbarra button.demo-rbarra-campo { border: 0; background: transparent; text-align: left; font: inherit; color: inherit; }
 .demo-rbarra-campo.abierto { background: var(--d-suave); }
-.demo-cal { position: absolute; bottom: calc(100% + 12px); left: 0; z-index: 5; width: min(360px, 100%); padding: 16px; border-radius: 20px; background: #fff; color: #1d1d1f; box-shadow: 0 24px 60px rgba(0,0,0,.22), 0 2px 8px rgba(0,0,0,.08); }
+.demo-cal { position: absolute; top: calc(100% + 12px); left: 0; z-index: 5; width: min(360px, 100%); padding: 16px; border-radius: 20px; background: #fff; color: #1d1d1f; box-shadow: 0 24px 60px rgba(0,0,0,.22), 0 2px 8px rgba(0,0,0,.08); }
 .demo-cal-cabeza { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
 .demo-cal-cabeza b { font-size: 15px; font-weight: 600; text-transform: capitalize; color: var(--d-primario); }
 .demo-cal-cabeza button { width: 32px; height: 32px; border-radius: 50%; border: 1px solid var(--d-borde); background: #fff; font-size: 18px; line-height: 1; color: var(--d-primario); cursor: pointer; }
@@ -508,6 +508,13 @@
 .demo-cal .fuera { background: transparent; border: 0; color: #c9c9cc; cursor: default; font-weight: 400; }
 .demo-cal-etiqueta { margin: 14px 0 8px; font-size: 12px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--d-tenue); }
 .demo-cal-horas { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.demo-cal-etiqueta.primero { margin-top: 0; }
+.demo-cal.ancho { width: min(420px, 100%); }
+.demo-cal-opciones { display: grid; grid-template-columns: repeat(auto-fit, minmax(90px, 1fr)); gap: 6px; }
+.demo-cal-opciones button, .demo-cal-lugares button { min-height: 44px; border-radius: 12px; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; transition: background .15s, border-color .15s; }
+.demo-cal-lugares { display: grid; gap: 6px; max-height: 320px; overflow-y: auto; }
+.demo-cal-lugares button { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 10px 14px; text-align: left; }
+.demo-cal-lugares small { font-size: 12.5px; font-weight: 400; opacity: .7; }
 .demo-rbarra-ir { flex: none; display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-width: 56px; padding: 0 20px; border: 0; border-radius: 16px; background: var(--d-primario); color: #fff !important; font-weight: 600; transition: filter .15s, transform .15s; }
 .demo-rbarra-ir:hover { filter: brightness(1.15); }
 .demo-rbarra-ir:active { transform: scale(.97); }
