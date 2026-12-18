@@ -356,15 +356,13 @@ function Perchero({
       }}
     >
       <div className="urbana-rack" aria-hidden="true">
-        <span className="urbana-poste izq" />
-        <span className="urbana-poste der" />
         <span className="urbana-cano" />
       </div>
       <div ref={fila} className="urbana-fila" onScroll={enScroll}>
         {prendas.map((x, i) => (
           <button
             key={x.id}
-            className={`urbana-prenda${i === elegida ? ' elegida' : ''}`}
+            className={`urbana-prenda ${comoCuelga(x)}${i === elegida ? ' elegida' : ''}`}
             style={{ '--i': Math.abs(i - elegida) } as CSSProperties}
             onClick={() => {
               if (i === elegida) onAbrir(x)
@@ -373,7 +371,7 @@ function Perchero({
             aria-label={i === elegida ? `Ver ${x.nombre}` : `Elegir ${x.nombre}`}
             aria-pressed={i === elegida}
           >
-            <Gancho />
+            <Percha tipo={comoCuelga(x)} />
             <span className="urbana-prenda-img">
               <FotoColgada src={urlCartas(x.foto!)} eager={i < 6} />
             </span>
@@ -403,14 +401,52 @@ function Perchero({
 }
 
 /** El gancho de la percha, sobre el caño */
-function Gancho() {
+/** Cómo cuelga: la prenda de arriba en una percha de madera, el pantalón o la pollera del travesaño, un bolso de un gancho */
+type Cuelga = 'arriba' | 'abajo' | 'gancho'
+function comoCuelga(p: PlatoPublico): Cuelga {
+  const t = comparable(`${p.nombre} ${p.categoria}`)
+  if (/bolso|cartera|mochila|morral|rinonera|\bbag\b|tote|accesorio|gorra|sombrero|bufanda|cinturon/.test(t)) return 'gancho'
+  if (/pantal|jean|jogger|cargo|short|bermuda|pollera|falda|calza|legging/.test(t)) return 'abajo'
+  return 'arriba'
+}
+
+/**
+ * Percha de verdad (viewBox 120 × 64): gancho cromado que pasa por encima del caño (su curva queda a la altura del
+ * caño) y el cuerpo de madera con el travesaño. El cuerpo va detrás de la prenda: se ven el gancho, el cuello y, en
+ * los pantalones, los hombros de la percha. Un bolso cuelga solo del gancho.
+ */
+function Percha({ tipo }: { tipo: Cuelga }) {
+  const gancho = 'M60 25 L60 16 C60 11.5 67.5 12 67.5 6.5 C67.5 1.6 61.5 0.2 57.6 2.2 C54.8 3.7 54.4 6.4 55.8 8.2'
   return (
-    <svg className="urbana-gancho" viewBox="0 0 60 34" aria-hidden="true">
-      {/* alambre cromado: una línea oscura y, encima, el brillo */}
-      <path d="M30 13 C30 8, 36 7.5, 36 3.5 C36 0.5, 31 -0.2, 29 2.4" fill="none" stroke="#4a4e55" strokeWidth="2.6" strokeLinecap="round" />
-      <path d="M30 13 L4 31 L56 31 Z" fill="none" stroke="#4a4e55" strokeWidth="2.6" strokeLinejoin="round" />
-      <path d="M30 13 C30 8, 36 7.5, 36 3.5 C36 0.5, 31 -0.2, 29 2.4" fill="none" stroke="#e9ecef" strokeWidth="0.9" strokeLinecap="round" />
-      <path d="M30 13 L4 31 L56 31 Z" fill="none" stroke="#d9dde2" strokeWidth="0.9" strokeLinejoin="round" />
+    <svg className="urbana-percha" viewBox="0 0 120 64" aria-hidden="true">
+      <defs>
+        <linearGradient id="percha-madera" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#c99a66" />
+          <stop offset="0.45" stopColor="#a8743f" />
+          <stop offset="1" stopColor="#6e4724" />
+        </linearGradient>
+        <linearGradient id="percha-metal" x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0" stopColor="#5b6068" />
+          <stop offset="0.45" stopColor="#f4f6f8" />
+          <stop offset="1" stopColor="#7d838b" />
+        </linearGradient>
+      </defs>
+      {tipo !== 'gancho' && (
+        <g>
+          {/* brazos curvos de madera, más gruesos al centro */}
+          <path
+            d="M60 22.5 C49 23.5 30 33 9 45.5 C5.5 47.6 4.6 51.2 7.6 52.4 C10 53.3 12.5 51.9 15.5 50.2 C33 40.4 50 30.8 60 30.6 C70 30.8 87 40.4 104.5 50.2 C107.5 51.9 110 53.3 112.4 52.4 C115.4 51.2 114.5 47.6 111 45.5 C90 33 71 23.5 60 22.5 Z"
+            fill="url(#percha-madera)"
+          />
+          <path d="M60 23.6 C49.5 24.6 31 34 10.5 46" fill="none" stroke="#e2bd8f" strokeWidth="0.9" strokeLinecap="round" opacity="0.8" />
+          {/* travesaño para pantalones */}
+          <path d="M9.5 51.5 L9.5 58 L110.5 58 L110.5 51.5" fill="none" stroke="url(#percha-metal)" strokeWidth="2.4" strokeLinejoin="round" />
+          <rect x="56.5" y="21" width="7" height="4.6" rx="1.4" fill="url(#percha-metal)" />
+        </g>
+      )}
+      {tipo === 'gancho' && <path d="M60 25 C60 31 66 31 66 35 C66 40 58 40 58 36" fill="none" stroke="#4a4e55" strokeWidth="2.6" strokeLinecap="round" />}
+      <path d={gancho} fill="none" stroke="#3f434a" strokeWidth="2.8" strokeLinecap="round" />
+      <path d={gancho} fill="none" stroke="#eef0f3" strokeWidth="1" strokeLinecap="round" />
     </svg>
   )
 }
