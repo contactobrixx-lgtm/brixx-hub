@@ -17,14 +17,16 @@ import {
   subirImagenRedes,
   TOKEN_PANEL_BRIXX,
   urlRedes,
+  useCorreccionesRedes,
   useEstadoRedes,
   usePanelBrixx,
   usePublicacionesRedes,
 } from '../features/redes/useRedes'
 import { errorLegible } from '../lib/format'
-import type { EstadoPublicacionRedes, PublicacionRedes } from '../types/db'
+import { useAuth } from '../auth/AuthProvider'
+import type { CorreccionRedes, EstadoPublicacionRedes, PublicacionRedes } from '../types/db'
 
-type Vista = 'panel' | 'cola'
+type Vista = 'panel' | 'cola' | 'cambios'
 type Filtro = 'todas' | EstadoPublicacionRedes
 
 const ESTADOS: Record<EstadoPublicacionRedes, { label: string; tono: 'neutro' | 'acento' | 'ok' | 'aviso' | 'peligro' }> = {
@@ -47,6 +49,15 @@ const cuando = (iso: string) =>
 export function RedesPage() {
   const [vista, setVista] = useState<Vista>('panel')
   const pubs = usePublicacionesRedes()
+  const cors = useCorreccionesRedes()
+  const { miembro } = useAuth()
+  const pendientes = cors.filas.filter((c) => c.estado === 'pendiente').length
+  const corregir = async (post: number, nombre: string, texto: string) => {
+    await cors.guardar({ post, nombre, texto, por: miembro?.nombre ?? null }, null)
+  }
+  const hecha = async (id: string) => {
+    await cors.guardar({ estado: 'hecha', hecha_at: new Date().toISOString() }, id)
+  }
   const { estado, auto, cambiarAuto } = useEstadoRedes()
   const [editando, setEditando] = useState<PublicacionRedes | 'nueva' | null>(null)
   const [inicial, setInicial] = useState<Inicial | null>(null)
@@ -77,6 +88,7 @@ export function RedesPage() {
           opciones={[
             { valor: 'panel', label: 'Panel' },
             { valor: 'cola', label: errores ? `Cola · ${errores} con error` : `Cola · ${pubs.filas.length}` },
+            { valor: 'cambios', label: pendientes ? `Cambios · ${pendientes}` : 'Cambios' },
           ]}
           valor={vista}
           onChange={setVista}
@@ -85,7 +97,9 @@ export function RedesPage() {
       </div>
 
       {vista === 'panel' ? (
-        <PanelBrixx pubs={pubs.filas} onNueva={nueva} onEditar={editar} onBorrar={borrar} />
+        <PanelBrixx pubs={pubs.filas} correcciones={cors.filas} onNueva={nueva} onEditar={editar} onBorrar={borrar} onCorregir={corregir} onHecha={hecha} />
+      ) : vista === 'cambios' ? (
+        <Cambios filas={cors.filas} cargando={cors.cargando} error={cors.error} onHecha={hecha} onBorrar={(id) => cors.eliminar(id)} />
       ) : (
         <Publicaciones pubs={pubs} onNueva={() => nueva()} onEditar={(p) => (setInicial(null), setEditando(p))} />
       )}
@@ -584,14 +598,20 @@ function itemsDelPanel(filas: PublicacionRedes[], leido: string | null) {
  */
 function PanelBrixx({
   pubs,
+  correcciones,
   onNueva,
   onEditar,
   onBorrar,
+  onCorregir,
+  onHecha,
 }: {
   pubs: PublicacionRedes[]
+  correcciones: CorreccionRedes[]
   onNueva: (i: Inicial) => void
   onEditar: (id: string) => void
   onBorrar: (id: string) => void
+  onCorregir: (post: number, nombre: string, texto: string) => Promise<void>
+  onHecha: (id: string) => Promise<void>
 }) {
   const [doc, setDoc] = useState<string | null>(null)
   const marco = useRef<HTMLIFrameElement>(null)
@@ -614,15 +634,32 @@ function PanelBrixx({
   mandar.current = () => marco.current?.contentWindow?.postMessage({ brixxRedes: 1, tipo: 'items', items }, '*')
   useEffect(() => mandar.current(), [clave])
 
+  // Las correcciones de cada post ("Editar" en el post abierto en grande)
+  const porPost: Record<number, { id: string; texto: string; estado: string; por: string | null; fecha: string }[]> = {}
+  for (const c of [...correcciones].reverse())
+    (porPost[c.post] ??= []).push({ id: c.id, texto: c.texto, estado: c.estado, por: c.por, fecha: cuando(c.created_at) })
+  const claveCor = JSON.stringify(porPost)
+  const mandarCor = useRef(() => {})
+  mandarCor.current = () => marco.current?.contentWindow?.postMessage({ brixxRedes: 1, tipo: 'correcciones', porPost }, '*')
+  useEffect(() => mandarCor.current(), [claveCor])
+
   // Lo que pide el panel
-  const acciones = useRef({ onNueva, onEditar, onBorrar })
-  acciones.current = { onNueva, onEditar, onBorrar }
+  const acciones = useRef({ onNueva, onEditar, onBorrar, onCorregir, onHecha })
+  acciones.current = { onNueva, onEditar, onBorrar, onCorregir, onHecha }
   useEffect(() => {
     const oir = (e: MessageEvent) => {
       if (e.source !== marco.current?.contentWindow) return
-      const m = e.data as { brixxRedes?: number; tipo?: string; id?: string } & Inicial
+      const m = e.data as { brixxRedes?: number; tipo?: string; id?: string; texto?: string } & Inicial
       if (!m?.brixxRedes) return
-      if (m.tipo === 'listo') mandar.current()
+      const responder = (ok: boolean, error?: string) =>
+        marco.current?.contentWindow?.postMessage({ brixxRedes: 1, tipo: 'correccion_guardada', ok, error }, '*')
+      if (m.tipo === 'listo') (mandar.current(), mandarCor.current())
+      else if (m.tipo === 'correccion' && typeof m.post === 'number' && m.texto?.trim())
+        acciones.current
+          .onCorregir(m.post, String(m.nombre ?? ''), m.texto.trim().slice(0, 2000))
+          .then(() => responder(true))
+          .catch((err: unknown) => responder(false, errorLegible(err instanceof Error ? err.message : String(err))))
+      else if (m.tipo === 'correccion_hecha' && m.id) void acciones.current.onHecha(m.id)
       else if (m.tipo === 'nueva') acciones.current.onNueva({ idea: m.idea, nombre: m.nombre, post: m.post, fecha: m.fecha, hora: m.hora, programar: m.programar, ahora: m.ahora })
       else if (m.tipo === 'editar' && m.id) acciones.current.onEditar(m.id)
       else if (m.tipo === 'borrar' && m.id) acciones.current.onBorrar(m.id)
@@ -660,6 +697,62 @@ function PanelBrixx({
           )}
         </div>
       )}
+    </div>
+  )
+}
+
+/** Las mejoras que los socios escribieron con "Editar" en los posts del panel: pendientes arriba, hechas (30 días) abajo */
+function Cambios({
+  filas,
+  cargando,
+  error,
+  onHecha,
+  onBorrar,
+}: {
+  filas: CorreccionRedes[]
+  cargando: boolean
+  error: string | null
+  onHecha: (id: string) => Promise<void>
+  onBorrar: (id: string) => Promise<void>
+}) {
+  if (cargando) return <Spinner />
+  if (error) return <ErrorBox mensaje={error} />
+  const orden = [...filas].sort((a, b) => (a.estado === b.estado ? a.post - b.post : a.estado === 'pendiente' ? -1 : 1))
+  if (!orden.length)
+    return (
+      <p className="rounded-2xl border border-borde bg-superficie p-6 text-center text-sm text-tenue">
+        Todavía no hay cambios pedidos. Abrí un post del panel en grande y tocá <b className="text-texto">Editar</b>.
+      </p>
+    )
+  return (
+    <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
+      {orden.map((c) => (
+        <div key={c.id} className={cn('flex gap-3 rounded-2xl border border-borde bg-superficie p-4', c.estado === 'hecha' && 'opacity-60')}>
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-center gap-2 text-xs text-tenue">
+              <Badge tono={c.estado === 'hecha' ? 'ok' : 'aviso'}>{c.estado === 'hecha' ? 'Hecha' : 'Pendiente'}</Badge>
+              <span className="truncate">
+                Post {c.post} · {c.nombre}
+              </span>
+            </div>
+            <p className={cn('mt-2 text-sm whitespace-pre-wrap', c.estado === 'hecha' && 'line-through')}>{c.texto}</p>
+            <p className="mt-1 text-xs text-tenue">
+              {c.por ? `${c.por} · ` : ''}
+              {cuando(c.created_at)}
+            </p>
+          </div>
+          <div className="flex flex-col gap-1">
+            {c.estado === 'pendiente' && (
+              <BotonIcono nombre="Marcar hecha" tono="tenue" onClick={() => void onHecha(c.id)}>
+                <CheckCircle2 className="size-4" />
+              </BotonIcono>
+            )}
+            <BotonIcono nombre="Borrar" tono="tenue" onClick={() => window.confirm('¿Borrar este cambio?') && void onBorrar(c.id)}>
+              <Trash2 className="size-4" />
+            </BotonIcono>
+          </div>
+        </div>
+      ))}
     </div>
   )
 }

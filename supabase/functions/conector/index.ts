@@ -17,6 +17,8 @@
 //   mejorar_landing     · la rehace con un pedido y/o más material de Drive
 //   generar_voz         · voz en off con la clave de ElevenLabs del hub (MP3 por escena + tiempo de cada palabra), para
 //                         videos hechos a mano desde Claude Code: así ningún socio necesita su propia clave
+//   correcciones_redes  · las mejoras que los socios escribieron con "Editar" en los posts del panel de redes de brixx
+//                         (/redes), y marcarlas hechas cuando se aplican
 // Las landings las arma la función "agentes" (la misma de "Armar demo" en la carpeta), llamada con una firma interna.
 // Todo queda en las tablas del hub, así que Jarvis lo ve igual que lo cargado a mano.
 //
@@ -170,6 +172,18 @@ const HERRAMIENTAS = [
       type: 'object',
       properties: { id: { type: 'string' }, pedido: { type: 'string', description: 'Qué cambiar.' }, drive: DRIVE, plantilla: PLANTILLA },
       required: ['id'],
+    },
+  },
+  {
+    name: 'correcciones_redes',
+    description:
+      'Mejoras y correcciones que los socios escribieron con "Editar" en los posts del panel de redes de brixx (/redes). Sin id: lista las pendientes (post, nombre, texto, quién y cuándo). Con id: la marca hecha, después de aplicarla en public/material/panel-redes/brixx/ (config.json, imágenes y reels).',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        id: { type: 'string', description: 'Id de la corrección que ya se aplicó (para marcarla hecha).' },
+        todas: { type: 'boolean', description: 'true: también las hechas de los últimos 30 días.' },
+      },
     },
   },
   {
@@ -468,6 +482,31 @@ async function generarVoz(a: Record<string, unknown>): Promise<string> {
   })
 }
 
+// ---------------------------------------------------------------------------
+// Correcciones del panel de redes de brixx
+
+async function correccionesRedes(a: Record<string, unknown>): Promise<string> {
+  const id = String(a.id ?? '').trim()
+  if (id) {
+    if (!UUID.test(id)) return 'Id de corrección inválido.'
+    const { data, error } = await admin.from('redes_correcciones').update({ estado: 'hecha', hecha_at: new Date().toISOString() }).eq('id', id).select('post, nombre').maybeSingle()
+    if (error) return `No se pudo marcar: ${error.message}`
+    if (!data) return 'No existe esa corrección.'
+    return `Listo: marcada hecha (post ${data.post} · ${data.nombre}).`
+  }
+  let q = admin.from('redes_correcciones').select('id, post, nombre, texto, estado, por, created_at').order('post').order('created_at')
+  q = a.todas ? q.gte('created_at', new Date(Date.now() - 30 * 864e5).toISOString()) : q.eq('estado', 'pendiente')
+  const { data, error } = await q
+  if (error) return `No se pudieron leer: ${error.message}`
+  if (!data?.length) return a.todas ? 'No hay correcciones en los últimos 30 días.' : 'No hay correcciones pendientes.'
+  return data
+    .map((c) => {
+      const f = new Date(c.created_at).toLocaleDateString('es-AR', { timeZone: ZONA, day: '2-digit', month: '2-digit' })
+      return `- [${c.id}] Post ${c.post} · ${c.nombre} (${f}${c.por ? ` · ${c.por}` : ''}${c.estado === 'hecha' ? ' · hecha' : ''}): ${c.texto}`
+    })
+    .join('\n')
+}
+
 async function llamar(nombre: string, a: Record<string, unknown>): Promise<string> {
   switch (nombre) {
     case 'buscar_cliente':
@@ -488,6 +527,8 @@ async function llamar(nombre: string, a: Record<string, unknown>): Promise<strin
       return await mejorarLanding(a)
     case 'generar_voz':
       return await generarVoz(a)
+    case 'correcciones_redes':
+      return await correccionesRedes(a)
     default:
       throw new Error(`Herramienta desconocida: ${nombre}`)
   }
@@ -507,9 +548,9 @@ async function rpc(m: Rpc): Promise<Record<string, unknown> | null> {
       return ok({
         protocolVersion: typeof m.params?.protocolVersion === 'string' ? m.params.protocolVersion : '2025-06-18',
         capabilities: { tools: { listChanged: false } },
-        serverInfo: { name: 'brixx-hub', version: '1.2.0' },
+        serverInfo: { name: 'brixx-hub', version: '1.3.0' },
         instructions:
-          'Hub de gestión de brixx (agencia de soluciones digitales e IA). Para un cliente nuevo o una actualización: buscar_cliente primero; si no existe, cargar_intervencion sin prospecto_id (crea la carpeta); si existe, con su prospecto_id. Después estado_intervencion para traer el análisis. completar_cliente solo completa datos vacíos. Landings premium (servicio de brixx, por ejemplo para arquitectos e inmobiliarias): armar_landing con el prospecto_id y, si hay, links de Google Drive con el material; estado_landing para ver cómo va y pasarle al socio el link de revisión para el cliente; mejorar_landing para cambios. Voz en off para un video: generar_voz (usa la cuenta de ElevenLabs del hub).',
+          'Hub de gestión de brixx (agencia de soluciones digitales e IA). Para un cliente nuevo o una actualización: buscar_cliente primero; si no existe, cargar_intervencion sin prospecto_id (crea la carpeta); si existe, con su prospecto_id. Después estado_intervencion para traer el análisis. completar_cliente solo completa datos vacíos. Landings premium (servicio de brixx, por ejemplo para arquitectos e inmobiliarias): armar_landing con el prospecto_id y, si hay, links de Google Drive con el material; estado_landing para ver cómo va y pasarle al socio el link de revisión para el cliente; mejorar_landing para cambios. Voz en off para un video: generar_voz (usa la cuenta de ElevenLabs del hub). Mejoras pedidas desde el panel de redes de brixx: correcciones_redes.',
       })
     case 'ping':
       return ok({})

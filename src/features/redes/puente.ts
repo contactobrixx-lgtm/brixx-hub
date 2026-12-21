@@ -4,7 +4,9 @@
  * - el calendario y el Plan de contenido muestran la cola real (`redes_publicaciones`, que manda el hub con postMessage);
  * - "Nueva publicación", el "+" del calendario, el formulario del día, editar y Replicar (Publicar ahora / Programar)
  *   le piden al hub que abra su formulario (fotos, texto con Claude, día y hora), que es el que publica solo;
- * - el tilde del Plan no se toca a mano: lo pone Instagram cuando sale.
+ * - el tilde del Plan no se toca a mano: lo pone Instagram cuando sale;
+ * - cada post abierto en grande suma "Editar": se escribe una mejora o corrección y queda en `redes_correcciones`
+ *   (el hub manda las de cada post con `correcciones`; las pendientes se ven ahí y se marcan hechas con el tilde).
  * Usa las funciones y variables globales de la plantilla (store, refresh, renderCal…), que comparten el ámbito global.
  */
 export const PUENTE = `<script>(function(){
@@ -32,5 +34,23 @@ queueRep=function(i,act,x){var pl=plan(x,i),h=HK[repN][i];
   hub({tipo:'nueva',idea:h,post:repN,nombre:x.p.name,fecha:d,hora:act==='now'?'':'19:00',programar:true,ahora:act==='now'});closeRep()};
 addEventListener('message',function(e){var m=e.data;if(!m||!m.brixxRedes||m.tipo!=='items')return;
   store={items:m.items.map(function(x,k){x.id=k+1;return x}),next:m.items.length+1};refresh()});
+var COR={},abierto=false,enviando=false;
+var st=document.createElement('style');st.textContent='.medit{padding:0 20px 14px;display:flex;flex-direction:column;gap:8px}.medit:empty{display:none}.medit textarea{width:100%;min-height:84px;resize:vertical;border:1px solid var(--line);border-radius:14px;padding:11px 13px;font:inherit;font-size:13px;background:#fff;outline:none}.medit textarea:focus{border-color:var(--ink)}.medit .fila{display:flex;gap:8px}.medit .fila .btn{flex:1}.medit .cor{display:flex;gap:10px;align-items:flex-start;padding:9px 11px;border-radius:12px;background:rgba(255,255,255,.7);border:1px solid var(--line);font-size:12.5px;line-height:1.4}.medit .cor p{flex:1;margin:0;white-space:pre-wrap}.medit .cor small{display:block;color:var(--mut);font-size:11px;margin-top:2px}.medit .cor button{flex:none;width:28px;height:28px;border-radius:50%;border:1px solid var(--line);background:#fff;color:var(--green);font-size:14px}.medit h6{margin:0;font-size:11px;font-weight:700;color:var(--ink2);letter-spacing:.04em;text-transform:uppercase}';document.head.appendChild(st);
+var mf=document.querySelector('#modal .mfoot'),ed=document.createElement('div');ed.className='medit';mf.parentNode.insertBefore(ed,mf);
+var eb=document.createElement('button');eb.className='btn';eb.type='button';mf.appendChild(eb);
+var es=function(t){return String(t).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})};
+function pintarEd(){var p=P[cur];if(!p)return;var pend=(COR[p.n]||[]).filter(function(x){return x.estado==='pendiente'});
+  eb.textContent=abierto?'Cancelar':(pend.length?'Editar · '+pend.length+' pendiente'+(pend.length>1?'s':''):'Editar');
+  var h='';
+  if(abierto)h+='<h6>Qué mejorar o corregir</h6><textarea id="edtx" placeholder="Por ejemplo: la portada con una imagen más grande, sin el nombre del cliente…"></textarea><div class="fila"><button class="btn p" id="edok" type="button">'+(enviando?'Guardando…':'Guardar')+'</button></div>';
+  if(pend.length)h+='<h6>Pendientes</h6>'+pend.map(function(x){return '<div class="cor"><p>'+es(x.texto)+'<small>'+es(x.por||'')+(x.por?' · ':'')+es(x.fecha)+'</small></p><button type="button" data-hecha="'+x.id+'" title="Marcar hecha">✓</button></div>'}).join('');
+  ed.innerHTML=h;
+  if(abierto){var tx=$('edtx');tx.focus();$('edok').onclick=function(){var t=tx.value.trim();if(!t||enviando)return;enviando=true;pintarEd();hub({tipo:'correccion',post:p.n,nombre:p.name,texto:t})}}
+  ed.querySelectorAll('[data-hecha]').forEach(function(b){b.onclick=function(){b.disabled=true;hub({tipo:'correccion_hecha',id:b.dataset.hecha})}})}
+eb.onclick=function(){abierto=!abierto;pintarEd()};
+var om=openModal;openModal=function(pi){abierto=false;enviando=false;om(pi);pintarEd()};
+addEventListener('message',function(e){var m=e.data;if(!m||!m.brixxRedes)return;
+  if(m.tipo==='correcciones'){COR=m.porPost||{};if(cur>=0)pintarEd()}
+  else if(m.tipo==='correccion_guardada'){enviando=false;if(m.ok){abierto=false;toast('Guardado. Queda pendiente en el post hasta que se aplique.')}else toast(m.error||'No se pudo guardar');if(cur>=0)pintarEd()}});
 refresh();hub({tipo:'listo'});
 })();</script>`

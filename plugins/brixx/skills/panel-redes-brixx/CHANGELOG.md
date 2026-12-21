@@ -1,5 +1,9 @@
 # Changelog panel-redes-brixx
 
+## v1.4 — 2026-12-21
+- Reels a pantalla completa: en el popup el video va en 9:16 (en el celular, hasta el 78% del alto) y el botón dice "Descargar reel"; en la grilla sigue la portada 4:5 (pregunta + imagen que identifica el reel).
+- Criterio de contenido: los posts de la agencia no muestran nombres ni logos de clientes sin su permiso (marca genérica o nombre inventado), y la grilla alterna posts con imagen grande y posts con piezas dentro.
+
 ## v1.3 — 2026-12-21
 - Carruseles y reels: cada post puede traer `slides` (láminas en orden: flechas, puntos y descarga de cada una en el popup) o `video` (MP4 que se reproduce solo, sin sonido y en bucle, con la imagen como portada). La grilla marca cuál es carrusel y cuál reel.
 - `build_panel.py` embebe las láminas (720 px) y copia los videos a `<salida>-videos/`.

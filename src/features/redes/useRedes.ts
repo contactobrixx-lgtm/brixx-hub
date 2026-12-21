@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { supabase } from '../../lib/supabase'
 import { useTabla } from '../../lib/useTabla'
 import { llamar } from '../agentes/useAgentes'
-import type { ConfigPanelRedes, PublicacionRedes } from '../../types/db'
+import type { ConfigPanelRedes, CorreccionRedes, PublicacionRedes } from '../../types/db'
 
 /** El panel de redes de brixx (fila `propio` de paneles_redes): token fijo, el mismo de la demo de la herramienta */
 export const TOKEN_PANEL_BRIXX = '3f1c9a7e-2b64-4d8e-9a51-6c0e2f7b8d43'
@@ -30,6 +30,14 @@ export function usePublicacionesRedes() {
     return () => clearInterval(i)
   }, [activas, recargar])
   return t
+}
+
+/** Las mejoras que los socios escribieron con "Editar" en los posts del panel (pendientes y las hechas de los últimos 30 días) */
+export function useCorreccionesRedes() {
+  const t = useTabla<CorreccionRedes>('redes_correcciones', { orden: [{ columna: 'created_at', asc: false }] })
+  const desde = Date.now() - 30 * 864e5
+  const filas = t.filas.filter((c) => c.estado === 'pendiente' || new Date(c.hecha_at ?? c.created_at).getTime() > desde)
+  return { ...t, filas }
 }
 
 /** Conexión con Instagram (si el token puede publicar) y la llave general de publicar solo */
