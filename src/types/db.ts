@@ -1364,7 +1364,7 @@ export interface SolucionTrabajo {
   updated_at: string
 }
 
-/** Panel de redes de una marca (0093, skill panel-redes-brixx = herramienta "Estudio de contenido con IA") */
+/** Panel de redes de una marca (0093, skill panel-redes = herramienta "Estudio de contenido con IA") */
 export interface PanelRedes {
   id: string
   prospecto_id: string | null
@@ -1375,7 +1375,7 @@ export interface PanelRedes {
   updated_at: string
 }
 
-/** El config.json de la skill panel-redes-brixx (assets/example_config.json), con las imágenes como URLs */
+/** El config.json de la skill panel-redes (assets/example_config.json), con las imágenes como URLs */
 export interface ConfigPanelRedes {
   brand: string
   handle: string

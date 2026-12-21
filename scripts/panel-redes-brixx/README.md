@@ -4,7 +4,11 @@ El panel propio de brixx (`/redes` y `/redes/<token de brixx>`) no se arma desde
 posts-catálogo (uno por servicio), en `public/material/panel-redes/brixx/` (`config.json`, `post-NN.jpg`, `hero.jpg`,
 `logo.png`).
 
-Para rehacer las imágenes: copiar esta carpeta a `<trabajo>/gen/`, editar `posts.json` (hook con `*acento*`, etiqueta,
+Los posts se arman con la skill **`creador-publicaciones`** del plugin (`plugins/brixx/skills/creador-publicaciones/`:
+reglas, `post.html`, `slides.html`, `render.cjs`, `slides.cjs` y `sin-marca.py`); acá quedan los datos y los reels de
+brixx. Cada corrección que se aplica actualiza esa skill (reglas + CHANGELOG).
+
+Para rehacer las imágenes: copiar a `<trabajo>/gen/` los `assets/` y `scripts/` de la skill y esta carpeta, editar `posts.json` (hook con `*acento*`, etiqueta,
 fondo de `public/material/`, bajada) y correr
 
     node <trabajo>/gen/render.cjs <trabajo> <repo>/public/material
@@ -12,7 +16,7 @@ fondo de `public/material/`, bajada) y correr
 
 Las imágenes salen en `<trabajo>/images/` a 1080×1350; se pasan a 864×1080 al copiarlas al sitio. Los textos de cada
 post (caption, hashtags, potencial y los 3 hooks de réplica) están en `public/material/panel-redes/brixx/config.json`.
-Para ver el panel suelto: `python3 -I plugins/brixx/skills/panel-redes-brixx/scripts/build_panel.py config.json salida.html`
+Para ver el panel suelto: `python3 -I plugins/brixx/skills/panel-redes/scripts/build_panel.py config.json salida.html`
 con las rutas de imagen relativas.
 
 ## Carruseles y reels (v1.3 de la plantilla)
@@ -20,7 +24,7 @@ con las rutas de imagen relativas.
 Cada post muestra algo que tiene que ver con su título: de la identificación del problema a la solución.
 
 **Sin clientes (regla):** los posts de brixx no muestran nombres ni logos de clientes sin su permiso. Se usa una
-marca genérica o un nombre inventado: `sin-marca.py` tapa el logo del catálogo de un cliente con "tumarca."
+marca genérica o un nombre inventado: `sin-marca.py` (de la skill) tapa el logo del catálogo de un cliente con "tumarca."
 (`python3 -I sin-marca.py <repo>/public/material/video-nueve/catalogo <trabajo>/cap`, quedan `cap/cat-*.jpg`) y en
 los paneles el dueño es "Martín".
 

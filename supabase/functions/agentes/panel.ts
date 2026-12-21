@@ -1,4 +1,4 @@
-// Panel de redes (herramienta "Estudio de contenido con IA" = skill panel-redes-brixx), armado solo desde el hub:
+// Panel de redes (herramienta "Estudio de contenido con IA" = skill panel-redes), armado solo desde el hub:
 // lee las últimas 12 publicaciones de Instagram de la marca con la API de Meta (imagen, caption, me gusta y
 // comentarios), copia las imágenes al bucket público "paneles" (las URLs de Meta vencen), toma el último análisis de
 // "Competencia y contenido" si existe y Claude escribe lo que la skill pide por publicación: nombre corto, gancho,
@@ -158,7 +158,7 @@ const ESQUEMA = {
   },
 }
 
-const SISTEMA = `Armás el panel de redes de una marca para brixx (skill panel-redes-brixx). Te paso sus últimas publicaciones de \
+const SISTEMA = `Armás el panel de redes de una marca para brixx (skill panel-redes). Te paso sus últimas publicaciones de \
 Instagram (caption, me gusta y comentarios reales) y, si hay, el último análisis de su competencia. Por cada publicación:
 - nombre: corto (1 a 3 palabras), como la llamaría el dueño ("Reel del local", "Fundas iPhone").
 - hook: el gancho que usa (la primera frase de la caption o lo que dice la imagen), en una línea.

@@ -5,7 +5,7 @@ import type { ConfigPanelRedes, PanelRedes } from '../../types/db'
 import { PUENTE } from './puente'
 
 /**
- * Panel de redes (herramienta "Estudio de contenido con IA" = skill panel-redes-brixx). La función agentes arma el
+ * Panel de redes (herramienta "Estudio de contenido con IA" = skill panel-redes). La función agentes arma el
  * config.json de la skill desde el Instagram de la marca; acá se llena la misma plantilla de la skill
  * (public/material/panel-redes/plantilla.html, copia de assets/panel_template.html) como hace build_panel.py, con las
  * imágenes como URLs del bucket en lugar de base64.

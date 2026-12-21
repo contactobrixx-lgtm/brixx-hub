@@ -224,7 +224,7 @@ export interface PublicacionPanel {
 
 /**
  * Las últimas publicaciones de una cuenta de empresa o creador, con su imagen (de los videos, la miniatura), caption,
- * me gusta y comentarios: para el panel de redes (skill panel-redes-brixx). Las URLs de Meta vencen: hay que bajarlas.
+ * me gusta y comentarios: para el panel de redes (skill panel-redes). Las URLs de Meta vencen: hay que bajarlas.
  */
 export async function publicacionesInstagram(
   usuario: string,

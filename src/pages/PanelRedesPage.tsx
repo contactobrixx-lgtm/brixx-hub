@@ -10,7 +10,7 @@ import { errorLegible } from '../lib/format'
 
 /**
  * /redes/:token — el panel de redes de una marca (herramienta "Estudio de contenido con IA"), sin iniciar sesión: el
- * link se le puede mandar al cliente. Es la plantilla de la skill panel-redes-brixx con su config. Si todavía no está
+ * link se le puede mandar al cliente. Es la plantilla de la skill panel-redes con su config. Si todavía no está
  * armado y entra un socio, el hub lo arma (lee el Instagram y Claude escribe potencial y hooks) y lo muestra al terminar.
  */
 export function PanelRedesPage() {
