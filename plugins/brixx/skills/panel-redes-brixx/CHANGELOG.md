@@ -1,5 +1,10 @@
 # Changelog panel-redes-brixx
 
+## v1.3 — 2026-12-21
+- Carruseles y reels: cada post puede traer `slides` (láminas en orden: flechas, puntos y descarga de cada una en el popup) o `video` (MP4 que se reproduce solo, sin sonido y en bucle, con la imagen como portada). La grilla marca cuál es carrusel y cuál reel.
+- `build_panel.py` embebe las láminas (720 px) y copia los videos a `<salida>-videos/`.
+- El panel de brixx pasa a carruseles "del problema a la solución" y reels con videos de brixx (el recorrido de Sauna Valli para la landing de arquitectos).
+
 ## v1.2 — 2026-12-21
 - El fondo (degradado y resplandores) y el lateral de Replicar salen de los colores de la marca (`cream`, `gold`, `gold2`, `goldd`) en lugar del beige fijo: con la paleta de Almalá se ve igual y con la de brixx queda en su azul.
 - Análisis sin likes ni comentarios leídos (marca nueva, cuenta que no se puede leer): dice "Potencial estimado" en lugar de mostrar NaN.

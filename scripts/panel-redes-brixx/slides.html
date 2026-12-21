@@ -1,0 +1,111 @@
+<!doctype html><html><head><meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600;700;800&family=Playfair+Display:ital,wght@1,600&display=block" rel="stylesheet">
+<style>
+*{margin:0;box-sizing:border-box}
+body{width:1080px;height:1350px;overflow:hidden;background:#0d0f14;font-family:'Inter Tight',sans-serif;color:#fff}
+.s{position:relative;width:1080px;height:1350px;overflow:hidden;background:#0d0f14}
+.glow{position:absolute;inset:0;background:radial-gradient(70% 50% at 70% 88%,rgba(45,97,254,.5),transparent 70%),radial-gradient(55% 40% at 8% 6%,rgba(45,97,254,.22),transparent 70%)}
+.rayos{position:absolute;inset:-30%;background:repeating-conic-gradient(from 0deg at 70% 88%,rgba(45,97,254,.09) 0 4deg,transparent 4deg 14deg)}
+.bg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.scrim{position:absolute;inset:0;background:linear-gradient(180deg,rgba(10,12,18,.9) 0%,rgba(10,12,18,.55) 30%,rgba(10,12,18,0) 52%,rgba(10,12,18,0) 80%,rgba(10,12,18,.5) 100%)}
+.logo{position:absolute;top:60px;left:72px;width:44px;height:42px;z-index:5}
+.tag{position:absolute;top:62px;right:72px;padding:9px 20px;border-radius:99px;border:1.5px solid rgba(255,255,255,.5);font-weight:500;font-size:23px;background:rgba(10,12,18,.35);z-index:5}
+.num{position:absolute;top:66px;left:136px;font-size:22px;font-weight:600;color:rgba(255,255,255,.6);z-index:5;letter-spacing:.04em}
+.t{position:absolute;top:150px;left:72px;right:72px;font-weight:800;font-size:86px;line-height:.98;letter-spacing:-.04em;z-index:4}
+.t.xl{font-size:100px}.t.m{font-size:74px}.t.chico{font-size:62px}
+.t em{font-family:'Playfair Display',serif;font-style:italic;font-weight:600;color:#C4CFFE;letter-spacing:-.02em}
+.sub{position:absolute;left:72px;right:72px;font-size:31px;font-weight:500;color:rgba(255,255,255,.78);line-height:1.3;z-index:4}
+.v{position:absolute;left:0;right:0;bottom:0;z-index:3}
+.pie{position:absolute;left:72px;right:72px;bottom:60px;display:flex;align-items:center;justify-content:space-between;z-index:6}
+.desliza{font-size:24px;font-weight:600;color:rgba(255,255,255,.85);display:flex;align-items:center;gap:12px;padding:12px 22px;border-radius:99px;background:rgba(10,12,18,.6);border:1px solid rgba(255,255,255,.18)}
+.cta{font-size:30px;font-weight:700;padding:20px 34px;border-radius:99px;background:#2D61FE;display:flex;align-items:center;gap:14px}
+
+/* iPhone */
+.cel{position:absolute;width:470px;height:960px;border-radius:70px;background:#0b0b0d;padding:16px;box-shadow:0 40px 90px rgba(0,0,0,.6),0 0 0 2px #2a2c33 inset;}
+.cel .pan{position:relative;width:100%;height:100%;border-radius:56px;overflow:hidden;background:#fff;color:#111}
+.cel .isla{position:absolute;top:14px;left:50%;transform:translateX(-50%);width:130px;height:36px;border-radius:20px;background:#000;z-index:3}
+.cel .est{height:62px;display:flex;align-items:flex-end;justify-content:space-between;padding:0 34px 8px;font-size:19px;font-weight:600}
+.cel img.cap{width:100%;display:block}
+/* WhatsApp claro */
+.wa-h{display:flex;align-items:center;gap:14px;padding:10px 20px 14px;border-bottom:1px solid #e7e7e7;background:#f7f7f7}
+.wa-h .av{width:50px;height:50px;border-radius:50%;background:#2D61FE;display:grid;place-items:center;color:#fff;font-weight:700;font-size:20px;flex-shrink:0}
+.wa-h b{font-size:21px;display:block}.wa-h small{font-size:16px;color:#667}
+.wa-t{padding:8px 22px 4px;font-size:40px;font-weight:800;letter-spacing:-.02em}
+.wa-b{margin:6px 18px 10px;padding:10px 16px;border-radius:12px;background:#efefef;color:#888;font-size:18px}
+.wa-f{display:flex;gap:8px;padding:0 18px 8px}.wa-f span{font-size:16px;padding:6px 14px;border-radius:99px;background:#efefef;color:#555;font-weight:600}.wa-f span.on{background:#d9fdd3;color:#0a6e3c}
+.wa-c{display:flex;gap:14px;padding:12px 20px;align-items:center}
+.wa-c .av{width:58px;height:58px;border-radius:50%;flex-shrink:0;display:grid;place-items:center;font-weight:700;color:#fff;font-size:22px}
+.wa-c .tx{flex:1;min-width:0;border-bottom:1px solid #efefef;padding-bottom:12px}
+.wa-c .r1{display:flex;justify-content:space-between;font-size:20px;font-weight:700}.wa-c .r1 i{font-style:normal;font-size:15px;font-weight:600;color:#25d366}
+.wa-c .r2{display:flex;justify-content:space-between;align-items:center;margin-top:4px;font-size:18px;color:#666}.wa-c .r2 span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:280px}
+.wa-c .bd{min-width:28px;height:28px;border-radius:14px;background:#25d366;color:#fff;font-size:15px;font-weight:700;display:grid;place-items:center;padding:0 7px}
+.wa-chat{position:absolute;inset:62px 0 0 0;display:flex;flex-direction:column}
+.wa-fondo{flex:1;background:#efeae2;padding:16px 16px;display:flex;flex-direction:column;gap:10px;overflow:hidden}
+.m{max-width:80%;padding:10px 14px 8px;border-radius:14px;font-size:20px;line-height:1.3;box-shadow:0 1px 1px rgba(0,0,0,.08);position:relative}
+.m.c{align-self:flex-end;background:#d9fdd3;border-top-right-radius:4px}
+.m.n{align-self:flex-start;background:#fff;border-top-left-radius:4px}
+.m small{display:block;text-align:right;font-size:13px;color:#7a8a7f;margin-top:3px}
+.m small b{color:#53bdeb;font-weight:700}
+.m.dia{align-self:center;background:#fff;font-size:15px;color:#667;padding:5px 12px;border-radius:8px}
+.m .bot{font-size:14px;font-weight:700;color:#2D61FE;margin-bottom:2px}
+.wa-in{height:70px;background:#f0f0f0;display:flex;align-items:center;gap:10px;padding:0 14px}.wa-in div{flex:1;height:46px;border-radius:23px;background:#fff;color:#999;font-size:18px;display:flex;align-items:center;padding:0 18px}.wa-in i{width:46px;height:46px;border-radius:50%;background:#25d366}
+/* compu */
+.pc{position:absolute;border-radius:18px;background:#1b1d22;padding:12px;box-shadow:0 40px 90px rgba(0,0,0,.55)}
+.pc .barra{height:30px;display:flex;align-items:center;gap:8px;padding:0 6px}.pc .barra i{width:12px;height:12px;border-radius:50%;background:#3a3d45}
+.pc .barra span{margin-left:14px;flex:1;height:20px;border-radius:6px;background:#2a2d34;font-size:12px;color:#888;display:flex;align-items:center;padding-left:10px}
+.pc img{display:block;width:100%;border-radius:8px}
+/* tarjetas */
+.card{position:absolute;background:#fff;color:#14161b;border-radius:26px;box-shadow:0 30px 70px rgba(0,0,0,.45)}
+.pill{display:inline-flex;align-items:center;gap:6px;font-size:15px;font-weight:700;padding:5px 12px;border-radius:99px}
+.ok{background:#dff5e7;color:#16794a}.pend{background:#fff1d6;color:#9a6408}.urg{background:#ffe1de;color:#c0392b}
+.foto{position:absolute;border-radius:26px;overflow:hidden;box-shadow:0 40px 90px rgba(0,0,0,.55)}.foto img{width:100%;height:100%;object-fit:cover;display:block}
+.etiqueta{position:absolute;z-index:6;background:#fff;color:#14161b;font-weight:700;font-size:24px;padding:12px 20px;border-radius:16px;box-shadow:0 14px 34px rgba(0,0,0,.35);display:flex;align-items:center;gap:10px}
+.etiqueta i{width:12px;height:12px;border-radius:50%;background:#2D61FE}
+</style></head><body><div class="s" id="s"></div>
+<script>
+const LOGO='<svg class="logo" viewBox="0 0 176 168"><rect x="97" y="0" width="79" height="74" rx="17" fill="#fff"/><rect x="0" y="90" width="79" height="78" rx="17" fill="#2D61FE"/><rect x="97" y="90" width="79" height="78" rx="17" fill="#C4CFFE"/></svg>';
+const FLECHA='<svg width="26" height="26" viewBox="0 0 14 14" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7h8M7.5 3.5L11 7l-3.5 3.5"/></svg>';
+const T=s=>s.replace(/\*(.+?)\*/g,'<em>$1</em>');
+const est='<div class="isla"></div><div class="est"><span>9:41</span><span>●●● ▮</span></div>';
+const cel=(x,y,w,h,inner,rot=0)=>`<div class="cel" style="left:${x}px;top:${y}px;width:${w||470}px;height:${h||960}px;transform:rotate(${rot}deg)"><div class="pan">${est}${inner}</div></div>`;
+const COL=['#e17055','#00b894','#6c5ce7','#fdcb6e','#0984e3','#e84393','#00cec9','#2d3436'];
+const V={
+ chats:(o)=>cel(o.x??305,o.y??390,null,null,`<div class="wa-t">Chats</div><div class="wa-b">Buscar</div><div class="wa-f"><span class="on">Todos</span><span>No leídos ${o.total||38}</span><span>Grupos</span></div>`+o.items.map((c,i)=>`<div class="wa-c"><div class="av" style="background:${COL[i%8]}">${c[0][0]}</div><div class="tx"><div class="r1">${c[0]}<i>${c[2]}</i></div><div class="r2"><span>${c[1]}</span><span class="bd">${c[3]}</span></div></div></div>`).join('')),
+ chat:(o)=>cel(o.x??305,o.y??390,null,null,`<div class="wa-chat"><div class="wa-h"><div class="av">${o.de[0]}</div><div><b>${o.de}</b><small>${o.estado||'en línea'}</small></div></div><div class="wa-fondo">`+o.m.map(m=>m[0]==='d'?`<div class="m dia">${m[1]}</div>`:`<div class="m ${m[0]}">${m[3]?'<div class="bot">Asistente IA</div>':''}${m[1]}<small>${m[2]}${m[0]==='c'?' <b>✓✓</b>':''}</small></div>`).join('')+`</div><div class="wa-in"><div>Mensaje</div><i></i></div></div>`),
+ celcap:(o)=>cel(o.x??305,o.y??390,null,null,`<img class="cap" src="${o.src}" style="margin-top:${o.off||0}px">`,o.rot||0),
+ pc:(o)=>`<div class="pc" style="left:${o.x}px;top:${o.y}px;width:${o.w}px"><div class="barra"><i></i><i></i><i></i><span>${o.url||''}</span></div><img src="${o.src}" style="${o.h?`height:${o.h}px;object-fit:cover;object-position:top`:''}"></div>`,
+ foto:(o)=>`<div class="foto" style="left:${o.x}px;top:${o.y}px;width:${o.w}px;height:${o.h}px;${o.rot?`transform:rotate(${o.rot}deg)`:''}"><img src="${o.src}" style="object-position:${o.pos||'center'}"></div>`,
+ etiq:(o)=>`<div class="etiqueta" style="left:${o.x}px;top:${o.y}px"><i></i>${o.t}</div>`,
+ html:(o)=>o.h,
+ panel:(o)=>`<div class="card" style="left:${o.x??90}px;top:${o.y??560}px;width:${o.w??900}px;padding:34px 36px">
+   <div style="display:flex;justify-content:space-between;align-items:center"><b style="font-size:30px">${o.titulo||'Hoy'}</b><span style="font-size:19px;color:#777">${o.fecha||'lunes 9:00'}</span></div>
+   <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin:22px 0">${(o.kpis||[]).map(k=>`<div style="background:#f2f4fa;border-radius:16px;padding:16px 18px"><div style="font-size:44px;font-weight:800;letter-spacing:-.03em;color:${k[2]||'#14161b'}">${k[0]}</div><div style="font-size:17px;color:#666;font-weight:600">${k[1]}</div></div>`).join('')}</div>
+   ${(o.filas||[]).map(f=>`<div style="display:flex;align-items:center;gap:16px;padding:14px 0;border-top:1px solid #eee"><div style="width:52px;height:52px;border-radius:50%;background:${f[3]||'#2D61FE'};color:#fff;display:grid;place-items:center;font-weight:700;font-size:20px">${f[0][0]}</div><div style="flex:1"><b style="font-size:22px">${f[0]}</b><div style="font-size:17px;color:#777">${f[1]}</div></div><span class="pill ${f[2]}" ${f[2]==='urg'?'style="box-shadow:0 0 0 6px rgba(192,57,43,.15)"':''}>${{ok:'Listo',pend:'En curso',urg:'Te necesita'}[f[2]]}</span></div>`).join('')}</div>`,
+ planilla:(o)=>`<div class="card" style="left:${o.x??110}px;top:${o.y??600}px;width:${o.w??860}px;padding:0;overflow:hidden;transform:rotate(${o.rot??-3}deg);background:#fbfbf7">
+   <div style="background:#1f7a45;color:#fff;font-size:18px;font-weight:600;padding:10px 18px">${o.nombre||'ventas_FINAL_v3 (2).xlsx'}</div>
+   <table style="border-collapse:collapse;width:100%;font-size:19px;font-family:Arial">${o.filas.map((r,i)=>`<tr>${r.map(c=>`<td style="border:1px solid #d6d6d0;padding:9px 12px;${i===0?'background:#eceee6;font-weight:700':''}${/\?|!!|ver/.test(c)?';background:#fff3b0':''}">${c}</td>`).join('')}</tr>`).join('')}</table></div>`,
+ ads:(o)=>`<div class="card" style="left:60px;top:${o.y??600}px;width:800px;padding:34px 36px">
+   <div style="display:flex;justify-content:space-between"><b style="font-size:28px">${o.titulo}</b><span class="pill ${o.pill||'ok'}">${o.estado||''}</span></div>
+   <div style="display:flex;align-items:flex-end;gap:18px;height:300px;margin-top:26px;border-bottom:2px solid #eee">${o.barras.map((b,i)=>`<div style="flex:1;display:flex;flex-direction:column;align-items:center;gap:8px"><span style="font-size:18px;font-weight:700;color:${o.color||'#2D61FE'}">${o.etq?o.etq[i]:''}</span><div style="width:100%;height:${b*2.6}px;border-radius:10px 10px 0 0;background:${o.color||'#2D61FE'};opacity:${.45+.55*(i/(o.barras.length-1))}"></div></div>`).join('')}</div>
+   <div style="display:flex;gap:18px;margin-top:10px">${o.ejes.map(t=>`<span style="flex:1;text-align:center;font-size:17px;color:#777">${t}</span>`).join('')}</div>
+   ${o.pie?`<div style="margin-top:22px;font-size:22px;color:#444">${o.pie}</div>`:''}</div>`,
+ lista:(o)=>`<div style="position:absolute;left:72px;right:72px;top:${o.y??560}px;display:flex;flex-direction:column;gap:20px">${o.items.map((it,i)=>`<div style="display:flex;align-items:center;gap:26px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12);border-radius:24px;padding:26px 30px"><div style="width:78px;height:78px;border-radius:20px;background:${it[2]?'#2D61FE':'rgba(45,97,254,.25)'};display:grid;place-items:center;font-size:34px;font-weight:800;flex-shrink:0">${it[3]||i+1}</div><div><div style="font-size:34px;font-weight:700;letter-spacing:-.02em">${it[0]}</div><div style="font-size:23px;color:rgba(255,255,255,.65);margin-top:4px">${it[1]}</div></div></div>`).join('')}</div>`,
+ sello:(o)=>`<div style="position:absolute;left:${o.x}px;top:${o.y}px;z-index:7;transform:rotate(${o.rot??-6}deg);padding:16px 28px;border-radius:16px;border:4px solid ${o.c||'#25d366'};color:${o.c||'#25d366'};font-size:34px;font-weight:800;letter-spacing:.02em;text-transform:uppercase;background:rgba(10,12,18,.75)">${o.t}</div>`,
+ nota:(o)=>`<div class="card" style="left:${o.x}px;top:${o.y}px;width:${o.w||520}px;padding:20px 24px;display:flex;gap:16px;align-items:center;border-radius:22px;background:rgba(255,255,255,.96)"><div style="width:54px;height:54px;border-radius:14px;background:${o.c||'#2D61FE'};flex-shrink:0"></div><div><b style="font-size:20px">${o.de}</b><div style="font-size:19px;color:#444;margin-top:2px">${o.t}</div></div></div>`,
+};
+const _cel=V.chats,_chat=V.chat,_cap=V.celcap;
+const esc=(f)=>(o)=>{const h=f(o);return o.sc?`<div style="position:absolute;left:0;top:0;transform-origin:${o.x??305}px ${o.y??390}px;transform:scale(${o.sc})">${h}</div>`:h};
+V.chats=esc(_cel);V.chat=esc(_chat);V.celcap=esc(_cap);
+window.pintar=(x)=>{
+  let h='';
+  if(x.fondo){h+=`<img class="bg" src="${x.fondo}" style="object-position:${x.pos||'center'}"><div class="scrim" style="${x.scrim||''}"></div>`}
+  else h+='<div class="glow"></div><div class="rayos"></div>';
+  h+=LOGO+(x.k?`<div class="num">${x.k}</div>`:'')+(x.tag?`<div class="tag">${x.tag}</div>`:'');
+  h+=`<div class="t ${x.size||''}">${T(x.t)}</div>`;
+  if(x.sub)h+=`<div class="sub" style="top:${x.subY||470}px">${x.sub}</div>`;
+  h+=(x.v||[]).map(v=>v.z?`<div style="position:absolute;inset:0;zoom:${v.z}">${V[v.tipo](v)}</div>`:V[v.tipo](v)).join('');
+  if(x.pie)h+=`<div class="pie">${x.pie==='desliza'?'<span></span><div class="desliza">Deslizá '+FLECHA+'</div>':'<span></span><div class="cta">'+x.pie+' '+FLECHA+'</div>'}</div>`;
+  document.getElementById('s').innerHTML=h;
+  return Promise.all([...document.images].map(i=>i.complete?1:new Promise(r=>i.onload=i.onerror=r))).then(()=>document.fonts.ready)
+}
+</script></body></html>

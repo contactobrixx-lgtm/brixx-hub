@@ -1,0 +1,1138 @@
+{
+ "01": [
+  {
+   "t": "Tu negocio, *ordenado* con IA.",
+   "tag": "brixx",
+   "sub": "Bots, webs y sistemas hechos a medida.",
+   "subY": 390,
+   "pie": "desliza",
+   "v": [
+    {
+     "tipo": "pc",
+     "x": 330,
+     "y": 560,
+     "w": 690,
+     "src": "M/demo-torre-norte/living.jpg",
+     "url": "torrenorte.com"
+    },
+    {
+     "tipo": "chat",
+     "x": 70,
+     "y": 520,
+     "sc": 0.82,
+     "de": "Asistente",
+     "m": [
+      [
+       "c",
+       "Hola! tienen turno hoy?",
+       "18:02"
+      ],
+      [
+       "n",
+       "¡Hola! Sí, a las 19:30 o 20:15. ¿Cuál te queda mejor?",
+       "18:02",
+       1
+      ],
+      [
+       "c",
+       "19:30 👌",
+       "18:03"
+      ],
+      [
+       "n",
+       "Listo, te reservé a las 19:30. Te llega el recordatorio 1 h antes.",
+       "18:03",
+       1
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "t": "Un bot que *contesta* por vos.",
+   "k": "1 / 4",
+   "sub": "A las 23 h, un domingo, en el medio de una reunión.",
+   "subY": 390,
+   "pie": "desliza",
+   "v": [
+    {
+     "tipo": "chat",
+     "de": "Tu negocio",
+     "y": 500,
+     "m": [
+      [
+       "d",
+       "HOY"
+      ],
+      [
+       "c",
+       "Hola, ¿precio del combo para 4?",
+       "23:14"
+      ],
+      [
+       "n",
+       "¡Hola! El combo para 4 está $32.000 e incluye bebidas. ¿Retirás o te lo enviamos?",
+       "23:14",
+       1
+      ],
+      [
+       "c",
+       "Envío a Yerba Buena",
+       "23:15"
+      ],
+      [
+       "n",
+       "Perfecto: 40 min. ¿Te lo confirmo con transferencia o efectivo?",
+       "23:15",
+       1
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "t": "Webs que se *recorren*.",
+   "k": "2 / 4",
+   "sub": "Que tu cliente vea el lugar antes de venir.",
+   "subY": 390,
+   "pie": "desliza",
+   "v": [
+    {
+     "tipo": "pc",
+     "x": 70,
+     "y": 520,
+     "w": 940,
+     "src": "M/demo-torre-norte/living.jpg",
+     "url": "torrenorte.com/unidades/4b"
+    },
+    {
+     "tipo": "etiq",
+     "x": 120,
+     "y": 1080,
+     "t": "Unidad 4B · 2 dormitorios · Disponible"
+    }
+   ]
+  },
+  {
+   "t": "Un panel con *todo* tu día.",
+   "k": "3 / 4",
+   "sub": "Lo que pasó, lo que sigue y lo que te necesita.",
+   "subY": 390,
+   "pie": "desliza",
+   "v": [
+    {
+     "tipo": "panel",
+     "y": 442,
+     "titulo": "Buen día, Hernán",
+     "kpis": [
+      [
+       "24",
+       "Consultas hoy"
+      ],
+      [
+       "18",
+       "Resueltas solas",
+       "#16794a"
+      ],
+      [
+       "1",
+       "Te necesita",
+       "#c0392b"
+      ]
+     ],
+     "filas": [
+      [
+       "Diego · Técnico",
+       "Pidió 50 fundas, cotización enviada",
+       "ok",
+       "#00b894"
+      ],
+      [
+       "Marta · Mayorista",
+       "Reprogramó la entrega al jueves",
+       "pend",
+       "#6c5ce7"
+      ],
+      [
+       "Local Centro",
+       "Quiere hablar con vos por un reclamo",
+       "urg",
+       "#e17055"
+      ]
+     ],
+     "z": 1.2,
+     "x": 60,
+     "w": 800
+    }
+   ]
+  },
+  {
+   "t": "Empecemos por la *base*.",
+   "size": "xl",
+   "k": "4 / 4",
+   "sub": "Contanos qué te frena hoy y armamos el primer paso juntos.",
+   "subY": 420,
+   "pie": "Escribinos",
+   "v": [
+    {
+     "tipo": "lista",
+     "y": 571,
+     "items": [
+      [
+       "Te escuchamos",
+       "Una charla de 20 minutos",
+       1
+      ],
+      [
+       "Te mostramos una demo",
+       "Con tu marca, antes de pagar nada",
+       1
+      ],
+      [
+       "Arrancamos por etapas",
+       "Lo que más te urge, primero",
+       1
+      ]
+     ],
+     "z": 1.12
+    }
+   ]
+  }
+ ],
+ "02": [
+  {
+   "t": "¿Tenés un negocio y no llegás a contestar *WhatsApp*?",
+   "size": "m",
+   "tag": "Bot de WhatsApp",
+   "pie": "desliza",
+   "v": [
+    {
+     "tipo": "chats",
+     "y": 470,
+     "total": 38,
+     "items": [
+      [
+       "Lucía",
+       "¿Tienen stock del modelo negro?",
+       "22:41",
+       "3"
+      ],
+      [
+       "Martín",
+       "Hola? sigue disponible",
+       "22:10",
+       "2"
+      ],
+      [
+       "Pedidos",
+       "Quiero hacer un pedido para mañana",
+       "21:55",
+       "5"
+      ],
+      [
+       "Sofía",
+       "Precio x mayor?",
+       "21:30",
+       "1"
+      ],
+      [
+       "Juan Pablo",
+       "Me pasás el alias",
+       "20:12",
+       "2"
+      ],
+      [
+       "Carla",
+       "Hola!! ¿hacen envíos?",
+       "19:48",
+       "4"
+      ],
+      [
+       "Nico",
+       "¿A qué hora abren?",
+       "19:02",
+       "1"
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "t": "Cada mensaje sin responder es una venta que se *enfría*.",
+   "size": "m",
+   "k": "1 / 3",
+   "pie": "desliza",
+   "v": [
+    {
+     "tipo": "chat",
+     "y": 500,
+     "de": "Lucía",
+     "estado": "últ. vez hoy a las 22:41",
+     "m": [
+      [
+       "d",
+       "AYER"
+      ],
+      [
+       "c",
+       "Hola! ¿Tienen stock del modelo negro?",
+       "22:41"
+      ],
+      [
+       "c",
+       "¿Hola?",
+       "23:30"
+      ],
+      [
+       "d",
+       "HOY"
+      ],
+      [
+       "n",
+       "¡Hola Lucía! Perdón la demora, sí tenemos",
+       "11:20"
+      ],
+      [
+       "c",
+       "Ya lo compré en otro lado, gracias",
+       "11:52"
+      ]
+     ]
+    },
+    {
+     "tipo": "sello",
+     "x": 640,
+     "y": 1080,
+     "t": "Venta perdida",
+     "c": "#ff6b5b"
+    }
+   ]
+  },
+  {
+   "t": "Con un asistente, contesta en *segundos*.",
+   "size": "m",
+   "k": "2 / 3",
+   "sub": "Con tus precios, tu stock y tu forma de hablar.",
+   "subY": 430,
+   "pie": "desliza",
+   "v": [
+    {
+     "tipo": "chat",
+     "y": 520,
+     "de": "Tu negocio",
+     "m": [
+      [
+       "d",
+       "HOY"
+      ],
+      [
+       "c",
+       "Hola! ¿Tienen stock del modelo negro?",
+       "22:41"
+      ],
+      [
+       "n",
+       "¡Hola Lucía! Sí, nos quedan 3 en negro. Está $45.900 y te lo enviamos mañana.",
+       "22:41",
+       1
+      ],
+      [
+       "c",
+       "Genial, lo quiero",
+       "22:42"
+      ],
+      [
+       "n",
+       "Te paso el link de pago 👇 Cuando se acredite te aviso.",
+       "22:42",
+       1
+      ]
+     ]
+    },
+    {
+     "tipo": "sello",
+     "x": 630,
+     "y": 1100,
+     "t": "Venta cerrada"
+    }
+   ]
+  },
+  {
+   "t": "Y a vos te llega solo lo que te *necesita*.",
+   "size": "m",
+   "k": "3 / 3",
+   "pie": "Quiero el mío",
+   "v": [
+    {
+     "tipo": "panel",
+     "y": 400,
+     "titulo": "Resumen de la noche",
+     "fecha": "8:00",
+     "kpis": [
+      [
+       "38",
+       "Mensajes"
+      ],
+      [
+       "35",
+       "Resueltos solos",
+       "#16794a"
+      ],
+      [
+       "3",
+       "Para vos",
+       "#c0392b"
+      ]
+     ],
+     "filas": [
+      [
+       "Lucía",
+       "Compró el modelo negro · pagado",
+       "ok",
+       "#e17055"
+      ],
+      [
+       "Carla",
+       "Envío a Tafí: cotizando flete",
+       "pend",
+       "#00b894"
+      ],
+      [
+       "Martín",
+       "Pide factura A, necesita tu OK",
+       "urg",
+       "#6c5ce7"
+      ]
+     ],
+     "z": 1.2,
+     "x": 60,
+     "w": 800
+    }
+   ]
+  }
+ ],
+ "05": [
+  {
+   "t": "¿Tus interesados no entienden el *plano*?",
+   "tag": "Propiedad interactiva",
+   "pie": "desliza",
+   "v": [
+    {
+     "tipo": "foto",
+     "x": 140,
+     "y": 470,
+     "w": 800,
+     "h": 900,
+     "src": "M/demo-torre-norte/plano.jpg",
+     "rot": -2
+    },
+    {
+     "tipo": "nota",
+     "x": 55,
+     "y": 487,
+     "de": "Interesado",
+     "t": "¿Y esto es grande o chico? 🤔",
+     "c": "#e17055",
+     "w": 830,
+     "z": 1.15
+    }
+   ]
+  },
+  {
+   "t": "Mostrales cómo se *vive*.",
+   "k": "1 / 3",
+   "sub": "El mismo plano, convertido en el departamento terminado.",
+   "subY": 330,
+   "pie": "desliza",
+   "v": [
+    {
+     "tipo": "foto",
+     "x": 0,
+     "y": 470,
+     "w": 1080,
+     "h": 880,
+     "src": "M/demo-torre-norte/living.jpg"
+    },
+    {
+     "tipo": "foto",
+     "x": 72,
+     "y": 530,
+     "w": 300,
+     "h": 330,
+     "src": "M/demo-torre-norte/plano.jpg",
+     "rot": -3
+    },
+    {
+     "tipo": "etiq",
+     "x": 620,
+     "y": 1130,
+     "t": "Living · 28 m²"
+    }
+   ]
+  },
+  {
+   "t": "Cada ambiente, como si *estuvieran* ahí.",
+   "size": "m",
+   "k": "2 / 3",
+   "pie": "desliza",
+   "v": [
+    {
+     "tipo": "foto",
+     "x": 72,
+     "y": 440,
+     "w": 936,
+     "h": 440,
+     "src": "M/demo-torre-norte/dormitorio-principal.jpg"
+    },
+    {
+     "tipo": "foto",
+     "x": 72,
+     "y": 900,
+     "w": 458,
+     "h": 340,
+     "src": "M/demo-torre-norte/balcon.jpg"
+    },
+    {
+     "tipo": "foto",
+     "x": 550,
+     "y": 900,
+     "w": 458,
+     "h": 340,
+     "src": "M/demo-torre-norte/bano.jpg"
+    }
+   ]
+  },
+  {
+   "t": "Y que reserven la *visita* solos.",
+   "k": "3 / 3",
+   "pie": "Quiero la mía",
+   "v": [
+    {
+     "tipo": "html",
+     "h": "<div class='card' style='left:60px;top:367px;width:800px;padding:30px 34px'><b style='font-size:30px'>Unidades disponibles</b><div style='margin-top:18px;display:grid;gap:12px'>%U%</div><div style='margin-top:22px;display:flex;justify-content:space-between;align-items:center;background:#2D61FE;color:#fff;border-radius:18px;padding:22px 26px'><span style='font-size:24px;font-weight:700'>Visita · sábado 11:00</span><span style='font-size:20px;font-weight:600'>Confirmar →</span></div></div>",
+     "z": 1.2
+    }
+   ]
+  }
+ ],
+ "06": [
+  {
+   "t": "¿Vendés por mayor y cotizar te lleva la *mañana*?",
+   "size": "m",
+   "tag": "Catálogo con cotizador",
+   "pie": "desliza",
+   "v": [
+    {
+     "tipo": "chat",
+     "y": 470,
+     "de": "Diego · Técnico",
+     "m": [
+      [
+       "d",
+       "HOY"
+      ],
+      [
+       "c",
+       "Buen día! Precio x 50 fundas iPhone 13?",
+       "8:02"
+      ],
+      [
+       "c",
+       "Y templados x 100?",
+       "8:02"
+      ],
+      [
+       "c",
+       "Y si llevo los dos hay descuento?",
+       "8:05"
+      ],
+      [
+       "c",
+       "Me pasás lista actualizada?",
+       "8:20"
+      ],
+      [
+       "n",
+       "Dame un rato que reviso y te paso 🙏",
+       "10:47"
+      ]
+     ]
+    },
+    {
+     "tipo": "sello",
+     "x": 600,
+     "y": 1100,
+     "t": "2 h 45 min",
+     "c": "#ffb02e"
+    }
+   ]
+  },
+  {
+   "t": "Un catálogo con tus *precios* al día.",
+   "k": "1 / 3",
+   "sub": "Stock, fotos y precio para cada tipo de cliente.",
+   "subY": 330,
+   "pie": "desliza",
+   "v": [
+    {
+     "tipo": "celcap",
+     "y": 460,
+     "src": "M/video-nueve/catalogo/m-min-largo.jpg",
+     "off": -60
+    }
+   ]
+  },
+  {
+   "t": "El mayorista ve *su* precio, con un clic.",
+   "size": "m",
+   "k": "2 / 3",
+   "pie": "desliza",
+   "v": [
+    {
+     "tipo": "pc",
+     "x": 60,
+     "y": 500,
+     "w": 960,
+     "src": "M/video-nueve/catalogo/d-may.jpg",
+     "url": "catalogo.tumarca.com"
+    },
+    {
+     "tipo": "etiq",
+     "x": 120,
+     "y": 1090,
+     "t": "Precio por cantidad · automático"
+    }
+   ]
+  },
+  {
+   "t": "Y el pedido te llega *armado*.",
+   "k": "3 / 3",
+   "pie": "Quiero el mío",
+   "v": [
+    {
+     "tipo": "celcap",
+     "y": 440,
+     "src": "M/video-nueve/catalogo/m-cart.jpg"
+    },
+    {
+     "tipo": "sello",
+     "x": 610,
+     "y": 1060,
+     "t": "Pedido enviado"
+    }
+   ]
+  }
+ ],
+ "07": [
+  {
+   "t": "¿Invertís en anuncios y no sabés qué *vuelve*?",
+   "size": "m",
+   "tag": "Meta Ads",
+   "pie": "desliza",
+   "v": [
+    {
+     "tipo": "ads",
+     "y": 442,
+     "titulo": "Gasto en anuncios",
+     "estado": "¿Ventas?",
+     "pill": "pend",
+     "color": "#8a90a0",
+     "barras": [
+      40,
+      55,
+      70,
+      90,
+      100
+     ],
+     "etq": [
+      "$40k",
+      "$55k",
+      "$70k",
+      "$90k",
+      "$100k"
+     ],
+     "x": 60,
+     "pie": "Más plata cada mes, y ninguna idea de cuántas ventas trajo.",
+     "z": 1.2,
+     "w": 800,
+     "ejes": [
+      "Jul",
+      "Ago",
+      "Sep",
+      "Oct",
+      "Nov"
+     ]
+    }
+   ]
+  },
+  {
+   "t": "Antes de gastar, calculamos *cuánto* podés pagar por venta.",
+   "size": "m",
+   "k": "1 / 3",
+   "pie": "desliza",
+   "v": [
+    {
+     "tipo": "html",
+     "h": "<div class='card' style='left:60px;top:467px;width:800px;padding:34px 38px;font-size:26px'>%CPA%</div>",
+     "z": 1.2
+    }
+   ]
+  },
+  {
+   "t": "Campañas que se *miden* venta por venta.",
+   "size": "m",
+   "k": "2 / 3",
+   "pie": "desliza",
+   "v": [
+    {
+     "tipo": "ads",
+     "y": 425,
+     "titulo": "Ventas por campaña",
+     "estado": "Rentable",
+     "barras": [
+      30,
+      48,
+      62,
+      84,
+      100
+     ],
+     "etq": [
+      "12",
+      "19",
+      "25",
+      "34",
+      "41"
+     ],
+     "x": 60,
+     "pie": "Costo por venta: <b>$6.800</b> · tope calculado: <b>$9.200</b>",
+     "z": 1.2,
+     "w": 800,
+     "ejes": [
+      "Sem 1",
+      "Sem 2",
+      "Sem 3",
+      "Sem 4",
+      "Sem 5"
+     ]
+    }
+   ]
+  },
+  {
+   "t": "Cortamos lo que no *vende*. Subimos lo que sí.",
+   "size": "m",
+   "k": "3 / 3",
+   "pie": "Quiero la mía",
+   "v": [
+    {
+     "tipo": "panel",
+     "y": 408,
+     "titulo": "Conjuntos de anuncios",
+     "fecha": "esta semana",
+     "kpis": [
+      [
+       "3,4x",
+       "Retorno",
+       "#16794a"
+      ],
+      [
+       "41",
+       "Ventas"
+      ],
+      [
+       "$6.8k",
+       "Por venta"
+      ]
+     ],
+     "filas": [
+      [
+       "Video producto · 25-40",
+       "14 ventas · escalando",
+       "ok",
+       "#2D61FE"
+      ],
+      [
+       "Carrusel ofertas",
+       "9 ventas · en prueba",
+       "pend",
+       "#6c5ce7"
+      ],
+      [
+       "Imagen fija",
+       "0 ventas en 5 días · cortado",
+       "urg",
+       "#8a90a0"
+      ]
+     ],
+     "z": 1.2,
+     "x": 60,
+     "w": 800
+    }
+   ]
+  }
+ ],
+ "08": [
+  {
+   "t": "¿Sos creador y no sabés qué publicar *mañana*?",
+   "size": "m",
+   "tag": "Estudio de contenido",
+   "pie": "desliza",
+   "v": [
+    {
+     "tipo": "html",
+     "h": "<div class='card' style='left:60px;top:433px;width:800px;padding:32px 34px'><b style='font-size:28px'>Diciembre</b><div style='display:grid;grid-template-columns:repeat(7,1fr);gap:10px;margin-top:18px'>%CAL%</div></div>",
+     "z": 1.2
+    }
+   ]
+  },
+  {
+   "t": "Miramos qué te *funcionó* y por qué.",
+   "k": "1 / 3",
+   "pie": "desliza",
+   "v": [
+    {
+     "tipo": "foto",
+     "x": 72,
+     "y": 440,
+     "w": 936,
+     "h": 860,
+     "src": "C/analisis.jpg",
+     "pos": "top"
+    }
+   ]
+  },
+  {
+   "t": "Y te damos *3 ideas* para repetirlo.",
+   "k": "2 / 3",
+   "pie": "desliza",
+   "v": [
+    {
+     "tipo": "foto",
+     "x": 72,
+     "y": 440,
+     "w": 936,
+     "h": 860,
+     "src": "C/replicar.jpg",
+     "pos": "top"
+    }
+   ]
+  },
+  {
+   "t": "Tu mes, *planificado* en un panel.",
+   "k": "3 / 3",
+   "pie": "Quiero el mío",
+   "v": [
+    {
+     "tipo": "foto",
+     "x": 72,
+     "y": 440,
+     "w": 936,
+     "h": 520,
+     "src": "C/calendario.jpg",
+     "pos": "top"
+    },
+    {
+     "tipo": "etiq",
+     "x": 110,
+     "y": 1000,
+     "t": "12 publicaciones programadas"
+    }
+   ]
+  }
+ ],
+ "10": [
+  {
+   "t": "¿Tu negocio vive en *planillas* y cuadernos?",
+   "size": "m",
+   "tag": "Sistema de gestión",
+   "pie": "desliza",
+   "v": [
+    {
+     "tipo": "planilla",
+     "y": 500,
+     "filas": [
+      [
+       "Cliente",
+       "Pedido",
+       "Pagó",
+       "Entrega"
+      ],
+      [
+       "Marta",
+       "20 cajas",
+       "sí?",
+       "jueves"
+      ],
+      [
+       "Local Centro",
+       "ver WhatsApp",
+       "—",
+       "??"
+      ],
+      [
+       "Diego",
+       "50 fundas",
+       "seña",
+       "martes"
+      ],
+      [
+       "Juan (el de Tafí)",
+       "ver cuaderno",
+       "no",
+       "!!"
+      ],
+      [
+       "Sofía",
+       "repetir pedido",
+       "sí",
+       "?"
+      ]
+     ],
+     "z": 1.15,
+     "x": 70,
+     "w": 780
+    },
+    {
+     "tipo": "sello",
+     "x": 600,
+     "y": 1110,
+     "t": "¿Quién tiene la última?",
+     "c": "#ffb02e",
+     "rot": 4
+    }
+   ]
+  },
+  {
+   "t": "Todo en *un solo* lugar.",
+   "k": "1 / 3",
+   "sub": "Clientes, pedidos, pagos y entregas, siempre al día.",
+   "subY": 330,
+   "pie": "desliza",
+   "v": [
+    {
+     "tipo": "panel",
+     "y": 392,
+     "titulo": "Pedidos de la semana",
+     "fecha": "actualizado ahora",
+     "kpis": [
+      [
+       "42",
+       "Pedidos"
+      ],
+      [
+       "$3,1M",
+       "Cobrado",
+       "#16794a"
+      ],
+      [
+       "5",
+       "Por entregar"
+      ]
+     ],
+     "filas": [
+      [
+       "Marta",
+       "20 cajas · pagado · entrega jueves",
+       "ok",
+       "#e17055"
+      ],
+      [
+       "Diego",
+       "50 fundas · seña 50% · martes",
+       "pend",
+       "#00b894"
+      ],
+      [
+       "Juan · Tafí",
+       "Sin pago y entrega vencida",
+       "urg",
+       "#6c5ce7"
+      ],
+      [
+       "Sofía",
+       "Repetir pedido · listo para armar",
+       "ok",
+       "#0984e3"
+      ]
+     ],
+     "z": 1.2,
+     "x": 60,
+     "w": 800
+    }
+   ]
+  },
+  {
+   "t": "Cada uno ve *lo suyo*.",
+   "k": "2 / 3",
+   "sub": "Tu equipo sabe qué hacer sin preguntarte.",
+   "subY": 330,
+   "pie": "desliza",
+   "v": [
+    {
+     "tipo": "nota",
+     "x": 55,
+     "y": 417,
+     "w": 830,
+     "de": "Para Caro · depósito",
+     "t": "Armar 20 cajas para Marta antes de las 12",
+     "c": "#00b894",
+     "z": 1.15
+    },
+    {
+     "tipo": "nota",
+     "x": 55,
+     "y": 539,
+     "w": 830,
+     "de": "Para Nico · ventas",
+     "t": "Llamar a Sofía: quiere repetir el pedido",
+     "c": "#6c5ce7",
+     "z": 1.15
+    },
+    {
+     "tipo": "nota",
+     "x": 55,
+     "y": 661,
+     "w": 830,
+     "de": "Para Lu · cobranzas",
+     "t": "Juan de Tafí debe la seña de octubre",
+     "c": "#e17055",
+     "z": 1.15
+    },
+    {
+     "tipo": "nota",
+     "x": 55,
+     "y": 783,
+     "w": 830,
+     "de": "Asistente",
+     "t": "Las 3 tareas quedaron hechas ✓",
+     "c": "#2D61FE",
+     "z": 1.15
+    }
+   ]
+  },
+  {
+   "t": "Y a la mañana, solo lo que te *necesita*.",
+   "size": "m",
+   "k": "3 / 3",
+   "pie": "Quiero el mío",
+   "v": [
+    {
+     "tipo": "chat",
+     "y": 470,
+     "de": "Asistente de tu negocio",
+     "m": [
+      [
+       "d",
+       "HOY"
+      ],
+      [
+       "n",
+       "Buen día 👋 Ayer entraron 9 pedidos y se cobraron $480.000.",
+       "8:00",
+       1
+      ],
+      [
+       "n",
+       "Todo en orden salvo una cosa: Juan de Tafí no pagó y la entrega vencía ayer. ¿Lo llamo o le escribo?",
+       "8:00",
+       1
+      ],
+      [
+       "c",
+       "Escribile vos",
+       "8:04"
+      ],
+      [
+       "n",
+       "Listo, le mandé el recordatorio. Te aviso cuando conteste.",
+       "8:04",
+       1
+      ]
+     ]
+    }
+   ]
+  }
+ ],
+ "12": [
+  {
+   "t": "Empecemos por la *base*.",
+   "size": "xl",
+   "tag": "brixx",
+   "sub": "Soluciones digitales con IA, por etapas y a tu ritmo.",
+   "subY": 420,
+   "pie": "desliza",
+   "v": [
+    {
+     "tipo": "html",
+     "h": "<svg style='position:absolute;left:340px;top:640px;width:400px;height:382px' viewBox='0 0 176 168'><rect x='97' y='0' width='79' height='74' rx='17' fill='#fff'/><rect x='0' y='90' width='79' height='78' rx='17' fill='#2D61FE'/><rect x='97' y='90' width='79' height='78' rx='17' fill='#C4CFFE'/></svg>"
+    }
+   ]
+  },
+  {
+   "t": "Así *trabajamos*.",
+   "k": "1 / 2",
+   "pie": "desliza",
+   "v": [
+    {
+     "tipo": "lista",
+     "y": 375,
+     "items": [
+      [
+       "Charla de 20 min",
+       "Nos contás qué te frena hoy",
+       1
+      ],
+      [
+       "Demo con tu marca",
+       "La ves funcionando antes de pagar",
+       1
+      ],
+      [
+       "Etapa 1",
+       "Lo que más te urge, primero",
+       1
+      ],
+      [
+       "Crecemos juntos",
+       "Cada etapa deja armada la siguiente",
+       1
+      ]
+     ],
+     "z": 1.12
+    }
+   ]
+  },
+  {
+   "t": "¿Lo charlamos?",
+   "size": "xl",
+   "k": "2 / 2",
+   "sub": "Escribinos por WhatsApp o por mensaje directo. Te respondemos nosotros, no un bot (bueno, a veces sí 😉).",
+   "subY": 330,
+   "pie": "Escribinos",
+   "v": [
+    {
+     "tipo": "chat",
+     "y": 520,
+     "x": 305,
+     "de": "brixx",
+     "m": [
+      [
+       "c",
+       "Hola! Vi su publicación, tengo una tienda y quiero ordenar los pedidos",
+       "10:12"
+      ],
+      [
+       "n",
+       "¡Hola! Buenísimo. ¿Te parece una charla de 20 min esta semana? Te mostramos una demo con tu marca.",
+       "10:13"
+      ],
+      [
+       "c",
+       "Dale, jueves?",
+       "10:14"
+      ]
+     ]
+    }
+   ]
+  }
+ ]
+}

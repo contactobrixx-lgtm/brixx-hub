@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
 """Genera el panel de redes (HTML autocontenido) de una marca.
 Uso: python3 -I build_panel.py config.json salida.html
-Las rutas de imagen del config son relativas a la carpeta del config."""
-import sys, json, base64, io, os
+Las rutas de imagen del config son relativas a la carpeta del config.
+Un post puede ser carrusel (`slides`: lista de imágenes; `img` es la tapa) o reel (`video`: mp4; `img` es la tapa).
+Las imágenes van dentro del HTML; los videos se copian al lado de la salida (carpeta `<salida>-videos/`)."""
+import sys, json, base64, io, os, shutil
 from pathlib import Path
 from PIL import Image
 
@@ -26,6 +28,13 @@ def main(cfg_path, out):
     for p in c["posts"]:
         q = dict(p)
         q["img"] = b64img(base / p["img"], 720)
+        if p.get("slides"):
+            q["slides"] = [b64img(base / x, 720) for x in p["slides"]]
+        if p.get("video"):
+            vdir = Path(out).with_name(Path(out).stem + "-videos")
+            vdir.mkdir(exist_ok=True)
+            shutil.copy(base / p["video"], vdir / Path(p["video"]).name)
+            q["video"] = f"{vdir.name}/{Path(p['video']).name}"
         q["seq"] = n_total + 1 - p["n"]        # n=1 es el más nuevo
         q.setdefault("date", c.get("default_date"))
         posts.append(q)

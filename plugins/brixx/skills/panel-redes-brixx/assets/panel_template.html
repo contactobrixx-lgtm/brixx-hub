@@ -246,8 +246,13 @@ h1 b{font-weight:600}
 .modal{position:fixed;inset:0;background:rgba(28,20,10,.55);backdrop-filter:blur(8px);display:none;align-items:center;justify-content:center;z-index:50;padding:24px}
 .modal.on{display:flex}
 .mbox{background:var(--cream);border-radius:30px;display:grid;grid-template-columns:minmax(0,auto) 390px;max-height:calc(100vh - 48px);max-width:min(1020px,100%);overflow:hidden;box-shadow:0 40px 100px rgba(40,25,5,.45);border:1px solid rgba(255,255,255,.8)}
-.mimg{background:#000;display:flex;align-items:center;justify-content:center;min-height:0}
-.mimg img{display:block;height:min(calc(100vh - 48px),780px);width:auto;max-width:100%;aspect-ratio:4/5;object-fit:contain}
+.mimg{background:#000;display:flex;align-items:center;justify-content:center;min-height:0;position:relative}
+.mimg img,.mimg video{display:block;height:min(calc(100vh - 48px),780px);width:auto;max-width:100%;aspect-ratio:4/5;object-fit:contain;background:#000}
+.mimg .sl{position:absolute;top:50%;transform:translateY(-50%);width:36px;height:36px;border-radius:50%;border:0;background:rgba(255,255,255,.9);color:#111;font-size:16px;display:flex;align-items:center;justify-content:center;box-shadow:0 4px 14px rgba(0,0,0,.25)}
+.mimg .sl.l{left:12px}.mimg .sl.r{right:12px}.mimg .sl[disabled]{opacity:0;pointer-events:none}
+.mimg .dots{position:absolute;left:0;right:0;bottom:14px;display:flex;justify-content:center;gap:6px;pointer-events:none}
+.mimg .dots i{width:6px;height:6px;border-radius:50%;background:rgba(255,255,255,.45)}.mimg .dots i.on{background:#fff}
+.cell .fm{position:absolute;top:7px;right:7px;width:22px;height:22px;display:flex;align-items:center;justify-content:center;color:#fff;filter:drop-shadow(0 1px 3px rgba(0,0,0,.6))}
 .mside{display:flex;flex-direction:column;min-height:0;min-width:0}
 .mhead{display:flex;align-items:center;gap:12px;padding:18px 20px;border-bottom:1px solid var(--line)}
 .mhead .avatar{width:38px;height:38px}.mhead .avatar img{width:15px}
@@ -263,7 +268,7 @@ h1 b{font-weight:600}
 .mnav{position:fixed;top:50%;transform:translateY(-50%);width:46px;height:46px;border-radius:50%;border:0;background:rgba(255,255,255,.92);font-size:18px;z-index:60;box-shadow:0 8px 24px rgba(0,0,0,.2)}
 .mnav:hover{background:var(--dark);color:var(--cream)}
 .mnav.l{left:18px}.mnav.r{right:18px}
-@media(max-width:820px){.modal{padding:0;align-items:flex-end}.mbox{grid-template-columns:1fr;max-height:100vh;border-radius:26px 26px 0 0;width:100%;overflow:auto}.mimg img{height:auto;width:100%}.mnav{display:none}}
+@media(max-width:820px){.modal{padding:0;align-items:flex-end}.mbox{grid-template-columns:1fr;max-height:100vh;border-radius:26px 26px 0 0;width:100%;overflow:auto}.mimg img,.mimg video{height:auto;width:100%}.mnav{display:none}}
 </style></head><body>
 <div class="app"><div class="frame">
 
@@ -340,7 +345,7 @@ h1 b{font-weight:600}
 <div class="modal" id="modal" role="dialog" aria-modal="true" aria-label="Publicación">
  <button class="mnav l" id="mprev" aria-label="Anterior">←</button>
  <div class="mbox" id="mbox">
-  <div class="mimg"><img id="mimg" alt=""></div>
+  <div class="mimg" id="mmed"></div>
   <div class="mside">
    <div class="mhead"><div class="avatar"><img src="__LOGO__" alt=""></div><div><b>__HANDLE__</b><small id="mname"></small></div><button class="mclose" id="mclose" aria-label="Cerrar">×</button></div>
    <div class="mbody">
@@ -393,6 +398,8 @@ const longDate=s=>{const d=parse(s);return `${DIAS[d.getDay()]} ${d.getDate()} d
 const shortDate=s=>{const d=parse(s);return `${d.getDate()} ${MESES[d.getMonth()].slice(0,3)} ${d.getFullYear()}`};
 const ICON_ARROW='<svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 10.5l7-7M4.5 3.5h6v6"/></svg>';
 const ICON_CHECK='<svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 6.2l2.4 2.4 4.6-5"/></svg>';
+const ICON_CAR='<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><rect x="1.5" y="4.5" width="10" height="10" rx="2"/><path d="M4.5 1.5h8a2 2 0 0 1 2 2v8"/></svg>';
+const ICON_REEL='<svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><path d="M4 2.6v10.8a.6.6 0 0 0 .9.5l8.6-5.4a.6.6 0 0 0 0-1L4.9 2.1a.6.6 0 0 0-.9.5z"/></svg>';
 const ICON_IMG='<svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2.5" width="12" height="11" rx="3"/><circle cx="6" cy="6.5" r="1.2"/><path d="M2.5 11.5l3.5-3 3 2.5 2-1.5 2.5 2"/></svg>';
 
 /* ---- datos ---- */
@@ -525,7 +532,7 @@ function renderGrid(){
   order=tiles.filter(x=>x.t==='img').map(x=>x.i);
   if(q&&!order.length){$('grid').innerHTML='<p class="empty" style="grid-column:1/-1;padding:10px 0">No hay posts que coincidan.</p>';$('gnote').textContent='';return}
   $('grid').innerHTML=tiles.map(x=>{
-    if(x.t==='img'){const p=P[x.i];return `<button class="cell" data-i="${x.i}" aria-label="Abrir post ${p.n}"><img src="${p.img}" alt="${esc(p.name)}"><div class="ov">${esc(p.name)}</div></button>`}
+    if(x.t==='img'){const p=P[x.i];return `<button class="cell" data-i="${x.i}" aria-label="Abrir post ${p.n}"><img src="${p.img}" alt="${esc(p.name)}">${p.video?`<span class="fm" title="Reel">${ICON_REEL}</span>`:(p.slides||[]).length>1?`<span class="fm" title="Carrusel">${ICON_CAR}</span>`:''}<div class="ov">${esc(p.name)}</div></button>`}
     const it=x.it;const c=it.status==='Publicado'?' done':it.status==='Idea'?' idea':'';
     return `<button class="cell ghost${c}" data-d="${it.date}" aria-label="${esc(it.title)}"><span class="gt">${esc(it.status)} · ${esc(it.format)}</span><span class="gh">${esc(it.title)}</span><span class="gd">${shortDate(it.date)}${it.time?' · '+esc(it.time):''}</span></button>`}).join('');
   $('grid').querySelectorAll('.cell[data-i]').forEach(c=>c.onclick=()=>openModal(+c.dataset.i));
@@ -608,14 +615,22 @@ function copyText(txt,done){
   if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(txt).then(done).catch(fb);else fb();
 }
 let cur=-1;
+/* reel: el video con su tapa; carrusel: las láminas con flechas y puntos; si no, la imagen */
+function mediaPost(p,k){
+  const m=$('mmed'),sl=p.slides&&p.slides.length>1?p.slides:null;
+  if(p.video){m.innerHTML=`<video src="${p.video}" poster="${p.img}" autoplay muted loop playsinline controls></video>`;return}
+  const src=sl?sl[k]:p.img;
+  m.innerHTML=`<img src="${src}" alt="${esc(p.name)}">`+(sl?`<button class="sl l" aria-label="Lámina anterior"${k?'':' disabled'}>‹</button><button class="sl r" aria-label="Lámina siguiente"${k<sl.length-1?'':' disabled'}>›</button><div class="dots">${sl.map((_,i)=>`<i class="${i===k?'on':''}"></i>`).join('')}</div>`:'');
+  if(sl){m.querySelector('.sl.l').onclick=()=>mediaPost(p,k-1);m.querySelector('.sl.r').onclick=()=>mediaPost(p,k+1)}
+  $('mdl').href=src;$('mdl').download=sl?p.file.replace(/(\.\w+)$/,`-${k+1}$1`):p.file;
+}
 function openModal(pi){
-  cur=pi;const p=P[pi];
-  $('mimg').src=p.img;$('mimg').alt=p.name;$('mhook').textContent=p.hook;$('mcap').textContent=p.caption;$('mtags').textContent=p.tags;
+  cur=pi;const p=P[pi];mediaPost(p,0);$('mhook').textContent=p.hook;$('mcap').textContent=p.caption;$('mtags').textContent=p.tags;
   $('mname').textContent=`Post ${p.n} · ${p.name}`;$('mdate').textContent=`Publicado el ${shortDate(p.date)}`;
-  $('mdl').href=p.img;$('mdl').download=p.file;$('mcopy').textContent='Copiar caption + hashtags';
+  if(p.video){$('mdl').href=p.video;$('mdl').download=p.file.replace(/\.\w+$/,'')+'.mp4'}$('mcopy').textContent='Copiar caption + hashtags';
   $('modal').classList.add('on');document.body.style.overflow='hidden';
 }
-function closeModal(){$('modal').classList.remove('on');document.body.style.overflow='';cur=-1}
+function closeModal(){$('mmed').innerHTML='';$('modal').classList.remove('on');document.body.style.overflow='';cur=-1}
 function step(dir){if(cur<0||!order.length)return;const k=order.indexOf(cur);openModal(order[(k+dir+order.length)%order.length])}
 $('mclose').onclick=closeModal;$('mprev').onclick=()=>step(-1);$('mnext').onclick=()=>step(1);
 $('modal').onclick=e=>{if(e.target===$('modal'))closeModal()};
