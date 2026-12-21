@@ -1,0 +1,14 @@
+[
+ {"n":1,"name":"Intro","bg":"","tag":"brixx","hook":"Soluciones digitales con IA *para tu negocio.*","desc":"Bots · Webs 3D · Sistemas · Contenido"},
+ {"n":2,"name":"Bot de WhatsApp","bg":"carta-moritz/int-mesas.jpg","tag":"Bot con IA","hook":"¿Tenés un negocio y *no llegás a contestar* WhatsApp?","desc":"Responde, cotiza y agenda solo · 24 h"},
+ {"n":3,"name":"Carta 3D","bg":"carta-moritz/hamburguesa.jpg","tag":"Bares","hook":"¿Tenés un bar y querés que vean el plato *antes de pedirlo?*","desc":"Carta digital 3D · Ver en tu mesa"},
+ {"n":4,"name":"Tienda 3D","bg":"tienda-drip/look-bolso.jpg","tag":"E-commerce","hook":"¿Vendés online y te devuelven *lo que compran?*","desc":"Tienda 3D · Probalo antes de comprarlo"},
+ {"n":5,"name":"Propiedad interactiva","bg":"demo-torre-norte/living.jpg","tag":"Inmobiliarias","hook":"¿Tus interesados *no entienden el plano?*","desc":"Landing con unidades, renders y visitas"},
+ {"n":6,"name":"Catálogo con cotizador","bg":"video-nueve/catalogo/d-may.jpg","tag":"Mayoristas","hook":"¿Vendés por mayor y cotizar *te lleva la mañana?*","desc":"Catálogo digital · Cotizador automático"},
+ {"n":7,"name":"Meta Ads","bg":"tienda-drip/look-puffer.jpg","tag":"Publicidad","hook":"¿Invertís en anuncios y *no sabés qué vuelve?*","desc":"Campañas Meta Ads con números claros"},
+ {"n":8,"name":"Estudio de contenido","bg":"tienda-drip/look-sastrero.jpg","tag":"Creadores","hook":"¿Sos creador y *no sabés qué publicar* mañana?","desc":"Panel de redes · Ideas con IA"},
+ {"n":9,"name":"Landing premium","bg":"demo-sauna-valli/esterno.jpg","tag":"Arquitectos","hook":"¿Tus obras merecen *otra vidriera?*","desc":"Landing premium · Del dibujo a la obra"},
+ {"n":10,"name":"Sistema de gestión","bg":"carta-moritz/int-bar.jpg","tag":"Gestión","hook":"¿Tu negocio vive en *planillas y cuadernos?*","desc":"Sistema de gestión a medida"},
+ {"n":11,"name":"Video explicativo","bg":"video-eddies.jpg","tag":"Videos","hook":"¿Te cuesta *explicar* lo que vendés?","desc":"Video explicativo en 2 minutos"},
+ {"n":12,"name":"Contacto","bg":"","tag":"Hablemos","hook":"Empecemos *por la base.*","desc":"Escribinos y coordinamos el arranque"}
+]

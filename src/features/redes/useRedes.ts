@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { supabase } from '../../lib/supabase'
 import { useTabla } from '../../lib/useTabla'
 import { llamar } from '../agentes/useAgentes'
-import type { PublicacionRedes } from '../../types/db'
+import type { ConfigPanelRedes, PublicacionRedes } from '../../types/db'
 
 /** El panel de redes de brixx (fila `propio` de paneles_redes): token fijo, el mismo de la demo de la herramienta */
 export const TOKEN_PANEL_BRIXX = '3f1c9a7e-2b64-4d8e-9a51-6c0e2f7b8d43'
@@ -103,3 +103,26 @@ export const publicarYa = (id: string) => llamar({ accion: 'redes_publicar', id 
 
 export const escribirTexto = (idea: string, imagen: string | null) =>
   (llamar({ accion: 'redes_texto', idea, imagen }) as unknown as Promise<{ caption: string }>).then((r) => r.caption)
+
+/**
+ * El panel de redes de brixx: un config fijo con sus 12 posts-catálogo (public/material/panel-redes/brixx), así se ve
+ * igual que el de los clientes aunque Instagram no se pueda leer. Se usa en /redes y en el link /redes/<token de brixx>.
+ */
+let configBrixx: Promise<ConfigPanelRedes> | null = null
+export const leerConfigBrixx = () =>
+  (configBrixx ??= fetch('/material/panel-redes/brixx/config.json').then((r) => {
+    if (!r.ok) throw new Error('No se encontró el panel de brixx.')
+    return r.json() as Promise<ConfigPanelRedes>
+  }))
+
+export function usePanelBrixx(activo = true) {
+  const [config, setConfig] = useState<ConfigPanelRedes | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  useEffect(() => {
+    if (!activo) return
+    leerConfigBrixx()
+      .then(setConfig)
+      .catch((e) => setError(e instanceof Error ? e.message : 'No se pudo abrir el panel de brixx.'))
+  }, [activo])
+  return { config, error }
+}
