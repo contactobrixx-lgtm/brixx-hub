@@ -43,6 +43,7 @@ def main(cfg_path, out):
         "EST": c["est"], "HK": c["hooks"],
         "SNAP": {"at": snap.get("at", ""), "d": snap.get("likes_comments", {})},
         "nonService": c.get("nonService", []),
+        "COMP": c.get("competencia"),
     }
     col = c["colors"]
     t = (HERE / "assets" / "panel_template.html").read_text(encoding="utf-8")

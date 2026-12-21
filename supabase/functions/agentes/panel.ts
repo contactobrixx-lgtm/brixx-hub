@@ -172,9 +172,9 @@ Si hay análisis de la competencia, usá sus brechas e ideas para los hooks. La 
 gold = su color de acento, cream = un fondo claro que combine, dark e ink oscuros. No inventes números: el puntaje real lo \
 calcula el panel con los me gusta y comentarios.`
 
-/** El último análisis de Competencia y contenido del cliente, en pocas líneas */
-async function contextoContenido(ctx: Contexto, prospectoId: string | null): Promise<string> {
-  if (!prospectoId) return ''
+/** La estrategia del último análisis de Competencia y contenido del cliente (o null) */
+async function estrategiaContenido(ctx: Contexto, prospectoId: string | null): Promise<{ e: Fila; fecha: string } | null> {
+  if (!prospectoId) return null
   const { data } = await ctx.db
     .from('agentes_informes')
     .select('datos, created_at')
@@ -185,10 +185,29 @@ async function contextoContenido(ctx: Contexto, prospectoId: string | null): Pro
     .limit(1)
     .maybeSingle()
   const e = ((data?.datos as Fila | undefined)?.estrategia ?? null) as Fila | null
-  if (!e) return ''
+  return e ? { e, fecha: String(data?.created_at ?? '') } : null
+}
+
+/** Ese análisis, en pocas líneas para Claude */
+function contextoContenido(x: { e: Fila } | null): string {
+  if (!x) return ''
+  const e = x.e
   const brechas = ((e.brechas ?? []) as Fila[]).slice(0, 4).map((b) => `- Ellos: ${b.que_hacen_ellos} · Hoy: ${b.que_hace_el_cliente} · ${b.oportunidad}`)
   const ideas = ((e.ideas ?? []) as Fila[]).slice(0, 6).map((x) => `- ${x.formato}: ${x.titulo} — "${x.gancho}"`)
   return `<analisis_competencia>\nBrechas:\n${brechas.join('\n')}\nIdeas:\n${ideas.join('\n')}\n</analisis_competencia>`
+}
+
+/** "Lo que funciona en tu rubro" del panel: lo que les funciona a los referentes y las tendencias */
+function competenciaPanel(x: { e: Fila; fecha: string } | null) {
+  if (!x) return null
+  const funciona = ((x.e.que_les_funciona ?? []) as Fila[])
+    .slice(0, 5)
+    .map((f) => ({ usuario: String(f.usuario ?? ''), que: String(f.que ?? ''), ejemplo: String(f.ejemplo ?? '') }))
+    .filter((f) => f.que)
+  const tendencias = ((x.e.tendencias ?? []) as Fila[]).slice(0, 6).map((f) => ({ titulo: String(f.titulo ?? ''), detalle: String(f.detalle ?? '') })).filter((f) => f.titulo)
+  if (!funciona.length && !tendencias.length) return null
+  const d = new Date(x.fecha)
+  return { fecha: isNaN(+d) ? '' : `Análisis del ${d.getDate()}/${d.getMonth() + 1}`, funciona, tendencias }
 }
 
 /** Lo que hay que mostrar: las publicaciones de Instagram y, si faltan, las fotos del cliente como propuestas */
@@ -296,6 +315,7 @@ async function armarPanel(ctx: Contexto, fila: Fila) {
 
   const brand = propio ? 'brixx' : portal ? String(fila.marca || ig?.nombre || usuario || 'Mi marca') : nombreCliente(p)
   const handle = ig?.usuario ?? usuario ?? brand.toLowerCase().replace(/[^a-z0-9._]/g, '')
+  const estrategia = portal || propio ? null : await estrategiaContenido(ctx, String(fila.prospecto_id))
   const material = [
     `<marca>${brand}${handle ? ` (@${handle})` : ''}${ig ? ` · ${ig.seguidores.toLocaleString('es-AR')} seguidores` : ''}${propio ? ' · es la agencia brixx: el acento es su azul #2D61FE' : ''}`,
     p?.rubro ? `Rubro: ${p.rubro}${p.industria ? ` (${p.industria})` : ''}` : '',
@@ -303,7 +323,7 @@ async function armarPanel(ctx: Contexto, fila: Fila) {
     ig?.bio ? `Bio: ${ig.bio}` : '',
     web ? `Su web:\n${web}` : '',
     '</marca>',
-    portal ? '' : await contextoContenido(ctx, propio ? null : String(fila.prospecto_id)),
+    contextoContenido(estrategia),
     '<publicaciones> (n = 1 es la más nueva; las PROPUESTA son fotos de la marca que todavía no se publicaron: escribí su nombre y un hook \
 de post-catálogo, "¿Sos X y necesitás Y?")',
     ...posts.map((x, i) =>
@@ -399,6 +419,7 @@ de post-catálogo, "¿Sos X y necesitás Y?")',
       }),
     ),
     seguidores: ig?.seguidores ?? 0,
+    competencia: competenciaPanel(estrategia),
     avisos,
   }
 

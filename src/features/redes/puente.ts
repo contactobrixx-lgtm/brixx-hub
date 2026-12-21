@@ -7,6 +7,8 @@
  * - el tilde del Plan no se toca a mano: lo pone Instagram cuando sale;
  * - cada post abierto en grande suma "Editar": se escribe una mejora o corrección y queda en `redes_correcciones`
  *   (el hub manda las de cada post con `correcciones`; las pendientes se ven ahí y se marcan hechas con el tilde).
+ * - en el hub no va el fondo de color detrás del contenedor (queda el del hub) y el menú del panel suma Cola y Cambios,
+ *   que le piden al hub abrir esas vistas (el hub manda los números con `contadores`).
  * Usa las funciones y variables globales de la plantilla (store, refresh, renderCal…), que comparten el ámbito global.
  */
 export const PUENTE = `<script>(function(){
@@ -52,5 +54,11 @@ var om=openModal;openModal=function(pi){abierto=false;enviando=false;om(pi);pint
 addEventListener('message',function(e){var m=e.data;if(!m||!m.brixxRedes)return;
   if(m.tipo==='correcciones'){COR=m.porPost||{};if(cur>=0)pintarEd()}
   else if(m.tipo==='correccion_guardada'){enviando=false;if(m.ok){abierto=false;toast('Guardado. Queda pendiente en el post hasta que se aplique.')}else toast(m.error||'No se pudo guardar');if(cur>=0)pintarEd()}});
+var hs=document.createElement('style');hs.textContent='html,body{background:transparent!important}.app{padding:0}.frame{max-width:none;background:linear-gradient(135deg,rgba(255,255,255,.5),rgba(255,255,255,.22)),radial-gradient(900px 520px at 88% 8%,color-mix(in srgb,var(--gold2) 85%,transparent),transparent 70%),radial-gradient(800px 600px at 4% 96%,color-mix(in srgb,var(--gold) 35%,transparent),transparent 70%),linear-gradient(135deg,color-mix(in srgb,var(--cream) 80%,var(--goldd)) 0%,color-mix(in srgb,var(--cream) 70%,var(--gold2)) 45%,color-mix(in srgb,var(--cream) 62%,var(--gold)) 100%);box-shadow:none;backdrop-filter:none}.nav a.hub i{font-style:normal;opacity:.6;margin-left:4px}.nav a.hub.err i{color:#c2412d;opacity:1}';document.head.appendChild(hs);
+var nav=$('nav'),VI={};['cola','cambios'].forEach(function(v){var a=document.createElement('a');a.href='#';a.className='hub';a.dataset.vista=v;a.innerHTML=v==='cola'?'Cola<i></i>':'Cambios<i></i>';
+  a.onclick=function(e){e.preventDefault();hub({tipo:'vista',vista:v})};nav.appendChild(a);VI[v]=a});
+addEventListener('message',function(e){var m=e.data;if(!m||!m.brixxRedes||m.tipo!=='contadores')return;
+  VI.cola.querySelector('i').textContent=m.errores?m.errores+' con error':(m.cola?String(m.cola):'');VI.cola.classList.toggle('err',!!m.errores);
+  VI.cambios.querySelector('i').textContent=m.cambios?String(m.cambios):''});
 refresh();hub({tipo:'listo'});
 })();</script>`

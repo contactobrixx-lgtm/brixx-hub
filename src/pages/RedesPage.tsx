@@ -26,7 +26,7 @@ import { errorLegible } from '../lib/format'
 import { useAuth } from '../auth/AuthProvider'
 import type { CorreccionRedes, EstadoPublicacionRedes, PublicacionRedes } from '../types/db'
 
-type Vista = 'panel' | 'cola' | 'cambios'
+type Vista = 'cola' | 'cambios' | null
 type Filtro = 'todas' | EstadoPublicacionRedes
 
 const ESTADOS: Record<EstadoPublicacionRedes, { label: string; tono: 'neutro' | 'acento' | 'ok' | 'aviso' | 'peligro' }> = {
@@ -44,10 +44,10 @@ const cuando = (iso: string) =>
  * /redes — el Instagram de brixx. Lo principal es su panel de redes, el mismo diseño que el de los clientes
  * (plantilla de la skill panel-redes), conectado al hub con el puente: su calendario muestra la cola real y
  * "Nueva publicación", el "+" y Replicar abren el formulario del hub, que publica solo a la hora programada.
- * La vista "Cola" lista las publicaciones con su estado, para publicar ya o ver un error.
+ * Cola (publicaciones con su estado, para publicar ya o ver un error) y Cambios se abren desde el menú del panel.
  */
 export function RedesPage() {
-  const [vista, setVista] = useState<Vista>('panel')
+  const [vista, setVista] = useState<Vista>(null)
   const pubs = usePublicacionesRedes()
   const cors = useCorreccionesRedes()
   const { miembro } = useAuth()
@@ -79,30 +79,30 @@ export function RedesPage() {
   const errores = pubs.filas.filter((p) => p.estado === 'error').length
 
   return (
-    <div>
-      <div className="mb-4 flex flex-wrap items-center gap-x-4 gap-y-3">
-        <h1 className="text-[28px] leading-none font-bold">Redes</h1>
+    <div className="mx-auto w-full max-w-[1240px] px-4 pt-6 pb-16 md:px-10 md:pt-8">
+      <div className="mb-7 flex flex-wrap items-center gap-x-5 gap-y-3">
+        <h1 className="text-[28px] leading-[1.1] font-bold sm:text-[34px]">Redes</h1>
         <Conexion estado={estado} auto={auto} cambiarAuto={cambiarAuto} />
-        <div className="ml-auto sm:ml-0">
-        <Segmentado<Vista>
-          opciones={[
-            { valor: 'panel', label: 'Panel' },
-            { valor: 'cola', label: errores ? `Cola · ${errores} con error` : `Cola · ${pubs.filas.length}` },
-            { valor: 'cambios', label: pendientes ? `Cambios · ${pendientes}` : 'Cambios' },
-          ]}
-          valor={vista}
-          onChange={setVista}
-        />
-        </div>
       </div>
 
-      {vista === 'panel' ? (
-        <PanelBrixx pubs={pubs.filas} correcciones={cors.filas} onNueva={nueva} onEditar={editar} onBorrar={borrar} onCorregir={corregir} onHecha={hecha} />
-      ) : vista === 'cambios' ? (
-        <Cambios filas={cors.filas} cargando={cors.cargando} error={cors.error} onHecha={hecha} onBorrar={(id) => cors.eliminar(id)} />
-      ) : (
+      <PanelBrixx
+        pubs={pubs.filas}
+        correcciones={cors.filas}
+        contadores={{ cola: pubs.filas.length, errores, cambios: pendientes }}
+        onVista={setVista}
+        onNueva={nueva}
+        onEditar={editar}
+        onBorrar={borrar}
+        onCorregir={corregir}
+        onHecha={hecha}
+      />
+
+      <Modal abierto={vista === 'cola'} onCerrar={() => setVista(null)} titulo="Cola de publicaciones" subtitulo="Lo programado sale solo a su hora; desde acá se publica ya, se edita o se ve un error.">
         <Publicaciones pubs={pubs} onNueva={() => nueva()} onEditar={(p) => (setInicial(null), setEditando(p))} />
-      )}
+      </Modal>
+      <Modal abierto={vista === 'cambios'} onCerrar={() => setVista(null)} titulo="Cambios pedidos" subtitulo="Las mejoras escritas con Editar en cada post del panel.">
+        <Cambios filas={cors.filas} cargando={cors.cargando} error={cors.error} onHecha={hecha} onBorrar={(id) => cors.eliminar(id)} />
+      </Modal>
 
       {editando && (
         <FormPublicacion
@@ -203,7 +203,7 @@ function Publicaciones({
     )
 
   return (
-    <div className="space-y-5">
+    <div className="@container space-y-5">
       <div className="flex items-center gap-2 overflow-x-auto pb-1">
         {(['todas', 'programada', 'borrador', 'publicada', 'error'] as Filtro[]).map((f) =>
           f === 'todas' || cuenta(f) ? (
@@ -226,7 +226,7 @@ function Publicaciones({
           {pubs.filas.length ? 'No hay publicaciones con este filtro.' : 'Todavía no hay publicaciones. Armá una desde el panel (Replicar o Nueva publicación).'}
         </p>
       ) : (
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid grid-cols-1 gap-4 @lg:grid-cols-2 @5xl:grid-cols-3">
           {lista.map((p) => (
             <TarjetaPublicacion key={p.id} p={p} onEditar={() => onEditar(p)} recargar={pubs.recargar} eliminar={pubs.eliminar} />
           ))}
@@ -599,6 +599,8 @@ function itemsDelPanel(filas: PublicacionRedes[], leido: string | null) {
 function PanelBrixx({
   pubs,
   correcciones,
+  contadores,
+  onVista,
   onNueva,
   onEditar,
   onBorrar,
@@ -607,6 +609,8 @@ function PanelBrixx({
 }: {
   pubs: PublicacionRedes[]
   correcciones: CorreccionRedes[]
+  contadores: { cola: number; errores: number; cambios: number }
+  onVista: (v: 'cola' | 'cambios') => void
   onNueva: (i: Inicial) => void
   onEditar: (id: string) => void
   onBorrar: (id: string) => void
@@ -643,17 +647,24 @@ function PanelBrixx({
   mandarCor.current = () => marco.current?.contentWindow?.postMessage({ brixxRedes: 1, tipo: 'correcciones', porPost }, '*')
   useEffect(() => mandarCor.current(), [claveCor])
 
+  // Los números de Cola y Cambios, para el menú del panel
+  const claveCont = JSON.stringify(contadores)
+  const mandarCont = useRef(() => {})
+  mandarCont.current = () => marco.current?.contentWindow?.postMessage({ brixxRedes: 1, tipo: 'contadores', ...contadores }, '*')
+  useEffect(() => mandarCont.current(), [claveCont])
+
   // Lo que pide el panel
-  const acciones = useRef({ onNueva, onEditar, onBorrar, onCorregir, onHecha })
-  acciones.current = { onNueva, onEditar, onBorrar, onCorregir, onHecha }
+  const acciones = useRef({ onNueva, onEditar, onBorrar, onCorregir, onHecha, onVista })
+  acciones.current = { onNueva, onEditar, onBorrar, onCorregir, onHecha, onVista }
   useEffect(() => {
     const oir = (e: MessageEvent) => {
       if (e.source !== marco.current?.contentWindow) return
-      const m = e.data as { brixxRedes?: number; tipo?: string; id?: string; texto?: string } & Inicial
+      const m = e.data as { brixxRedes?: number; tipo?: string; id?: string; texto?: string; vista?: string } & Inicial
       if (!m?.brixxRedes) return
       const responder = (ok: boolean, error?: string) =>
         marco.current?.contentWindow?.postMessage({ brixxRedes: 1, tipo: 'correccion_guardada', ok, error }, '*')
-      if (m.tipo === 'listo') (mandar.current(), mandarCor.current())
+      if (m.tipo === 'listo') (mandar.current(), mandarCor.current(), mandarCont.current())
+      else if (m.tipo === 'vista' && (m.vista === 'cola' || m.vista === 'cambios')) acciones.current.onVista(m.vista)
       else if (m.tipo === 'correccion' && typeof m.post === 'number' && m.texto?.trim())
         acciones.current
           .onCorregir(m.post, String(m.nombre ?? ''), m.texto.trim().slice(0, 2000))
@@ -670,10 +681,10 @@ function PanelBrixx({
 
   const fallo = error
   return (
-    <div className="relative -mx-4 overflow-hidden border-y border-borde sm:mx-0 sm:rounded-2xl sm:border">
+    <div className="relative -mx-4 sm:mx-0">
       {doc ? (
         <>
-          <iframe ref={marco} title="Panel de redes de brixx" srcDoc={doc} className="block h-[calc(100dvh-150px)] min-h-[600px] w-full border-0 bg-white" />
+          <iframe ref={marco} title="Panel de redes de brixx" srcDoc={doc} className="block h-[calc(100dvh-170px)] min-h-[600px] w-full border-0 bg-transparent" />
           <div className="absolute right-3 bottom-3 flex rounded-xl border border-borde bg-fondo/90 p-1">
             <BotonIcono nombre="Abrir el link del panel (para compartir)" tono="tenue" href={`/redes/${TOKEN_PANEL_BRIXX}`}>
               <ExternalLink className="size-4" />
@@ -725,7 +736,7 @@ function Cambios({
       </p>
     )
   return (
-    <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
+    <div className="grid grid-cols-1 gap-3">
       {orden.map((c) => (
         <div key={c.id} className={cn('flex gap-3 rounded-2xl border border-borde bg-superficie p-4', c.estado === 'hecha' && 'opacity-60')}>
           <div className="min-w-0 flex-1">

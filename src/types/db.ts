@@ -1391,6 +1391,8 @@ export interface ConfigPanelRedes {
   hooks: Record<string, string[]>
   default_date?: string
   seguidores?: number
+  /** "Lo que funciona en tu rubro": del último análisis de Competencia y contenido (sin él, la tarjeta no va) */
+  competencia?: { fecha?: string; funciona: { usuario?: string; que: string; ejemplo?: string }[]; tendencias?: { titulo: string; detalle?: string }[] } | null
 }
 
 /** Cuenta de prueba del panel de redes (0097): el creador entra con /estudio/<clave> y arma hasta `tope` sub-paneles */
