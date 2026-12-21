@@ -14,6 +14,7 @@
 //                                              (mercado + tipo de intervención); responde enseguida { estimando }
 //   { accion: "corregir_propuesta", id, hoja, pedido, visibles? } → corrige los textos de la propuesta (botón "Corregir con IA",
 //                                              en la hoja donde está el socio) → { respuesta, cambios, antes }
+//   { accion: "redes_estado" | "redes_publicar", id | "redes_texto", idea, imagen? } → Instagram de brixx: conexión, publicar ya, texto con Claude (el tic publica lo programado)
 //   { accion: "panel_redes", prospecto_id | propio | token, rehacer? } → panel de redes de la marca (skill panel-redes-brixx):
 //                                              lee su Instagram, Claude escribe potencial y hooks → paneles_redes { estado, token }
 //   { accion: "redes_propuesta", id, rehacer? } → hoja "Tus redes hoy frente a tu rubro": copia el último informe de
@@ -62,6 +63,7 @@
 // mensaje), auditor (redes y web) y meta_ads (propuesta de campaña). Solo LEEN el hub y escriben su
 // informe (la propuesta, además, deja la cotización en BORRADOR): nunca le mandan nada a un cliente ni
 // tocan Meta. Usa ANTHROPIC_API_KEY (el monitor no la necesita).
+import { estadoRedes, publicacionesVencidas, publicarUna, publicarVencidas, textoPublicacion } from './publicar.ts'
 import { createClient, type SupabaseClient } from 'npm:@supabase/supabase-js@2'
 import { ahoraAR, nuevoContexto, type Contexto } from './comun.ts'
 import { correrMonitor } from './monitor.ts'
@@ -213,6 +215,12 @@ async function tic(ctx: Contexto): Promise<string[]> {
   if (cfg.get('monitor')?.activo && (await tomarTurno('monitor', new Date(Date.now() - 55 * 60_000)))) {
     corridos.push('monitor')
     enSegundoPlano(correrMonitor(ctx))
+  }
+  // Redes: las publicaciones programadas que ya llegaron a su hora (no necesitan a Claude)
+  const vencidas = await publicacionesVencidas(ctx).catch(() => [])
+  if (vencidas.length) {
+    corridos.push(`redes:${vencidas.length}`)
+    enSegundoPlano(publicarVencidas(ctx, vencidas))
   }
   if (!hayClaude()) return corridos
 
@@ -450,6 +458,26 @@ Deno.serve(async (req) => {
       if (!hayClaude()) return json({ error: 'Falta cargar la clave de Anthropic.', falta: 'anthropic' }, 503)
       const visibles = typeof b.visibles === 'string' ? b.visibles.slice(0, 8000) : ''
       return json(await corregirPropuesta(ctx, b.id, typeof b.hoja === 'string' ? b.hoja : '', pedido, visibles))
+    }
+
+    // Sección Redes: estado de la conexión, publicar ya una publicación y escribir su texto con Claude
+    if (body.accion === 'redes_estado') {
+      if (!llamador.socio) return json({ error: 'Solo a pedido de un socio.' }, 403)
+      return json(await estadoRedes())
+    }
+    if (body.accion === 'redes_publicar') {
+      const b = body as { id?: string }
+      if (!llamador.socio || !b.id) return json({ error: 'Pedido inválido.' }, 400)
+      return json(await publicarUna(ctx, b.id, true))
+    }
+    if (body.accion === 'redes_texto') {
+      const b = body as { idea?: string; imagen?: string }
+      if (!llamador.socio) return json({ error: 'Solo a pedido de un socio.' }, 403)
+      const idea = String(b.idea ?? '').trim()
+      if (!idea) return json({ error: 'Contame de qué es la publicación.' }, 400)
+      if (!hayClaude()) return json({ error: 'Falta cargar la clave de Anthropic.' }, 503)
+      const imagen = typeof b.imagen === 'string' && /^pub\/[0-9a-z-]+\.(jpg|jpeg|png)$/.test(b.imagen) ? b.imagen : null
+      return json({ caption: await textoPublicacion(ctx, idea, imagen) })
     }
 
     // Panel de redes (Estudio de contenido con IA): el de un cliente, el de brixx o el de un link; lo arma en segundo plano

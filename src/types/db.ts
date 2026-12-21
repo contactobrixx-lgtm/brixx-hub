@@ -1404,3 +1404,21 @@ export interface EstudioCuenta {
   created_at: string
   updated_at: string
 }
+
+/** Publicación del Instagram de brixx (sección Redes, 0103): un socio la programa y el hub la sube sola a su hora */
+export type EstadoPublicacionRedes = 'borrador' | 'programada' | 'publicando' | 'publicada' | 'error'
+export interface PublicacionRedes {
+  id: string
+  imagenes: { path: string }[]
+  caption: string
+  programada_para: string | null
+  estado: EstadoPublicacionRedes
+  error: string | null
+  ig_media_id: string | null
+  permalink: string | null
+  publicada_at: string | null
+  origen: { post?: number; hook?: string } | null
+  creado_por: string | null
+  created_at: string
+  updated_at: string
+}

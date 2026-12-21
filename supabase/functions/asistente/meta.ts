@@ -9,13 +9,13 @@
 
 import { bienFormado, recortar } from './datos.ts'
 
-const VERSION = () => Deno.env.get('META_GRAPH_VERSION') || 'v23.0'
+export const VERSION = () => Deno.env.get('META_GRAPH_VERSION') || 'v23.0'
 
 export const metaConfigurado = () => Boolean(Deno.env.get('META_ACCESS_TOKEN'))
 
 let igCache: string | null = null
 /** La cuenta de Instagram de empresa de brixx: el secret o la primera conectada a una página que maneja el token */
-async function cuentaPropia(): Promise<string> {
+export async function cuentaPropia(): Promise<string> {
   const env = Deno.env.get('META_IG_USER_ID')
   if (env) return env
   if (igCache) return igCache

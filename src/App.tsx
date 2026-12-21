@@ -25,6 +25,7 @@ import { PropuestaPublicaPage } from './pages/PropuestaPublicaPage'
 import { DemoPublicaPage } from './pages/DemoPublicaPage'
 import { PanelRedesPage } from './pages/PanelRedesPage'
 import { EstudioRedesPage } from './pages/EstudioRedesPage'
+import { RedesPage } from './pages/RedesPage'
 import { RevisionDemoPage } from './pages/RevisionDemoPage'
 import { CartasPage } from './pages/CartasPage'
 import { CartaPage } from './pages/CartaPage'
@@ -100,6 +101,7 @@ export default function App() {
         <Route path="/inicio" element={<InicioPage />} />
         <Route path="/jarvis" element={<JarvisPage />} />
         <Route path="/agentes" element={<AgentesPage />} />
+        <Route path="/redes" element={<RedesPage />} />
         <Route path="/calendario" element={<CalendarioPage />} />
         <Route path="/grabar" element={<GrabarPage />} />
         <Route path="/grabaciones" element={<GrabacionesPage />} />
