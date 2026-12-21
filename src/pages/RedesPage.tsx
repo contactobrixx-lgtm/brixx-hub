@@ -647,6 +647,26 @@ function PanelBrixx({
   mandarCor.current = () => marco.current?.contentWindow?.postMessage({ brixxRedes: 1, tipo: 'correcciones', porPost }, '*')
   useEffect(() => mandarCor.current(), [claveCor])
 
+  // El marco toma el alto del panel (scrollea la página) y le avisa qué parte se ve, para ubicar sus popups
+  const [alto, setAlto] = useState(1600)
+  const pantalla = useRef(() => {})
+  pantalla.current = () => {
+    const f = marco.current
+    if (!f) return
+    const r = f.getBoundingClientRect()
+    f.contentWindow?.postMessage({ brixxRedes: 1, tipo: 'pantalla', top: Math.max(0, -r.top), alto: window.innerHeight }, '*')
+  }
+  useEffect(() => {
+    const ir = () => pantalla.current()
+    // La página scrollea dentro del <main> del layout: escuchar el scroll de cualquier contenedor
+    window.addEventListener('scroll', ir, true)
+    window.addEventListener('resize', ir)
+    return () => {
+      window.removeEventListener('scroll', ir, true)
+      window.removeEventListener('resize', ir)
+    }
+  }, [])
+
   // Los números de Cola y Cambios, para el menú del panel
   const claveCont = JSON.stringify(contadores)
   const mandarCont = useRef(() => {})
@@ -659,11 +679,17 @@ function PanelBrixx({
   useEffect(() => {
     const oir = (e: MessageEvent) => {
       if (e.source !== marco.current?.contentWindow) return
-      const m = e.data as { brixxRedes?: number; tipo?: string; id?: string; texto?: string; vista?: string } & Inicial
+      const m = e.data as { brixxRedes?: number; tipo?: string; id?: string; texto?: string; vista?: string; alto?: number; y?: number } & Inicial
       if (!m?.brixxRedes) return
       const responder = (ok: boolean, error?: string) =>
         marco.current?.contentWindow?.postMessage({ brixxRedes: 1, tipo: 'correccion_guardada', ok, error }, '*')
-      if (m.tipo === 'listo') (mandar.current(), mandarCor.current(), mandarCont.current())
+      if (m.tipo === 'listo') (mandar.current(), mandarCor.current(), mandarCont.current(), pantalla.current())
+      else if (m.tipo === 'alto' && typeof m.alto === 'number') (setAlto(Math.max(600, m.alto)), requestAnimationFrame(() => pantalla.current()))
+      else if (m.tipo === 'ir' && typeof m.y === 'number') {
+        const f = marco.current
+        const caja = f?.closest('main')
+        if (f && caja) caja.scrollBy({ top: f.getBoundingClientRect().top + m.y - 16, behavior: 'smooth' })
+      }
       else if (m.tipo === 'vista' && (m.vista === 'cola' || m.vista === 'cambios')) acciones.current.onVista(m.vista)
       else if (m.tipo === 'correccion' && typeof m.post === 'number' && m.texto?.trim())
         acciones.current
@@ -681,10 +707,10 @@ function PanelBrixx({
 
   const fallo = error
   return (
-    <div className="relative -mx-4 sm:mx-0">
+    <div className="relative">
       {doc ? (
         <>
-          <iframe ref={marco} title="Panel de redes de brixx" srcDoc={doc} className="block h-[calc(100dvh-170px)] min-h-[600px] w-full border-0 bg-transparent" />
+          <iframe ref={marco} title="Panel de redes de brixx" srcDoc={doc} style={{ height: alto }} className="block w-full border-0 bg-transparent [color-scheme:light]" />
           <div className="absolute right-3 bottom-3 flex rounded-xl border border-borde bg-fondo/90 p-1">
             <BotonIcono nombre="Abrir el link del panel (para compartir)" tono="tenue" href={`/redes/${TOKEN_PANEL_BRIXX}`}>
               <ExternalLink className="size-4" />
@@ -692,7 +718,7 @@ function PanelBrixx({
           </div>
         </>
       ) : (
-        <div className="grid min-h-[420px] place-items-center bg-superficie p-6 text-center">
+        <div className="grid min-h-[420px] place-items-center rounded-2xl bg-superficie p-6 text-center">
           {fallo ? (
             <div className="max-w-md">
               <p className="font-semibold">No se pudo armar el panel.</p>
