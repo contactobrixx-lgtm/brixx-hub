@@ -1,4 +1,8 @@
-# Changelog panel-redes-brixx
+# Changelog panel-redes
+
+## v1.4.1 — 2026-12-21
+- La skill pasa a llamarse `panel-redes` (antes `panel-redes-brixx`). La creación de publicaciones se separa en la
+  skill `creador-publicaciones`, que se actualiza con cada corrección.
 
 ## v1.4 — 2026-12-21
 - Reels a pantalla completa: en el popup el video va en 9:16 (en el celular, hasta el 78% del alto) y el botón dice "Descargar reel"; en la grilla sigue la portada 4:5 (pregunta + imagen que identifica el reel).

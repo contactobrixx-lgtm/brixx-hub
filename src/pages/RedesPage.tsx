@@ -42,7 +42,7 @@ const cuando = (iso: string) =>
 
 /**
  * /redes — el Instagram de brixx. Lo principal es su panel de redes, el mismo diseño que el de los clientes
- * (plantilla de la skill panel-redes-brixx), conectado al hub con el puente: su calendario muestra la cola real y
+ * (plantilla de la skill panel-redes), conectado al hub con el puente: su calendario muestra la cola real y
  * "Nueva publicación", el "+" y Replicar abren el formulario del hub, que publica solo a la hora programada.
  * La vista "Cola" lista las publicaciones con su estado, para publicar ya o ver un error.
  */

@@ -1,9 +1,12 @@
 ---
-name: panel-redes-brixx
+name: panel-redes
 description: Diseña y genera el panel de redes sociales (dashboard HTML bento con calendario, grilla de Instagram, análisis top de posts y réplicas con hooks) personalizado para una marca cliente de brixx soluciones digitales.
 ---
 
-# Panel de redes brixx (herramienta para clientes)
+# Panel de redes (herramienta para clientes)
+
+Las publicaciones del panel (portadas, carruseles y reels) las arma la skill **`creador-publicaciones`**, que guarda
+las reglas de contenido y diseño que acordaron los socios y se actualiza con cada corrección.
 
 Es la herramienta **"Estudio de contenido con IA"** del hub de brixx (Proyectos → Herramientas): el mismo producto, para usar en brixx y para venderles a los clientes como servicio o producto con IA.
 
@@ -23,7 +26,7 @@ Si el cliente tiene carpeta en el hub y una cuenta de Instagram de empresa o cre
 El flujo de abajo (a mano, con `build_panel.py`) sigue sirviendo para cuentas personales (Meta no deja leerlas) o marcas sin feed, con posts-catálogo diseñados primero.
 
 ## Flujo para un cliente nuevo
-1. **Recolectar** (preguntar solo lo que falte): nombre de marca, @handle de Instagram, tagline, logo (PNG sin fondo; la versión clara/blanca va en el header), colores de marca, foto principal, servicios/ofertas y público de cada uno, y las publicaciones ya existentes (imagen, hook, caption, hashtags). Si no hay posts, se diseñan primero (ver "Posts-catálogo").
+1. **Recolectar** (preguntar solo lo que falte): nombre de marca, @handle de Instagram, tagline, logo (PNG sin fondo; la versión clara/blanca va en el header), colores de marca, foto principal, servicios/ofertas y público de cada uno, y las publicaciones ya existentes (imagen, hook, caption, hashtags). Si no hay posts, se diseñan primero con la skill `creador-publicaciones`.
 2. **Armar `config.json`** copiando `assets/example_config.json` y completando todo. Detalle de campos en `references/config-schema.md`. Las imágenes van en `images/` junto al config (posts 4:5, logo claro PNG, foto hero).
 3. **Estimar potencial** por post (`est`): `[gancho, demanda, replicabilidad, público, idea de réplica]`, 0-100 cada puntaje (ver rúbrica en `references/scoring-and-hooks.md`) y **3 hooks de réplica por post** (`hooks`) para públicos vecinos del mismo nicho.
 4. **Generar**: `python3 -I scripts/build_panel.py config.json salida.html`. Si faltan placeholders el script falla; no ignorarlo.
@@ -40,6 +43,7 @@ El flujo de abajo (a mano, con `build_panel.py`) sigue sirviendo para cuentas pe
 - Publicar en la cuenta del cliente (Chrome + subida 4:5 + caption) requiere el visto bueno explícito del usuario en el chat, por post o por lote. Nunca ingresar contraseñas: el login lo hace el usuario. Avisar que automatizar por web puede disparar verificaciones y recomendar Meta Business Suite para programar.
 
 ## Posts-catálogo (si el cliente no tiene feed)
+Se arman con la skill **`creador-publicaciones`** (reglas, plantillas y flujo de correcciones). Resumen:
 Cada post = imagen de fondo representativa de un uso/servicio + **hook en grande** como pregunta al público ("¿Sos X y necesitás Y?"), logo sutil en una esquina, formato 1080x1350. Tipografía pesada y apretada, acento en cursiva serif en palabras clave, paleta de marca. Detalle en `references/design-system.md`.
 
 ## Principios de diseño (no negociables)
