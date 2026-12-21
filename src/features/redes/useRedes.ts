@@ -8,7 +8,9 @@ import type { ConfigPanelRedes, CorreccionRedes, PublicacionRedes } from '../../
 export const TOKEN_PANEL_BRIXX = '3f1c9a7e-2b64-4d8e-9a51-6c0e2f7b8d43'
 
 const URL_SUPABASE = import.meta.env.VITE_SUPABASE_URL as string
-export const urlRedes = (path: string) => `${URL_SUPABASE}/storage/v1/object/public/redes/${path}`
+/** Una ruta del bucket público "redes" o, si empieza con "/", un archivo del sitio (los posts propuestos del panel de brixx) */
+export const urlRedes = (path: string) => (path.startsWith('/') ? path : `${URL_SUPABASE}/storage/v1/object/public/redes/${path}`)
+export const esVideoRedes = (path: string) => /\.(mp4|mov)$/i.test(path)
 
 export interface EstadoRedes {
   meta: boolean
@@ -105,7 +107,10 @@ export async function subirImagenRedes(archivo: File): Promise<string> {
   return path
 }
 
-export const borrarImagenesRedes = (paths: string[]) => (paths.length ? supabase.storage.from('redes').remove(paths) : Promise.resolve())
+export const borrarImagenesRedes = (paths: string[]) => {
+  const delBucket = paths.filter((p) => !p.startsWith('/'))
+  return delBucket.length ? supabase.storage.from('redes').remove(delBucket) : Promise.resolve()
+}
 
 export const publicarYa = (id: string) => llamar({ accion: 'redes_publicar', id }) as unknown as Promise<{ estado: string; permalink?: string | null; error?: string }>
 

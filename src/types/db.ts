@@ -1386,7 +1386,7 @@ export interface ConfigPanelRedes {
   hero_photo: string
   nonService?: string[]
   snapshot?: { at: string; likes_comments: Record<string, [number, number]> }
-  posts: { n: number; name: string; file: string; hook: string; caption: string; tags: string; img: string; date?: string; link?: string; slides?: string[]; video?: string }[]
+  posts: { n: number; name: string; file: string; hook: string; caption: string; tags: string; img: string; date?: string; link?: string; slides?: string[]; video?: string; estado?: 'pendiente' | 'programado' }[]
   est: Record<string, [number, number, number, string, string]>
   hooks: Record<string, string[]>
   default_date?: string
@@ -1431,7 +1431,8 @@ export interface PublicacionRedes {
   ig_media_id: string | null
   permalink: string | null
   publicada_at: string | null
-  origen: { post?: number; hook?: string } | null
+  /** aprobado: un post propuesto del panel que un socio aprobó (sus imágenes son archivos del sitio) */
+  origen: { post?: number; hook?: string; aprobado?: boolean } | null
   creado_por: string | null
   created_at: string
   updated_at: string

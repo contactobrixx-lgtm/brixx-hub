@@ -14,7 +14,7 @@ Rutas de imagen relativas a la carpeta del config. Ver `assets/example_config.js
 | nonService | Nombres de posts que no son servicio (portada, contacto); no cuentan en "Servicios" |
 | competencia | Opcional. `{fecha, funciona: [{usuario, que, ejemplo}], tendencias: [{titulo, detalle}]}` para "Lo que funciona en tu rubro" (`usuario` sin @, puede ir vacío; `fecha` es la etiqueta chica de arriba). Sin él, la tarjeta no va |
 | snapshot | `{at, likes_comments:{n:[likes,comentarios]}}` leídos de Instagram |
-| posts[] | `n` (1 = más nuevo), `name`, `file`, `hook`, `caption`, `tags`, `img` (la tapa), `date` (YYYY-MM-DD); opcionales `slides` (carrusel: lista de láminas 4:5, la primera suele ser la tapa) y `video` (reel: mp4 9:16; `img` es su tapa) |
+| posts[] | `n` (1 = más nuevo), `name`, `file`, `hook`, `caption`, `tags`, `img` (la tapa), `date` (YYYY-MM-DD); opcionales `slides` (carrusel: lista de láminas 4:5, la primera suele ser la tapa), `video` (reel: mp4 9:16; `img` es su tapa) y `estado` (`pendiente` = propuesto, falta que lo aprueben; `programado`; sin él = publicado; los no publicados llevan en `date` el día propuesto) |
 | est | Por n: `[gancho, demanda, replicabilidad, público, idea de réplica]` |
 | hooks | Por n: lista de 3 hooks de réplica (preguntas a públicos vecinos) |
 

@@ -178,14 +178,15 @@
    "caption": "Somos brixx: armamos bots, webs 3D, sistemas y contenido con IA para que tu negocio venda más y trabaje menos.\n\nEmpezamos por lo que más te urge hoy y crecemos de a una etapa.\n\nRecorré el perfil y fijate cuál es la tuya 👇",
    "tags": "#brixx #inteligenciaartificial #solucionesdigitales #tucuman #pymes",
    "img": "/material/panel-redes/brixx/post-01.jpg",
-   "date": "2026-12-19",
+   "date": "2027-01-22",
    "slides": [
     "/material/panel-redes/brixx/post-01-1.jpg",
     "/material/panel-redes/brixx/post-01-2.jpg",
     "/material/panel-redes/brixx/post-01-3.jpg",
     "/material/panel-redes/brixx/post-01-4.jpg",
     "/material/panel-redes/brixx/post-01-5.jpg"
-   ]
+   ],
+   "estado": "pendiente"
   },
   {
    "n": 2,
@@ -195,13 +196,14 @@
    "caption": "Mientras atendés el local, te llegan 40 WhatsApp. Algunos se enfrían, otros compran en otro lado.\n\nUn asistente con IA responde al instante, cotiza con tus precios, agenda turnos y te pasa solo los que necesitan a una persona.\n\nEscribinos y te mostramos uno andando.",
    "tags": "#botwhatsapp #atencionalcliente #ia #automatizacion #pymes #ventas",
    "img": "/material/panel-redes/brixx/post-02.jpg",
-   "date": "2026-12-18",
+   "date": "2027-01-20",
    "slides": [
     "/material/panel-redes/brixx/post-02-1.jpg",
     "/material/panel-redes/brixx/post-02-2.jpg",
     "/material/panel-redes/brixx/post-02-3.jpg",
     "/material/panel-redes/brixx/post-02-4.jpg"
-   ]
+   ],
+   "estado": "pendiente"
   },
   {
    "n": 3,
@@ -211,8 +213,9 @@
    "caption": "Lo giran con el dedo y lo ven en su mesa, a tamaño real, antes de pedirlo.\n\nUna carta 3D para que tus clientes elijan con los ojos antes de pedir.\n\nEscribinos y te armamos una demo con tus platos.",
    "tags": "#carta3d #bares #restaurantes #gastronomia #realidadaumentada #menudigital",
    "img": "/material/panel-redes/brixx/post-03.jpg",
-   "date": "2026-12-17",
-   "video": "/material/panel-redes/brixx/post-03.mp4"
+   "date": "2027-01-18",
+   "video": "/material/panel-redes/brixx/post-03.mp4",
+   "estado": "pendiente"
   },
   {
    "n": 4,
@@ -222,8 +225,9 @@
    "caption": "Que lo giren, lo vean en su casa con la cámara del celular y recién ahí lo compren.\n\nMenos dudas, menos devoluciones.\n\nEscribinos y te mostramos tu producto en 3D.",
    "tags": "#tienda3d #ecommerce #moda #realidadaumentada #tiendaonline",
    "img": "/material/panel-redes/brixx/post-04.jpg",
-   "date": "2026-12-16",
-   "video": "/material/panel-redes/brixx/post-04.mp4"
+   "date": "2027-01-15",
+   "video": "/material/panel-redes/brixx/post-04.mp4",
+   "estado": "pendiente"
   },
   {
    "n": 5,
@@ -233,13 +237,14 @@
    "caption": "Un plano no vende. Un departamento que se recorre, sí.\n\nLanding con las unidades disponibles, renders de cada ambiente, plan de pago y visitas agendadas.",
    "tags": "#inmobiliaria #desarrolladora #realestate #renders #preventa",
    "img": "/material/panel-redes/brixx/post-05.jpg",
-   "date": "2026-12-15",
+   "date": "2027-01-13",
    "slides": [
     "/material/panel-redes/brixx/post-05-1.jpg",
     "/material/panel-redes/brixx/post-05-2.jpg",
     "/material/panel-redes/brixx/post-05-3.jpg",
     "/material/panel-redes/brixx/post-05-4.jpg"
-   ]
+   ],
+   "estado": "pendiente"
   },
   {
    "n": 6,
@@ -249,13 +254,14 @@
    "caption": "Tus clientes eligen, ven el precio por cantidad y te mandan el pedido armado por WhatsApp.\n\nCatálogo digital con cotizador automático: consumidor final y mayorista en la misma web.",
    "tags": "#mayorista #catalogodigital #cotizador #ventasmayoristas #pymes",
    "img": "/material/panel-redes/brixx/post-06.jpg",
-   "date": "2026-12-12",
+   "date": "2027-01-11",
    "slides": [
     "/material/panel-redes/brixx/post-06-1.jpg",
     "/material/panel-redes/brixx/post-06-2.jpg",
     "/material/panel-redes/brixx/post-06-3.jpg",
     "/material/panel-redes/brixx/post-06-4.jpg"
-   ]
+   ],
+   "estado": "pendiente"
   },
   {
    "n": 7,
@@ -265,13 +271,14 @@
    "caption": "Publicidad sin números es plata que se va.\n\nArmamos tus campañas en Meta Ads con el costo por venta calculado antes de invertir y te mostramos qué funciona.",
    "tags": "#metaads #publicidad #facebookads #instagramads #marketingdigital",
    "img": "/material/panel-redes/brixx/post-07.jpg",
-   "date": "2026-12-11",
+   "date": "2027-01-08",
    "slides": [
     "/material/panel-redes/brixx/post-07-1.jpg",
     "/material/panel-redes/brixx/post-07-2.jpg",
     "/material/panel-redes/brixx/post-07-3.jpg",
     "/material/panel-redes/brixx/post-07-4.jpg"
-   ]
+   ],
+   "estado": "pendiente"
   },
   {
    "n": 8,
@@ -281,13 +288,14 @@
    "caption": "Tu panel de redes: qué publicaste, qué funcionó y qué publicar mañana, con ideas listas para replicar.\n\nPara creadores y marcas que quieren dejar de improvisar.",
    "tags": "#creadoresdecontenido #instagram #estrategiadecontenido #ia #redessociales",
    "img": "/material/panel-redes/brixx/post-08.jpg",
-   "date": "2026-12-10",
+   "date": "2027-01-06",
    "slides": [
     "/material/panel-redes/brixx/post-08-1.jpg",
     "/material/panel-redes/brixx/post-08-2.jpg",
     "/material/panel-redes/brixx/post-08-3.jpg",
     "/material/panel-redes/brixx/post-08-4.jpg"
-   ]
+   ],
+   "estado": "pendiente"
   },
   {
    "n": 9,
@@ -297,8 +305,9 @@
    "caption": "Del plano a la obra y al lugar donde se vive: así se recorre una landing de brixx.\n\nTu proyecto contado etapa por etapa mientras bajás: el dibujo, la construcción y el resultado final, con una forma simple de pedir la primera reunión.\n\nEscribinos y la armamos con tu obra.",
    "tags": "#arquitectura #estudiodearquitectura #landing #diseñoweb #portfolio",
    "img": "/material/panel-redes/brixx/post-09.jpg",
-   "date": "2026-12-09",
-   "video": "/material/panel-redes/brixx/post-09.mp4"
+   "date": "2027-01-04",
+   "video": "/material/panel-redes/brixx/post-09.mp4",
+   "estado": "pendiente"
   },
   {
    "n": 10,
@@ -308,13 +317,14 @@
    "caption": "Stock en una planilla, pedidos en el cuaderno, la caja en otro lado.\n\nUn sistema a medida junta todo en un panel y te dice cada mañana qué te necesita.",
    "tags": "#sistemadegestion #pymes #organizacion #automatizacion #software",
    "img": "/material/panel-redes/brixx/post-10.jpg",
-   "date": "2026-12-05",
+   "date": "2026-12-30",
    "slides": [
     "/material/panel-redes/brixx/post-10-1.jpg",
     "/material/panel-redes/brixx/post-10-2.jpg",
     "/material/panel-redes/brixx/post-10-3.jpg",
     "/material/panel-redes/brixx/post-10-4.jpg"
-   ]
+   ],
+   "estado": "pendiente"
   },
   {
    "n": 11,
@@ -324,8 +334,9 @@
    "caption": "Cuando cuesta explicar lo que vendés, un video lo hace por vos: así lo vive tu cliente, así funciona por dentro y por qué le sirve.\n\nEn 1 minuto, con voz y listo para mandar.\n\nEscribinos y armamos el tuyo.",
    "tags": "#videoexplicativo #marketing #ventas #animacion #ia",
    "img": "/material/panel-redes/brixx/post-11.jpg",
-   "date": "2026-12-04",
-   "video": "/material/panel-redes/brixx/post-11.mp4"
+   "date": "2026-12-28",
+   "video": "/material/panel-redes/brixx/post-11.mp4",
+   "estado": "pendiente"
   },
   {
    "n": 12,
@@ -335,12 +346,13 @@
    "caption": "Arrancamos por lo que más te urge y crecemos de a una etapa.\n\nEscribinos y coordinamos el arranque.",
    "tags": "#brixx #empecemosporlabase #pymes #tucuman",
    "img": "/material/panel-redes/brixx/post-12.jpg",
-   "date": "2026-12-03",
+   "date": "2026-12-23",
    "slides": [
     "/material/panel-redes/brixx/post-12-1.jpg",
     "/material/panel-redes/brixx/post-12-2.jpg",
     "/material/panel-redes/brixx/post-12-3.jpg"
-   ]
+   ],
+   "estado": "pendiente"
   }
  ],
  "competencia": {

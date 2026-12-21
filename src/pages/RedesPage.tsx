@@ -17,6 +17,7 @@ import {
   subirImagenRedes,
   TOKEN_PANEL_BRIXX,
   urlRedes,
+  esVideoRedes,
   useCorreccionesRedes,
   useEstadoRedes,
   usePanelBrixx,
@@ -24,7 +25,7 @@ import {
 } from '../features/redes/useRedes'
 import { errorLegible } from '../lib/format'
 import { useAuth } from '../auth/AuthProvider'
-import type { CorreccionRedes, EstadoPublicacionRedes, PublicacionRedes } from '../types/db'
+import type { ConfigPanelRedes, CorreccionRedes, EstadoPublicacionRedes, PublicacionRedes } from '../types/db'
 
 type Vista = 'cola' | 'cambios' | null
 type Filtro = 'todas' | EstadoPublicacionRedes
@@ -77,6 +78,25 @@ export function RedesPage() {
     await borrarImagenesRedes(p.imagenes.map((i) => i.path))
   }
   const errores = pubs.filas.filter((p) => p.estado === 'error').length
+  // Aprobar un post propuesto del panel: entra a la cola para su día a las 19 (si ya pasó, en 10 min), con sus
+  // imágenes o su reel tal como están en el sitio
+  const aprobar = async (p: ConfigPanelRedes['posts'][number]) => {
+    if (pubs.filas.some((x) => x.origen?.aprobado && x.origen.post === p.n)) return
+    const medios = p.video ? [p.video, p.img] : p.slides?.length ? p.slides : [p.img]
+    let cuando = p.date ? new Date(`${p.date}T19:00:00-03:00`) : new Date(0)
+    if (cuando.getTime() < Date.now() + 5 * 60_000) cuando = new Date(Date.now() + 10 * 60_000)
+    await pubs.guardar(
+      {
+        imagenes: medios.map((path) => ({ path })),
+        caption: `${p.caption}${p.tags ? `\n\n${p.tags}` : ''}`.slice(0, 2200),
+        estado: 'programada',
+        programada_para: cuando.toISOString(),
+        origen: { post: p.n, hook: p.hook, aprobado: true },
+        creado_por: miembro?.nombre ?? null,
+      },
+      null,
+    )
+  }
 
   return (
     <div className="mx-auto w-full max-w-[1240px] px-4 pt-6 pb-16 md:px-10 md:pt-8">
@@ -95,6 +115,7 @@ export function RedesPage() {
         onBorrar={borrar}
         onCorregir={corregir}
         onHecha={hecha}
+        onAprobar={aprobar}
       />
 
       <Modal abierto={vista === 'cola'} onCerrar={() => setVista(null)} titulo="Cola de publicaciones" subtitulo="Lo programado sale solo a su hora; desde acá se publica ya, se edita o se ve un error.">
@@ -252,7 +273,7 @@ function TarjetaPublicacion({
   const [borrar, setBorrar] = useState(false)
   const e = ESTADOS[p.estado]
   const editable = p.estado !== 'publicada' && p.estado !== 'publicando'
-  const tapa = p.imagenes[0]?.path
+  const tapa = p.imagenes.find((i) => !esVideoRedes(i.path))?.path
 
   const publicar = async () => {
     setOcupado(true)
@@ -485,7 +506,11 @@ function FormPublicacion({
           <div className="grid grid-cols-4 gap-2">
             {imagenes.map((i, k) => (
               <div key={i.path} className="relative aspect-[4/5] overflow-hidden rounded-lg bg-elevada">
-                <img src={urlRedes(i.path)} alt="" className="size-full object-cover" />
+                {esVideoRedes(i.path) ? (
+                  <video src={urlRedes(i.path)} muted playsInline className="size-full object-cover" />
+                ) : (
+                  <img src={urlRedes(i.path)} alt="" className="size-full object-cover" />
+                )}
                 {k === 0 && imagenes.length > 1 && <span className="absolute bottom-1 left-1 rounded bg-black/65 px-1.5 text-[10px] text-white">Tapa</span>}
                 <button
                   type="button"
@@ -558,11 +583,13 @@ const horaLocal = (d: Date) => `${dosDig(d.getHours())}:${dosDig(d.getMinutes())
 
 /**
  * La cola del hub como ítems del calendario del panel (`store.items` de la plantilla): programadas y publicándose =
- * "Programado", borradores = "Idea", publicadas = "Publicado" (solo las que el panel todavía no leyó de Instagram, así
+ * "Programado", borradores = "Pendiente" (de aprobación), publicadas = "Publicado" (solo las que el panel todavía no leyó de Instagram, así
  * no aparecen dos veces). "Réplica del Post N" en la nota es lo que el panel usa para no volver a sugerir ese post.
  */
 function itemsDelPanel(filas: PublicacionRedes[], leido: string | null) {
   return filas
+    // Los posts propuestos que se aprobaron no van como ítem: el post mismo cambia de estado (`estadosDelPanel`)
+    .filter((p) => !p.origen?.aprobado)
     .filter((p) => p.estado !== 'publicada' || !leido || (p.publicada_at ?? '') > leido)
     .map((p) => {
       const f = new Date(p.estado === 'publicada' ? (p.publicada_at ?? p.updated_at) : (p.programada_para ?? p.created_at))
@@ -580,16 +607,26 @@ function itemsDelPanel(filas: PublicacionRedes[], leido: string | null) {
       return {
         hubId: p.id,
         title: p.origen?.hook || p.caption.split('\n')[0].slice(0, 90) || 'Publicación sin texto',
-        format: p.imagenes.length > 1 ? 'Carrusel' : 'Post',
-        status: p.estado === 'publicada' ? 'Publicado' : p.estado === 'borrador' ? 'Idea' : 'Programado',
+        format: p.imagenes.some((i) => esVideoRedes(i.path)) ? 'Reel' : p.imagenes.length > 1 ? 'Carrusel' : 'Post',
+        status: p.estado === 'publicada' ? 'Publicado' : p.estado === 'borrador' ? 'Pendiente' : 'Programado',
         date: diaLocal(f),
         time: p.estado === 'borrador' ? '' : horaLocal(f),
         note: [nota, replica].filter(Boolean).join(' · '),
-        img: p.imagenes[0] ? urlRedes(p.imagenes[0].path) : '',
+        img: (() => {
+          const t = p.imagenes.find((i) => !esVideoRedes(i.path))
+          return t ? urlRedes(t.path) : ''
+        })(),
         editable: p.estado !== 'publicada' && p.estado !== 'publicando',
         publicando: p.estado === 'publicando',
       }
     })
+}
+
+/** El estado de cada post propuesto que un socio aprobó: en la cola = programado, ya en Instagram = publicado */
+function estadosDelPanel(filas: PublicacionRedes[]) {
+  const e: Record<number, 'programado' | 'publicado'> = {}
+  for (const p of filas) if (p.origen?.aprobado && p.origen.post) e[p.origen.post] = p.estado === 'publicada' ? 'publicado' : 'programado'
+  return e
 }
 
 /**
@@ -606,6 +643,7 @@ function PanelBrixx({
   onBorrar,
   onCorregir,
   onHecha,
+  onAprobar,
 }: {
   pubs: PublicacionRedes[]
   correcciones: CorreccionRedes[]
@@ -616,6 +654,7 @@ function PanelBrixx({
   onBorrar: (id: string) => void
   onCorregir: (post: number, nombre: string, texto: string) => Promise<void>
   onHecha: (id: string) => Promise<void>
+  onAprobar: (p: ConfigPanelRedes['posts'][number]) => Promise<void>
 }) {
   const [doc, setDoc] = useState<string | null>(null)
   const marco = useRef<HTMLIFrameElement>(null)
@@ -637,6 +676,13 @@ function PanelBrixx({
   const mandar = useRef(() => {})
   mandar.current = () => marco.current?.contentWindow?.postMessage({ brixxRedes: 1, tipo: 'items', items }, '*')
   useEffect(() => mandar.current(), [clave])
+
+  // El estado de los posts propuestos (pendiente de aprobación → programado → publicado)
+  const estados = estadosDelPanel(pubs)
+  const claveEst = JSON.stringify(estados)
+  const mandarEst = useRef(() => {})
+  mandarEst.current = () => marco.current?.contentWindow?.postMessage({ brixxRedes: 1, tipo: 'estados', estados }, '*')
+  useEffect(() => mandarEst.current(), [claveEst])
 
   // Las correcciones de cada post ("Editar" en el post abierto en grande)
   const porPost: Record<number, { id: string; texto: string; estado: string; por: string | null; fecha: string }[]> = {}
@@ -674,8 +720,8 @@ function PanelBrixx({
   useEffect(() => mandarCont.current(), [claveCont])
 
   // Lo que pide el panel
-  const acciones = useRef({ onNueva, onEditar, onBorrar, onCorregir, onHecha, onVista })
-  acciones.current = { onNueva, onEditar, onBorrar, onCorregir, onHecha, onVista }
+  const acciones = useRef({ onNueva, onEditar, onBorrar, onCorregir, onHecha, onVista, onAprobar, config })
+  acciones.current = { onNueva, onEditar, onBorrar, onCorregir, onHecha, onVista, onAprobar, config }
   useEffect(() => {
     const oir = (e: MessageEvent) => {
       if (e.source !== marco.current?.contentWindow) return
@@ -683,7 +729,7 @@ function PanelBrixx({
       if (!m?.brixxRedes) return
       const responder = (ok: boolean, error?: string) =>
         marco.current?.contentWindow?.postMessage({ brixxRedes: 1, tipo: 'correccion_guardada', ok, error }, '*')
-      if (m.tipo === 'listo') (mandar.current(), mandarCor.current(), mandarCont.current(), pantalla.current())
+      if (m.tipo === 'listo') (mandar.current(), mandarCor.current(), mandarEst.current(), mandarCont.current(), pantalla.current())
       else if (m.tipo === 'alto' && typeof m.alto === 'number') (setAlto(Math.max(600, m.alto)), requestAnimationFrame(() => pantalla.current()))
       else if (m.tipo === 'ir' && typeof m.y === 'number') {
         const f = marco.current
@@ -697,6 +743,16 @@ function PanelBrixx({
           .then(() => responder(true))
           .catch((err: unknown) => responder(false, errorLegible(err instanceof Error ? err.message : String(err))))
       else if (m.tipo === 'correccion_hecha' && m.id) void acciones.current.onHecha(m.id)
+      else if (m.tipo === 'aprobar' && typeof m.post === 'number') {
+        const avisar = (ok: boolean, error?: string) => marco.current?.contentWindow?.postMessage({ brixxRedes: 1, tipo: 'aprobado', ok, error }, '*')
+        const post = acciones.current.config?.posts.find((x) => x.n === m.post)
+        if (!post) avisar(false, 'No encontré ese post.')
+        else
+          acciones.current
+            .onAprobar(post)
+            .then(() => avisar(true))
+            .catch((err: unknown) => avisar(false, errorLegible(err instanceof Error ? err.message : String(err))))
+      }
       else if (m.tipo === 'nueva') acciones.current.onNueva({ idea: m.idea, nombre: m.nombre, post: m.post, fecha: m.fecha, hora: m.hora, programar: m.programar, ahora: m.ahora })
       else if (m.tipo === 'editar' && m.id) acciones.current.onEditar(m.id)
       else if (m.tipo === 'borrar' && m.id) acciones.current.onBorrar(m.id)

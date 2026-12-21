@@ -1,5 +1,6 @@
 // Publicaciones automáticas en el Instagram de brixx (sección "Redes" del hub, tabla redes_publicaciones, 0103).
-// Un socio arma la publicación (una foto o un carrusel de hasta 10, con su texto) y la programa; cuando llega la hora,
+// Un socio arma la publicación (una foto, un carrusel de hasta 10 o un reel, con su texto) o aprueba un post propuesto
+// del panel, y la programa; cuando llega la hora,
 // el "tic" (programador de la base cada 15 min y el hub al abrirse) la sube con la API de publicación de contenido de
 // Instagram: crea el contenedor (o uno por foto + el carrusel), espera que Meta lo procese y lo publica.
 // Nunca publica algo que un socio no programó. Necesita el permiso instagram_content_publish en META_ACCESS_TOKEN.
@@ -11,7 +12,13 @@ import { type Contexto, MODELO_RAPIDO, pensarJSON } from './comun.ts'
 const BASE = () => `https://graph.facebook.com/${VERSION()}`
 const TOKEN = () => Deno.env.get('META_ACCESS_TOKEN') ?? ''
 const URL_SUPABASE = Deno.env.get('SUPABASE_URL') ?? ''
-export const urlRedes = (path: string) => `${URL_SUPABASE}/storage/v1/object/public/redes/${path.split('/').map(encodeURIComponent).join('/')}`
+const HUB_URL = (Deno.env.get('HUB_URL') ?? 'https://brixx-hub.vercel.app').replace(/\/$/, '')
+/** Una ruta del bucket público "redes" o, si empieza con "/", un archivo del sitio (los posts propuestos del panel) */
+export const urlRedes = (path: string) =>
+  path.startsWith('/')
+    ? `${HUB_URL}${path.split('/').map(encodeURIComponent).join('/')}`
+    : `${URL_SUPABASE}/storage/v1/object/public/redes/${path.split('/').map(encodeURIComponent).join('/')}`
+const esVideo = (path: string) => /\.(mp4|mov)$/i.test(path)
 
 interface Publicacion {
   id: string
@@ -40,14 +47,15 @@ async function graph(ruta: string, params?: Record<string, string>): Promise<Rec
 }
 
 /** Espera a que Meta termine de procesar un contenedor (las fotos suelen estar al instante) */
-async function esperarListo(id: string) {
-  for (let i = 0; i < 15; i++) {
+async function esperarListo(id: string, video = false) {
+  const que = video ? 'el video' : 'la imagen'
+  for (let i = 0; i < (video ? 40 : 15); i++) {
     const s = await graph(`${id}?fields=status_code,status`)
     if (s.status_code === 'FINISHED') return
-    if (s.status_code === 'ERROR' || s.status_code === 'EXPIRED') throw new Error(`Instagram no pudo procesar la imagen (${s.status ?? s.status_code}).`)
-    await new Promise((r) => setTimeout(r, 2000))
+    if (s.status_code === 'ERROR' || s.status_code === 'EXPIRED') throw new Error(`Instagram no pudo procesar ${que} (${s.status ?? s.status_code}).`)
+    await new Promise((r) => setTimeout(r, video ? 3000 : 2000))
   }
-  throw new Error('Instagram tardó demasiado en procesar la imagen.')
+  throw new Error(`Instagram tardó demasiado en procesar ${que}.`)
 }
 
 /** Sube a Instagram y devuelve el id y el link de la publicación */
@@ -57,7 +65,21 @@ async function subir(p: Publicacion): Promise<{ id: string; permalink: string | 
   if (!fotos.length) throw new Error('La publicación no tiene imagen.')
   const caption = p.caption.slice(0, 2200)
   let contenedor: string
-  if (fotos.length === 1) {
+  const reel = fotos.find((f) => esVideo(f.path))
+  if (reel) {
+    // Reel: el video y, si hay, la primera imagen como portada
+    const portada = fotos.find((f) => !esVideo(f.path))
+    contenedor = String(
+      (await graph(`${ig}/media`, {
+        media_type: 'REELS',
+        video_url: urlRedes(reel.path),
+        caption,
+        share_to_feed: 'true',
+        ...(portada ? { cover_url: urlRedes(portada.path) } : {}),
+      })).id,
+    )
+    await esperarListo(contenedor, true)
+  } else if (fotos.length === 1) {
     contenedor = String((await graph(`${ig}/media`, { image_url: urlRedes(fotos[0].path), caption })).id)
   } else {
     const hijos: string[] = []
@@ -65,7 +87,7 @@ async function subir(p: Publicacion): Promise<{ id: string; permalink: string | 
     for (const h of hijos) await esperarListo(h)
     contenedor = String((await graph(`${ig}/media`, { media_type: 'CAROUSEL', children: hijos.join(','), caption })).id)
   }
-  await esperarListo(contenedor)
+  if (!reel) await esperarListo(contenedor)
   const id = String((await graph(`${ig}/media_publish`, { creation_id: contenedor })).id)
   const permalink = await graph(`${id}?fields=permalink`)
     .then((j) => (typeof j.permalink === 'string' ? j.permalink : null))

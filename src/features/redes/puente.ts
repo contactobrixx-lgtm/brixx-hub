@@ -11,6 +11,8 @@
  *   que le piden al hub abrir esas vistas (el hub manda los números con `contadores`);
  * - el marco toma el alto entero del panel (manda `alto`) y scrollea la página del hub; los popups, que son `fixed`,
  *   se ubican en la parte que se ve (el hub manda `pantalla` {top, alto} al scrollear y al cambiar de tamaño).
+ * - los posts propuestos llegan "pendientes de aprobación": en grande suman "Aprobar y programar" (`aprobar`), el hub los
+ *   pone en la cola para su día a las 19 y manda el estado de cada post (`estados`: programado | publicado).
  * Usa las funciones y variables globales de la plantilla (store, refresh, renderCal…), que comparten el ámbito global.
  */
 export const PUENTE = `<script>(function(){
@@ -42,8 +44,12 @@ var COR={},abierto=false,enviando=false;
 var st=document.createElement('style');st.textContent='.medit{padding:0 20px 14px;display:flex;flex-direction:column;gap:8px}.medit:empty{display:none}.medit textarea{width:100%;min-height:84px;resize:vertical;border:1px solid var(--line);border-radius:14px;padding:11px 13px;font:inherit;font-size:13px;background:#fff;outline:none}.medit textarea:focus{border-color:var(--ink)}.medit .fila{display:flex;gap:8px}.medit .fila .btn{flex:1}.medit .cor{display:flex;gap:10px;align-items:flex-start;padding:9px 11px;border-radius:12px;background:rgba(255,255,255,.7);border:1px solid var(--line);font-size:12.5px;line-height:1.4}.medit .cor p{flex:1;margin:0;white-space:pre-wrap}.medit .cor small{display:block;color:var(--mut);font-size:11px;margin-top:2px}.medit .cor button{flex:none;width:28px;height:28px;border-radius:50%;border:1px solid var(--line);background:#fff;color:var(--green);font-size:14px}.medit h6{margin:0;font-size:11px;font-weight:700;color:var(--ink2);letter-spacing:.04em;text-transform:uppercase}';document.head.appendChild(st);
 var mf=document.querySelector('#modal .mfoot'),ed=document.createElement('div');ed.className='medit';mf.parentNode.insertBefore(ed,mf);
 var eb=document.createElement('button');eb.className='btn';eb.type='button';mf.appendChild(eb);
+var ap=document.createElement('button');ap.className='btn p';ap.type='button';mf.appendChild(ap);var aprobando=0;
 var es=function(t){return String(t).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})};
-function pintarEd(){var p=P[cur];if(!p)return;var pend=(COR[p.n]||[]).filter(function(x){return x.estado==='pendiente'});
+function pintarEd(){var p=P[cur];if(!p)return;var e=EP(p);
+  $('mdate').textContent=e==='pendiente'?'Pendiente de aprobación · propuesto para el '+shortDate(p.date):e==='programado'?'Programado para el '+shortDate(p.date)+' · sale solo':'Publicado el '+shortDate(p.date);
+  ap.style.display=e==='pendiente'?'':'none';ap.disabled=aprobando===p.n;ap.textContent=aprobando===p.n?'Programando…':'Aprobar y programar';
+  ap.onclick=function(){if(aprobando)return;aprobando=p.n;pintarEd();hub({tipo:'aprobar',post:p.n})};var pend=(COR[p.n]||[]).filter(function(x){return x.estado==='pendiente'});
   eb.textContent=abierto?'Cancelar':(pend.length?'Editar · '+pend.length+' pendiente'+(pend.length>1?'s':''):'Editar');
   var h='';
   if(abierto)h+='<h6>Qué mejorar o corregir</h6><textarea id="edtx" placeholder="Por ejemplo: la portada con una imagen más grande, sin el nombre del cliente…"></textarea><div class="fila"><button class="btn p" id="edok" type="button">'+(enviando?'Guardando…':'Guardar')+'</button></div>';
@@ -55,6 +61,8 @@ eb.onclick=function(){abierto=!abierto;pintarEd()};
 var om=openModal;openModal=function(pi){abierto=false;enviando=false;om(pi);pintarEd()};
 addEventListener('message',function(e){var m=e.data;if(!m||!m.brixxRedes)return;
   if(m.tipo==='correcciones'){COR=m.porPost||{};if(cur>=0)pintarEd()}
+  else if(m.tipo==='estados'){ESTP=m.estados||{};refresh();if(cur>=0)pintarEd()}
+  else if(m.tipo==='aprobado'){aprobando=0;toast(m.ok?'Aprobado: queda programado para su día a las 19.':(m.error||'No se pudo programar'));if(cur>=0)pintarEd()}
   else if(m.tipo==='correccion_guardada'){enviando=false;if(m.ok){abierto=false;toast('Guardado. Queda pendiente en el post hasta que se aplique.')}else toast(m.error||'No se pudo guardar');if(cur>=0)pintarEd()}});
 var hs=document.createElement('style');hs.textContent='html,body{background:transparent!important;min-height:0!important}html{scrollbar-width:none;overflow:hidden}::-webkit-scrollbar{display:none}.app{padding:0}body>footer{color:#8b909a!important}:root{--vt:0px;--vh:100vh}.modal{top:var(--vt)!important;bottom:auto!important;height:var(--vh)!important}.mnav{top:calc(var(--vt) + var(--vh) / 2)!important}.toast{top:calc(var(--vt) + var(--vh) - 70px);bottom:auto}.mbox,.rbody,.pmodal .panel{max-height:calc(var(--vh) - 48px)!important}.mimg img{height:min(calc(var(--vh) - 48px),780px)!important}@media(min-width:821px){.mimg video{height:min(calc(var(--vh) - 48px),780px)!important}}@media(max-width:820px){.mbox{max-height:var(--vh)!important}.mimg video{height:min(calc(var(--vh) * .78),calc(100vw * 16 / 9))!important}}.frame{max-width:none;background:linear-gradient(135deg,rgba(255,255,255,.5),rgba(255,255,255,.22)),radial-gradient(900px 520px at 88% 8%,color-mix(in srgb,var(--gold2) 85%,transparent),transparent 70%),radial-gradient(800px 600px at 4% 96%,color-mix(in srgb,var(--gold) 35%,transparent),transparent 70%),linear-gradient(135deg,color-mix(in srgb,var(--cream) 80%,var(--goldd)) 0%,color-mix(in srgb,var(--cream) 70%,var(--gold2)) 45%,color-mix(in srgb,var(--cream) 62%,var(--gold)) 100%);box-shadow:none;backdrop-filter:none}.nav a.hub i{font-style:normal;opacity:.6;margin-left:4px}.nav a.hub.err i{color:#c2412d;opacity:1}';document.head.appendChild(hs);
 var nav=$('nav'),VI={};['cola','cambios'].forEach(function(v){var a=document.createElement('a');a.href='#';a.className='hub';a.dataset.vista=v;a.innerHTML=v==='cola'?'Cola<i></i>':'Cambios<i></i>';
