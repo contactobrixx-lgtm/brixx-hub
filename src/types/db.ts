@@ -1386,7 +1386,7 @@ export interface ConfigPanelRedes {
   hero_photo: string
   nonService?: string[]
   snapshot?: { at: string; likes_comments: Record<string, [number, number]> }
-  posts: { n: number; name: string; file: string; hook: string; caption: string; tags: string; img: string; date?: string; link?: string }[]
+  posts: { n: number; name: string; file: string; hook: string; caption: string; tags: string; img: string; date?: string; link?: string; slides?: string[]; video?: string }[]
   est: Record<string, [number, number, number, string, string]>
   hooks: Record<string, string[]>
   default_date?: string
