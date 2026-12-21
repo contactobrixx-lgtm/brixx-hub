@@ -123,7 +123,7 @@
     {
      "tipo": "panel",
      "y": 442,
-     "titulo": "Buen día, Hernán",
+     "titulo": "Buen día, Martín",
      "kpis": [
       [
        "24",
@@ -577,7 +577,7 @@
     {
      "tipo": "celcap",
      "y": 460,
-     "src": "M/video-nueve/catalogo/m-min-largo.jpg",
+     "src": "C/cat-m-min-largo.jpg",
      "off": -60
     }
    ]
@@ -593,7 +593,7 @@
      "x": 60,
      "y": 500,
      "w": 960,
-     "src": "M/video-nueve/catalogo/d-may.jpg",
+     "src": "C/cat-d-may.jpg",
      "url": "catalogo.tumarca.com"
     },
     {
@@ -612,7 +612,7 @@
     {
      "tipo": "celcap",
      "y": 440,
-     "src": "M/video-nueve/catalogo/m-cart.jpg"
+     "src": "C/cat-m-cart.jpg"
     },
     {
      "tipo": "sello",

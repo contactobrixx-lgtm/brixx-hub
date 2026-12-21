@@ -1407,6 +1407,18 @@ export interface EstudioCuenta {
 
 /** Publicación del Instagram de brixx (sección Redes, 0103): un socio la programa y el hub la sube sola a su hora */
 export type EstadoPublicacionRedes = 'borrador' | 'programada' | 'publicando' | 'publicada' | 'error'
+/** Mejora o corrección que un socio escribió con "Editar" en un post del panel de redes de brixx (0104) */
+export interface CorreccionRedes {
+  id: string
+  post: number
+  nombre: string
+  texto: string
+  estado: 'pendiente' | 'hecha'
+  por: string | null
+  created_at: string
+  hecha_at: string | null
+}
+
 export interface PublicacionRedes {
   id: string
   imagenes: { path: string }[]

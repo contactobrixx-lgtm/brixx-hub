@@ -9,7 +9,7 @@ Es la herramienta **"Estudio de contenido con IA"** del hub de brixx (Proyectos 
 
 Producto de **brixx soluciones digitales**: un panel HTML autocontenido, con la marca del cliente, para planificar y analizar su Instagram. Nació para @espacio.almala (Almalá Espacio Creativo) y es la base reutilizable para nuevos clientes.
 
-## Qué incluye el panel (v1.3, ver CHANGELOG.md)
+## Qué incluye el panel (v1.4, ver CHANGELOG.md)
 - Header: tag con logo + @handle (izquierda), menú centrado (Resumen, Calendario, Grilla, Análisis), botón "Nueva publicación".
 - Hero: "Bienvenido, <Marca>", píldoras de estado (Publicados, Programados, Ideas, Avance) y números grandes.
 - Fila 1 (bento): foto de la marca, Actividad semanal, Próxima acción (post con más potencial sin replicar, botón Replicar), Plan de contenido (checklist oscuro).

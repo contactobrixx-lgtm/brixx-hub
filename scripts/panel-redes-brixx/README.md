@@ -19,16 +19,34 @@ con las rutas de imagen relativas.
 
 Cada post muestra algo que tiene que ver con su título: de la identificación del problema a la solución.
 
+**Sin clientes (regla):** los posts de brixx no muestran nombres ni logos de clientes sin su permiso. Se usa una
+marca genérica o un nombre inventado: `sin-marca.py` tapa el logo del catálogo de un cliente con "tumarca."
+(`python3 -I sin-marca.py <repo>/public/material/video-nueve/catalogo <trabajo>/cap`, quedan `cap/cat-*.jpg`) y en
+los paneles el dueño es "Martín".
+
+**Variedad en la grilla:** se alternan posts con una imagen grande y el título encima (las portadas de los reels y la
+del post 8, con `posts.json` + `render.cjs`, fondos de `<trabajo>/bgs/`) y posts con piezas dentro (las láminas).
+
 - **Carruseles** (posts 1, 2, 5, 6, 7, 8, 10 y 12): `slides.json` (por post, una lista de láminas: título con
   `*acento*`, bajada y piezas: celular con chats o una charla de WhatsApp, captura en un celular o una compu, foto,
   panel, planilla, gráfico de anuncios, lista de pasos, notas y sellos; las rutas `M/` son de `public/material/` y
-  `C/` de `<trabajo>/cap/`, capturas del propio panel) → `node <trabajo>/gen/slides.cjs <trabajo> <repo>/public/material`
-  deja `post-NN-K.jpg` en `<trabajo>/slides/`. Se copian a 864×1080 y la primera es también `post-NN.jpg` (portada).
-- **Reels** (posts 3, 4, 9 y 11): el post 9 graba el recorrido real de Sauna Valli (del plano a la obra y al lugar)
-  con `reel-obras/` (servidor de prueba + `grabar.cjs`, 540 cuadros moviendo el scroll); los otros recortan videos de
-  brixx (Eddie's, el tráiler de la Tienda 3D y el plan de Nueve). Las bases con el título salen de
-  `node <trabajo>/gen/bases.cjs <trabajo> "$(cat bases-obras.json)"` (y `bases-reels.json`, con `<trabajo>` cambiado
-  por la carpeta) y `reels.sh <trabajo>` arma los MP4 a 720×900 y su portada.
+  `C/` de `<trabajo>/cap/`, capturas del propio panel y las del catálogo sin marca) →
+  `node <trabajo>/gen/slides.cjs <trabajo> <repo>/public/material [NN]` deja `post-NN-K.jpg` en `<trabajo>/slides/`.
+  Se copian a 864×1080 y la primera es también `post-NN.jpg` (portada). La primera lámina tiene que atrapar: el post 8
+  abre con la portada de imagen grande (la chica de noche con el celular, del tráiler de la Tienda 3D) en lugar de su
+  lámina 1.
+- **Reels** (posts 3, 4, 9 y 11): a pantalla completa, 720×1280 (9:16), sin marco de post adentro; la portada (la que
+  ve la grilla, 4:5) es la pregunta + una imagen que identifica el reel (la hamburguesa, la mano con el celular y el
+  bolso en la cama, la sauna, el asistente por dentro). El 3 usa tramos del video de Eddie's sin su nombre; el 4, el
+  tráiler de la Tienda 3D (marca inventada); el 9 graba el recorrido de Sauna Valli con `reel-obras/` (servidor de
+  prueba + `grabar.cjs`, 540 cuadros moviendo el scroll); el 11 rearma escenas del video de Nueve sin el cliente
+  (`reel-explica/preparar.sh <trabajo>`, servir `<trabajo>/web` en el puerto 8766 y
+  `node reel-explica/tramos.cjs <trabajo>/reel-11.mp4 "13-21.5,67-83,85-90,101-107.5"`). `reels.sh <trabajo>` arma
+  los cuatro MP4.
+
+**Editar desde el panel:** en `/redes`, cada post abierto en grande tiene **Editar**: la mejora queda en
+`redes_correcciones` (vista "Cambios" de la página y, desde Claude Code, la herramienta `correcciones_redes` del
+conector, que también la marca hecha). Se aplica acá y se vuelven a subir las imágenes o el reel.
 
 En `config.json`, `slides` (las láminas en orden) y `video` (el MP4) de cada post. El material de Sauna Valli, Drip y
 los clientes que aparecen es de referencia: antes de publicar, cambiarlo por el propio o pedir permiso.
