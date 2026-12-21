@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { supabase } from '../../lib/supabase'
 import { useTabla } from '../../lib/useTabla'
 import { llamar } from '../agentes/useAgentes'
-import type { ConfigPanelRedes, PublicacionRedes } from '../../types/db'
+import type { PublicacionRedes } from '../../types/db'
 
 /** El panel de redes de brixx (fila `propio` de paneles_redes): token fijo, el mismo de la demo de la herramienta */
 export const TOKEN_PANEL_BRIXX = '3f1c9a7e-2b64-4d8e-9a51-6c0e2f7b8d43'
@@ -103,24 +103,3 @@ export const publicarYa = (id: string) => llamar({ accion: 'redes_publicar', id 
 
 export const escribirTexto = (idea: string, imagen: string | null) =>
   (llamar({ accion: 'redes_texto', idea, imagen }) as unknown as Promise<{ caption: string }>).then((r) => r.caption)
-
-export interface IdeaRedes {
-  post: number
-  nombre: string
-  img: string
-  hook: string
-  publico: string
-  potencial: number
-}
-
-/** Las ideas del panel: los 3 hooks de réplica de cada post, primero los de los posts con más potencial */
-export function ideasDelPanel(c: ConfigPanelRedes | null | undefined): IdeaRedes[] {
-  if (!c) return []
-  const ideas: IdeaRedes[] = []
-  for (const p of c.posts) {
-    const e = c.est[String(p.n)]
-    const potencial = e ? Math.round((e[0] + e[1] + e[2]) / 3) : 0
-    for (const hook of c.hooks[String(p.n)] ?? []) ideas.push({ post: p.n, nombre: p.name, img: p.img, hook, publico: e?.[3] ?? '', potencial })
-  }
-  return ideas.sort((a, b) => b.potencial - a.potencial)
-}

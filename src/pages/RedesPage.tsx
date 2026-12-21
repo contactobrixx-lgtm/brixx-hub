@@ -1,13 +1,11 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
-import { AlertTriangle, CalendarClock, CheckCircle2, ExternalLink, ImagePlus, Layers, Lightbulb, Loader2, Pencil, Plus, RefreshCw, Send, Trash2, Wand2, X } from 'lucide-react'
-import { PageHeader } from '../components/layout/PageHeader'
+import { useEffect, useRef, useState } from 'react'
+import { AlertTriangle, CalendarClock, CheckCircle2, ExternalLink, ImagePlus, Layers, Loader2, Pencil, Plus, RefreshCw, Send, Trash2, Wand2, X } from 'lucide-react'
 import { Badge, Chip, Segmentado } from '../components/ui/Badge'
 import { BotonIcono } from '../components/ui/BotonIcono'
 import { Button } from '../components/ui/Button'
 import { ConEnlaces } from '../components/ui/ConEnlaces'
 import { ErrorBox } from '../components/ui/ErrorBox'
 import { Field, Input, Textarea } from '../components/ui/Field'
-import { IconoInstagram } from '../components/ui/IconoInstagram'
 import { Modal } from '../components/ui/Modal'
 import { Spinner } from '../components/ui/Spinner'
 import { cn } from '../components/ui/cn'
@@ -15,19 +13,17 @@ import { armarHtmlPanel, usePanelPublico } from '../features/redes/panelRedes'
 import {
   borrarImagenesRedes,
   escribirTexto,
-  ideasDelPanel,
   publicarYa,
   subirImagenRedes,
   TOKEN_PANEL_BRIXX,
   urlRedes,
   useEstadoRedes,
   usePublicacionesRedes,
-  type IdeaRedes,
 } from '../features/redes/useRedes'
 import { errorLegible } from '../lib/format'
 import type { EstadoPublicacionRedes, PublicacionRedes } from '../types/db'
 
-type Vista = 'publicaciones' | 'panel'
+type Vista = 'panel' | 'cola'
 type Filtro = 'todas' | EstadoPublicacionRedes
 
 const ESTADOS: Record<EstadoPublicacionRedes, { label: string; tono: 'neutro' | 'acento' | 'ok' | 'aviso' | 'peligro' }> = {
@@ -42,59 +38,62 @@ const cuando = (iso: string) =>
   new Date(iso).toLocaleString('es-AR', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false })
 
 /**
- * /redes — el Instagram de brixx: las publicaciones que el hub sube solas a su hora (un socio las arma y las programa)
- * y, en la otra vista, el panel de redes de brixx (la herramienta "Estudio de contenido con IA" con su propia cuenta).
- * Las ideas del panel (los hooks de réplica de cada post) se convierten en publicaciones con un toque.
+ * /redes — el Instagram de brixx. Lo principal es su panel de redes, el mismo diseño que el de los clientes
+ * (plantilla de la skill panel-redes-brixx), conectado al hub con el puente: su calendario muestra la cola real y
+ * "Nueva publicación", el "+" y Replicar abren el formulario del hub, que publica solo a la hora programada.
+ * La vista "Cola" lista las publicaciones con su estado, para publicar ya o ver un error.
  */
 export function RedesPage() {
-  const [vista, setVista] = useState<Vista>('publicaciones')
+  const [vista, setVista] = useState<Vista>('panel')
   const pubs = usePublicacionesRedes()
   const { estado, auto, cambiarAuto } = useEstadoRedes()
   const panel = usePanelPublico(TOKEN_PANEL_BRIXX, true)
-  const config = panel.datos?.estado === 'listo' ? panel.datos.config : null
-  const ideas = useMemo(() => ideasDelPanel(config), [config])
   const [editando, setEditando] = useState<PublicacionRedes | 'nueva' | null>(null)
-  const [idea, setIdea] = useState<IdeaRedes | null>(null)
+  const [inicial, setInicial] = useState<Inicial | null>(null)
 
-  const nueva = (i: IdeaRedes | null = null) => {
-    setIdea(i)
+  const nueva = (i: Inicial | null = null) => {
+    setInicial(i)
     setEditando('nueva')
   }
+  const editar = (id: string) => {
+    const p = pubs.filas.find((x) => x.id === id)
+    if (p && p.estado !== 'publicada' && p.estado !== 'publicando') (setInicial(null), setEditando(p))
+  }
+  const borrar = async (id: string) => {
+    const p = pubs.filas.find((x) => x.id === id)
+    if (!p || !window.confirm(p.estado === 'publicada' ? '¿Sacarla de la lista? En Instagram queda.' : '¿Borrar esta publicación?')) return
+    await pubs.eliminar(p.id)
+    await borrarImagenesRedes(p.imagenes.map((i) => i.path))
+  }
+  const errores = pubs.filas.filter((p) => p.estado === 'error').length
 
   return (
     <div>
-      <PageHeader
-        titulo="Redes"
-        subtitulo={estado?.usuario ? `@${estado.usuario} · lo que programás sale solo en Instagram a su hora.` : 'El Instagram de brixx: lo que programás sale solo a su hora.'}
-        acciones={
-          <>
-            <Segmentado<Vista>
-              opciones={[
-                { valor: 'publicaciones', label: 'Publicaciones' },
-                { valor: 'panel', label: 'Panel' },
-              ]}
-              valor={vista}
-              onChange={setVista}
-            />
-            <Button onClick={() => nueva()}>
-              <Plus className="size-4" /> Nueva publicación
-            </Button>
-          </>
-        }
-      />
+      <div className="mb-4 flex flex-wrap items-center gap-x-4 gap-y-3">
+        <h1 className="text-[28px] leading-none font-bold">Redes</h1>
+        <Conexion estado={estado} auto={auto} cambiarAuto={cambiarAuto} />
+        <div className="ml-auto sm:ml-0">
+        <Segmentado<Vista>
+          opciones={[
+            { valor: 'panel', label: 'Panel' },
+            { valor: 'cola', label: errores ? `Cola · ${errores} con error` : `Cola · ${pubs.filas.length}` },
+          ]}
+          valor={vista}
+          onChange={setVista}
+        />
+        </div>
+      </div>
 
-      <Conexion estado={estado} auto={auto} cambiarAuto={cambiarAuto} />
-
-      {vista === 'publicaciones' ? (
-        <Publicaciones pubs={pubs} ideas={ideas} armandoIdeas={panel.cargando || (!!panel.datos && panel.datos.estado !== 'listo' && panel.datos.estado !== 'error')} onIdea={nueva} onEditar={(p) => (setIdea(null), setEditando(p))} />
+      {vista === 'panel' ? (
+        <PanelBrixx panel={panel} pubs={pubs.filas} onNueva={nueva} onEditar={editar} onBorrar={borrar} />
       ) : (
-        <PanelBrixx panel={panel} />
+        <Publicaciones pubs={pubs} onNueva={() => nueva()} onEditar={(p) => (setInicial(null), setEditando(p))} />
       )}
 
       {editando && (
         <FormPublicacion
           pub={editando === 'nueva' ? null : editando}
-          idea={idea}
+          inicial={inicial}
           puede={!!estado?.puede}
           onCerrar={() => setEditando(null)}
           guardar={pubs.guardar}
@@ -104,10 +103,21 @@ export function RedesPage() {
   )
 }
 
+/** Lo que llega del panel al pedir una publicación: la idea (un hook de réplica), el día y la hora */
+interface Inicial {
+  idea?: string
+  nombre?: string
+  post?: number
+  fecha?: string
+  hora?: string
+  programar?: boolean
+  ahora?: boolean
+}
+
 /** Una línea: si Instagram está conectado y puede publicar, cuánto se usó del tope de 24 h y la llave de publicar solo */
 function Conexion({ estado, auto, cambiarAuto }: { estado: ReturnType<typeof useEstadoRedes>['estado']; auto: boolean | null; cambiarAuto: (v: boolean) => void }) {
   return (
-    <div className="mb-5 flex flex-wrap items-center gap-x-5 gap-y-3 rounded-2xl border border-borde bg-superficie px-4 py-3">
+    <div className="order-last flex min-w-0 basis-full items-center gap-x-5 gap-y-2 sm:order-none sm:basis-0 sm:flex-1">
       <div className="flex min-w-0 flex-1 items-center gap-2.5 text-sm">
         {!estado ? (
           <>
@@ -116,9 +126,9 @@ function Conexion({ estado, auto, cambiarAuto }: { estado: ReturnType<typeof use
         ) : estado.puede ? (
           <>
             <CheckCircle2 className="size-4 shrink-0 text-ok" />
-            <span className="min-w-0">
+            <span className="min-w-0 truncate">
               Conectado a <b>@{estado.usuario}</b>
-              {estado.usadas != null && <span className="text-tenue"> · {estado.usadas} de {estado.tope} publicaciones en las últimas 24 h</span>}
+              {estado.usadas != null && <span className="hidden text-tenue md:inline"> · {estado.usadas} de {estado.tope} en 24 h</span>}
             </span>
           </>
         ) : (
@@ -157,15 +167,11 @@ function Conexion({ estado, auto, cambiarAuto }: { estado: ReturnType<typeof use
 
 function Publicaciones({
   pubs,
-  ideas,
-  armandoIdeas,
-  onIdea,
+  onNueva,
   onEditar,
 }: {
   pubs: ReturnType<typeof usePublicacionesRedes>
-  ideas: IdeaRedes[]
-  armandoIdeas: boolean
-  onIdea: (i: IdeaRedes) => void
+  onNueva: () => void
   onEditar: (p: PublicacionRedes) => void
 }) {
   const [filtro, setFiltro] = useState<Filtro>('todas')
@@ -183,10 +189,8 @@ function Publicaciones({
     )
 
   return (
-    <div className="space-y-6">
-      <Ideas ideas={ideas} armando={armandoIdeas} onIdea={onIdea} />
-
-      <div className="flex gap-2 overflow-x-auto pb-1">
+    <div className="space-y-5">
+      <div className="flex items-center gap-2 overflow-x-auto pb-1">
         {(['todas', 'programada', 'borrador', 'publicada', 'error'] as Filtro[]).map((f) =>
           f === 'todas' || cuenta(f) ? (
             <Chip key={f} activo={filtro === f} onClick={() => setFiltro(f)} cantidad={cuenta(f)}>
@@ -194,6 +198,10 @@ function Publicaciones({
             </Chip>
           ) : null,
         )}
+        <span className="flex-1" />
+        <Button size="sm" onClick={onNueva} className="shrink-0">
+          <Plus className="size-4" /> Nueva publicación
+        </Button>
       </div>
 
       {pubs.error && <ErrorBox mensaje={pubs.error} />}
@@ -201,7 +209,7 @@ function Publicaciones({
         <Spinner />
       ) : !lista.length ? (
         <p className="rounded-2xl border border-dashed border-borde-fuerte p-8 text-center text-sm text-tenue">
-          {pubs.filas.length ? 'No hay publicaciones con este filtro.' : 'Todavía no hay publicaciones. Armá una desde una idea del panel o con "Nueva publicación".'}
+          {pubs.filas.length ? 'No hay publicaciones con este filtro.' : 'Todavía no hay publicaciones. Armá una desde el panel (Replicar o Nueva publicación).'}
         </p>
       ) : (
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -211,43 +219,6 @@ function Publicaciones({
         </div>
       )}
     </div>
-  )
-}
-
-/** Las ideas del panel de brixx (hooks de réplica de sus mejores posts) en una fila que se desliza */
-function Ideas({ ideas, armando, onIdea }: { ideas: IdeaRedes[]; armando: boolean; onIdea: (i: IdeaRedes) => void }) {
-  if (!ideas.length)
-    return armando ? (
-      <p className="flex items-center gap-2 text-sm text-tenue">
-        <Loader2 className="size-4 animate-spin" /> Armando el panel de brixx para sacar ideas de sus mejores posts…
-      </p>
-    ) : null
-  return (
-    <section>
-      <h2 className="mb-2.5 flex items-center gap-2 text-sm font-semibold text-suave">
-        <Lightbulb className="size-4 text-aviso" /> Ideas del panel <span className="font-normal text-tenue">· réplicas de los posts con más potencial</span>
-      </h2>
-      <div className="-mx-1 flex snap-x gap-3 overflow-x-auto px-1 pb-2">
-        {ideas.slice(0, 12).map((i) => (
-          <button
-            key={`${i.post}-${i.hook}`}
-            type="button"
-            onClick={() => onIdea(i)}
-            className="group flex w-72 shrink-0 snap-start cursor-pointer items-start gap-3 rounded-2xl border border-borde bg-superficie p-3 text-left transition-colors hover:border-acento"
-          >
-            <img src={i.img} alt="" className="size-14 shrink-0 rounded-lg object-cover" loading="lazy" />
-            <span className="min-w-0 flex-1">
-              <span className="line-clamp-2 text-sm leading-snug font-medium">{i.hook}</span>
-              <span className="mt-1 flex items-center gap-1.5 text-xs text-tenue">
-                <span className="truncate">{i.publico || i.nombre}</span>
-                <span className="tabular shrink-0">· {i.potencial}</span>
-              </span>
-            </span>
-            <Plus className="mt-0.5 size-4 shrink-0 text-acento-texto opacity-60 group-hover:opacity-100" />
-          </button>
-        ))}
-      </div>
-    </section>
   )
 }
 
@@ -347,9 +318,22 @@ function TarjetaPublicacion({
   )
 }
 
-/** Fecha y hora por defecto: mañana a las 19:00 (el horario con más actividad en Argentina) */
-function mananaALas19() {
+/**
+ * Fecha y hora con que abre el formulario: la que mandó el panel (el día elegido o la recomendación de Replicar),
+ * en unos minutos si es "publicar ahora" y, si no, mañana a las 19:00 (el horario con más actividad en Argentina)
+ */
+function fechaInicial(i: Inicial | null) {
   const d = new Date()
+  if (i?.ahora) {
+    d.setMinutes(d.getMinutes() + 5, 0, 0)
+    return d
+  }
+  if (i?.fecha) {
+    const [a, m, dia] = i.fecha.split('-').map(Number)
+    const [h, min] = (i.hora || '19:00').split(':').map(Number)
+    const f = new Date(a, m - 1, dia, h, min || 0)
+    if (f.getTime() > Date.now()) return f
+  }
   d.setDate(d.getDate() + 1)
   d.setHours(19, 0, 0, 0)
   return d
@@ -361,23 +345,24 @@ const aLocal = (d: Date) => {
 
 function FormPublicacion({
   pub,
-  idea,
+  inicial,
   puede,
   onCerrar,
   guardar,
 }: {
   pub: PublicacionRedes | null
-  idea: IdeaRedes | null
+  inicial: Inicial | null
   puede: boolean
   onCerrar: () => void
   guardar: ReturnType<typeof usePublicacionesRedes>['guardar']
 }) {
   const [imagenes, setImagenes] = useState<{ path: string }[]>(pub?.imagenes ?? [])
   const [nuevas, setNuevas] = useState<string[]>([])
-  const [tema, setTema] = useState(idea?.hook ?? '')
+  const idea = pub ? null : inicial
+  const [tema, setTema] = useState(idea?.idea ?? '')
   const [caption, setCaption] = useState(pub?.caption ?? '')
-  const [modo, setModo] = useState<'borrador' | 'programada'>(pub?.estado === 'programada' ? 'programada' : 'borrador')
-  const [fecha, setFecha] = useState(aLocal(pub?.programada_para ? new Date(pub.programada_para) : mananaALas19()))
+  const [modo, setModo] = useState<'borrador' | 'programada'>(pub?.estado === 'programada' || idea?.programar ? 'programada' : 'borrador')
+  const [fecha, setFecha] = useState(aLocal(pub?.programada_para ? new Date(pub.programada_para) : fechaInicial(idea)))
   const [subiendo, setSubiendo] = useState(false)
   const [escribiendo, setEscribiendo] = useState(false)
   const [guardando, setGuardando] = useState(false)
@@ -440,7 +425,7 @@ function FormPublicacion({
           estado: modo,
           programada_para: modo === 'programada' ? cuando.toISOString() : null,
           error: null,
-          ...(pub ? {} : { origen: idea ? { post: idea.post, hook: idea.hook } : null }),
+          ...(pub ? {} : { origen: idea?.idea ? { post: idea.post, hook: idea.idea } : null }),
         },
         pub?.id ?? null,
       )
@@ -468,7 +453,7 @@ function FormPublicacion({
       abierto
       onCerrar={onCerrar}
       titulo={pub ? 'Editar publicación' : 'Nueva publicación'}
-      subtitulo={idea ? `Réplica de "${idea.nombre}"` : 'Para el Instagram de brixx'}
+      subtitulo={idea?.nombre ? `Réplica de "${idea.nombre}"` : 'Para el Instagram de brixx'}
       pie={
         <div className="flex gap-2">
           <Button onClick={enviar} disabled={guardando || subiendo}>
@@ -553,45 +538,128 @@ function FormPublicacion({
   )
 }
 
-/** El panel de redes de brixx, dentro del hub (el mismo que abre /redes/<token>) */
-function PanelBrixx({ panel }: { panel: ReturnType<typeof usePanelPublico> }) {
+const dosDig = (n: number) => String(n).padStart(2, '0')
+const diaLocal = (d: Date) => `${d.getFullYear()}-${dosDig(d.getMonth() + 1)}-${dosDig(d.getDate())}`
+const horaLocal = (d: Date) => `${dosDig(d.getHours())}:${dosDig(d.getMinutes())}`
+
+/**
+ * La cola del hub como ítems del calendario del panel (`store.items` de la plantilla): programadas y publicándose =
+ * "Programado", borradores = "Idea", publicadas = "Publicado" (solo las que el panel todavía no leyó de Instagram, así
+ * no aparecen dos veces). "Réplica del Post N" en la nota es lo que el panel usa para no volver a sugerir ese post.
+ */
+function itemsDelPanel(filas: PublicacionRedes[], leido: string | null) {
+  return filas
+    .filter((p) => p.estado !== 'publicada' || !leido || (p.publicada_at ?? '') > leido)
+    .map((p) => {
+      const f = new Date(p.estado === 'publicada' ? (p.publicada_at ?? p.updated_at) : (p.programada_para ?? p.created_at))
+      const replica = p.origen?.post ? `Réplica del Post ${p.origen.post}` : ''
+      const nota =
+        p.estado === 'error'
+          ? `No salió: ${errorLegible(p.error ?? '')}`
+          : p.estado === 'programada'
+            ? 'Sale sola en Instagram'
+            : p.estado === 'publicando'
+              ? 'Publicándose…'
+              : p.estado === 'borrador'
+                ? 'Borrador: falta programarla'
+                : 'Publicada desde el hub'
+      return {
+        hubId: p.id,
+        title: p.origen?.hook || p.caption.split('\n')[0].slice(0, 90) || 'Publicación sin texto',
+        format: p.imagenes.length > 1 ? 'Carrusel' : 'Post',
+        status: p.estado === 'publicada' ? 'Publicado' : p.estado === 'borrador' ? 'Idea' : 'Programado',
+        date: diaLocal(f),
+        time: p.estado === 'borrador' ? '' : horaLocal(f),
+        note: [nota, replica].filter(Boolean).join(' · '),
+        img: p.imagenes[0] ? urlRedes(p.imagenes[0].path) : '',
+        editable: p.estado !== 'publicada' && p.estado !== 'publicando',
+        publicando: p.estado === 'publicando',
+      }
+    })
+}
+
+/**
+ * El panel de redes de brixx (el mismo diseño que el de los clientes), con el puente al hub: le manda la cola cada vez
+ * que cambia y recibe lo que pide (nueva publicación, editar, borrar)
+ */
+function PanelBrixx({
+  panel,
+  pubs,
+  onNueva,
+  onEditar,
+  onBorrar,
+}: {
+  panel: ReturnType<typeof usePanelPublico>
+  pubs: PublicacionRedes[]
+  onNueva: (i: Inicial) => void
+  onEditar: (id: string) => void
+  onBorrar: (id: string) => void
+}) {
   const [doc, setDoc] = useState<string | null>(null)
   const [rehaciendo, setRehaciendo] = useState(false)
+  const marco = useRef<HTMLIFrameElement>(null)
   const config = panel.datos?.estado === 'listo' ? panel.datos.config : null
+  const leido = panel.datos?.estado === 'listo' ? panel.datos.actualizado : null
   useEffect(() => {
     if (!config) return
     let vivo = true
-    armarHtmlPanel(config).then((h) => vivo && setDoc(h))
+    armarHtmlPanel(config, { hub: true }).then((h) => vivo && setDoc(h))
     return () => {
       vivo = false
     }
   }, [config])
 
+  // La cola, al panel: cuando avisa que está listo y cada vez que cambia
+  const items = itemsDelPanel(pubs, leido)
+  const clave = JSON.stringify(items)
+  const mandar = useRef(() => {})
+  mandar.current = () => marco.current?.contentWindow?.postMessage({ brixxRedes: 1, tipo: 'items', items }, '*')
+  useEffect(() => mandar.current(), [clave])
+
+  // Lo que pide el panel
+  const acciones = useRef({ onNueva, onEditar, onBorrar })
+  acciones.current = { onNueva, onEditar, onBorrar }
+  useEffect(() => {
+    const oir = (e: MessageEvent) => {
+      if (e.source !== marco.current?.contentWindow) return
+      const m = e.data as { brixxRedes?: number; tipo?: string; id?: string } & Inicial
+      if (!m?.brixxRedes) return
+      if (m.tipo === 'listo') mandar.current()
+      else if (m.tipo === 'nueva') acciones.current.onNueva({ idea: m.idea, nombre: m.nombre, post: m.post, fecha: m.fecha, hora: m.hora, programar: m.programar, ahora: m.ahora })
+      else if (m.tipo === 'editar' && m.id) acciones.current.onEditar(m.id)
+      else if (m.tipo === 'borrar' && m.id) acciones.current.onBorrar(m.id)
+    }
+    window.addEventListener('message', oir)
+    return () => window.removeEventListener('message', oir)
+  }, [])
+
   const fallo = panel.error ?? (panel.datos?.estado === 'error' ? 'No se pudo armar el panel.' : null)
   return (
-    <div className="overflow-hidden rounded-2xl border border-borde bg-white">
-      <div className="flex items-center gap-1 border-b border-borde bg-superficie px-3 py-2">
-        <IconoInstagram className="size-4 text-suave" />
-        <span className="ml-1.5 min-w-0 flex-1 truncate text-sm text-suave">
-          Panel de redes de brixx
-          {panel.datos?.actualizado && <span className="text-tenue"> · actualizado {cuando(panel.datos.actualizado)}</span>}
-        </span>
-        <BotonIcono nombre="Volver a leer el Instagram y rearmarlo" tono="tenue" deshabilitado={rehaciendo} onClick={async () => {
-          setRehaciendo(true)
-          await panel.rehacer()
-          setDoc(null)
-          setRehaciendo(false)
-        }}>
-          <RefreshCw className={cn('size-4', rehaciendo && 'animate-spin')} />
-        </BotonIcono>
-        <BotonIcono nombre="Abrir en otra pestaña (link para compartir)" tono="tenue" href={`/redes/${TOKEN_PANEL_BRIXX}`}>
-          <ExternalLink className="size-4" />
-        </BotonIcono>
-      </div>
+    <div className="relative -mx-4 overflow-hidden border-y border-borde sm:mx-0 sm:rounded-2xl sm:border">
       {doc ? (
-        <iframe title="Panel de redes de brixx" srcDoc={doc} className="block h-[calc(100dvh-230px)] min-h-[640px] w-full border-0" />
+        <>
+          <iframe ref={marco} title="Panel de redes de brixx" srcDoc={doc} className="block h-[calc(100dvh-150px)] min-h-[600px] w-full border-0 bg-white" />
+          <div className="absolute right-3 bottom-3 flex gap-1 rounded-xl border border-borde bg-fondo/90 p-1">
+            <BotonIcono
+              nombre="Volver a leer el Instagram y rearmar el panel"
+              tono="tenue"
+              deshabilitado={rehaciendo}
+              onClick={async () => {
+                setRehaciendo(true)
+                await panel.rehacer()
+                setDoc(null)
+                setRehaciendo(false)
+              }}
+            >
+              <RefreshCw className={cn('size-4', rehaciendo && 'animate-spin')} />
+            </BotonIcono>
+            <BotonIcono nombre="Abrir el link del panel (para compartir)" tono="tenue" href={`/redes/${TOKEN_PANEL_BRIXX}`}>
+              <ExternalLink className="size-4" />
+            </BotonIcono>
+          </div>
+        </>
       ) : (
-        <div className="grid min-h-[420px] place-items-center bg-fondo p-6 text-center">
+        <div className="grid min-h-[420px] place-items-center bg-superficie p-6 text-center">
           {fallo ? (
             <div className="max-w-md">
               <p className="font-semibold">No se pudo armar el panel.</p>
