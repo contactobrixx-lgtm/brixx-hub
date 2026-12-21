@@ -53,6 +53,16 @@ h1 b{font-weight:600}
 @media(max-width:600px){.bigs{gap:20px}}
 
 /* ---------- bento ---------- */
+@media(min-width:1101px){.calcard>div{display:flex;flex-direction:column;height:100%}.calcard .days{flex:1;grid-auto-rows:1fr}}
+/* ---------- competencia ---------- */
+.cmp{display:flex;flex-direction:column;gap:10px}
+.cmp .it{display:flex;gap:12px;align-items:flex-start;padding:12px 14px;border-radius:16px;background:rgba(255,255,255,.7);border:1px solid var(--line)}
+.cmp .it i{flex:none;width:28px;height:28px;border-radius:50%;background:var(--dark);color:#fff;font-style:normal;font-size:12px;font-weight:700;display:grid;place-items:center}
+.cmp .it b{display:block;font-size:13.5px;font-weight:600;line-height:1.35}
+.cmp .it small{display:block;color:var(--mut);font-size:12px;line-height:1.4;margin-top:3px}
+.cmp .tend{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
+.cmp .tend span{font-size:12px;padding:6px 11px;border-radius:99px;background:color-mix(in srgb,var(--gold2) 55%,#fff);color:var(--ink2)}
+.cmp h6{font-size:11px;font-weight:700;color:var(--ink2);letter-spacing:.04em;text-transform:uppercase;margin-top:6px}
 .bento{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:16px}
 .card{background:var(--card);border:1px solid rgba(255,255,255,.8);border-radius:var(--r);padding:20px;box-shadow:0 12px 34px rgba(110,80,20,.08);position:relative;min-width:0;backdrop-filter:blur(10px)}
 .c3{grid-column:span 3}.c4{grid-column:span 4}.c5{grid-column:span 5}.c7{grid-column:span 7}.c12{grid-column:span 12}
@@ -315,7 +325,14 @@ h1 b{font-weight:600}
    <div class="pl-list" id="pl"></div>
   </article>
 
-  <article class="card c12 calcard" id="calendario">
+  <article class="card c5 gc" id="grilla">
+   <div class="ch"><div class="ct">Grilla del perfil</div><input class="srch" id="srch" placeholder="Buscar posts…" aria-label="Buscar posts"></div>
+      <div class="profile"><div class="avatar"><img src="__LOGO__" alt=""></div><div class="pname">__HANDLE__<small>__TAGLINE__</small></div></div>
+   <div class="grid" id="grid"></div>
+   <p class="gnote" id="gnote" style="margin-top:12px"></p>
+  </article>
+
+  <article class="card c7 calcard" id="calendario">
    <div>
     <div class="cal-top">
      <div class="cal-title" id="ctitle"></div>
@@ -328,17 +345,14 @@ h1 b{font-weight:600}
 
   </article>
 
-  <article class="card c5 gc" id="grilla">
-   <div class="ch"><div class="ct">Grilla del perfil</div><input class="srch" id="srch" placeholder="Buscar posts…" aria-label="Buscar posts"></div>
-      <div class="profile"><div class="avatar"><img src="__LOGO__" alt=""></div><div class="pname">__HANDLE__<small>__TAGLINE__</small></div></div>
-   <div class="grid" id="grid"></div>
-   <p class="gnote" id="gnote" style="margin-top:12px"></p>
-  </article>
-
   <article class="card c7" id="analisis">
    <div class="ch"><div class="ct">Análisis de publicaciones</div><span class="tag g" id="anmode"></span></div>
    <div class="mets" id="annote"></div>
    <div class="lib" id="lib"></div>
+  </article>
+  <article class="card c5 comp" id="competencia">
+   <div class="ch"><div class="ct">Lo que funciona en tu rubro</div><span class="tag g" id="cmpf"></span></div>
+   <div class="cmp" id="cmp"></div>
   </article>
  </section>
 </div></div>
@@ -641,6 +655,11 @@ $('mcopy').onclick=()=>{const p=P[cur];copyText(p.caption+'\n\n'+p.tags,()=>{$('
 /* ---- nav ---- */
 document.querySelectorAll('#nav a').forEach(a=>a.onclick=()=>{document.querySelectorAll('#nav a').forEach(x=>x.classList.remove('on'));a.classList.add('on')});
 
-function refresh(){renderHero();renderActivity();renderNext();renderPlan();renderCal();renderPanel();renderGrid();renderLib()}
+function renderComp(){const C=CFG.COMP,box=$('competencia');
+  if(!C||!((C.funciona||[]).length||(C.tendencias||[]).length)){box.style.display='none';$('analisis').classList.replace('c7','c12');return}
+  $('cmpf').textContent=C.fecha||'';
+  $('cmp').innerHTML=(C.funciona||[]).slice(0,5).map((x,i)=>`<div class="it"><i>${i+1}</i><div><b>${x.usuario?'@'+esc(String(x.usuario).replace(/^@/,''))+' · ':''}${esc(x.que)}</b>${x.ejemplo?`<small>${esc(x.ejemplo)}</small>`:''}</div></div>`).join('')
+   +((C.tendencias||[]).length?`<h6>Tendencias</h6><div class="tend">${C.tendencias.slice(0,6).map(x=>`<span title="${esc(x.detalle||'')}">${esc(x.titulo)}</span>`).join('')}</div>`:'')}
+function refresh(){renderHero();renderActivity();renderNext();renderPlan();renderCal();renderPanel();renderGrid();renderLib();renderComp()}
 refresh();
 </script></body></html>

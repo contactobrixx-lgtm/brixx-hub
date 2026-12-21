@@ -33,7 +33,7 @@ export async function armarHtmlPanel(c: ConfigPanelRedes, opciones: { hub?: bool
   const t = await leerPlantilla()
   const total = c.posts.length
   const posts = c.posts.map((p) => ({ ...p, seq: total + 1 - p.n, date: p.date || c.default_date }))
-  const cfg = { EST: c.est, HK: c.hooks, SNAP: { at: c.snapshot?.at ?? '', d: c.snapshot?.likes_comments ?? {} }, nonService: c.nonService ?? [] }
+  const cfg = { EST: c.est, HK: c.hooks, SNAP: { at: c.snapshot?.at ?? '', d: c.snapshot?.likes_comments ?? {} }, nonService: c.nonService ?? [], COMP: c.competencia ?? null }
   const col = c.colors
   const rep: Record<string, string> = {
     __DATA__: json(posts),

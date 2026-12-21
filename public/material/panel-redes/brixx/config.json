@@ -342,5 +342,52 @@
     "/material/panel-redes/brixx/post-12-3.jpg"
    ]
   }
- ]
+ ],
+ "competencia": {
+  "fecha": "Agencias de IA y automatización",
+  "funciona": [
+   {
+    "que": "Demos grabadas en pantalla: el asistente contestando un WhatsApp real en 15 segundos",
+    "ejemplo": "Reel vertical, sin voz, con el antes (bandeja llena) y el después (resuelto)"
+   },
+   {
+    "que": "Casos contados por el dueño del negocio, no por la agencia",
+    "ejemplo": "Clip corto del cliente diciendo cuánto tiempo ahorra por semana"
+   },
+   {
+    "que": "Carruseles de problema → solución con números concretos",
+    "ejemplo": "\"Contestabas 80 mensajes por día. Ahora 12.\""
+   },
+   {
+    "que": "Detrás de escena: cómo se arma una automatización paso a paso",
+    "ejemplo": "Captura del flujo + el resultado andando"
+   },
+   {
+    "que": "Preguntas directas al rubro en la portada",
+    "ejemplo": "\"¿Tenés una inmobiliaria y perdés consultas de noche?\""
+   }
+  ],
+  "tendencias": [
+   {
+    "titulo": "Reels de pantalla",
+    "detalle": "Grabaciones del celular con toques marcados"
+   },
+   {
+    "titulo": "Antes / después",
+    "detalle": "La misma tarea con y sin IA"
+   },
+   {
+    "titulo": "IA explicada simple",
+    "detalle": "Sin jerga técnica, con ejemplos del rubro"
+   },
+   {
+    "titulo": "Herramientas por rubro",
+    "detalle": "Una pieza por tipo de negocio"
+   },
+   {
+    "titulo": "Carruseles educativos",
+    "detalle": "5 a 7 láminas, del problema a la solución"
+   }
+  ]
+ }
 }

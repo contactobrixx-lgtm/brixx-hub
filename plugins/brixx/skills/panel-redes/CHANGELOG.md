@@ -1,5 +1,8 @@
 # Changelog panel-redes
 
+## v1.5 — 2026-12-21
+- Nuevo orden: grilla del perfil a la izquierda y calendario a la derecha en la misma fila (el calendario estira sus días hasta el alto de la grilla); abajo, análisis de publicaciones a la izquierda y la tarjeta nueva **Lo que funciona en tu rubro** a la derecha (config `competencia`: lo que les funciona a los referentes y las tendencias, del análisis de Competencia y contenido). Sin `competencia`, el análisis va a todo el ancho.
+
 ## v1.4.1 — 2026-12-21
 - La skill pasa a llamarse `panel-redes` (antes `panel-redes-brixx`). La creación de publicaciones se separa en la
   skill `creador-publicaciones`, que se actualiza con cada corrección.
