@@ -183,7 +183,8 @@ h1 b{font-weight:600}
 .avatar{width:46px;height:46px;border-radius:50%;background:var(--dark);display:flex;align-items:center;justify-content:center;flex-shrink:0}
 .avatar img{width:19px}
 .pname{font-size:14.5px;font-weight:600}.pname small{display:block;font-size:12px;color:var(--mut);font-weight:400;margin-top:1px}
-.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:5px}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;overflow-y:auto;scrollbar-width:thin;align-content:start;grid-auto-rows:max-content;align-items:start;border-radius:10px}
+.cell .st{position:absolute;bottom:7px;right:7px;width:22px;height:22px;display:flex;align-items:center;justify-content:center;border-radius:50%;background:rgba(255,255,255,.94);box-shadow:0 1px 4px rgba(0,0,0,.25)}.cell .st.pend{color:#b7860f}.cell .st.sch{color:#3f8f55}
 .cell{aspect-ratio:4/5;overflow:hidden;position:relative;background:#000;border:0;padding:0;display:block;width:100%;border-radius:10px}
 .cell img{width:100%;height:100%;object-fit:cover;display:block;transition:transform .35s,opacity .25s}
 .cell:hover img{transform:scale(1.04);opacity:.85}
@@ -249,9 +250,9 @@ h1 b{font-weight:600}
 .toast{position:fixed;left:50%;bottom:26px;transform:translateX(-50%);background:var(--dark);color:var(--cream);padding:13px 20px;border-radius:99px;font-size:13px;font-weight:500;z-index:80;display:none;max-width:90vw;box-shadow:0 12px 30px rgba(0,0,0,.3)}
 .toast.on{display:block}
 @media(max-width:820px){.rmodal .mbox{grid-template-columns:1fr}.rside{display:none}}
-.bdg{display:flex;gap:6px;flex-wrap:wrap;margin-top:2px}.b{display:inline-flex;align-items:center;gap:4px;font-size:13px;font-weight:600}.b.ok{color:#3f8f55}.b.sch{color:#d9a31c}.b.id{color:var(--mut);font-size:11px;font-weight:500}
-.thumbs img,.ph{width:26px;height:33px;border-radius:5px;object-fit:cover;display:block}.ph{border:1.5px dashed rgba(60,40,10,.3);overflow:hidden;background:rgba(60,40,10,.05)}.ph img{width:100%;height:100%;opacity:.55}.ph.sc2{border-color:#d9a31c}.thumbs{gap:3px;flex-wrap:wrap;align-items:center}.more2{font-size:10px;color:var(--mut);font-weight:600}
-@media(max-width:600px){.thumbs img,.ph{width:18px;height:23px}}
+.bdg{display:flex;gap:6px;flex-wrap:wrap;margin-top:2px}.b{display:inline-flex;align-items:center;gap:4px;font-size:13px;font-weight:600}.b.ok{color:#3f8f55}.b.sch{color:#3f8f55}.b.pend{color:#d9a31c}.b.id{color:var(--mut);font-size:11px;font-weight:500}
+.thumbs img,.ph{width:26px;height:33px;border-radius:5px;object-fit:cover;display:block}.ph{border:1.5px dashed rgba(60,40,10,.3);overflow:hidden;background:rgba(60,40,10,.05)}.ph img{width:100%;height:100%;opacity:.55}.ph.sc2{border-color:#3f8f55}.ph.pe{border-color:#d9a31c}.thumbs img.pe{outline:1.5px dashed #d9a31c;outline-offset:-1.5px;opacity:.75}.thumbs img.sc{outline:1.5px solid #3f8f55;outline-offset:-1.5px}.thumbs{gap:3px;flex-wrap:wrap;align-items:center}.more2{font-size:10px;color:var(--mut);font-weight:600}
+@media(max-width:600px){.thumbs img,.ph{width:18px;height:23px}.cell .st{width:18px;height:18px;bottom:5px;right:5px}.cell .st svg{width:11px;height:11px}}
 /* popup */
 .modal{position:fixed;inset:0;background:rgba(28,20,10,.55);backdrop-filter:blur(8px);display:none;align-items:center;justify-content:center;z-index:50;padding:24px}
 .modal.on{display:flex}
@@ -340,7 +341,7 @@ h1 b{font-weight:600}
     </div>
     <div class="dow"><div>Lun</div><div>Mar</div><div>Mié</div><div>Jue</div><div>Vie</div><div>Sáb</div><div>Dom</div></div>
     <div class="days" id="days"></div>
-    <div class="legend"><span style="color:#3f8f55">✓ <span style="color:var(--mut)">Publicado</span></span><span style="color:#d9a31c">◷ <span style="color:var(--mut)">Programado</span></span><span>Idea</span></div>
+    <div class="legend"><span style="color:#3f8f55">✓ <span style="color:var(--mut)">Publicado</span></span><span style="color:#3f8f55">◷ <span style="color:var(--mut)">Programado</span></span><span style="color:#d9a31c">◷ <span style="color:var(--mut)">Pendiente de aprobación</span></span><span>Idea</span></div>
    </div>
 
   </article>
@@ -386,7 +387,7 @@ h1 b{font-weight:600}
      <input id="f-title" placeholder="Título o tema (ej. Reel recorrido del espacio)" maxlength="80" required style="margin-top:0">
      <div class="f2">
       <label>Formato<select id="f-format"><option>Post</option><option>Carrusel</option><option>Reel</option><option>Historia</option></select></label>
-      <label>Estado<select id="f-status"><option>Idea</option><option selected>Programado</option><option>Publicado</option></select></label>
+      <label>Estado<select id="f-status"><option>Idea</option><option value="Pendiente">Pendiente de aprobación</option><option selected>Programado</option><option>Publicado</option></select></label>
      </div>
      <div class="f2">
       <label>Hora (opcional)<input id="f-time" type="time"></label>
@@ -415,6 +416,7 @@ const ICON_ARROW='<svg width="14" height="14" viewBox="0 0 14 14" fill="none" st
 const ICON_CHECK='<svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 6.2l2.4 2.4 4.6-5"/></svg>';
 const ICON_CAR='<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><rect x="1.5" y="4.5" width="10" height="10" rx="2"/><path d="M4.5 1.5h8a2 2 0 0 1 2 2v8"/></svg>';
 const ICON_REEL='<svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><path d="M4 2.6v10.8a.6.6 0 0 0 .9.5l8.6-5.4a.6.6 0 0 0 0-1L4.9 2.1a.6.6 0 0 0-.9.5z"/></svg>';
+const ICON_CLK='<svg width="13" height="13" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="7" cy="7" r="5.4"/><path d="M7 4v3.2l2 1.2"/></svg>';
 const ICON_IMG='<svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2.5" width="12" height="11" rx="3"/><circle cx="6" cy="6.5" r="1.2"/><path d="M2.5 11.5l3.5-3 3 2.5 2-1.5 2.5 2"/></svg>';
 
 /* ---- datos ---- */
@@ -425,14 +427,18 @@ const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(store))}catch(e){}};
 const todayD=new Date();const TODAY=iso(todayD);
 let view={y:todayD.getFullYear(),m:todayD.getMonth()};
 let sel=TODAY;let editing=null;
+/* Estado de cada post: sin `estado` = publicado; 'pendiente' (de aprobación) o 'programado'. ESTP lo puede pisar quien embebe el panel. */
+let ESTP={};
+const EP=p=>ESTP[p.n]||p.estado||'publicado';
+const PUB=()=>P.filter(p=>EP(p)==='publicado');
 const SERV=P.filter(p=>!CFG.nonService.includes(p.name)).length;
 
 /* ---- hero ---- */
 function renderHero(){
-  const it=store.items,prog=it.filter(i=>i.status==='Programado').length,ideas=it.filter(i=>i.status==='Idea').length,done=it.filter(i=>i.status==='Publicado').length;
-  const total=P.length+it.length,pct=Math.round((P.length+done)/total*100);
+  const it=store.items,pub=PUB().length,prog=it.filter(i=>i.status==='Programado').length+P.filter(p=>EP(p)==='programado').length,pend=it.filter(i=>i.status==='Pendiente').length+P.filter(p=>EP(p)==='pendiente').length,done=it.filter(i=>i.status==='Publicado').length;
+  const total=P.length+it.length,pct=Math.round((pub+done)/Math.max(1,total)*100);
   $('hsub').textContent=`Feed de @__HANDLE__ · ${longDate(TODAY)}`;
-  $('pbars').innerHTML=`<div class="pb"><div class="l">Publicados</div><div class="pbar dark">${P.length+done}</div></div><div class="pb"><div class="l">Programados</div><div class="pbar gold">${prog}</div></div><div class="pb"><div class="l">Ideas</div><div class="pbar str">${ideas}</div></div><div class="pb"><div class="l">Avance del plan</div><div class="pbar out">${pct}%</div></div>`;
+  $('pbars').innerHTML=`<div class="pb"><div class="l">Publicados</div><div class="pbar dark">${pub+done}</div></div><div class="pb"><div class="l">Programados</div><div class="pbar gold">${prog}</div></div><div class="pb"><div class="l">Por aprobar</div><div class="pbar str">${pend}</div></div><div class="pb"><div class="l">Avance del plan</div><div class="pbar out">${pct}%</div></div>`;
   const ic=p=>`<span class="ic"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">${p}</svg></span>`;
   $('bigs').innerHTML=`<div class="bn"><div class="l">${ic('<rect x="2" y="2.5" width="12" height="11" rx="3"/><circle cx="6" cy="6.5" r="1.2"/><path d="M2.5 11.5l3.5-3 3 2.5 2-1.5 2.5 2"/>')}Posts</div><div class="n">${P.length}</div></div><div class="bn"><div class="l">${ic('<path d="M8 1.8l1.7 3.7 4 .5-3 2.8.8 4-3.5-2-3.5 2 .8-4-3-2.8 4-.5z"/>')}Servicios</div><div class="n">${SERV}</div></div><div class="bn"><div class="l">${ic('<rect x="2" y="3" width="12" height="11" rx="3"/><path d="M5 1.5v3M11 1.5v3M2 7h12"/>')}En el plan</div><div class="n">${it.filter(i=>i.status!=='Publicado').length}</div></div>`;
   $('phimg').src=PH;$('phpl').textContent=`${P.length} posts`;
@@ -485,12 +491,12 @@ function renderCal(){
     const d=new Date(view.y,view.m,1-off+i);const s=iso(d);const out=d.getMonth()!==view.m;
     const {pubs,items}=byDate(s);
     let inner=`<span class="num">${d.getDate()}</span>`;
-    const np=pubs.length+items.filter(x=>x.status==='Publicado').length,ns=items.filter(x=>x.status==='Programado').length,ni=items.filter(x=>x.status==='Idea').length;
+    const np=pubs.filter(p=>EP(p)==='publicado').length+items.filter(x=>x.status==='Publicado').length,ns=pubs.filter(p=>EP(p)==='programado').length+items.filter(x=>x.status==='Programado').length,ne=pubs.filter(p=>EP(p)==='pendiente').length+items.filter(x=>x.status==='Pendiente').length,ni=items.filter(x=>x.status==='Idea').length;
     const CK='<svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 7.4l3 3 6-6.4"/></svg>',CL='<svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="7" cy="7" r="5.4"/><path d="M7 4v3.2l2 1.2"/></svg>';
-    const th=[];pubs.forEach(p=>th.push(`<img src="${p.img}" alt="">`));
-    items.filter(x=>x.status!=='Idea').forEach(x=>{const m=/Réplica del Post (\d+)/.exec(x.note||''),bp=m&&P.find(p=>p.n===+m[1]);th.push(`<span class="ph${x.status==='Programado'?' sc2':''}">${bp?`<img src="${bp.img}" alt="">`:''}</span>`)});
+    const th=[];pubs.forEach(p=>{const e=EP(p);th.push(`<img src="${p.img}" alt=""${e==='pendiente'?' class="pe"':e==='programado'?' class="sc"':''}>`)});
+    items.filter(x=>x.status!=='Idea').forEach(x=>{const m=/Réplica del Post (\d+)/.exec(x.note||''),bp=m&&P.find(p=>p.n===+m[1]);th.push(`<span class="ph${x.status==='Programado'?' sc2':x.status==='Pendiente'?' pe':''}">${bp?`<img src="${bp.img}" alt="">`:''}</span>`)});
     if(th.length)inner+=`<div class="thumbs">${th.slice(0,4).join('')}${th.length>4?`<span class="more2">+${th.length-4}</span>`:''}</div>`;
-    if(np||ns||ni)inner+=`<div class="bdg">${np?`<span class="b ok" title="${np} publicado${np>1?'s':''}">${CK}${np}</span>`:''}${ns?`<span class="b sch" title="${ns} programado${ns>1?'s':''}">${CL}${ns}</span>`:''}${ni?`<span class="b id" title="${ni} idea${ni>1?'s':''}">idea ${ni}</span>`:''}</div>`;
+    if(np||ns||ne||ni)inner+=`<div class="bdg">${np?`<span class="b ok" title="${np} publicado${np>1?'s':''}">${CK}${np}</span>`:''}${ns?`<span class="b sch" title="${ns} programado${ns>1?'s':''}">${CL}${ns}</span>`:''}${ne?`<span class="b pend" title="${ne} pendiente${ne>1?'s':''} de aprobación">${CL}${ne}</span>`:''}${ni?`<span class="b id" title="${ni} idea${ni>1?'s':''}">idea ${ni}</span>`:''}</div>`;
     h+=`<button type="button" class="day${out?' out':''}${s===TODAY?' today':''}${s===sel?' sel':''}" data-d="${s}">${inner}</button>`;
   }
   $('days').innerHTML=h;
@@ -547,11 +553,12 @@ function renderGrid(){
   order=tiles.filter(x=>x.t==='img').map(x=>x.i);
   if(q&&!order.length){$('grid').innerHTML='<p class="empty" style="grid-column:1/-1;padding:10px 0">No hay posts que coincidan.</p>';$('gnote').textContent='';return}
   $('grid').innerHTML=tiles.map(x=>{
-    if(x.t==='img'){const p=P[x.i];return `<button class="cell" data-i="${x.i}" aria-label="Abrir post ${p.n}"><img src="${p.img}" alt="${esc(p.name)}">${p.video?`<span class="fm" title="Reel">${ICON_REEL}</span>`:(p.slides||[]).length>1?`<span class="fm" title="Carrusel">${ICON_CAR}</span>`:''}<div class="ov">${esc(p.name)}</div></button>`}
-    const it=x.it;const c=it.status==='Publicado'?' done':it.status==='Idea'?' idea':'';
-    return `<button class="cell ghost${c}" data-d="${it.date}" aria-label="${esc(it.title)}"><span class="gt">${esc(it.status)} · ${esc(it.format)}</span><span class="gh">${esc(it.title)}</span><span class="gd">${shortDate(it.date)}${it.time?' · '+esc(it.time):''}</span></button>`}).join('');
+    if(x.t==='img'){const p=P[x.i],e=EP(p);return `<button class="cell" data-i="${x.i}" aria-label="Abrir post ${p.n}"><img src="${p.img}" alt="${esc(p.name)}">${e==='pendiente'?`<span class="st pend" title="Pendiente de aprobación">${ICON_CLK}</span>`:e==='programado'?`<span class="st sch" title="Programado para el ${shortDate(p.date)}">${ICON_CLK}</span>`:''}${p.video?`<span class="fm" title="Reel">${ICON_REEL}</span>`:(p.slides||[]).length>1?`<span class="fm" title="Carrusel">${ICON_CAR}</span>`:''}<div class="ov">${esc(p.name)}</div></button>`}
+    const it=x.it;const c=it.status==='Publicado'?' done':it.status==='Idea'||it.status==='Pendiente'?' idea':'';
+    return `<button class="cell ghost${c}" data-d="${it.date}" aria-label="${esc(it.title)}"><span class="gt">${esc(it.status==='Pendiente'?'Por aprobar':it.status)} · ${esc(it.format)}</span><span class="gh">${esc(it.title)}</span><span class="gd">${shortDate(it.date)}${it.time?' · '+esc(it.time):''}</span></button>`}).join('');
   $('grid').querySelectorAll('.cell[data-i]').forEach(c=>c.onclick=()=>openModal(+c.dataset.i));
   $('grid').querySelectorAll('.cell[data-d]').forEach(c=>c.onclick=()=>{selectDay(c.dataset.d);openPanel()});
+  altoGrid();
   const pend=store.items.filter(i=>i.status!=='Publicado').length;
   $('gnote').textContent=pend?'Los recuadros punteados son publicaciones del calendario que todavía no están en el perfil.':'';
 }
@@ -586,6 +593,10 @@ function renderLib(){
   $('lib').querySelectorAll('[data-r]').forEach(b=>b.onclick=()=>openRep(+b.dataset.r));
 }
 $('srch').oninput=()=>renderGrid();
+/* La grilla muestra hasta 9 publicaciones (3 filas) y el resto con scroll, como el perfil: lo último arriba */
+function topeGrid(){const g=$('grid'),c=g.querySelector('.cell');g.style.maxHeight=c&&g.children.length>9?`${c.getBoundingClientRect().height*3+10}px`:''}
+function altoGrid(){topeGrid();$('grid').scrollTop=0}
+new ResizeObserver(topeGrid).observe($('grid'));
 
 /* ---- replicar ---- */
 const HK=CFG.HK;
@@ -641,7 +652,7 @@ function mediaPost(p,k){
 }
 function openModal(pi){
   cur=pi;const p=P[pi];mediaPost(p,0);$('mhook').textContent=p.hook;$('mcap').textContent=p.caption;$('mtags').textContent=p.tags;
-  $('mname').textContent=`Post ${p.n} · ${p.name}`;$('mdate').textContent=`Publicado el ${shortDate(p.date)}`;
+  $('mname').textContent=`Post ${p.n} · ${p.name}`;{const e=EP(p);$('mdate').textContent=e==='pendiente'?`Pendiente de aprobación · propuesto para el ${shortDate(p.date)}`:e==='programado'?`Programado para el ${shortDate(p.date)}`:`Publicado el ${shortDate(p.date)}`}
   if(p.video){$('mdl').href=p.video;$('mdl').download=p.file.replace(/\.\w+$/,'')+'.mp4'}$('mcopy').textContent='Copiar caption + hashtags';$('mdl').textContent=p.video?'Descargar reel':'Descargar imagen';
   $('modal').classList.add('on');document.body.style.overflow='hidden';
 }

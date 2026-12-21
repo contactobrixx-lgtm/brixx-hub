@@ -1,5 +1,10 @@
 # Changelog panel-redes
 
+## v1.6 — 2026-12-21
+- Estado de cada post (`estado` opcional): sin él = publicado; `pendiente` (de aprobación) o `programado`. En el calendario: tilde verde = publicado, reloj verde = programado, reloj amarillo = pendiente de aprobación (con la leyenda). En la grilla, un reloj chico abajo a la derecha (amarillo o verde); en el popup, "Pendiente de aprobación · propuesto para…" o "Programado para…". En el resumen, Publicados cuenta solo lo publicado y "Por aprobar" reemplaza a Ideas.
+- La grilla muestra hasta 9 publicaciones (3 filas) y el resto con scroll vertical, siempre lo último arriba.
+- Los ítems del calendario suman el estado "Pendiente de aprobación".
+
 ## v1.5 — 2026-12-21
 - Nuevo orden: grilla del perfil a la izquierda y calendario a la derecha en la misma fila (el calendario estira sus días hasta el alto de la grilla); abajo, análisis de publicaciones a la izquierda y la tarjeta nueva **Lo que funciona en tu rubro** a la derecha (config `competencia`: lo que les funciona a los referentes y las tendencias, del análisis de Competencia y contenido). Sin `competencia`, el análisis va a todo el ancho.
 
