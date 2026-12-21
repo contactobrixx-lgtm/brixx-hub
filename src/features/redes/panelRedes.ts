@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { supabase } from '../../lib/supabase'
 import { llamar } from '../agentes/useAgentes'
 import type { ConfigPanelRedes, PanelRedes } from '../../types/db'
+import { PUENTE } from './puente'
 
 /**
  * Panel de redes (herramienta "Estudio de contenido con IA" = skill panel-redes-brixx). La función agentes arma el
@@ -24,8 +25,11 @@ const json = (v: unknown) =>
     .replace(/</g, '\\u003c')
     .replace(/\u2028|\u2029/g, ' ')
 
-/** build_panel.py en el navegador: devuelve el HTML del panel */
-export async function armarHtmlPanel(c: ConfigPanelRedes): Promise<string> {
+/**
+ * build_panel.py en el navegador: devuelve el HTML del panel. Con `hub` (el panel de brixx en /redes) suma el puente:
+ * el calendario y las publicaciones pasan a ser la cola del hub, que publica sola (`puente.ts`).
+ */
+export async function armarHtmlPanel(c: ConfigPanelRedes, opciones: { hub?: boolean } = {}): Promise<string> {
   const t = await leerPlantilla()
   const total = c.posts.length
   const posts = c.posts.map((p) => ({ ...p, seq: total + 1 - p.n, date: p.date || c.default_date }))
@@ -51,7 +55,7 @@ export async function armarHtmlPanel(c: ConfigPanelRedes): Promise<string> {
   let salida = t
   for (const [k, v] of Object.entries(rep)) salida = salida.split(k).join(v)
   // La firma de la herramienta, chica al pie de todos los paneles (fuera de la plantilla de la skill, que queda igual)
-  return salida.replace(/<\/body>(?![\s\S]*<\/body>)/, `${FIRMA}</body>`)
+  return salida.replace(/<\/body>(?![\s\S]*<\/body>)/, `${FIRMA}${opciones.hub ? PUENTE : ''}</body>`)
 }
 
 const FIRMA =
