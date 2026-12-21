@@ -7,7 +7,7 @@
 *{box-sizing:border-box;margin:0;padding:0}
 html{scroll-behavior:smooth}
 body{font-family:'DM Sans',system-ui,-apple-system,'Segoe UI',sans-serif;color:var(--ink);min-height:100vh;-webkit-font-smoothing:antialiased;
- background:radial-gradient(900px 520px at 88% 8%,rgba(243,221,155,.85),transparent 70%),radial-gradient(800px 600px at 4% 96%,rgba(227,191,98,.35),transparent 70%),linear-gradient(135deg,#e9dfcb 0%,#f3ead7 45%,#efe0b3 100%);}
+ background:radial-gradient(900px 520px at 88% 8%,color-mix(in srgb,var(--gold2) 85%,transparent),transparent 70%),radial-gradient(800px 600px at 4% 96%,color-mix(in srgb,var(--gold) 35%,transparent),transparent 70%),linear-gradient(135deg,color-mix(in srgb,var(--cream) 80%,var(--goldd)) 0%,color-mix(in srgb,var(--cream) 70%,var(--gold2)) 45%,color-mix(in srgb,var(--cream) 62%,var(--gold)) 100%);}
 button,input,select,textarea{font-family:inherit;color:inherit}
 button{cursor:pointer}
 svg{display:block}
@@ -225,7 +225,7 @@ h1 b{font-weight:600}
 @media(max-width:700px){.an{grid-template-columns:22px 84px minmax(0,1fr)}.an img{width:84px;min-height:110px}.an .sc{grid-column:1/-1}.mf{grid-template-columns:repeat(2,1fr)}}
 .an .btns button.rpl{background:var(--dark);color:var(--cream);border-color:var(--dark)}.an .btns button.rpl:hover{background:#000}
 .rmodal .mbox{grid-template-columns:260px minmax(0,560px);max-width:min(900px,100%)}
-.rside{background:#f3ead7;padding:20px;display:flex;flex-direction:column;gap:12px;overflow:auto}
+.rside{background:color-mix(in srgb,var(--cream) 70%,var(--gold2));padding:20px;display:flex;flex-direction:column;gap:12px;overflow:auto}
 .rside img{width:100%;border-radius:16px;display:block}
 .rside .big{font-size:34px}
 .rbody{padding:20px;overflow:auto;display:flex;flex-direction:column;gap:12px;max-height:calc(100vh - 48px)}
@@ -550,9 +550,9 @@ let showAll=false;
 let openM=null;
 function renderLib(){
   const rk=ranking(showAll?10:5);
-  $('anmode').textContent=`IG leído ${SNAP.at}`;
   const V=Object.values(SNAP.d),tl=V.reduce((a,v)=>a+v[0],0),tc=V.reduce((a,v)=>a+v[1],0),best=ranking(12)[0];
-  $('annote').innerHTML=`<span><b>${tl}</b> likes</span><span><b>${tc}</b> comentarios</span><span><b>${(tl/V.length).toFixed(1)}</b> likes por post</span><span><b>${((tl+tc)/V.length).toFixed(1)}</b> interacciones por post</span><span>Mejor: <b>${esc(best.p.name)}</b></span>`;
+  $('anmode').textContent=V.length?`IG leído ${SNAP.at}`:'Potencial estimado';
+  $('annote').innerHTML=V.length?`<span><b>${tl}</b> likes</span><span><b>${tc}</b> comentarios</span><span><b>${(tl/V.length).toFixed(1)}</b> likes por post</span><span><b>${((tl+tc)/V.length).toFixed(1)}</b> interacciones por post</span><span>Mejor: <b>${esc(best.p.name)}</b></span>`:`<span>Todavía sin likes ni comentarios leídos: el orden sale del potencial estimado</span><span>Mejor: <b>${esc(best.p.name)}</b></span>`;
   $('lib').innerHTML=rk.map((x,i)=>{const p=x.p,e=EST[p.n],m=met[p.n]||{};
     return `<div class="an"><div class="rk">${i+1}</div><img src="${p.img}" alt="" data-open="${P.indexOf(p)}">
     <div class="lt">Post ${p.n} · ${esc(p.name)}<small>${esc(p.hook)}</small><div class="sx" style="margin-top:4px">Público: ${esc(e[3])}</div><div class="rp">↻ ${esc(e[4])}</div>

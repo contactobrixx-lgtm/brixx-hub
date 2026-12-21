@@ -1,5 +1,10 @@
 # Changelog panel-redes-brixx
 
+## v1.2 — 2026-12-21
+- El fondo (degradado y resplandores) y el lateral de Replicar salen de los colores de la marca (`cream`, `gold`, `gold2`, `goldd`) en lugar del beige fijo: con la paleta de Almalá se ve igual y con la de brixx queda en su azul.
+- Análisis sin likes ni comentarios leídos (marca nueva, cuenta que no se puede leer): dice "Potencial estimado" en lugar de mostrar NaN.
+- Primer panel propio: brixx (12 posts-catálogo con sus servicios).
+
 ## v1.1 — 2026-12-17
 - Pasa a ser la herramienta "Estudio de contenido con IA" del hub y entra al plugin brixx.
 - El hub arma el panel solo desde la carpeta del cliente (Instagram por la API de Meta + análisis de Competencia y contenido) y lo publica en `/redes/<token>`.
