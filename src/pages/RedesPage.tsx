@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { AlertTriangle, CalendarClock, CheckCircle2, ExternalLink, ImagePlus, Layers, Loader2, Pencil, Plus, RefreshCw, Send, Trash2, Wand2, X } from 'lucide-react'
+import { AlertTriangle, CalendarClock, CheckCircle2, ExternalLink, ImagePlus, Layers, Loader2, Pencil, Plus, Send, Trash2, Wand2, X } from 'lucide-react'
 import { Badge, Chip, Segmentado } from '../components/ui/Badge'
 import { BotonIcono } from '../components/ui/BotonIcono'
 import { Button } from '../components/ui/Button'
@@ -9,7 +9,7 @@ import { Field, Input, Textarea } from '../components/ui/Field'
 import { Modal } from '../components/ui/Modal'
 import { Spinner } from '../components/ui/Spinner'
 import { cn } from '../components/ui/cn'
-import { armarHtmlPanel, usePanelPublico } from '../features/redes/panelRedes'
+import { armarHtmlPanel } from '../features/redes/panelRedes'
 import {
   borrarImagenesRedes,
   escribirTexto,
@@ -18,6 +18,7 @@ import {
   TOKEN_PANEL_BRIXX,
   urlRedes,
   useEstadoRedes,
+  usePanelBrixx,
   usePublicacionesRedes,
 } from '../features/redes/useRedes'
 import { errorLegible } from '../lib/format'
@@ -47,7 +48,6 @@ export function RedesPage() {
   const [vista, setVista] = useState<Vista>('panel')
   const pubs = usePublicacionesRedes()
   const { estado, auto, cambiarAuto } = useEstadoRedes()
-  const panel = usePanelPublico(TOKEN_PANEL_BRIXX, true)
   const [editando, setEditando] = useState<PublicacionRedes | 'nueva' | null>(null)
   const [inicial, setInicial] = useState<Inicial | null>(null)
 
@@ -85,7 +85,7 @@ export function RedesPage() {
       </div>
 
       {vista === 'panel' ? (
-        <PanelBrixx panel={panel} pubs={pubs.filas} onNueva={nueva} onEditar={editar} onBorrar={borrar} />
+        <PanelBrixx pubs={pubs.filas} onNueva={nueva} onEditar={editar} onBorrar={borrar} />
       ) : (
         <Publicaciones pubs={pubs} onNueva={() => nueva()} onEditar={(p) => (setInicial(null), setEditando(p))} />
       )}
@@ -583,23 +583,21 @@ function itemsDelPanel(filas: PublicacionRedes[], leido: string | null) {
  * que cambia y recibe lo que pide (nueva publicación, editar, borrar)
  */
 function PanelBrixx({
-  panel,
   pubs,
   onNueva,
   onEditar,
   onBorrar,
 }: {
-  panel: ReturnType<typeof usePanelPublico>
   pubs: PublicacionRedes[]
   onNueva: (i: Inicial) => void
   onEditar: (id: string) => void
   onBorrar: (id: string) => void
 }) {
   const [doc, setDoc] = useState<string | null>(null)
-  const [rehaciendo, setRehaciendo] = useState(false)
   const marco = useRef<HTMLIFrameElement>(null)
-  const config = panel.datos?.estado === 'listo' ? panel.datos.config : null
-  const leido = panel.datos?.estado === 'listo' ? panel.datos.actualizado : null
+  const { config, error } = usePanelBrixx()
+  // Los posts del panel son los posts-catálogo fijos: todo lo publicado desde el hub se muestra aparte
+  const leido = null
   useEffect(() => {
     if (!config) return
     let vivo = true
@@ -633,26 +631,13 @@ function PanelBrixx({
     return () => window.removeEventListener('message', oir)
   }, [])
 
-  const fallo = panel.error ?? (panel.datos?.estado === 'error' ? 'No se pudo armar el panel.' : null)
+  const fallo = error
   return (
     <div className="relative -mx-4 overflow-hidden border-y border-borde sm:mx-0 sm:rounded-2xl sm:border">
       {doc ? (
         <>
           <iframe ref={marco} title="Panel de redes de brixx" srcDoc={doc} className="block h-[calc(100dvh-150px)] min-h-[600px] w-full border-0 bg-white" />
-          <div className="absolute right-3 bottom-3 flex gap-1 rounded-xl border border-borde bg-fondo/90 p-1">
-            <BotonIcono
-              nombre="Volver a leer el Instagram y rearmar el panel"
-              tono="tenue"
-              deshabilitado={rehaciendo}
-              onClick={async () => {
-                setRehaciendo(true)
-                await panel.rehacer()
-                setDoc(null)
-                setRehaciendo(false)
-              }}
-            >
-              <RefreshCw className={cn('size-4', rehaciendo && 'animate-spin')} />
-            </BotonIcono>
+          <div className="absolute right-3 bottom-3 flex rounded-xl border border-borde bg-fondo/90 p-1">
             <BotonIcono nombre="Abrir el link del panel (para compartir)" tono="tenue" href={`/redes/${TOKEN_PANEL_BRIXX}`}>
               <ExternalLink className="size-4" />
             </BotonIcono>
@@ -666,15 +651,11 @@ function PanelBrixx({
               <p className="mt-1 text-sm text-tenue">
                 <ConEnlaces texto={errorLegible(fallo)} />
               </p>
-              <Button className="mt-4" onClick={panel.rehacer}>
-                Reintentar
-              </Button>
             </div>
           ) : (
             <div className="max-w-md">
               <Loader2 className="mx-auto mb-3 size-6 animate-spin text-acento-texto" />
-              <p className="font-semibold">Armando el panel de brixx…</p>
-              <p className="mt-1 text-sm text-tenue">Leo su Instagram y armo el análisis. Tarda uno o dos minutos.</p>
+              <p className="font-semibold">Abriendo el panel de brixx…</p>
             </div>
           )}
         </div>

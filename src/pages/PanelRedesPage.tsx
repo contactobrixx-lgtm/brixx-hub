@@ -3,6 +3,7 @@ import { useParams } from 'react-router-dom'
 import { Loader2, RefreshCw } from 'lucide-react'
 import { useAuth } from '../auth/AuthProvider'
 import { armarHtmlPanel, usePanelPublico } from '../features/redes/panelRedes'
+import { TOKEN_PANEL_BRIXX, usePanelBrixx } from '../features/redes/useRedes'
 import { PantallaCarga } from '../components/ui/Spinner'
 import { ConEnlaces } from '../components/ui/ConEnlaces'
 import { errorLegible } from '../lib/format'
@@ -16,7 +17,14 @@ export function PanelRedesPage() {
   const { token } = useParams()
   const { session, miembro } = useAuth()
   const socio = !!session && !!miembro
-  const { datos, cargando, error, rehacer } = usePanelPublico(token, socio)
+  // El de brixx es fijo (sus posts-catálogo): no se arma desde Instagram
+  const propio = token === TOKEN_PANEL_BRIXX
+  const fijo = usePanelBrixx(propio)
+  const publico = usePanelPublico(propio ? undefined : token, socio)
+  const datos = propio ? (fijo.config ? { estado: 'listo' as const, config: fijo.config, actualizado: '' } : null) : publico.datos
+  const cargando = propio ? !fijo.config && !fijo.error : publico.cargando
+  const error = propio ? fijo.error : publico.error
+  const rehacer = publico.rehacer
   const [doc, setDoc] = useState<string | null>(null)
   const [rehaciendo, setRehaciendo] = useState(false)
 
@@ -61,7 +69,7 @@ export function PanelRedesPage() {
   return (
     <div className="fixed inset-0 bg-white">
       <iframe title="Panel de redes" srcDoc={doc} className="size-full border-0" />
-      {socio && (
+      {socio && !propio && (
         <button
           type="button"
           title="Volver a leer el Instagram y rearmar el panel"

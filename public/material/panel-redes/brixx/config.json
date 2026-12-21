@@ -1,0 +1,294 @@
+{
+ "brand": "brixx",
+ "handle": "brixx",
+ "tagline": "brixx | Soluciones digitales con IA",
+ "key": "brixx",
+ "colors": {
+  "ink": "#16171a",
+  "cream": "#eef1f8",
+  "gold": "#2D61FE",
+  "gold2": "#C4CFFE",
+  "goldd": "#1e46c4",
+  "dark": "#121316"
+ },
+ "logo": "/material/panel-redes/brixx/logo.png",
+ "hero_photo": "/material/panel-redes/brixx/hero.jpg",
+ "nonService": [
+  "Intro",
+  "Contacto"
+ ],
+ "snapshot": {
+  "at": "",
+  "likes_comments": {}
+ },
+ "est": {
+  "1": [
+   70,
+   62,
+   55,
+   "Dueños de pymes",
+   "Presentación con un caso real"
+  ],
+  "2": [
+   92,
+   90,
+   85,
+   "Comercios con muchas consultas",
+   "El mismo bot para turnos de salud"
+  ],
+  "3": [
+   88,
+   72,
+   80,
+   "Bares y restaurantes",
+   "Video del plato apareciendo en la mesa"
+  ],
+  "4": [
+   85,
+   70,
+   78,
+   "Tiendas online de moda y deco",
+   "Antes y después de una devolución"
+  ],
+  "5": [
+   86,
+   76,
+   74,
+   "Inmobiliarias y desarrolladoras",
+   "Recorrido del plano al render"
+  ],
+  "6": [
+   90,
+   82,
+   84,
+   "Mayoristas y distribuidoras",
+   "El pedido llegando armado por WhatsApp"
+  ],
+  "7": [
+   80,
+   78,
+   70,
+   "Marcas que ya invierten en anuncios",
+   "Caso con el costo por venta real"
+  ],
+  "8": [
+   84,
+   80,
+   88,
+   "Creadores de contenido",
+   "El panel mostrando la idea de mañana"
+  ],
+  "9": [
+   78,
+   64,
+   72,
+   "Estudios de arquitectura",
+   "Del boceto a la obra terminada"
+  ],
+  "10": [
+   82,
+   74,
+   68,
+   "Pymes que crecieron a mano",
+   "El panel de la mañana del dueño"
+  ],
+  "11": [
+   76,
+   66,
+   80,
+   "Empresas con productos difíciles de explicar",
+   "Antes y después de una propuesta con video"
+  ],
+  "12": [
+   60,
+   55,
+   50,
+   "Quien ya nos conoce",
+   "Testimonio de un cliente"
+  ]
+ },
+ "hooks": {
+  "1": [
+   "¿Tenés una pyme y sentís que la tecnología te pasa por al lado?",
+   "¿Querés usar IA en tu negocio y no sabés por dónde arrancar?",
+   "¿Tu competencia ya automatizó y vos seguís a mano?"
+  ],
+  "2": [
+   "¿Tenés un consultorio y perdés turnos por no contestar a tiempo?",
+   "¿Sos inmobiliaria y las consultas llegan a la noche?",
+   "¿Tenés un local y repetís los mismos precios 50 veces por día?"
+  ],
+  "3": [
+   "¿Tenés una cafetería y tus clientes dudan entre dos platos?",
+   "¿Abriste un bar nuevo y querés que hablen de tu carta?",
+   "¿Tenés una hamburguesería y querés que tu burger se vea gigante?"
+  ],
+  "4": [
+   "¿Vendés muebles y te preguntan si entran en el living?",
+   "¿Tenés una marca de ropa y querés que tu tienda se vea distinta?",
+   "¿Vendés por Instagram y te piden más fotos de cada producto?"
+  ],
+  "5": [
+   "¿Sos desarrolladora y vendés en pozo sin nada para mostrar?",
+   "¿Tenés unidades en preventa y los interesados no se imaginan el depto?",
+   "¿Sos arquitecto y tus clientes no entienden el proyecto en planos?"
+  ],
+  "6": [
+   "¿Tenés una distribuidora y mandás listas de precios en PDF?",
+   "¿Vendés a técnicos y te piden precio por cantidad todo el día?",
+   "¿Tu lista de precios cambia cada semana y nadie la tiene al día?"
+  ],
+  "7": [
+   "¿Boosteás publicaciones y no sabés si venden?",
+   "¿Tenés un ecommerce y el anuncio trae visitas pero no ventas?",
+   "¿Lanzás un curso y no sabés cuánto invertir en anuncios?"
+  ],
+  "8": [
+   "¿Manejás las redes de tus clientes y armás todo a mano?",
+   "¿Tenés una marca y publicás cuando te acordás?",
+   "¿Sos coach y no sabés qué post te trae clientes?"
+  ],
+  "9": [
+   "¿Tenés un estudio de diseño y tu web no muestra lo que hacés?",
+   "¿Fabricás saunas o casas y querés vender afuera?",
+   "¿Sos constructora y tu Instagram vende más que tu web?"
+  ],
+  "10": [
+   "¿Tenés varios vendedores y no sabés qué vende cada uno?",
+   "¿Tu stock nunca coincide con lo que hay en el depósito?",
+   "¿Llevás los pedidos por WhatsApp y se te pierden?"
+  ],
+  "11": [
+   "¿Mandás propuestas y el cliente no las lee?",
+   "¿Tu equipo explica el producto distinto cada vez?",
+   "¿Lanzás algo nuevo y nadie entiende qué es?"
+  ],
+  "12": [
+   "¿Ya viste lo que hacemos y querés arrancar?",
+   "¿Tenés una idea y no sabés si se puede hacer?",
+   "¿Querés una demo con tu marca antes de decidir?"
+  ]
+ },
+ "posts": [
+  {
+   "n": 1,
+   "name": "Intro",
+   "file": "Post 01 Intro.jpg",
+   "hook": "Soluciones digitales con IA para tu negocio.",
+   "caption": "Somos brixx: armamos bots, webs 3D, sistemas y contenido con IA para que tu negocio venda más y trabaje menos.\n\nEmpezamos por lo que más te urge hoy y crecemos de a una etapa.\n\nRecorré el perfil y fijate cuál es la tuya 👇",
+   "tags": "#brixx #inteligenciaartificial #solucionesdigitales #tucuman #pymes",
+   "img": "/material/panel-redes/brixx/post-01.jpg",
+   "date": "2026-12-19"
+  },
+  {
+   "n": 2,
+   "name": "Bot de WhatsApp",
+   "file": "Post 02 Bot de WhatsApp.jpg",
+   "hook": "¿Tenés un negocio y no llegás a contestar WhatsApp?",
+   "caption": "Mientras atendés el local, te llegan 40 WhatsApp. Algunos se enfrían, otros compran en otro lado.\n\nUn asistente con IA responde al instante, cotiza con tus precios, agenda turnos y te pasa solo los que necesitan a una persona.\n\nEscribinos y te mostramos uno andando.",
+   "tags": "#botwhatsapp #atencionalcliente #ia #automatizacion #pymes #ventas",
+   "img": "/material/panel-redes/brixx/post-02.jpg",
+   "date": "2026-12-18"
+  },
+  {
+   "n": 3,
+   "name": "Carta 3D",
+   "file": "Post 03 Carta 3D.jpg",
+   "hook": "¿Tenés un bar y querés que vean el plato antes de pedirlo?",
+   "caption": "Tus clientes ven el plato en 3D, lo giran y lo ponen sobre la mesa con el celular, antes de pedirlo.\n\nCarta digital con fotos de estudio, video y realidad aumentada. Un QR en la mesa y listo.",
+   "tags": "#carta3d #bares #restaurantes #gastronomia #realidadaumentada #menudigital",
+   "img": "/material/panel-redes/brixx/post-03.jpg",
+   "date": "2026-12-17"
+  },
+  {
+   "n": 4,
+   "name": "Tienda 3D",
+   "file": "Post 04 Tienda 3D.jpg",
+   "hook": "¿Vendés online y te devuelven lo que compran?",
+   "caption": "Cuando el cliente ve el producto en 3D, a tamaño real y en su casa, compra seguro y no lo devuelve.\n\nTienda 3D: giralo, miralo de cerca, probalo en tu casa y pedilo por WhatsApp.",
+   "tags": "#tienda3d #ecommerce #moda #realidadaumentada #tiendaonline",
+   "img": "/material/panel-redes/brixx/post-04.jpg",
+   "date": "2026-12-16"
+  },
+  {
+   "n": 5,
+   "name": "Propiedad interactiva",
+   "file": "Post 05 Propiedad interactiva.jpg",
+   "hook": "¿Tus interesados no entienden el plano?",
+   "caption": "Un plano no vende. Un departamento que se recorre, sí.\n\nLanding con las unidades disponibles, renders de cada ambiente, plan de pago y visitas agendadas.",
+   "tags": "#inmobiliaria #desarrolladora #realestate #renders #preventa",
+   "img": "/material/panel-redes/brixx/post-05.jpg",
+   "date": "2026-12-15"
+  },
+  {
+   "n": 6,
+   "name": "Catálogo con cotizador",
+   "file": "Post 06 Catálogo con cotizador.jpg",
+   "hook": "¿Vendés por mayor y cotizar te lleva la mañana?",
+   "caption": "Tus clientes eligen, ven el precio por cantidad y te mandan el pedido armado por WhatsApp.\n\nCatálogo digital con cotizador automático: consumidor final y mayorista en la misma web.",
+   "tags": "#mayorista #catalogodigital #cotizador #ventasmayoristas #pymes",
+   "img": "/material/panel-redes/brixx/post-06.jpg",
+   "date": "2026-12-12"
+  },
+  {
+   "n": 7,
+   "name": "Meta Ads",
+   "file": "Post 07 Meta Ads.jpg",
+   "hook": "¿Invertís en anuncios y no sabés qué vuelve?",
+   "caption": "Publicidad sin números es plata que se va.\n\nArmamos tus campañas en Meta Ads con el costo por venta calculado antes de invertir y te mostramos qué funciona.",
+   "tags": "#metaads #publicidad #facebookads #instagramads #marketingdigital",
+   "img": "/material/panel-redes/brixx/post-07.jpg",
+   "date": "2026-12-11"
+  },
+  {
+   "n": 8,
+   "name": "Estudio de contenido",
+   "file": "Post 08 Estudio de contenido.jpg",
+   "hook": "¿Sos creador y no sabés qué publicar mañana?",
+   "caption": "Tu panel de redes: qué publicaste, qué funcionó y qué publicar mañana, con ideas listas para replicar.\n\nPara creadores y marcas que quieren dejar de improvisar.",
+   "tags": "#creadoresdecontenido #instagram #estrategiadecontenido #ia #redessociales",
+   "img": "/material/panel-redes/brixx/post-08.jpg",
+   "date": "2026-12-10"
+  },
+  {
+   "n": 9,
+   "name": "Landing premium",
+   "file": "Post 09 Landing premium.jpg",
+   "hook": "¿Tus obras merecen otra vidriera?",
+   "caption": "Una web a la altura de tu trabajo: la obra en grande, el proceso del dibujo a la obra y una forma simple de pedir la primera reunión.",
+   "tags": "#arquitectura #estudiodearquitectura #landing #diseñoweb #portfolio",
+   "img": "/material/panel-redes/brixx/post-09.jpg",
+   "date": "2026-12-09"
+  },
+  {
+   "n": 10,
+   "name": "Sistema de gestión",
+   "file": "Post 10 Sistema de gestión.jpg",
+   "hook": "¿Tu negocio vive en planillas y cuadernos?",
+   "caption": "Stock en una planilla, pedidos en el cuaderno, la caja en otro lado.\n\nUn sistema a medida junta todo en un panel y te dice cada mañana qué te necesita.",
+   "tags": "#sistemadegestion #pymes #organizacion #automatizacion #software",
+   "img": "/material/panel-redes/brixx/post-10.jpg",
+   "date": "2026-12-05"
+  },
+  {
+   "n": 11,
+   "name": "Video explicativo",
+   "file": "Post 11 Video explicativo.jpg",
+   "hook": "¿Te cuesta explicar lo que vendés?",
+   "caption": "En dos minutos, tu cliente entiende qué le vendés, cómo funciona y por qué le conviene.\n\nVideos explicativos con voz, animaciones y tu producto andando.",
+   "tags": "#videoexplicativo #marketing #ventas #animacion #ia",
+   "img": "/material/panel-redes/brixx/post-11.jpg",
+   "date": "2026-12-04"
+  },
+  {
+   "n": 12,
+   "name": "Contacto",
+   "file": "Post 12 Contacto.jpg",
+   "hook": "Empecemos por la base.",
+   "caption": "Arrancamos por lo que más te urge y crecemos de a una etapa.\n\nEscribinos y coordinamos el arranque.",
+   "tags": "#brixx #empecemosporlabase #pymes #tucuman",
+   "img": "/material/panel-redes/brixx/post-12.jpg",
+   "date": "2026-12-03"
+  }
+ ]
+}
