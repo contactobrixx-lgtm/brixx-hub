@@ -2,6 +2,9 @@ import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, 
 import { ArrowLeft, ArrowRight, Menu, Search, ShoppingBag, X } from 'lucide-react'
 import type { CartaPublica, LookTienda, PlatoPublico } from '../../types/db'
 import { precioCarta, urlCartas } from './useCartas'
+import type { Prenda3D, motorPerchero } from './perchero3d'
+
+type Motor3D = NonNullable<ReturnType<typeof motorPerchero>>
 import { FotoCampana, Producto } from './TiendaVista'
 import './carta.css'
 import './tienda.css'
@@ -321,6 +324,18 @@ function Perchero({
   const fila = useRef<HTMLDivElement>(null)
   const p = prendas[Math.min(elegida, prendas.length - 1)]
 
+  // Las prendas con modelo 3D se dibujan en 3D de verdad (three.js, cargado recién acá); sin WebGL, quedan las fotos
+  const [motor, setMotor] = useState<Motor3D | null>(null)
+  const con3d = prendas.some((x) => x.modelo)
+  useEffect(() => {
+    if (!con3d) return
+    let vivo = true
+    import('./perchero3d').then((m) => vivo && setMotor(m.motorPerchero())).catch(() => null)
+    return () => {
+      vivo = false
+    }
+  }, [con3d])
+
   // Cuando el perchero aparece en pantalla: la primera prenda sola y grande; a los 1,2 s las demás caen al perchero
   const caja = useRef<HTMLDivElement>(null)
   useEffect(() => {
@@ -434,6 +449,7 @@ function Perchero({
             x={x}
             i={i}
             elegida={elegida}
+            motor={motor}
             onPasar={alPasar(i)}
             onClick={() => {
               if (i === elegida) onAbrir(x)
@@ -476,24 +492,47 @@ function PrendaColgada({
   x,
   i,
   elegida,
+  motor,
   onClick,
   onPasar,
 }: {
   x: PlatoPublico
   i: number
   elegida: number
+  motor: Motor3D | null
   onClick: () => void
   onPasar: (e: ReactPointerEvent) => void
 }) {
   const src = urlCartas(x.foto!)
   const a = useFoto(src)
-  const conFondo = a !== null && !a.limpia
+  const lado = Math.sign(i - elegida)
+
+  // En 3D (si tiene modelo): el modelo con su percha de madera, en su lienzo; la foto queda hasta que carga
+  const lienzo = useRef<HTMLCanvasElement>(null)
+  const prenda3d = useRef<Prenda3D | null>(null)
+  const [en3d, setEn3d] = useState(false)
+  const cuelga = comoCuelga(x)
+  const modelo = x.modelo
+  useEffect(() => {
+    if (!motor || !modelo || !lienzo.current) return
+    const h = motor.agregar(lienzo.current, urlCartas(modelo), cuelga, () => setEn3d(true))
+    prenda3d.current = h
+    return () => {
+      h.quitar()
+      prenda3d.current = null
+      setEn3d(false)
+    }
+  }, [motor, modelo, cuelga])
+  useEffect(() => {
+    prenda3d.current?.objetivo(((lado * -74) / 180) * Math.PI, i === elegida)
+  }, [lado, i, elegida, motor, modelo, cuelga])
+
+  const conFondo = !en3d && a !== null && !a.limpia
   const tipo: Cuelga = conFondo ? 'gancho' : comoCuelga(x)
   const foto = a ? (a.limpia && a.url) || src : null
-  const lado = Math.sign(i - elegida)
   return (
     <button
-      className={`urbana-prenda ${tipo}${conFondo ? ' enmarcada' : ''}${i === elegida ? ' elegida' : ''}`}
+      className={`urbana-prenda ${tipo}${conFondo ? ' enmarcada' : ''}${i === elegida ? ' elegida' : ''}${en3d ? ' en-3d' : ''}`}
       style={{ '--i': Math.abs(i - elegida), '--n': i, '--lado': lado } as CSSProperties}
       onClick={onClick}
       onPointerMove={onPasar}
@@ -503,6 +542,7 @@ function PrendaColgada({
       <span className="urbana-colgante">
         {/* el gancho queda siempre de frente sobre el caño; la madera gira con la prenda, por dentro */}
         <Percha tipo={tipo} parte="gancho" />
+        {x.modelo && motor && <canvas ref={lienzo} className="urbana-modelo3d" aria-hidden="true" />}
         <span className="urbana-capas">
           <Percha tipo={tipo} parte="cuerpo" />
           <span className="urbana-prenda-img">

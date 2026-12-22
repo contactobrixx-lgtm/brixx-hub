@@ -670,6 +670,30 @@
   transform: translateZ(calc(var(--k) * var(--w) * -0.0065)) scale(calc(1 - var(--k) * 0.0075));
   filter: brightness(calc(0.94 - var(--k) * 0.035));
 }
+/* En 3D: el modelo con su percha de madera, dibujado en su lienzo (mismo ancho que la prenda, 1,6 de alto). La foto
+   se va cuando el modelo llegó; el giro lo hace el 3D, no CSS */
+.urbana-modelo3d {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 1;
+  width: 100%;
+  height: calc(var(--w) * 1.6);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.6s ease;
+  filter: drop-shadow(0 14px 18px rgb(0 0 0 / 0.18));
+}
+.urbana-prenda.en-3d .urbana-modelo3d {
+  opacity: 1;
+}
+.urbana-prenda.en-3d .urbana-capas {
+  opacity: 0;
+  transition: opacity 0.4s ease;
+}
+.urbana.oscura .urbana-modelo3d {
+  filter: drop-shadow(0 16px 24px rgb(0 0 0 / 0.65));
+}
 /* La que todavía trae fondo: entera, como una foto enmarcada colgada del gancho (nunca recortada a medias) */
 .urbana-prenda.enmarcada .urbana-prenda-img {
   width: 78%;
