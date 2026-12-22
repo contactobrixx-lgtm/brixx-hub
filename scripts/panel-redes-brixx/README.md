@@ -1,8 +1,25 @@
 # Panel de redes de brixx
 
-El panel propio de brixx (`/redes` y `/redes/<token de brixx>`) no se arma desde Instagram: es un config fijo con 12
-posts-catálogo (uno por servicio), en `public/material/panel-redes/brixx/` (`config.json`, `post-NN.jpg`, `hero.jpg`,
-`logo.png`).
+El panel propio de brixx (`/redes` y `/redes/<token de brixx>`) no se arma desde Instagram: es un config fijo con 18
+posts-catálogo en `public/material/panel-redes/brixx/`: `config.json`, `hero.jpg`, `logo.png`, las imágenes 4:5
+(`pNN-….jpg`, `rNN-….jpg` = portadas de reels, 864×1080) y los reels (`rNN-….mp4`, 720×1280). El número del archivo es
+el orden de publicación (01 = el primero que sale); en `config.json`, `n` va al revés (1 = el más nuevo).
+
+Se publica lunes, miércoles y viernes del 4 de enero al 12 de febrero de 2027. Todos entran con `estado: pendiente`.
+
+**Fuente:** los posts y reels están hechos con Remotion en el estudio de video de los socios
+(`herramientas/video-studio`, fuera de este repo), con voz de `generar_voz` y música compuesta en código. Las pantallas,
+los nombres y los precios son inventados. Las reglas de diseño están en la skill `creador-publicaciones`.
+
+**Antes de publicar el reel de arquitectura (`r11-arquitectos`) y el post `p18-video`:** usan tomas de una casa tomadas
+de un video de referencia; pedir permiso a su autor o cambiarlas por una obra propia.
+
+**Al cambiar un post, usar un nombre de archivo nuevo:** la cola publica por ruta.
+
+## Feed anterior (12 posts, diciembre de 2026)
+
+Lo que sigue describe cómo se hizo el feed que este reemplazó; sus datos (`posts.json`, `slides.json`, `reels.sh`…) quedan
+como ejemplo de las herramientas de la skill y sus imágenes, en el historial de git.
 
 Los posts se arman con la skill **`creador-publicaciones`** del plugin (`plugins/brixx/skills/creador-publicaciones/`:
 reglas, `post.html`, `slides.html`, `render.cjs`, `slides.cjs` y `sin-marca.py`); acá quedan los datos y los reels de

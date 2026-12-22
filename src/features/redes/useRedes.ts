@@ -118,7 +118,7 @@ export const escribirTexto = (idea: string, imagen: string | null) =>
   (llamar({ accion: 'redes_texto', idea, imagen }) as unknown as Promise<{ caption: string }>).then((r) => r.caption)
 
 /**
- * El panel de redes de brixx: un config fijo con sus 12 posts-catálogo (public/material/panel-redes/brixx), así se ve
+ * El panel de redes de brixx: un config fijo con sus posts-catálogo (public/material/panel-redes/brixx), así se ve
  * igual que el de los clientes aunque Instagram no se pueda leer. Se usa en /redes y en el link /redes/<token de brixx>.
  */
 let configBrixx: Promise<ConfigPanelRedes> | null = null

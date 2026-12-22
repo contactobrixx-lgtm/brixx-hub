@@ -28,7 +28,7 @@ se anota en `CHANGELOG.md`, subiendo la versión del plugin. No se deja una mejo
    Revisar cada cuadro y cada lámina antes de entregar (también encabezados de WhatsApp, saludos del panel, URLs).
 5. **Material propio de brixx.** Usar los videos, demos y grabaciones que hicimos (recorridos, tráileres, cartas 3D,
    paneles), no imágenes de stock.
-6. **Pregunta como hook** al público ("¿Tenés un bar y…?"), corta, con la palabra clave en *cursiva serif* de acento.
+6. **Pregunta como hook** al público ("¿Tenés un bar y…?"), corta, con la palabra clave resaltada en el acento.
    Caption: qué hace, para quién, y "Escribinos y…". Sin precios.
 
 **Formatos**
@@ -40,11 +40,19 @@ se anota en `CHANGELOG.md`, subiendo la versión del plugin. No se deja una mejo
    alineada con él), magnética para entrar a verlo.
 9. **Tamaños:** se dibuja a 1080×1350 y se publica a 864×1080 (JPEG calidad ~4 de ffmpeg); láminas de carrusel 4:5,
    hasta 10; reels MP4 H.264 `yuv420p` `+faststart`, sin la voz si nombra a un cliente.
-10. **Identidad de brixx** en los posts de brixx: fondo carbón con resplandor y rayos en azul `#2D61FE`, isotipo arriba
-    a la izquierda, etiqueta en pastilla arriba a la derecha, títulos Inter Tight 800 con acento Playfair itálica
-    `#C4CFFE`. En el panel de un cliente, su paleta (ver `panel-redes/references/design-system.md`).
+10. **Identidad de brixx** en los posts de brixx (feed 2027, aprobado por los socios): fondos casi negros (`#04060D`)
+    con luz azul profunda (`#0B2487` → `#1B45C9`), nunca el azul pleno de punta a punta; el azul vivo queda en el
+    isotipo. Títulos en Outfit 500 con la palabra clave en degradado azul claro. Tarjetas de vidrio oscuro, celulares
+    y monitores de titanio en perspectiva, pantallas que se despegan en capas. En el panel de un cliente, su paleta
+    (ver `panel-redes/references/design-system.md`).
 11. **Piezas grandes y legibles.** Las tarjetas y celulares ocupan el cuadro (zoom `z` 1.12–1.2); nada de piezas
     chicas con mucho vacío. El texto propio del video no se tapa con el título.
+12. **Sin número a la vista.** El llamado es "Escribinos por WhatsApp"; el número o el link van en el perfil.
+13. **Sin marcas de terceros**, tampoco en las cosas que aparecen en escena (etiquetas de ropa o bolsos, carteles,
+    autos). Mirar los objetos de cerca antes de usarlos; si tienen marca, cambiarlos por uno propio modelado en 3D.
+14. **Arquitectura que parezca real**: antes y después con la misma cámara, tomas o renders de verdad, planos legibles.
+15. **Archivos nuevos con nombre nuevo.** Al cambiar un post no se pisa el archivo de otro: la cola de `/redes`
+    publica por ruta, y uno ya aprobado saldría con la imagen nueva y el texto viejo.
 
 ## Herramientas
 
@@ -63,7 +71,9 @@ se anota en `CHANGELOG.md`, subiendo la versión del plugin. No se deja una mejo
   (`split` → `boxblur` + `overlay`); con imágenes en bucle siempre `-t` en las entradas y en la salida. Las escenas
   hechas en HTML (los videos a mano de brixx) se pueden rearmar con otro nombre y renderizar solo los tramos que
   hacen falta (ejemplo: `scripts/panel-redes-brixx/reel-explica/` del repo del hub).
-- El ejemplo completo (los 12 posts de brixx, datos y reels) está en el repo del hub, en `scripts/panel-redes-brixx/`.
+- El feed actual de brixx (18 piezas) está hecho con Remotion en el estudio de video de los socios (`herramientas/video-studio`,
+  fuera del repo). En `scripts/panel-redes-brixx/` del repo del hub quedan los datos del feed anterior, como ejemplo de estas
+  herramientas.
 
 Uso: copiar `assets/*` y `scripts/*` a `<trabajo>/gen/` junto con `posts.json` / `slides.json`.
 
