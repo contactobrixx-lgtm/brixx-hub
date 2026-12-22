@@ -272,18 +272,30 @@ export function proveedores3D(): Record<Proveedor3D, boolean> {
 
 type Estado3D = { estado: 'generando'; progreso: number | null } | { estado: 'listo'; glb: string; usdz: string | null } | { estado: 'error'; error: string }
 
-async function pedirMeshy(imagen: string): Promise<string> {
+async function pedirMeshy(imagen: string, hd = false): Promise<string> {
   const r = await fetch('https://api.meshy.ai/openapi/v1/image-to-3d', {
     method: 'POST',
     headers: { Authorization: `Bearer ${Deno.env.get('MESHY_API_KEY')?.trim()}`, 'content-type': 'application/json' },
     // Sin remesh, Meshy devuelve modelos de ~90 MB; rehecho a 50.000 triángulos y con PBR seguía en 62 MB (el bucket acepta
     // 50 MB y en el celular tarda en abrir). Lo que pesa son las texturas: sin PBR va solo la de color (las de metal,
     // rugosidad y relieve no se notan en ropa ni en comida) y con 30.000 triángulos alcanza para verlo de cerca.
-    body: JSON.stringify({ image_url: imagen, enable_pbr: false, should_remesh: true, topology: 'triangle', target_polycount: 30_000, should_texture: true }),
+    // Las prendas de las tiendas van en alta definición: la textura de color en 4K (`hd_texture`), con el modelo más
+    // nuevo de Meshy (el que usa por defecto) y más triángulos para los pliegues de la tela.
+    body: JSON.stringify({
+      image_url: imagen,
+      enable_pbr: false,
+      should_remesh: true,
+      topology: 'triangle',
+      target_polycount: hd ? 50_000 : 30_000,
+      should_texture: true,
+      ...(hd ? { hd_texture: true } : {}),
+    }),
     signal: AbortSignal.timeout(20_000),
   })
   const j = await r.json().catch(() => ({}))
   const detalle = String(j.message ?? j.error ?? 'sin detalle')
+  // si esta cuenta o este modelo no acepta la textura en alta, se pide como siempre
+  if (hd && r.status === 400) return pedirMeshy(imagen, false)
   if (r.status === 402 || /credit|balance|insufficient/i.test(r.ok ? '' : detalle)) throw new Error(`Meshy no tiene crédito (${r.status}): ${detalle}`)
   if (r.status === 401) throw new Error('Meshy rechazó la clave (MESHY_API_KEY).')
   if (!r.ok || !j.result) throw new Error(`Meshy no tomó el pedido (${r.status}): ${detalle}`)
@@ -334,14 +346,14 @@ async function consultarTripo(tarea: string): Promise<Estado3D> {
   return { estado: 'generando', progreso: typeof d.progress === 'number' ? d.progress : null }
 }
 
-async function pedirModelo(imagen: string): Promise<{ proveedor: Proveedor3D; tarea: string }> {
+async function pedirModelo(imagen: string, hd = false): Promise<{ proveedor: Proveedor3D; tarea: string }> {
   const hay = proveedores3D()
   const usables = (['meshy', 'tripo'] as Proveedor3D[]).filter((p) => hay[p])
   if (!usables.length) throw new Error('Para el modelo 3D falta cargar la clave de Meshy (MESHY_API_KEY) o de Tripo (TRIPO_API_KEY) en Supabase.')
   const errores: string[] = []
   for (const p of usables) {
     try {
-      return { proveedor: p, tarea: p === 'meshy' ? await pedirMeshy(imagen) : await pedirTripo(imagen) }
+      return { proveedor: p, tarea: p === 'meshy' ? await pedirMeshy(imagen, hd) : await pedirTripo(imagen) }
     } catch (e) {
       errores.push(textoError(e))
     }
@@ -727,8 +739,37 @@ export async function pedirVideoPlato(db: SupabaseClient, id: string, platoId: s
 export async function pedirModeloPlato(db: SupabaseClient, id: string, platoId: string): Promise<Plato[]> {
   const p = await leerPlato(db, id, platoId)
   if (p.foto?.estado !== 'listo' || !p.foto.path) throw new Error('Primero hace falta la foto del plato.')
-  const { proveedor, tarea } = await pedirModelo(urlCartas(p.foto.path))
+  const { data: c } = await db.from('cartas').select('tipo').eq('id', id).single()
+  const { proveedor, tarea } = await pedirModelo(urlCartas(p.foto.path), c?.tipo === 'tienda')
   return cambiarPlato(db, id, platoId, () => ({ modelo: { estado: 'generando', tarea, proveedor, progreso: 0, creado: new Date().toISOString() } }))
+}
+
+/**
+ * Modelos 3D de todos los productos de una tienda que todavía no tienen (los pide el hub solo al abrir la tienda): de la
+ * foto sin fondo, en alta definición. Los que fallaron no se vuelven a pedir solos (cuestan crédito); los que esperan que
+ * les saquen el fondo, después. Se piden todos a la vez y se guardan en un solo cambio.
+ */
+export async function pedirModelosCarta(db: SupabaseClient, id: string): Promise<{ platos: Plato[]; pedidos: number; avisos: string[] }> {
+  const { data: c } = await db.from('cartas').select('tipo, platos').eq('id', id).single()
+  if (!c) throw new Error('No encontré esa tienda.')
+  const candidatos = ((c.platos ?? []) as Plato[])
+    .filter((p) => p.foto?.estado === 'listo' && p.foto.path && !p.modelo && p.recorte !== 'pendiente' && p.recorte !== 'procesando')
+    .slice(0, 16)
+  if (!candidatos.length) return { platos: (c.platos ?? []) as Plato[], pedidos: 0, avisos: [] }
+  const hd = c.tipo === 'tienda'
+  const res = await Promise.allSettled(candidatos.map((p) => pedirModelo(urlCartas(p.foto!.path!), hd)))
+  const creado = new Date().toISOString()
+  const nuevos = new Map<string, Plato['modelo']>()
+  const avisos = new Set<string>()
+  res.forEach((r, i) => {
+    if (r.status === 'fulfilled') nuevos.set(candidatos[i].id, { estado: 'generando', tarea: r.value.tarea, proveedor: r.value.proveedor, progreso: 0, creado })
+    else avisos.add(textoError(r.reason))
+  })
+  // se vuelve a leer: mientras se pedían, otra tarea (sacar fondos) pudo cambiar los platos
+  const { data: c2 } = await db.from('cartas').select('platos').eq('id', id).single()
+  const platos = ((c2?.platos ?? []) as Plato[]).map((p) => (nuevos.has(p.id) && !p.modelo ? { ...p, modelo: nuevos.get(p.id) } : p))
+  if (nuevos.size) await db.from('cartas').update({ platos }).eq('id', id)
+  return { platos, pedidos: nuevos.size, avisos: [...avisos] }
 }
 
 /** Cómo va lo que está en camino; lo listo se copia al bucket. Lo llama el hub cada unos segundos mientras hay algo generando. */

@@ -49,7 +49,7 @@
 //   "carta_estado" {id} (consulta lo que está en camino, platos y campaña, y guarda lo listo); "campana_carta" {id, clave?, pedido?}
 //   (fotos de campaña de una tienda: portada y 2 categorías, ancha y alta; en segundo plano); "editar_platos" {id, platos}; "foto_real_plato"
 //   {id, plato_id, path}; "identidad_carta" {id, pisar?} (logo y foto del local desde su Instagram); "logo_carta" / "fondo_carta" {id, path | null};
-//   "fondos_carta" {id, ids?} (prendas sin fondo con IA, en segundo plano); "deshacer_fondo_plato" {id, plato_id}; "foto_real_campana" {id, clave, formato (ancha | alta), path}; "looks_carta" {id, looks: [{id, nombre, foto, productos}]}; "modelo_real_plato" {id, plato_id, path (.glb), path_ios? (.usdz)}; "proveedores_carta" → qué hay para fotos, videos y modelos 3D
+//   "fondos_carta" {id, ids?} (prendas sin fondo con IA, en segundo plano); "deshacer_fondo_plato" {id, plato_id}; "foto_real_campana" {id, clave, formato (ancha | alta), path}; "looks_carta" {id, looks: [{id, nombre, foto, productos}]}; "modelo_real_plato" {id, plato_id, path (.glb), path_ios? (.usdz)}; "modelos_carta" {id} (el 3D de todos los productos que no lo tienen, en alta); "proveedores_carta" → qué hay para fotos, videos y modelos 3D
 //   { accion: "demo_propiedad", busqueda_id, indice } → de una propiedad que encontró Jarvis en el mapa: carpeta de la
 //                                                  inmobiliaria + demo inmobiliaria con las fotos del aviso
 // armar_demo y rehacer_demo aceptan además plantilla (general | arquitectura | inmobiliaria) y drive (links de Drive).
@@ -121,6 +121,7 @@ import {
   modeloReal,
   pedirFoto,
   pedirModeloPlato,
+  pedirModelosCarta,
   pedirVideoPlato,
   proveedoresCarta,
   type Plato,
@@ -848,6 +849,9 @@ Deno.serve(async (req) => {
           }
           case 'modelo_plato':
             return json({ platos: await pedirModeloPlato(admin, id, plato) })
+          // todos los productos sin modelo 3D, en alta definición (lo pide el hub al abrir una tienda)
+          case 'modelos_carta':
+            return json(await pedirModelosCarta(admin, id))
           case 'foto_real_plato':
             return json({ platos: await fotoReal(admin, id, plato, String(b.path ?? '')) })
           case 'modelo_real_plato':
