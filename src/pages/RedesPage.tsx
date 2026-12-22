@@ -81,7 +81,7 @@ export function RedesPage() {
   // Aprobar un post propuesto del panel: entra a la cola para su día a las 19 (si ya pasó, en 10 min), con sus
   // imágenes o su reel tal como están en el sitio
   const aprobar = async (p: ConfigPanelRedes['posts'][number]) => {
-    if (pubs.filas.some((x) => x.origen?.aprobado && x.origen.post === p.n)) return
+    if (pubs.filas.some((x) => esDelPost(x, p))) return
     const medios = p.video ? [p.video, p.img] : p.slides?.length ? p.slides : [p.img]
     let cuando = p.date ? new Date(`${p.date}T19:00:00-03:00`) : new Date(0)
     if (cuando.getTime() < Date.now() + 5 * 60_000) cuando = new Date(Date.now() + 10 * 60_000)
@@ -581,19 +581,28 @@ const dosDig = (n: number) => String(n).padStart(2, '0')
 const diaLocal = (d: Date) => `${d.getFullYear()}-${dosDig(d.getMonth() + 1)}-${dosDig(d.getDate())}`
 const horaLocal = (d: Date) => `${dosDig(d.getHours())}:${dosDig(d.getMinutes())}`
 
+type PostPanel = ConfigPanelRedes['posts'][number]
+
+/**
+ * Si una publicación de la cola es ese post propuesto, aprobado. Compara número y hook: los números se reusan cuando se
+ * cambia el feed, y uno aprobado del feed anterior no tiene que marcar como programado al que ahora tiene su número.
+ */
+const esDelPost = (f: PublicacionRedes, p: PostPanel) => !!f.origen?.aprobado && f.origen.post === p.n && f.origen.hook === p.hook
+
 /**
  * La cola del hub como ítems del calendario del panel (`store.items` de la plantilla): programadas y publicándose =
  * "Programado", borradores = "Pendiente" (de aprobación), publicadas = "Publicado" (solo las que el panel todavía no leyó de Instagram, así
  * no aparecen dos veces). "Réplica del Post N" en la nota es lo que el panel usa para no volver a sugerir ese post.
  */
-function itemsDelPanel(filas: PublicacionRedes[], leido: string | null) {
+function itemsDelPanel(filas: PublicacionRedes[], posts: PostPanel[], leido: string | null) {
   return filas
     // Los posts propuestos que se aprobaron no van como ítem: el post mismo cambia de estado (`estadosDelPanel`)
-    .filter((p) => !p.origen?.aprobado)
+    // (los aprobados de un feed anterior, que ya no están en el panel, sí van: siguen en la cola)
+    .filter((p) => !p.origen?.aprobado || !posts.some((x) => esDelPost(p, x)))
     .filter((p) => p.estado !== 'publicada' || !leido || (p.publicada_at ?? '') > leido)
     .map((p) => {
       const f = new Date(p.estado === 'publicada' ? (p.publicada_at ?? p.updated_at) : (p.programada_para ?? p.created_at))
-      const replica = p.origen?.post ? `Réplica del Post ${p.origen.post}` : ''
+      const replica = p.origen?.post && !p.origen.aprobado ? `Réplica del Post ${p.origen.post}` : ''
       const nota =
         p.estado === 'error'
           ? `No salió: ${errorLegible(p.error ?? '')}`
@@ -623,9 +632,12 @@ function itemsDelPanel(filas: PublicacionRedes[], leido: string | null) {
 }
 
 /** El estado de cada post propuesto que un socio aprobó: en la cola = programado, ya en Instagram = publicado */
-function estadosDelPanel(filas: PublicacionRedes[]) {
+function estadosDelPanel(filas: PublicacionRedes[], posts: PostPanel[]) {
   const e: Record<number, 'programado' | 'publicado'> = {}
-  for (const p of filas) if (p.origen?.aprobado && p.origen.post) e[p.origen.post] = p.estado === 'publicada' ? 'publicado' : 'programado'
+  for (const p of posts) {
+    const f = filas.find((x) => esDelPost(x, p))
+    if (f) e[p.n] = f.estado === 'publicada' ? 'publicado' : 'programado'
+  }
   return e
 }
 
@@ -671,14 +683,14 @@ function PanelBrixx({
   }, [config])
 
   // La cola, al panel: cuando avisa que está listo y cada vez que cambia
-  const items = itemsDelPanel(pubs, leido)
+  const items = itemsDelPanel(pubs, config?.posts ?? [], leido)
   const clave = JSON.stringify(items)
   const mandar = useRef(() => {})
   mandar.current = () => marco.current?.contentWindow?.postMessage({ brixxRedes: 1, tipo: 'items', items }, '*')
   useEffect(() => mandar.current(), [clave])
 
   // El estado de los posts propuestos (pendiente de aprobación → programado → publicado)
-  const estados = estadosDelPanel(pubs)
+  const estados = estadosDelPanel(pubs, config?.posts ?? [])
   const claveEst = JSON.stringify(estados)
   const mandarEst = useRef(() => {})
   mandarEst.current = () => marco.current?.contentWindow?.postMessage({ brixxRedes: 1, tipo: 'estados', estados }, '*')
@@ -686,7 +698,8 @@ function PanelBrixx({
 
   // Las correcciones de cada post ("Editar" en el post abierto en grande)
   const porPost: Record<number, { id: string; texto: string; estado: string; por: string | null; fecha: string }[]> = {}
-  for (const c of [...correcciones].reverse())
+  // (solo las de este post: el número se reusa cuando cambia el feed)
+  for (const c of [...correcciones].reverse().filter((x) => config?.posts.some((p) => p.n === x.post && (!x.nombre || p.name === x.nombre))))
     (porPost[c.post] ??= []).push({ id: c.id, texto: c.texto, estado: c.estado, por: c.por, fecha: cuando(c.created_at) })
   const claveCor = JSON.stringify(porPost)
   const mandarCor = useRef(() => {})
