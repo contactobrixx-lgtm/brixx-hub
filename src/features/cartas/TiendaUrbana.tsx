@@ -812,12 +812,17 @@ function BloquesCategorias({
   onElegir: (cat: string) => void
 }) {
   // como en su web: tres bloques (uno alto y dos apilados); el resto de las categorías está en los filtros del catálogo
-  const bloques = categorias.slice(0, 3).map((cat, i) => {
+  // cada bloque con una foto distinta: un look que lleve una prenda de la categoría, si no otro look que no se usó,
+  // si no la del local y, al final, la prenda
+  const usadas = new Set<string>()
+  const bloques = categorias.slice(0, 3).map((cat) => {
     const prendas = c.platos.filter((p) => p.categoria === cat)
-    // una foto con gente si hay (un look que lleve una prenda de la categoría), si no la del local, si no la prenda
-    const look = looks.find((l) => l.productos?.some((id) => prendas.some((p) => p.id === id)))
-    const foto = look?.foto ?? (i === 0 && c.fondo ? c.fondo : null) ?? prendas.find((p) => p.foto)?.foto ?? null
-    return { cat, foto, producto: !look && !(i === 0 && c.fondo) }
+    const libres = looks.filter((l) => l.foto && !usadas.has(l.foto))
+    const look = libres.find((l) => l.productos?.some((id) => prendas.some((p) => p.id === id))) ?? libres[0]
+    const local = !look && c.fondo && !usadas.has(c.fondo) ? c.fondo : null
+    const foto = look?.foto ?? local ?? prendas.find((p) => p.foto)?.foto ?? null
+    if (foto) usadas.add(foto)
+    return { cat, foto, producto: !look && !local }
   })
   return (
     <section className={`urbana-categorias n${bloques.length}`} aria-label="Categorías">
