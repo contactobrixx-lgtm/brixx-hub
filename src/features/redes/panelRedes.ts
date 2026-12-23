@@ -3,6 +3,7 @@ import { supabase } from '../../lib/supabase'
 import { llamar } from '../agentes/useAgentes'
 import type { ConfigPanelRedes, PanelRedes } from '../../types/db'
 import { PUENTE } from './puente'
+import { PUENTE_CLIENTE } from './puenteCliente'
 
 /**
  * Panel de redes (herramienta "Estudio de contenido con IA" = skill panel-redes). La función agentes arma el
@@ -27,9 +28,10 @@ const json = (v: unknown) =>
 
 /**
  * build_panel.py en el navegador: devuelve el HTML del panel. Con `hub` (el panel de brixx en /redes) suma el puente:
- * el calendario y las publicaciones pasan a ser la cola del hub, que publica sola (`puente.ts`).
+ * el calendario y las publicaciones pasan a ser la cola del hub, que publica sola (`puente.ts`). Con `cliente`, el del
+ * link: aprueba, pide cambios y propone ideas (`puenteCliente.ts`).
  */
-export async function armarHtmlPanel(c: ConfigPanelRedes, opciones: { hub?: boolean } = {}): Promise<string> {
+export async function armarHtmlPanel(c: ConfigPanelRedes, opciones: { hub?: boolean; cliente?: { demo?: boolean; ideas: string[] } } = {}): Promise<string> {
   const t = await leerPlantilla()
   const total = c.posts.length
   const posts = c.posts.map((p) => ({ ...p, seq: total + 1 - p.n, date: p.date || c.default_date }))
@@ -55,7 +57,8 @@ export async function armarHtmlPanel(c: ConfigPanelRedes, opciones: { hub?: bool
   let salida = t
   for (const [k, v] of Object.entries(rep)) salida = salida.split(k).join(v)
   // La firma de la herramienta, chica al pie de todos los paneles (fuera de la plantilla de la skill, que queda igual)
-  return salida.replace(/<\/body>(?![\s\S]*<\/body>)/, `${FIRMA}${opciones.hub ? PUENTE : ''}</body>`)
+  const puente = opciones.hub ? PUENTE : opciones.cliente ? `<script>window.__CONTENIDO=${json(opciones.cliente)}</script>${PUENTE_CLIENTE}` : ''
+  return salida.replace(/<\/body>(?![\s\S]*<\/body>)/, () => `${FIRMA}${puente}</body>`)
 }
 
 const FIRMA =

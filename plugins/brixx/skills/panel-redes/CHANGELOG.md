@@ -1,5 +1,8 @@
 # Changelog panel-redes
 
+## v1.6.1 — 2026-12-23
+- La lista del día muestra el estado real de cada post (Por aprobar, Programado o Publicado); antes decía siempre "Publicado".
+
 ## v1.6 — 2026-12-21
 - Estado de cada post (`estado` opcional): sin él = publicado; `pendiente` (de aprobación) o `programado`. En el calendario: tilde verde = publicado, reloj verde = programado, reloj amarillo = pendiente de aprobación (con la leyenda). En la grilla, un reloj chico abajo a la derecha (amarillo o verde); en el popup, "Pendiente de aprobación · propuesto para…" o "Programado para…". En el resumen, Publicados cuenta solo lo publicado y "Por aprobar" reemplaza a Ideas.
 - La grilla muestra hasta 9 publicaciones (3 filas) y el resto con scroll vertical, siempre lo último arriba.

@@ -514,7 +514,7 @@ function selectDay(s){
 function renderPanel(){
   $('ptitle').textContent=longDate(sel);
   const {pubs,items}=byDate(sel);let h='';
-  pubs.forEach(p=>{h+=`<div class="row"><img src="${p.img}" alt="" data-open="${P.indexOf(p)}"><div class="rt">Post ${p.n} · ${esc(p.name)}<small>${esc(p.hook)}</small></div><span class="tag g">Publicado</span></div>`});
+  pubs.forEach(p=>{h+=`<div class="row"><img src="${p.img}" alt="" data-open="${P.indexOf(p)}"><div class="rt">Post ${p.n} · ${esc(p.name)}<small>${esc(p.hook)}</small></div><span class="tag${EP(p)==='publicado'?' g':''}">${EP(p)==='publicado'?'Publicado':EP(p)==='programado'?'Programado':'Por aprobar'}</span></div>`});
   items.forEach(it=>{const t=it.status==='Publicado'?'g':it.status==='Idea'?'m':'';h+=`<div class="row"><div class="rt">${esc(it.title)}<small>${esc(it.format)}${it.time?' · '+esc(it.time):''}${it.note?' · '+esc(it.note):''}</small></div><span class="tag ${t}">${esc(it.status)}</span><button class="mini" data-edit="${it.id}" title="Editar">✎</button><button class="mini" data-del="${it.id}" title="Eliminar">✕</button></div>`});
   $('plist').innerHTML=h||'<p class="empty">No hay publicaciones este día. Agregá una abajo.</p>';
   $('plist').querySelectorAll('[data-open]').forEach(i=>i.onclick=()=>openModal(+i.dataset.open));

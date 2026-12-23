@@ -1437,3 +1437,38 @@ export interface PublicacionRedes {
   created_at: string
   updated_at: string
 }
+
+/** Contenido de un cliente (0106): borrador (solo socios) → propuesta → aprobada → publicada; cambios = pidió algo; idea = la propuso él */
+export type EstadoContenido = 'idea' | 'borrador' | 'propuesta' | 'cambios' | 'aprobada' | 'publicando' | 'publicada' | 'error'
+export interface PiezaContenido {
+  id: string
+  panel_id: string
+  titulo: string
+  /** rutas en el bucket público "contenido"; un reel es el mp4 y su portada */
+  medios: { path: string }[]
+  caption: string
+  fecha: string | null
+  estado: EstadoContenido
+  pedido: string | null
+  respondida_at: string | null
+  error: string | null
+  ig_media_id: string | null
+  permalink: string | null
+  publicada_at: string | null
+  creado_por: string | null
+  created_at: string
+  updated_at: string
+}
+
+/** El panel de un cliente visto desde Contenido de clientes */
+export interface PanelContenido {
+  id: string
+  token: string
+  estado: PanelRedes['estado']
+  instagram: string | null
+  ig_user_id: string | null
+  publicar_solo: boolean
+  prospecto_id: string
+  logo: string | null
+  prospectos: { nombre: string; empresa: string | null; instagram: string | null; telefono: string | null } | null
+}

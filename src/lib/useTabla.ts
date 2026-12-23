@@ -4,6 +4,8 @@ import { supabase } from './supabase'
 interface Opciones {
   select?: string
   orden?: { columna: string; asc?: boolean }[]
+  /** Solo las filas con estos valores (columna = valor) */
+  filtro?: Record<string, string>
 }
 
 /**
@@ -11,8 +13,9 @@ interface Opciones {
  * los componentes de UI nunca llaman a Supabase directo.
  */
 export function useTabla<T extends { id: string | boolean }, I = Partial<T>>(tabla: string, opciones: Opciones = {}) {
-  const { select = '*', orden = [] } = opciones
+  const { select = '*', orden = [], filtro = {} } = opciones
   const ordenKey = JSON.stringify(orden)
+  const filtroKey = JSON.stringify(filtro)
   const [filas, setFilas] = useState<T[]>([])
   const [cargando, setCargando] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -20,6 +23,7 @@ export function useTabla<T extends { id: string | boolean }, I = Partial<T>>(tab
   const recargar = useCallback(async () => {
     let q = supabase.from(tabla).select(select)
     for (const o of JSON.parse(ordenKey) as { columna: string; asc?: boolean }[]) q = q.order(o.columna, { ascending: o.asc ?? true })
+    for (const [c, v] of Object.entries(JSON.parse(filtroKey) as Record<string, string>)) q = q.eq(c, v)
     const { data, error } = await q
     if (error) setError(error.message)
     else {
@@ -27,7 +31,7 @@ export function useTabla<T extends { id: string | boolean }, I = Partial<T>>(tab
       setError(null)
     }
     setCargando(false)
-  }, [tabla, select, ordenKey])
+  }, [tabla, select, ordenKey, filtroKey])
 
   useEffect(() => {
     recargar()

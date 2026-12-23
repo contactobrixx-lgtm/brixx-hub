@@ -1,4 +1,5 @@
-import { AtSign, ExternalLink, LayoutDashboard, Loader2, RefreshCw } from 'lucide-react'
+import { Link } from 'react-router-dom'
+import { AtSign, ExternalLink, Images, LayoutDashboard, Loader2, RefreshCw } from 'lucide-react'
 import type { Prospecto } from '../../types/db'
 import { Button } from '../../components/ui/Button'
 import { BotonIcono } from '../../components/ui/BotonIcono'
@@ -38,6 +39,14 @@ export function InstagramCliente({ p }: { p: Prospecto }) {
       <div className="mb-3 flex items-center gap-2">
         <AtSign className="size-5 text-acento-texto" />
         <h2 className="min-w-0 flex-1 text-[19px] font-bold">Instagram</h2>
+        <Link
+          to={`/contenido?cliente=${p.id}`}
+          aria-label="Contenido del cliente"
+          title="Contenido del cliente: cargar, aprobar y publicar"
+          className="inline-flex size-9 shrink-0 items-center justify-center rounded-lg text-acento-texto hover:bg-acento-tenue"
+        >
+          <Images className="size-4" />
+        </Link>
         {p.instagram && <BotonPanel id={p.id} />}
         {p.instagram && (
           <Button size="sm" variant="secundario" onClick={actualizar} disabled={actualizando}>
