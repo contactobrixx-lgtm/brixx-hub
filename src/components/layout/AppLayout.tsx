@@ -3,7 +3,6 @@ import { NavLink, Outlet, useLocation } from 'react-router-dom'
 import {
   AudioLines,
   Bot,
-  Calculator,
   Home,
   FolderOpen,
   KanbanSquare,
@@ -40,7 +39,6 @@ const ESTUDIO: Item[] = [
   { to: '/grabaciones', label: 'Grabaciones', icono: Mic },
   { to: '/pipeline', label: 'Pipeline', icono: KanbanSquare },
   { to: '/clientes', label: 'Clientes', icono: FolderOpen },
-  { to: '/propuestas', label: 'Propuestas', icono: Calculator },
   { to: '/redes', label: 'Redes', icono: Megaphone },
 ]
 
@@ -56,7 +54,7 @@ const PROYECTOS: Item[] = [
  * (las primeras cuatro se ven al abrir; el resto aparece deslizando hacia la izquierda).
  * "Más" queda fijo a la derecha, solo con la cuenta.
  */
-const MOVIL = ['/jarvis', '/inicio', '/grabaciones', '/pipeline', '/clientes', '/propuestas', '/redes', '/agentes', '/sistemas', '/demos', '/herramientas', '/cartas']
+const MOVIL = ['/jarvis', '/inicio', '/grabaciones', '/pipeline', '/clientes', '/redes', '/agentes', '/sistemas', '/demos', '/herramientas', '/cartas']
 const TODAS = [...ESTUDIO, ...PROYECTOS]
 const BARRA_MOVIL = MOVIL.map((to) => TODAS.find((i) => i.to === to)).filter((i): i is Item => !!i)
 

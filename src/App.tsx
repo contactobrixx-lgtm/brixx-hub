@@ -11,7 +11,6 @@ import { ClientePage } from './pages/ClientePage'
 import { VideoPage } from './pages/VideoPage'
 import { PipelinePage } from './pages/PipelinePage'
 import { InicioPage } from './pages/InicioPage'
-import { CotizadorPage } from './pages/CotizadorPage'
 import { CotizacionImprimiblePage } from './pages/CotizacionImprimiblePage'
 import { GrabarPage } from './pages/GrabarPage'
 import { GrabacionesPage } from './pages/GrabacionesPage'
@@ -111,7 +110,7 @@ export default function App() {
         <Route path="/grabar" element={<GrabarPage />} />
         <Route path="/grabaciones" element={<GrabacionesPage />} />
         <Route path="/grabaciones/:id" element={<GrabacionPage />} />
-        <Route path="/propuestas" element={<CotizadorPage />} />
+        <Route path="/propuestas" element={<APropuestas />} />
         <Route path="/cotizador" element={<APropuestas />} />
         <Route path="/finanzas" element={<HaciaInicio seccion="finanzas" />} />
         <Route path="/sistemas" element={<FichasPage seccion="sistema" />} />
@@ -129,8 +128,13 @@ export default function App() {
   )
 }
 
-/** /cotizador pasó a /propuestas: los links viejos (con ?abrir= o ?vista=) siguen andando */
+/** /propuestas (y /cotizador) pasó al final de Inicio: los links viejos (con ?abrir=, ?nueva= o ?vista=servicios) siguen andando */
 function APropuestas() {
-  const { search } = useLocation()
-  return <Navigate to={`/propuestas${search}`} replace />
+  const q = new URLSearchParams(useLocation().search)
+  if (q.get('vista') === 'servicios') {
+    q.delete('vista')
+    q.set('propuestas', 'servicios')
+  }
+  const s = q.toString()
+  return <Navigate to={`/inicio${s ? `?${s}` : ''}#propuestas`} replace />
 }

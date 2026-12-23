@@ -7,6 +7,7 @@ import { MetasPanel } from '../features/inicio/MetasPanel'
 import { MetasForm } from '../features/inicio/MetasForm'
 import { AgendaInicio } from '../features/calendario/AgendaInicio'
 import { FinanzasInicio } from '../features/finanzas/FinanzasInicio'
+import { PropuestasInicio } from '../features/cotizador/PropuestasInicio'
 import { useAuth } from '../auth/AuthProvider'
 import { PageHeader } from '../components/layout/PageHeader'
 import { Segmentado } from '../components/ui/Badge'
@@ -76,7 +77,7 @@ export function InicioPage() {
   useEffect(() => {
     if (d.cargando) return
     const q = new URLSearchParams(search)
-    const destino = hash.slice(1) || (q.has('vista') || q.has('registrar') ? 'finanzas' : q.has('agendar') ? 'agenda' : '')
+    const destino = hash.slice(1) || (q.has('propuestas') || q.has('abrir') || q.has('nueva') ? 'propuestas' : q.has('vista') || q.has('registrar') ? 'finanzas' : q.has('agendar') ? 'agenda' : '')
     if (destino) requestAnimationFrame(() => document.getElementById(destino)?.scrollIntoView({ behavior: 'smooth', block: 'start' }))
   }, [hash, search, d.cargando])
 
@@ -84,7 +85,7 @@ export function InicioPage() {
     <div className="mx-auto w-full max-w-[1240px] px-4 pt-6 pb-16 md:px-10 md:pt-8">
       <PageHeader
         titulo={primerNombre ? `Hola, ${primerNombre}` : 'Inicio'}
-        subtitulo="El estudio en un lugar: números, objetivos, agenda, pendientes y finanzas (en dólares)."
+        subtitulo="El estudio en un lugar: números, objetivos, agenda, pendientes, finanzas y propuestas (en dólares)."
         acciones={<Segmentado valor={periodo} onChange={setPeriodo} opciones={PERIODOS} />}
       />
 
@@ -168,6 +169,11 @@ export function InicioPage() {
               prospectos={d.prospectos}
               cotizaciones={d.cotizaciones}
             />
+          </div>
+
+          {/* 5 · Propuestas y catálogo de servicios */}
+          <div className="mt-4">
+            <PropuestasInicio cotizaciones={d.tablaCotizaciones} servicios={d.tablaServicios} prospectos={d.prospectos} tipoCambio={d.tipoCambio} />
           </div>
         </div>
       )}

@@ -146,7 +146,7 @@ export function GrabacionPage() {
         items,
         null,
       )
-      navigate(`/propuestas?abrir=${cotId}`)
+      navigate(`/inicio?abrir=${cotId}#propuestas`)
     })
 
   const crearCotizacion = (a: Analisis) =>
