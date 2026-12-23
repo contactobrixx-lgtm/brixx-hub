@@ -1,6 +1,6 @@
 {
   "name": "brixx",
-  "description": "Skills de brixx: alta de clientes en el hub, landings premium (arquitectura e inmobiliarias), investigación + propuesta de campaña Meta Ads con PDF editable panel de redes (Estudio de contenido con IA) y creador de publicaciones (posts, carruseles y reels).",
-  "version": "1.6.0",
+  "description": "Skills de brixx: alta de clientes en el hub, landings (alta conversión por objetivo e interactivas para arquitectura e inmobiliarias), investigación de mercado, propuesta de campaña Meta Ads con PDF editable, panel de redes (Estudio de contenido con IA) y creador de publicaciones (posts, carruseles y reels).",
+  "version": "1.7.0",
   "author": { "name": "brixx", "email": "contactobrixx@gmail.com" }
 }

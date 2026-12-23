@@ -1,0 +1,169 @@
+{
+  "objetivo": "venta",
+  "marca": {
+    "nombre": "Miga Lenta",
+    "logo": "",
+    "colores": {
+      "fondo": "#fbf7f1",
+      "texto": "#1f1a14",
+      "suave": "#6d6256",
+      "superficie": "#ffffff",
+      "superficie2": "#f3ece2",
+      "borde": "rgba(31,26,20,.10)",
+      "acento": "#b4532a",
+      "sobre_acento": "#ffffff",
+      "resalte": "#f6d38a"
+    },
+    "tipografia": { "titulos": "Fraunces", "texto": "Figtree" }
+  },
+  "seo": {
+    "titulo": "Masa Madre en 21 días · Miga Lenta",
+    "descripcion": "Aprendé a hacer pan de masa madre en tu casa, sin máquinas y sin experiencia, en 21 días."
+  },
+  "seguimiento": { "meta_pixel": "", "ga4": "" },
+  "barra": { "texto": "Inscripciones abiertas · Acceso inmediato al curso" },
+  "promesa": {
+    "antetitulo": "Curso online · 21 días",
+    "titulo": "Tu primer pan de masa madre, *crujiente y con alveolos*, en 21 días.",
+    "resaltado": "",
+    "bajada": "Un método paso a paso para hacer pan de verdad en tu cocina, sin máquinas, sin experiencia y con lo que ya tenés en la alacena.",
+    "cta": "Quiero hacer mi pan",
+    "imagen": "",
+    "imagen_alt": "Pan de masa madre recién horneado",
+    "prueba": "**4,9** de puntaje de las alumnas de las primeras ediciones"
+  },
+  "inspiracion": {
+    "titulo": "Imaginate esto, *dentro de tres semanas*",
+    "imagenes": [
+      { "src": "", "texto": "El olor a pan casero un domingo a la mañana" },
+      { "src": "", "texto": "Cortar una miga abierta, húmeda y brillante" },
+      { "src": "", "texto": "Regalar un pan hecho por vos" }
+    ]
+  },
+  "dolores": {
+    "antetitulo": "¿Te pasa esto?",
+    "titulo": "Lo intentaste y el pan salió *como un ladrillo*",
+    "items": [
+      "Tu masa madre no levanta o se muere a los pocos días.",
+      "Seguiste una receta de internet y el pan quedó chato, denso y crudo por dentro.",
+      "Los videos explican rápido, con palabras raras y harinas que no conseguís.",
+      "Te parece que hace falta un horno profesional o mucho tiempo libre."
+    ],
+    "cierre": "No es falta de talento: te falta un método pensado para tu cocina."
+  },
+  "como_funciona": {
+    "antetitulo": "Cómo funciona",
+    "titulo": "Mirá cómo es el curso por dentro",
+    "bajada": "Un spoiler de la primera clase: cómo nace tu masa madre.",
+    "video": { "tipo": "youtube", "src": "", "poster": "" },
+    "pasos": [
+      { "titulo": "Días 1 a 7: tu masa madre", "texto": "La creás desde cero con harina y agua y aprendés a leer cuándo está lista." },
+      { "titulo": "Días 8 a 14: tu primer pan", "texto": "Amasado sin máquina, pliegues, formado y horneado en tu horno de casa." },
+      { "titulo": "Días 15 a 21: dominá la miga", "texto": "Hidratación, tiempos y variantes: integral, semillas y focaccia." }
+    ]
+  },
+  "validacion": {
+    "antetitulo": "Ya lo lograron",
+    "titulo": "Otras personas *ya sacaron su pan del horno*",
+    "numeros": [
+      { "valor": "+800", "texto": "alumnas y alumnos" },
+      { "valor": "21", "texto": "días de método" },
+      { "valor": "4,9★", "texto": "de puntaje" },
+      { "valor": "12", "texto": "recetas incluidas" }
+    ],
+    "resultados": [
+      { "imagen": "", "texto": "Primer pan con alveolos en la semana 2", "quien": "Alumna de la edición 3", "ejemplo": true },
+      { "imagen": "", "texto": "Ahora vende panes a sus vecinos", "quien": "Alumno de la edición 2", "ejemplo": true },
+      { "imagen": "", "texto": "Focaccia para el cumpleaños de la familia", "quien": "Alumna de la edición 4", "ejemplo": true }
+    ]
+  },
+  "beneficios": {
+    "titulo": "Lo que te llevás",
+    "items": [
+      { "icono": "🥖", "titulo": "Pan de verdad en casa", "texto": "Más sano que el de góndola y a una fracción del precio de panadería." },
+      { "icono": "⏱️", "titulo": "15 minutos de trabajo real", "texto": "El resto lo hace el tiempo: organizás el pan alrededor de tu día." },
+      { "icono": "📱", "titulo": "Desde el celular", "texto": "Clases cortas que mirás en la cocina, con las manos en la masa." },
+      { "icono": "💬", "titulo": "Acompañamiento", "texto": "Mandás la foto de tu pan y te decimos qué ajustar." },
+      { "icono": "♾️", "titulo": "Acceso de por vida", "texto": "Volvés a las clases cuando quieras, con las actualizaciones." },
+      { "icono": "🧾", "titulo": "Cuadernillo imprimible", "texto": "Tiempos, temperaturas y proporciones en una hoja para la heladera." }
+    ]
+  },
+  "comparacion": {
+    "titulo": "¿Cuánto te cuesta aprender de otra forma?",
+    "alternativas": [
+      { "nombre": "Taller presencial", "precio": "$90.000", "contras": ["Un solo día, sin seguimiento", "Horarios fijos y traslado", "Con equipos que no tenés en casa"] },
+      { "nombre": "Probar solo con videos", "precio": "Meses de harina tirada", "contras": ["Recetas que se contradicen", "Nadie mira tu pan", "Frustración y abandono"] }
+    ],
+    "nosotros": { "etiqueta": "La mejor opción", "nombre": "Masa Madre en 21 días", "precio": "$29.900", "pros": ["Método paso a paso, a tu ritmo", "En tu cocina y con tu horno", "Corrección de tus panes", "Acceso de por vida"] }
+  },
+  "oferta": {
+    "tope": "Precio de lanzamiento",
+    "mockup": "",
+    "nombre": "Masa Madre en 21 días",
+    "subtitulo": "El curso online completo de Miga Lenta",
+    "incluye": [
+      "**21 clases en video** cortas y paso a paso",
+      "**12 recetas**: clásico, integral, semillas, focaccia y más",
+      "**Cuadernillo imprimible** de tiempos y proporciones",
+      "**Comunidad de alumnas** para mandar tus fotos y preguntar",
+      "**Acceso de por vida** con las actualizaciones"
+    ],
+    "precio_antes": "$59.900",
+    "precio_antes_real": "Ejemplo: precio de lista de la edición anterior",
+    "precio": "29.900",
+    "moneda": "ARS",
+    "moneda_iso": "ARS",
+    "cuotas": "o 3 cuotas sin interés de $9.967",
+    "ahorro": "Ahorrás 50%",
+    "boton": { "texto": "Quiero mi lugar", "url": "https://pay.hotmart.com/EJEMPLO" },
+    "tags": ["Acceso inmediato", "Garantía de 7 días", "Compra segura"],
+    "medios_pago": ["Mercado Pago", "Visa", "Mastercard", "Transferencia"]
+  },
+  "urgencia": {
+    "tipo": "fecha",
+    "fin": "2027-01-31T23:59:00-03:00",
+    "texto": "El precio de lanzamiento termina en",
+    "despues": "El precio de lanzamiento terminó."
+  },
+  "bonos": {
+    "titulo": "Bonos de *regalo* si entrás hoy",
+    "items": [
+      { "imagen": "", "nombre": "Masa madre de rescate", "texto": "Qué hacer si tu masa madre se pone rara o se muere.", "valor": "$9.900", "hoy": "Gratis" },
+      { "imagen": "", "nombre": "Panes dulces de masa madre", "texto": "Brioche, rolls de canela y pan dulce para las fiestas.", "valor": "$14.900", "hoy": "Gratis" }
+    ],
+    "total": "Bonos por **$24.800**, incluidos en tu inscripción."
+  },
+  "garantia": {
+    "dias": 7,
+    "titulo": "Probalo *7 días sin riesgo*",
+    "texto": "Entrá, mirá las clases y hacé tu masa madre. Si en 7 días sentís que no es para vos, te devolvemos el 100% con un solo mensaje, sin preguntas."
+  },
+  "testimonios": {
+    "titulo": "Lo que dicen las alumnas",
+    "items": [
+      { "nombre": "Nombre real", "detalle": "Edición 3 · Córdoba", "texto": "Acá va un testimonio real, con su permiso: qué le pasaba antes, qué logró y en cuánto tiempo.", "ejemplo": true },
+      { "nombre": "Nombre real", "detalle": "Edición 2 · Tucumán", "texto": "Mejor una captura de WhatsApp o de un comentario real que un texto largo.", "ejemplo": true },
+      { "nombre": "Nombre real", "detalle": "Edición 4 · Rosario", "texto": "Tres a seis testimonios alcanzan: variados en edad, punto de partida y resultado.", "ejemplo": true },
+      { "nombre": "Nombre real", "detalle": "Edición 1 · CABA", "texto": "Si hay video corto del testimonio, va como captura y el texto como bajada.", "ejemplo": true }
+    ]
+  },
+  "faq": {
+    "items": [
+      { "p": "¿Necesito experiencia?", "r": "No. El curso arranca desde cero: cómo se hace la masa madre, cómo se amasa y cómo se hornea en un horno común." },
+      { "p": "¿Qué necesito para empezar?", "r": "Harina, agua, sal, un frasco y tu horno de casa. Te pasamos la lista y las alternativas a lo que no tengas." },
+      { "p": "¿Cuándo empiezo y cuánto dura el acceso?", "r": "Empezás apenas pagás: te llega el acceso por email. Es de por vida, con las actualizaciones." },
+      { "p": "¿Cómo pago?", "r": "Con Mercado Pago, tarjeta de crédito o débito (hasta 3 cuotas sin interés) o transferencia. La compra es segura y la procesa Hotmart." },
+      { "p": "¿Y si no me gusta?", "r": "Tenés 7 días de garantía: si no es para vos, te devolvemos el 100%." }
+    ]
+  },
+  "cta_final": {
+    "titulo": "Dentro de 21 días podés estar cortando *tu propio pan*.",
+    "texto": "O podés seguir comprando pan de góndola. La decisión es tuya, y el riesgo es nuestro.",
+    "boton": "Empezar ahora"
+  },
+  "cierre": {
+    "texto": "Hacer pan es más fácil de lo que te contaron. Te esperamos en la cocina.",
+    "contacto": { "whatsapp": "", "instagram": "", "email": "" },
+    "legales": "Ejemplo de landing armada con la skill landings de brixx: marca, datos y testimonios inventados."
+  }
+}
