@@ -488,7 +488,7 @@ export function ClientePage() {
                   await guardarSoluciones(p.id, nueva)
                 }}
                 alPipeline={(h) => aPipeline(h.accion, h.fecha)}
-                agendar={(h) => navigate(`/calendario?${new URLSearchParams({ agendar: '1', titulo: h.accion, fecha: h.fecha ?? hoyISO(), prospecto: p.id })}`)}
+                agendar={(h) => navigate(`/inicio?${new URLSearchParams({ agendar: '1', titulo: h.accion, fecha: h.fecha ?? hoyISO(), prospecto: p.id })}`)}
               />
             </Bloque>
 

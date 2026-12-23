@@ -1,34 +1,51 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { Plus } from 'lucide-react'
-import type { Cotizacion, EstadoCotizacion, Servicio } from '../types/db'
-import { leerCotizacion, useCotizaciones, useServicios } from '../features/cotizador/useCotizador'
-import { CotizacionForm } from '../features/cotizador/CotizacionForm'
-import { ServicioForm } from '../features/cotizador/ServicioForm'
-import { totalesCotizacion } from '../features/finanzas/calculos'
-import { useAjustes } from '../features/finanzas/useFinanzas'
-import { useProspectos } from '../features/pipeline/useProspectos'
-import { PageHeader } from '../components/layout/PageHeader'
-import { Button } from '../components/ui/Button'
-import { Badge, Chip, Segmentado } from '../components/ui/Badge'
-import { EmptyState } from '../components/ui/EmptyState'
-import { ErrorBox } from '../components/ui/ErrorBox'
-import { PantallaCarga } from '../components/ui/Spinner'
-import { ESTADO_COTIZACION_LABEL, formatFecha, formatMonto, formatUSD, numeroCotizacion } from '../lib/format'
+import type { Cotizacion, EstadoCotizacion, Prospecto, Servicio } from '../../types/db'
+import { leerCotizacion, type useCotizaciones, type useServicios } from './useCotizador'
+import { CotizacionForm } from './CotizacionForm'
+import { ServicioForm } from './ServicioForm'
+import { totalesCotizacion } from '../finanzas/calculos'
+import { Button } from '../../components/ui/Button'
+import { Badge, Chip, Segmentado } from '../../components/ui/Badge'
+import { EmptyState } from '../../components/ui/EmptyState'
+import { ErrorBox } from '../../components/ui/ErrorBox'
+import { ESTADO_COTIZACION_LABEL, formatFecha, formatMonto, formatUSD, numeroCotizacion } from '../../lib/format'
 
 type Vista = 'cotizaciones' | 'servicios'
+type Tabla<F extends (...a: never[]) => unknown> = ReturnType<F>
 
 const TONO_ESTADO = { borrador: 'neutro', enviada: 'acento', aceptada: 'ok', rechazada: 'peligro' } as const
 
-export function CotizadorPage() {
+/**
+ * Propuestas y catálogo de servicios, al final de Inicio (antes la página Propuestas). Usa las mismas tablas que los números
+ * de arriba (`useDashboard`): una propuesta aceptada mueve "por cobrar" y el recurrente en el momento.
+ * `?propuestas=servicios` abre el catálogo, `?abrir=<id>` una propuesta y `?nueva=<prospecto>` una nueva para ese cliente.
+ */
+export function PropuestasInicio({
+  cotizaciones,
+  servicios,
+  prospectos,
+  tipoCambio,
+}: {
+  cotizaciones: Tabla<typeof useCotizaciones>
+  servicios: Tabla<typeof useServicios>
+  prospectos: Prospecto[]
+  tipoCambio: number | null
+}) {
   const [params, setParams] = useSearchParams()
-  const vista: Vista = params.get('vista') === 'servicios' ? 'servicios' : 'cotizaciones'
-  const setVista = (v: Vista) => setParams(v === 'servicios' ? { vista: v } : {}, { replace: true })
-
-  const servicios = useServicios()
-  const cotizaciones = useCotizaciones()
-  const { prospectos } = useProspectos()
-  const { tipoCambio } = useAjustes()
+  const vista: Vista = params.get('propuestas') === 'servicios' ? 'servicios' : 'cotizaciones'
+  const setVista = (v: Vista) => {
+    const q = new URLSearchParams(params)
+    if (v === 'servicios') q.set('propuestas', v)
+    else q.delete('propuestas')
+    setParams(q, { replace: true })
+  }
+  const sacar = (k: string) => {
+    const q = new URLSearchParams(params)
+    q.delete(k)
+    setParams(q, { replace: true })
+  }
 
   const [filtro, setFiltro] = useState<EstadoCotizacion | null>(null)
   const [cotAbierta, setCotAbierta] = useState(false)
@@ -47,8 +64,9 @@ export function CotizadorPage() {
     if (!c) return
     setCotEditando(c)
     setCotAbierta(true)
-    setParams({}, { replace: true })
-  }, [abrirId, cotizaciones.filas, setParams])
+    sacar('abrir')
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [abrirId, cotizaciones.filas])
   // ?nueva=<prospecto>: nueva propuesta para ese cliente (desde su carpeta)
   const nuevaPara = params.get('nueva')
   useEffect(() => {
@@ -56,8 +74,9 @@ export function CotizadorPage() {
     setProspectoNuevo(nuevaPara)
     setCotEditando(null)
     setCotAbierta(true)
-    setParams({}, { replace: true })
-  }, [nuevaPara, setParams])
+    sacar('nueva')
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [nuevaPara])
   const visibles = cotizaciones.filas.filter((c) => !filtro || c.estado === filtro)
   const sinPrecio = servicios.filas.filter((s) => s.activo && !Number(s.precio_implementacion) && !Number(s.precio_mensual)).length
 
@@ -74,32 +93,22 @@ export function CotizadorPage() {
   const error = cotizaciones.error || servicios.error
 
   return (
-    <div className="mx-auto w-full max-w-[1240px] px-4 pt-6 pb-16 md:px-10 md:pt-8">
-      <PageHeader
-        titulo="Propuestas"
-        subtitulo="Propuestas y cotizaciones para cada cliente, armadas con los servicios del estudio."
-        acciones={
-          vista === 'cotizaciones' ? (
-            <Button onClick={nuevaCot}>
-              <Plus className="size-[18px]" /> Nueva propuesta
-            </Button>
-          ) : (
-            <Button onClick={nuevoSrv}>
-              <Plus className="size-[18px]" /> Agregar servicio
-            </Button>
-          )
-        }
-      />
-
-      <div className="mb-6">
-        <Segmentado
-          valor={vista}
-          onChange={setVista}
-          opciones={[
-            { valor: 'cotizaciones', label: `Propuestas · ${cotizaciones.filas.length}` },
-            { valor: 'servicios', label: `Servicios · ${servicios.filas.length}` },
-          ]}
-        />
+    <section id="propuestas" className="min-w-0 scroll-mt-6">
+      <div className="mb-3 flex flex-wrap items-center gap-3">
+        <h2 className="mr-auto text-[22px] font-bold">Propuestas</h2>
+        <div className="order-last w-full sm:order-none sm:w-auto">
+          <Segmentado
+            valor={vista}
+            onChange={setVista}
+            opciones={[
+              { valor: 'cotizaciones', label: `Propuestas · ${cotizaciones.filas.length}` },
+              { valor: 'servicios', label: `Servicios · ${servicios.filas.length}` },
+            ]}
+          />
+        </div>
+        <Button size="icono" className="sm:order-last" onClick={vista === 'cotizaciones' ? nuevaCot : nuevoSrv} aria-label={vista === 'cotizaciones' ? 'Nueva propuesta' : 'Agregar servicio'} title={vista === 'cotizaciones' ? 'Nueva propuesta' : 'Agregar servicio'}>
+          <Plus className="size-[18px]" />
+        </Button>
       </div>
 
       {error && (
@@ -109,9 +118,7 @@ export function CotizadorPage() {
       )}
 
       {vista === 'cotizaciones' ? (
-        cotizaciones.cargando ? (
-          <PantallaCarga />
-        ) : cotizaciones.filas.length === 0 ? (
+        cotizaciones.filas.length === 0 ? (
           <EmptyState
             titulo="Todavía no hay propuestas"
             texto={
@@ -138,7 +145,7 @@ export function CotizadorPage() {
                 </Chip>
               ))}
             </div>
-            <div className="overflow-hidden rounded-2xl border border-borde bg-superficie">
+            <div className="max-h-[560px] overflow-y-auto rounded-2xl border border-borde bg-superficie">
               {visibles.map((c, i) => {
                 const p = c.prospecto_id ? porId.get(c.prospecto_id) : undefined
                 const t = totalesCotizacion(c)
@@ -170,17 +177,9 @@ export function CotizadorPage() {
             </div>
           </>
         )
-      ) : servicios.cargando ? (
-        <PantallaCarga />
       ) : (
         <>
-          {sinPrecio > 0 && (
-            <p className="mb-4 rounded-[10px] bg-aviso-tenue px-3.5 py-3 text-sm text-aviso">
-              {sinPrecio === 1 ? 'Hay 1 servicio sin precio.' : `Hay ${sinPrecio} servicios sin precio.`} Tocalos para cargar
-              cuánto cobran de implementación y de abono.
-            </p>
-          )}
-          <div className="overflow-hidden rounded-2xl border border-borde bg-superficie">
+          <div className="max-h-[560px] overflow-y-auto rounded-2xl border border-borde bg-superficie">
             <div className="hidden grid-cols-[1fr_140px_140px] gap-4 border-b border-borde px-5 py-2.5 text-xs font-semibold text-tenue sm:grid">
               <span>Servicio</span>
               <span className="text-right">Implementación</span>
@@ -244,6 +243,6 @@ export function CotizadorPage() {
         onGuardar={servicios.guardar}
         onEliminar={servicios.eliminar}
       />
-    </div>
+    </section>
   )
 }

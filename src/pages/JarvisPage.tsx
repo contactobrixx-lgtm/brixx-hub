@@ -475,7 +475,7 @@ export function JarvisPage() {
               )}
             </Panel>
 
-            <Panel titulo="Agenda de hoy" extra={<Link to="/calendario" className="text-xs font-semibold text-acento-texto hover:underline">Calendario</Link>}>
+            <Panel titulo="Agenda de hoy" extra={<Link to="/inicio#agenda" className="text-xs font-semibold text-acento-texto hover:underline">Agenda</Link>}>
               {agendaHoy.length ? (
                 <ol className="relative ml-2 border-l border-acento/30">
                   {agendaHoy.map((a, i) => (

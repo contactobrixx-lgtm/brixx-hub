@@ -1,10 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { NavLink, Outlet, useLocation } from 'react-router-dom'
 import {
-  CalendarDays,
   AudioLines,
   Bot,
-  Calculator,
   Home,
   FolderOpen,
   KanbanSquare,
@@ -16,7 +14,6 @@ import {
   MonitorSmartphone,
   MoreHorizontal,
   Plug,
-  Wallet,
   Wrench,
   X,
   type LucideIcon, UtensilsCrossed } from 'lucide-react'
@@ -39,12 +36,9 @@ const ESTUDIO: Item[] = [
   { to: '/jarvis', label: 'Jarvis', icono: AudioLines },
   { to: '/inicio', label: 'Inicio', icono: Home },
   { to: '/agentes', label: 'Agentes', icono: Bot },
-  { to: '/calendario', label: 'Calendario', icono: CalendarDays },
   { to: '/grabaciones', label: 'Grabaciones', icono: Mic },
   { to: '/pipeline', label: 'Pipeline', icono: KanbanSquare },
   { to: '/clientes', label: 'Clientes', icono: FolderOpen },
-  { to: '/propuestas', label: 'Propuestas', icono: Calculator },
-  { to: '/finanzas', label: 'Finanzas', icono: Wallet },
   { to: '/redes', label: 'Redes', icono: Megaphone },
 ]
 
@@ -60,7 +54,7 @@ const PROYECTOS: Item[] = [
  * (las primeras cuatro se ven al abrir; el resto aparece deslizando hacia la izquierda).
  * "Más" queda fijo a la derecha, solo con la cuenta.
  */
-const MOVIL = ['/jarvis', '/inicio', '/grabaciones', '/pipeline', '/clientes', '/calendario', '/propuestas', '/finanzas', '/redes', '/agentes', '/sistemas', '/demos', '/herramientas', '/cartas']
+const MOVIL = ['/jarvis', '/inicio', '/grabaciones', '/pipeline', '/clientes', '/redes', '/agentes', '/sistemas', '/demos', '/herramientas', '/cartas']
 const TODAS = [...ESTUDIO, ...PROYECTOS]
 const BARRA_MOVIL = MOVIL.map((to) => TODAS.find((i) => i.to === to)).filter((i): i is Item => !!i)
 

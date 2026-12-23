@@ -37,7 +37,7 @@ export function PropuestasCliente({ prospectoId, nombre }: { prospectoId: string
       <div className="mb-3 flex items-center gap-2">
         <FileText className="size-5 text-acento-texto" />
         <h2 className="min-w-0 flex-1 text-[19px] font-bold">Propuestas</h2>
-        <Button size="sm" variant="secundario" onClick={() => navigate(`/propuestas?nueva=${prospectoId}`)}>
+        <Button size="sm" variant="secundario" onClick={() => navigate(`/inicio?nueva=${prospectoId}#propuestas`)}>
           <Plus className="size-4" /> Nueva
         </Button>
       </div>
@@ -74,7 +74,7 @@ export function PropuestasCliente({ prospectoId, nombre }: { prospectoId: string
                   <Button size="sm" variant="fantasma" onClick={() => compartir(c)} title="Link para mandarle la propuesta (se abre sin iniciar sesión)">
                     {copiado === c.id ? <Check className="size-4" /> : <Link2 className="size-4" />} {copiado === c.id ? 'Link listo' : 'Link para el cliente'}
                   </Button>
-                  <Button size="sm" variant="fantasma" onClick={() => navigate(`/propuestas?abrir=${c.id}`)}>
+                  <Button size="sm" variant="fantasma" onClick={() => navigate(`/inicio?abrir=${c.id}#propuestas`)}>
                     <Pencil className="size-4" /> Editar
                   </Button>
                 </div>
