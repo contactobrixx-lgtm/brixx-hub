@@ -169,7 +169,7 @@ export function InformeDetalle({ informe, onCerrar, onBorrar }: Props) {
 
         {informe.datos?.cotizacion_id && (
           <div className="flex flex-wrap gap-2">
-            <Link to={`/propuestas?abrir=${informe.datos.cotizacion_id}`}>
+            <Link to={`/inicio?abrir=${informe.datos.cotizacion_id}#propuestas`}>
               <Button size="sm">
                 <Calculator className="size-4" /> Revisar {informe.datos.numero ?? 'la cotización'} en el cotizador
               </Button>

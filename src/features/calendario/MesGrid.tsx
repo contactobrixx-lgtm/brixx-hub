@@ -7,19 +7,22 @@ const DIAS = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom']
 const MAX_VISIBLES = 3
 
 interface Props {
-  mes: Date // primer día del mes
+  mes: Date // primer día del mes (o, con `semana`, cualquier día de esa semana)
+  /** solo la semana de `mes` (de lunes a domingo), con más lugar por día */
+  semana?: boolean
   eventos: Evento[]
   onDia: (fecha: string) => void
   onEvento: (e: Evento) => void
 }
 
-export function MesGrid({ mes, eventos, onDia, onEvento }: Props) {
-  const primero = new Date(mes.getFullYear(), mes.getMonth(), 1)
+export function MesGrid({ mes, semana, eventos, onDia, onEvento }: Props) {
+  const primero = semana ? new Date(mes) : new Date(mes.getFullYear(), mes.getMonth(), 1)
   const offset = (primero.getDay() + 6) % 7 // lunes = 0
   const inicio = new Date(primero)
-  inicio.setDate(1 - offset)
+  inicio.setDate(primero.getDate() - offset)
   const ultimo = new Date(mes.getFullYear(), mes.getMonth() + 1, 0)
-  const semanas = Math.ceil((offset + ultimo.getDate()) / 7)
+  const semanas = semana ? 1 : Math.ceil((offset + ultimo.getDate()) / 7)
+  const maxVisibles = semana ? 6 : MAX_VISIBLES
   const hoy = hoyISO()
 
   const porDia = new Map<string, Evento[]>()
@@ -43,15 +46,16 @@ export function MesGrid({ mes, eventos, onDia, onEvento }: Props) {
       <div className="grid grid-cols-7">
         {celdas.map((d, i) => {
           const fecha = isoLocal(d)
-          const delMes = d.getMonth() === mes.getMonth()
+          const delMes = semana || d.getMonth() === mes.getMonth()
           const lista = porDia.get(fecha) ?? []
-          const ocultos = lista.length - MAX_VISIBLES
+          const ocultos = lista.length - maxVisibles
           return (
             <div
               key={fecha}
               onClick={() => onDia(fecha)}
               className={cn(
-                'group min-h-28 cursor-pointer border-borde p-1.5 transition-colors hover:bg-elevada/60',
+                'group cursor-pointer border-borde p-1.5 transition-colors hover:bg-elevada/60',
+                semana ? 'min-h-44' : 'min-h-28',
                 i % 7 !== 6 && 'border-r',
                 i < celdas.length - 7 && 'border-b',
                 !delMes && 'bg-fondo/40',
@@ -69,7 +73,7 @@ export function MesGrid({ mes, eventos, onDia, onEvento }: Props) {
                 <span className="text-xs text-tenue opacity-0 transition-opacity group-hover:opacity-100">+ agendar</span>
               </div>
               <div className="flex flex-col gap-1">
-                {lista.slice(0, MAX_VISIBLES).map((e) => (
+                {lista.slice(0, maxVisibles).map((e) => (
                   <button
                     key={e.id}
                     onClick={(ev) => {

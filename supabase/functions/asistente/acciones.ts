@@ -245,7 +245,7 @@ export class Acciones {
     switch (tipo) {
       case 'agendar_reunion': {
         ok(await this.db.from('reuniones').insert({ ...d, responsable: this.usuario.email }))
-        return { resultado: 'Listo: quedó agendada.', link: '/calendario' }
+        return { resultado: 'Listo: quedó agendada.', link: '/inicio#agenda' }
       }
       case 'proxima_accion': {
         ok(await this.db.from('prospectos').update({ proxima_accion: d.proxima_accion, fecha_proxima_accion: d.fecha_proxima_accion }).eq('id', d.prospecto_id))
@@ -281,7 +281,7 @@ export class Acciones {
           await this.db.from('cotizaciones').delete().eq('id', cot.id)
           throw new Error(r.error.message)
         }
-        return { resultado: `Listo: armé la cotización COT-${String(cot.numero).padStart(4, '0')} en borrador.`, link: `/propuestas?abrir=${cot.id}` }
+        return { resultado: `Listo: armé la cotización COT-${String(cot.numero).padStart(4, '0')} en borrador.`, link: `/inicio?abrir=${cot.id}#propuestas` }
       }
     }
   }

@@ -212,6 +212,22 @@ export function useCarta(id: string | undefined) {
     }
   }, [carta, proveedores, recargar])
 
+  // Las prendas de una tienda se ven en 3D en el perchero: las que todavía no tienen modelo (y ya tienen su foto sin fondo)
+  // se le piden a Meshy o Tripo en alta, solas, una vez por visita. Las que fallaron no se reintentan solas (cuestan crédito).
+  const modelosLanzados = useRef(false)
+  useEffect(() => {
+    if (!carta || !proveedores || modelosLanzados.current || carta.estado !== 'lista' || carta.tipo !== 'tienda') return
+    if (!proveedores.modelos.length) return
+    const faltan = carta.platos.some(
+      (p) => p.foto?.estado === 'listo' && !p.modelo && p.recorte !== 'pendiente' && p.recorte !== 'procesando',
+    )
+    if (!faltan) return
+    modelosLanzados.current = true
+    agentes({ accion: 'modelos_carta', id: carta.id })
+      .then(() => recargar())
+      .catch(() => null)
+  }, [carta, proveedores, recargar])
+
   const armando = carta?.estado === 'armando' && !cartaColgada(carta)
   const generando = !!carta?.platos.some(enCamino) || !!carta?.campana.some(campanaEnCamino)
   useEffect(() => {

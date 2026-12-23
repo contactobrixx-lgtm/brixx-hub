@@ -444,13 +444,13 @@ export class Hub {
   async pantalla(nombre: string, cliente?: string): Promise<{ ruta: string; titulo: string }> {
     const fijas: Record<string, { ruta: string; titulo: string }> = {
       inicio: { ruta: '/inicio', titulo: 'Inicio' },
-      calendario: { ruta: '/calendario', titulo: 'Calendario' },
+      calendario: { ruta: '/inicio#agenda', titulo: 'Agenda' },
       pipeline: { ruta: '/pipeline', titulo: 'Pipeline' },
       clientes: { ruta: '/clientes', titulo: 'Clientes' },
-      cotizador: { ruta: '/propuestas', titulo: 'Propuestas' },
-      catalogo: { ruta: '/propuestas?vista=servicios', titulo: 'Catálogo de servicios' },
-      finanzas: { ruta: '/finanzas', titulo: 'Finanzas' },
-      costos: { ruta: '/finanzas?vista=costos', titulo: 'Costos' },
+      cotizador: { ruta: '/inicio#propuestas', titulo: 'Propuestas' },
+      catalogo: { ruta: '/inicio?propuestas=servicios#propuestas', titulo: 'Catálogo de servicios' },
+      finanzas: { ruta: '/inicio#finanzas', titulo: 'Finanzas' },
+      costos: { ruta: '/inicio?vista=costos#finanzas', titulo: 'Costos' },
       grabaciones: { ruta: '/grabaciones', titulo: 'Grabaciones' },
       sistemas: { ruta: '/sistemas', titulo: 'Sistemas' },
       demos: { ruta: '/demos', titulo: 'Demos web' },
@@ -475,7 +475,7 @@ export class Hub {
       if (!p) throw new Error('Falta el cliente. Preguntale cuál.')
       const { data } = await this.db.from('cotizaciones').select('id, numero').eq('prospecto_id', p.id).order('fecha', { ascending: false }).limit(1)
       if (!data?.length) throw new Error(`${quien} no tiene cotizaciones todavía.`)
-      return { ruta: `/propuestas?abrir=${data[0].id}`, titulo: `Cotización COT-${String(data[0].numero).padStart(4, '0')} de ${quien}` }
+      return { ruta: `/inicio?abrir=${data[0].id}#propuestas`, titulo: `Cotización COT-${String(data[0].numero).padStart(4, '0')} de ${quien}` }
     }
     if (nombre === 'ultima_grabacion') {
       let q = this.db.from('grabaciones').select('id, titulo').order('created_at', { ascending: false }).limit(1)

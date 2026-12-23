@@ -1,7 +1,10 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from 'react'
 import { ArrowLeft, ArrowRight, Menu, Search, ShoppingBag, X } from 'lucide-react'
 import type { CartaPublica, LookTienda, PlatoPublico } from '../../types/db'
 import { precioCarta, urlCartas } from './useCartas'
+import type { Prenda3D, motorPerchero } from './perchero3d'
+
+type Motor3D = NonNullable<ReturnType<typeof motorPerchero>>
 import { FotoCampana, Producto } from './TiendaVista'
 import './carta.css'
 import './tienda.css'
@@ -321,6 +324,18 @@ function Perchero({
   const fila = useRef<HTMLDivElement>(null)
   const p = prendas[Math.min(elegida, prendas.length - 1)]
 
+  // Las prendas con modelo 3D se dibujan en 3D de verdad (three.js, cargado recién acá); sin WebGL, quedan las fotos
+  const [motor, setMotor] = useState<Motor3D | null>(null)
+  const con3d = prendas.some((x) => x.modelo)
+  useEffect(() => {
+    if (!con3d) return
+    let vivo = true
+    import('./perchero3d').then((m) => vivo && setMotor(m.motorPerchero())).catch(() => null)
+    return () => {
+      vivo = false
+    }
+  }, [con3d])
+
   // Cuando el perchero aparece en pantalla: la primera prenda sola y grande; a los 1,2 s las demás caen al perchero
   const caja = useRef<HTMLDivElement>(null)
   useEffect(() => {
@@ -342,13 +357,40 @@ function Perchero({
     }
   }, [intro])
 
-  // Deslizando (celular o rueda horizontal): la prenda más cerca del centro queda elegida
+  // Al pasar de una prenda a otra, las perchas se hamacan hacia donde va el recorrido: más las de al lado, menos las
+  // lejanas, y se frenan solas (como al correr la ropa en un perchero de verdad)
+  const anterior = useRef(elegida)
+  useEffect(() => {
+    const desde = anterior.current
+    anterior.current = elegida
+    if (desde === elegida || sinMovimiento()) return
+    const dir = Math.sign(elegida - desde)
+    fila.current?.querySelectorAll<HTMLElement>('.urbana-colgante').forEach((el, i) => {
+      const d = Math.abs(i - elegida)
+      const a = 9 * Math.exp(-d / 2.6) * (i === elegida ? 0.6 : 1)
+      if (a < 0.4) return
+      el.animate(
+        [
+          { transform: 'rotate(0deg)' },
+          { transform: `rotate(${-dir * a}deg)` },
+          { transform: `rotate(${dir * a * 0.55}deg)` },
+          { transform: `rotate(${-dir * a * 0.22}deg)` },
+          { transform: 'rotate(0deg)' },
+        ],
+        { duration: 1250, delay: d * 45, easing: 'cubic-bezier(0.3, 0.6, 0.4, 1)' },
+      )
+    })
+  }, [elegida])
+
+  // Deslizando (celular o rueda horizontal): la prenda más cerca del centro queda elegida. Mientras el perchero se
+  // centra solo (flechas, toque), no se cuenta
   const alMover = useRef(0)
+  const centrando = useRef(0)
   const enScroll = useCallback(() => {
     cancelAnimationFrame(alMover.current)
     alMover.current = requestAnimationFrame(() => {
       const el = fila.current
-      if (!el || el.scrollWidth <= el.clientWidth + 4) return
+      if (!el || el.scrollWidth <= el.clientWidth + 4 || Date.now() < centrando.current) return
       const centro = el.scrollLeft + el.clientWidth / 2
       let mejor = 0
       let distancia = Infinity
@@ -368,8 +410,20 @@ function Perchero({
     setElegida(n)
     const el = fila.current
     const item = el?.querySelectorAll<HTMLElement>('.urbana-prenda')[n]
-    if (el && item && el.scrollWidth > el.clientWidth + 4) el.scrollTo({ left: item.offsetLeft + item.offsetWidth / 2 - el.clientWidth / 2, behavior: 'smooth' })
+    if (el && item && el.scrollWidth > el.clientWidth + 4) {
+      centrando.current = Date.now() + 700
+      el.scrollTo({ left: item.offsetLeft + item.offsetWidth / 2 - el.clientWidth / 2, behavior: 'smooth' })
+    }
   }
+
+  // Con el mouse, la prenda que se recorre gira de frente (sin mover el perchero); el toque la abre
+  const conMouse = useRef(0)
+  const alPasar = (i: number) => (e: ReactPointerEvent) => {
+    if (e.pointerType !== 'mouse' || i === elegida) return
+    clearTimeout(conMouse.current)
+    conMouse.current = window.setTimeout(() => setElegida(i), 70)
+  }
+  useEffect(() => () => clearTimeout(conMouse.current), [])
 
   return (
     <div
@@ -388,13 +442,15 @@ function Perchero({
       <div className="urbana-rack" aria-hidden="true">
         <span className="urbana-cano" />
       </div>
-      <div ref={fila} className="urbana-fila" onScroll={enScroll}>
+      <div ref={fila} className="urbana-fila" onScroll={enScroll} onPointerLeave={() => clearTimeout(conMouse.current)}>
         {prendas.map((x, i) => (
           <PrendaColgada
             key={x.id}
             x={x}
             i={i}
             elegida={elegida}
+            motor={motor}
+            onPasar={alPasar(i)}
             onClick={() => {
               if (i === elegida) onAbrir(x)
               else elegir(i)
@@ -424,27 +480,85 @@ function Perchero({
   )
 }
 
-/** El gancho de la percha, sobre el caño */
+/** Capas de la prenda: la foto de adelante y copias más oscuras detrás, que de perfil le dan el volumen de la tela */
+const CAPAS = 12
+
 /**
- * Una prenda del perchero: limpia (sin fondo) cuelga de su percha; si la foto trae fondo (todavía no se le sacó),
- * cuelga como una foto enmarcada de un gancho, entera, en lugar de recortarla mal.
+ * Una prenda del perchero, en 3D: de perfil (como en un perchero de verdad, se ve su costado y su volumen) y, la
+ * elegida, girada de frente. La percha de madera va adentro, entre la tela de adelante y la de atrás. Si la foto trae
+ * fondo (todavía no se le sacó), cuelga como una foto enmarcada de un gancho, entera, en lugar de recortarla mal.
  */
-function PrendaColgada({ x, i, elegida, onClick }: { x: PlatoPublico; i: number; elegida: number; onClick: () => void }) {
+function PrendaColgada({
+  x,
+  i,
+  elegida,
+  motor,
+  onClick,
+  onPasar,
+}: {
+  x: PlatoPublico
+  i: number
+  elegida: number
+  motor: Motor3D | null
+  onClick: () => void
+  onPasar: (e: ReactPointerEvent) => void
+}) {
   const src = urlCartas(x.foto!)
   const a = useFoto(src)
-  const conFondo = a !== null && !a.limpia
+  const lado = Math.sign(i - elegida)
+
+  // En 3D (si tiene modelo): el modelo con su percha de madera, en su lienzo; la foto queda hasta que carga
+  const lienzo = useRef<HTMLCanvasElement>(null)
+  const prenda3d = useRef<Prenda3D | null>(null)
+  const [en3d, setEn3d] = useState(false)
+  const cuelga = comoCuelga(x)
+  const modelo = x.modelo
+  useEffect(() => {
+    if (!motor || !modelo || !lienzo.current) return
+    const h = motor.agregar(lienzo.current, urlCartas(modelo), cuelga, () => setEn3d(true))
+    prenda3d.current = h
+    return () => {
+      h.quitar()
+      prenda3d.current = null
+      setEn3d(false)
+    }
+  }, [motor, modelo, cuelga])
+  useEffect(() => {
+    prenda3d.current?.objetivo(((lado * -74) / 180) * Math.PI, i === elegida)
+  }, [lado, i, elegida, motor, modelo, cuelga])
+
+  const conFondo = !en3d && a !== null && !a.limpia
   const tipo: Cuelga = conFondo ? 'gancho' : comoCuelga(x)
+  const foto = a ? (a.limpia && a.url) || src : null
   return (
     <button
-      className={`urbana-prenda ${tipo}${conFondo ? ' enmarcada' : ''}${i === elegida ? ' elegida' : ''}`}
-      style={{ '--i': Math.abs(i - elegida), '--n': i } as CSSProperties}
+      className={`urbana-prenda ${tipo}${conFondo ? ' enmarcada' : ''}${i === elegida ? ' elegida' : ''}${en3d ? ' en-3d' : ''}`}
+      style={{ '--i': Math.abs(i - elegida), '--n': i, '--lado': lado } as CSSProperties}
       onClick={onClick}
+      onPointerMove={onPasar}
       aria-label={i === elegida ? `Ver ${x.nombre}` : `Elegir ${x.nombre}`}
       aria-pressed={i === elegida}
     >
-      <Percha tipo={tipo} />
-      <span className="urbana-prenda-img">
-        {a ? <img src={(a.limpia && a.url) || src} alt="" draggable={false} /> : <span className="urbana-prenda-espera" />}
+      <span className="urbana-colgante">
+        {/* el gancho queda siempre de frente sobre el caño; la madera gira con la prenda, por dentro */}
+        <Percha tipo={tipo} parte="gancho" />
+        {x.modelo && motor && <canvas ref={lienzo} className="urbana-modelo3d" aria-hidden="true" />}
+        <span className="urbana-capas">
+          <Percha tipo={tipo} parte="cuerpo" />
+          <span className="urbana-prenda-img">
+            {foto ? (
+              <>
+                {!conFondo &&
+                  Array.from({ length: CAPAS - 1 }, (_, k) => (
+                    <img key={k} className="urbana-capa" style={{ '--k': CAPAS - 1 - k } as CSSProperties} src={foto} alt="" draggable={false} />
+                  ))}
+                <img className="urbana-frente" src={foto} alt="" draggable={false} />
+              </>
+            ) : (
+              <span className="urbana-prenda-espera" />
+            )}
+          </span>
+        </span>
       </span>
     </button>
   )
@@ -464,15 +578,16 @@ function comoCuelga(p: PlatoPublico): Cuelga {
  * caño) y el cuerpo de madera con el travesaño. El cuerpo va detrás de la prenda: se ven el gancho, el cuello y, en
  * los pantalones, los hombros de la percha. Un bolso cuelga solo del gancho.
  */
-function Percha({ tipo }: { tipo: Cuelga }) {
+function Percha({ tipo, parte }: { tipo: Cuelga; parte: 'gancho' | 'cuerpo' }) {
   const gancho = 'M60 25 L60 16 C60 11.5 67.5 12 67.5 6.5 C67.5 1.6 61.5 0.2 57.6 2.2 C54.8 3.7 54.4 6.4 55.8 8.2'
   return (
-    <svg className="urbana-percha" viewBox="0 0 120 64" aria-hidden="true">
+    <svg className={`urbana-percha ${parte}`} viewBox="0 0 120 64" aria-hidden="true">
       <defs>
         <linearGradient id="percha-madera" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="#c99a66" />
-          <stop offset="0.45" stopColor="#a8743f" />
-          <stop offset="1" stopColor="#6e4724" />
+          <stop offset="0" stopColor="#d9ad78" />
+          <stop offset="0.35" stopColor="#a8703c" />
+          <stop offset="0.75" stopColor="#7a4a22" />
+          <stop offset="1" stopColor="#4e2c12" />
         </linearGradient>
         <linearGradient id="percha-metal" x1="0" y1="0" x2="1" y2="0">
           <stop offset="0" stopColor="#5b6068" />
@@ -480,23 +595,30 @@ function Percha({ tipo }: { tipo: Cuelga }) {
           <stop offset="1" stopColor="#7d838b" />
         </linearGradient>
       </defs>
-      {tipo !== 'gancho' && (
-        // en la prenda de arriba los brazos van más cortos: quedan adentro, se ve solo el gancho
+      {parte === 'cuerpo' && tipo !== 'gancho' && (
+        // en la prenda de arriba los brazos van más cortos: quedan adentro de los hombros; por el cuello se ve la madera
         <g transform={tipo === 'arriba' ? 'translate(60 0) scale(0.68 1) translate(-60 0)' : undefined}>
           {/* brazos curvos de madera, más gruesos al centro */}
           <path
             d="M60 22.5 C49 23.5 30 33 9 45.5 C5.5 47.6 4.6 51.2 7.6 52.4 C10 53.3 12.5 51.9 15.5 50.2 C33 40.4 50 30.8 60 30.6 C70 30.8 87 40.4 104.5 50.2 C107.5 51.9 110 53.3 112.4 52.4 C115.4 51.2 114.5 47.6 111 45.5 C90 33 71 23.5 60 22.5 Z"
             fill="url(#percha-madera)"
           />
-          <path d="M60 23.6 C49.5 24.6 31 34 10.5 46" fill="none" stroke="#e2bd8f" strokeWidth="0.9" strokeLinecap="round" opacity="0.8" />
+          {/* brillo del barniz y veta de la madera */}
+          <path d="M60 23.6 C49.5 24.6 31 34 10.5 46" fill="none" stroke="#f3d2a4" strokeWidth="1" strokeLinecap="round" opacity="0.85" />
+          <path d="M60 23.6 C70.5 24.6 89 34 109.5 46" fill="none" stroke="#f3d2a4" strokeWidth="0.7" strokeLinecap="round" opacity="0.55" />
+          <path d="M22 41.5 C34 34.5 46 28.6 56 27.6 M64 27.6 C74 28.6 86 34.5 98 41.5" fill="none" stroke="#5a3417" strokeWidth="0.45" opacity="0.5" />
           {/* travesaño para pantalones */}
           <path d="M9.5 51.5 L9.5 58 L110.5 58 L110.5 51.5" fill="none" stroke="url(#percha-metal)" strokeWidth="2.4" strokeLinejoin="round" />
           <rect x="56.5" y="21" width="7" height="4.6" rx="1.4" fill="url(#percha-metal)" />
         </g>
       )}
-      {tipo === 'gancho' && <path d="M60 25 C60 31 66 31 66 35 C66 40 58 40 58 36" fill="none" stroke="#4a4e55" strokeWidth="2.6" strokeLinecap="round" />}
-      <path d={gancho} fill="none" stroke="#3f434a" strokeWidth="2.8" strokeLinecap="round" />
-      <path d={gancho} fill="none" stroke="#eef0f3" strokeWidth="1" strokeLinecap="round" />
+      {parte === 'gancho' && tipo === 'gancho' && <path d="M60 25 C60 31 66 31 66 35 C66 40 58 40 58 36" fill="none" stroke="#4a4e55" strokeWidth="2.6" strokeLinecap="round" />}
+      {parte === 'gancho' && (
+        <>
+          <path d={gancho} fill="none" stroke="#3f434a" strokeWidth="2.8" strokeLinecap="round" />
+          <path d={gancho} fill="none" stroke="#eef0f3" strokeWidth="1" strokeLinecap="round" />
+        </>
+      )}
     </svg>
   )
 }
@@ -812,12 +934,17 @@ function BloquesCategorias({
   onElegir: (cat: string) => void
 }) {
   // como en su web: tres bloques (uno alto y dos apilados); el resto de las categorías está en los filtros del catálogo
-  const bloques = categorias.slice(0, 3).map((cat, i) => {
+  // cada bloque con una foto distinta: un look que lleve una prenda de la categoría, si no otro look que no se usó,
+  // si no la del local y, al final, la prenda
+  const usadas = new Set<string>()
+  const bloques = categorias.slice(0, 3).map((cat) => {
     const prendas = c.platos.filter((p) => p.categoria === cat)
-    // una foto con gente si hay (un look que lleve una prenda de la categoría), si no la del local, si no la prenda
-    const look = looks.find((l) => l.productos?.some((id) => prendas.some((p) => p.id === id)))
-    const foto = look?.foto ?? (i === 0 && c.fondo ? c.fondo : null) ?? prendas.find((p) => p.foto)?.foto ?? null
-    return { cat, foto, producto: !look && !(i === 0 && c.fondo) }
+    const libres = looks.filter((l) => l.foto && !usadas.has(l.foto))
+    const look = libres.find((l) => l.productos?.some((id) => prendas.some((p) => p.id === id))) ?? libres[0]
+    const local = !look && c.fondo && !usadas.has(c.fondo) ? c.fondo : null
+    const foto = look?.foto ?? local ?? prendas.find((p) => p.foto)?.foto ?? null
+    if (foto) usadas.add(foto)
+    return { cat, foto, producto: !look && !local }
   })
   return (
     <section className={`urbana-categorias n${bloques.length}`} aria-label="Categorías">

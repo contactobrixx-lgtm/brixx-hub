@@ -535,13 +535,17 @@
     0 0 0 2px var(--u-acento),
     0 3px 6px rgb(0 0 0 / 0.22);
 }
+/* Perchero en 3D (como un perchero de verdad): cada prenda ocupa una ranura angosta y cuelga de perfil, mostrando su
+   costado y su volumen; la elegida gira de frente y las de cada lado se corren para hacerle lugar (con translate: las
+   ranuras no cambian de ancho, así el deslizamiento no salta). */
 .urbana-fila {
+  --ranura: calc(var(--u-ancho) * 0.44);
+  --frente: calc(var(--u-ancho) * 1.12);
   display: flex;
   justify-content: safe center;
-  gap: 4px;
+  gap: 0;
   align-items: flex-start;
-  /* lugar para el gancho arriba y para la prenda elegida, que crece hacia abajo (lo justo: el nombre va pegado) */
-  padding: 22px calc(50% - var(--u-ancho) / 2) calc(var(--u-ancho) * 0.24);
+  padding: 22px calc(50% - var(--ranura) / 2) 8px;
   overflow-x: auto;
   scroll-snap-type: x mandatory;
   scrollbar-width: none;
@@ -552,53 +556,60 @@
 }
 @media (min-width: 860px) {
   .urbana-fila {
-    gap: 6px;
-    padding-bottom: calc(var(--u-ancho) * 0.42);
+    --ranura: calc(var(--u-ancho) * 0.5);
+    --frente: calc(var(--u-ancho) * 1.3);
   }
 }
 .urbana-prenda {
   position: relative;
-  flex: 0 0 var(--u-ancho);
-  display: flex;
-  flex-direction: column;
-  align-items: center;
+  flex: 0 0 var(--ranura);
+  height: calc(var(--frente) * 1.62);
   padding: 0 !important;
   scroll-snap-align: center;
   /* las fotos se ven recortadas (sin fondo); si quedan con el blanco (sin permiso para leerlas), la mezcla lo funde
-     con la pared. Va en la prenda entera: con escala y opacidad, la de la foto sola queda aislada del fondo. Sobre la
-     foto del local no: oscurecería la prenda */
+     con la pared. Sobre la foto del local o en la identidad oscura, no: oscurecería la prenda */
   mix-blend-mode: multiply;
-  transform-origin: 50% 8px;
-  transform: scale(0.9);
-  opacity: 0.72;
-  transition:
-    transform 0.55s cubic-bezier(0.2, 0.8, 0.2, 1),
-    opacity 0.4s,
-    translate 0.7s cubic-bezier(0.3, 1.4, 0.5, 1);
-  transition-delay: calc(var(--i, 0) * 55ms);
+  /* las de cada lado de la elegida se corren lo justo para que entre de frente */
+  translate: calc(var(--lado, 0) * (var(--frente) - var(--ranura)) / 2 * 0.86) 0;
+  transition: translate 0.75s cubic-bezier(0.22, 1, 0.36, 1);
   -webkit-tap-highlight-color: transparent;
-}
-@media (min-width: 860px) {
+  /* la percha (viewBox 120 × 64), medida sobre el ancho de la prenda: la curva del gancho (y 6,5) queda sobre el caño,
+     que pasa a 8 px del borde de arriba */
+  --w: var(--u-ancho);
+  --pu: calc(var(--w) * 0.74 / 120);
+  --percha-y: calc(8px - 6.5 * var(--pu));
 }
 .urbana-prenda.elegida {
-  z-index: 2;
-  transform: scale(1.16);
-  opacity: 1;
-  transition-delay: 0s;
-}
-@media (min-width: 860px) {
-  .urbana-prenda.elegida {
-    transform: scale(1.32);
-  }
+  z-index: 3;
+  --w: var(--frente);
 }
 .urbana-coleccion.con-fondo .urbana-prenda {
   mix-blend-mode: normal;
 }
-/* La percha (viewBox 120 × 64): la curva del gancho (y 6,5) queda sobre el caño, que pasa a 8 px del borde de arriba
-   de cada prenda (es también el eje de la escala y del vaivén). El cuerpo de madera va detrás de la prenda. */
-.urbana-prenda {
-  --pu: calc(var(--u-ancho) * 0.74 / 120);
-  --percha-y: calc(8px - 6.5 * var(--pu));
+/* El colgante: la prenda entera con su percha, del ancho de la prenda y centrado en su ranura. Se hamaca desde el
+   gancho (viento y empujón al recorrer) */
+.urbana-colgante {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: var(--w);
+  margin-left: calc(var(--w) / -2);
+  transform-origin: 50% 8px;
+  perspective: 1400px;
+  perspective-origin: 50% 30%;
+  transition:
+    width 0.7s cubic-bezier(0.22, 1, 0.36, 1),
+    margin-left 0.7s cubic-bezier(0.22, 1, 0.36, 1);
+}
+/* La prenda en 3D: de perfil girada hacia la elegida; la elegida, de frente */
+.urbana-capas {
+  position: relative;
+  /* flow-root: sin él, el margen de la prenda se escapa y la percha queda corrida hacia abajo */
+  display: flow-root;
+  transform-style: preserve-3d;
+  transform-origin: 50% 8px;
+  transform: rotateY(calc(var(--lado, 0) * -74deg));
+  transition: transform 0.8s cubic-bezier(0.22, 1, 0.36, 1);
 }
 .urbana-percha {
   position: absolute;
@@ -606,18 +617,26 @@
   left: 50%;
   width: calc(120 * var(--pu));
   height: auto;
-  translate: -50% 0;
+  transform: translateX(-50%);
   overflow: visible;
-  filter: drop-shadow(0 2px 2px rgb(0 0 0 / 0.22));
-  z-index: 0;
+  filter: drop-shadow(0 2px 2px rgb(0 0 0 / 0.25));
+}
+/* la madera, adentro de la prenda: entre la tela de adelante y la de atrás */
+.urbana-percha.cuerpo {
+  transform: translateX(-50%) translateZ(calc(var(--w) * -0.035));
+}
+/* el gancho, encima de la prenda (va fuera del giro) */
+.urbana-percha.gancho {
+  z-index: 2;
 }
 .urbana-prenda-img {
   position: relative;
   display: block;
   width: 100%;
-  z-index: 1;
+  transform-style: preserve-3d;
   /* la prenda de arriba tapa el cuello de la percha; el pantalón cuelga del travesaño; el bolso, del gancho */
-  margin-top: calc(var(--percha-y) + 24 * var(--pu));
+  margin: calc(var(--percha-y) + 26.5 * var(--pu)) auto 0;
+  transition: margin 0.7s cubic-bezier(0.22, 1, 0.36, 1);
 }
 .urbana-prenda.abajo .urbana-prenda-img {
   margin-top: calc(var(--percha-y) + 56.5 * var(--pu));
@@ -626,6 +645,54 @@
 .urbana-prenda.gancho .urbana-prenda-img {
   margin-top: calc(var(--percha-y) + 36 * var(--pu));
   width: 86%;
+}
+/* cada prenda con su largo real (recortada, sin aire abajo); las muy largas, con tope */
+.urbana-prenda-img img {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: calc(var(--frente) * 1.32);
+  object-fit: contain;
+  object-position: top;
+  pointer-events: none;
+  mix-blend-mode: normal;
+}
+.urbana-frente {
+  position: relative;
+  filter: drop-shadow(0 12px 16px rgb(0 0 0 / 0.16)) brightness(1.035);
+}
+/* el volumen: copias de la foto detrás, cada vez más oscuras y apenas más chicas (la tela se redondea hacia atrás). De
+   frente quedan tapadas; de perfil se ve el costado de la prenda */
+.urbana-capa {
+  position: absolute;
+  inset: 0 0 auto;
+  transform-origin: 50% 0;
+  transform: translateZ(calc(var(--k) * var(--w) * -0.0065)) scale(calc(1 - var(--k) * 0.0075));
+  filter: brightness(calc(0.94 - var(--k) * 0.035));
+}
+/* En 3D: el modelo con su percha de madera, dibujado en su lienzo (mismo ancho que la prenda, 1,6 de alto). La foto
+   se va cuando el modelo llegó; el giro lo hace el 3D, no CSS */
+.urbana-modelo3d {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 1;
+  width: 100%;
+  height: calc(var(--w) * 1.6);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.6s ease;
+  filter: drop-shadow(0 14px 18px rgb(0 0 0 / 0.18));
+}
+.urbana-prenda.en-3d .urbana-modelo3d {
+  opacity: 1;
+}
+.urbana-prenda.en-3d .urbana-capas {
+  opacity: 0;
+  transition: opacity 0.4s ease;
+}
+.urbana.oscura .urbana-modelo3d {
+  filter: drop-shadow(0 16px 24px rgb(0 0 0 / 0.65));
 }
 /* La que todavía trae fondo: entera, como una foto enmarcada colgada del gancho (nunca recortada a medias) */
 .urbana-prenda.enmarcada .urbana-prenda-img {
@@ -646,10 +713,10 @@
 @keyframes urbana-viento {
   0%,
   100% {
-    rotate: -0.8deg;
+    rotate: -0.7deg;
   }
   50% {
-    rotate: 1deg;
+    rotate: 0.9deg;
   }
 }
 @keyframes urbana-flamea {
@@ -658,16 +725,16 @@
     transform: skewX(0deg) scaleX(1);
   }
   25% {
-    transform: skewX(1.6deg) scaleX(0.985);
+    transform: skewX(1.4deg) scaleX(0.988);
   }
   50% {
-    transform: skewX(0.2deg) scaleX(1.012);
+    transform: skewX(0.2deg) scaleX(1.01);
   }
   75% {
-    transform: skewX(-1.3deg) scaleX(0.99);
+    transform: skewX(-1.1deg) scaleX(0.992);
   }
 }
-.urbana-prenda {
+.urbana-colgante {
   animation: urbana-viento 5.6s ease-in-out infinite;
   animation-delay: calc(var(--n, 0) * -0.9s);
 }
@@ -680,29 +747,17 @@
   animation: none;
 }
 @media (prefers-reduced-motion: reduce) {
-  .urbana-prenda,
+  .urbana-colgante,
   .urbana-prenda-img {
     animation: none;
   }
-}
-/* cada prenda con su largo real (recortada, sin aire abajo); las muy largas, con tope */
-.urbana-prenda-img img {
-  display: block;
-  width: 100%;
-  height: auto;
-  max-height: calc(var(--u-ancho) * 1.5);
-  object-fit: contain;
-  filter: drop-shadow(0 10px 14px rgb(0 0 0 / 0.16)) brightness(1.035);
-  object-position: top;
-  pointer-events: none;
-  mix-blend-mode: normal;
 }
 .urbana-prenda:focus-visible {
   outline: 2px solid var(--u-acento);
   outline-offset: 4px;
   border-radius: 8px;
 }
-/* Al entrar: una prenda sola y grande; las demás llegan cayendo al perchero */
+/* Al entrar: una prenda sola, de frente y grande; las demás llegan cayendo al perchero */
 .urbana-perchero.intro .urbana-rack {
   opacity: 0;
 }
@@ -710,13 +765,19 @@
   opacity: 0;
   translate: 0 -70px;
 }
-.urbana-perchero.intro .urbana-prenda.elegida {
-  transform: scale(1.5);
+.urbana-prenda {
+  transition:
+    translate 0.75s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.5s;
 }
-@media (min-width: 860px) {
-  .urbana-perchero.intro .urbana-prenda.elegida {
-    transform: scale(1.9);
-  }
+.urbana-perchero.intro .urbana-prenda.elegida .urbana-colgante {
+  scale: 1.25;
+}
+.urbana-colgante {
+  transition:
+    width 0.7s cubic-bezier(0.22, 1, 0.36, 1),
+    margin-left 0.7s cubic-bezier(0.22, 1, 0.36, 1),
+    scale 0.8s cubic-bezier(0.22, 1, 0.36, 1);
 }
 .urbana-perchero.intro .urbana-elegida {
   opacity: 0;
@@ -1190,6 +1251,8 @@
     animation: none;
   }
   .urbana-prenda,
+  .urbana-colgante,
+  .urbana-capas,
   .urbana-look,
   .urbana-elegida,
   .urbana-tarjeta-img img {
@@ -1283,7 +1346,7 @@
 .urbana.oscura .urbana-prenda {
   mix-blend-mode: normal;
 }
-.urbana.oscura .urbana-prenda-img img {
+.urbana.oscura .urbana-frente {
   filter: drop-shadow(0 14px 22px rgb(0 0 0 / 0.6));
 }
 .urbana.oscura .urbana-pie {
