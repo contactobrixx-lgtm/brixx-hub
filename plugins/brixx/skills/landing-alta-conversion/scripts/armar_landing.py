@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Arma una landing de alta conversión (skill `landings` de brixx).
+"""Arma una landing de alta conversión (skill `landing-alta-conversion` de brixx).
 
 Uso:
   python3 -I armar_landing.py config.json salida.html [--final] [--url-base https://brixx-hub.vercel.app/material]
