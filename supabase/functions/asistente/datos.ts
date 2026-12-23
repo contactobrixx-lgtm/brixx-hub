@@ -444,13 +444,13 @@ export class Hub {
   async pantalla(nombre: string, cliente?: string): Promise<{ ruta: string; titulo: string }> {
     const fijas: Record<string, { ruta: string; titulo: string }> = {
       inicio: { ruta: '/inicio', titulo: 'Inicio' },
-      calendario: { ruta: '/calendario', titulo: 'Calendario' },
+      calendario: { ruta: '/inicio#agenda', titulo: 'Agenda' },
       pipeline: { ruta: '/pipeline', titulo: 'Pipeline' },
       clientes: { ruta: '/clientes', titulo: 'Clientes' },
       cotizador: { ruta: '/propuestas', titulo: 'Propuestas' },
       catalogo: { ruta: '/propuestas?vista=servicios', titulo: 'Catálogo de servicios' },
-      finanzas: { ruta: '/finanzas', titulo: 'Finanzas' },
-      costos: { ruta: '/finanzas?vista=costos', titulo: 'Costos' },
+      finanzas: { ruta: '/inicio#finanzas', titulo: 'Finanzas' },
+      costos: { ruta: '/inicio?vista=costos#finanzas', titulo: 'Costos' },
       grabaciones: { ruta: '/grabaciones', titulo: 'Grabaciones' },
       sistemas: { ruta: '/sistemas', titulo: 'Sistemas' },
       demos: { ruta: '/demos', titulo: 'Demos web' },

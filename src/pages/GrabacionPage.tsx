@@ -165,7 +165,7 @@ export function GrabacionPage() {
   const agendar = (p: Analisis['proximos_pasos'][number]) => {
     const q = new URLSearchParams({ agendar: '1', titulo: p.accion, fecha: p.fecha ?? hoyISO() })
     if (prospectoId) q.set('prospecto', prospectoId)
-    navigate(`/calendario?${q}`)
+    navigate(`/inicio?${q}#agenda`)
   }
 
   const nombreP = (p: { empresa: string | null; nombre: string }) => (p.empresa ? `${p.empresa} · ${p.nombre}` : p.nombre)

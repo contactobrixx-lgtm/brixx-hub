@@ -28,7 +28,7 @@ function mesesDelPeriodo(p: Periodo): string[] {
 export function useDashboard(periodo: Periodo) {
   const cobros = useCobros()
   const costos = useCostos()
-  const { tipoCambio, tasas: tasasIniciales, guardarTasas } = useAjustes()
+  const { tipoCambio, tasas: tasasIniciales, guardarTasas, guardarTipoCambio } = useAjustes()
   const metas = useMetas()
   const cot = useCotizaciones()
   const servicios = useServicios()
@@ -118,7 +118,7 @@ export function useDashboard(periodo: Periodo) {
     }
     for (const [id, v] of saldos.slice(0, 4)) {
       const p = porId.get(id)
-      pendientes.push({ tono: 'aviso', titulo: `${p ? p.empresa || p.nombre : 'Cliente'} debe USD ${Math.round(v)}`, detalle: 'Saldo de implementación sin cobrar', ir: '/finanzas' })
+      pendientes.push({ tono: 'aviso', titulo: `${p ? p.empresa || p.nombre : 'Cliente'} debe USD ${Math.round(v)}`, detalle: 'Saldo de implementación sin cobrar', ir: '/inicio#finanzas' })
     }
     // Abonos del mes: cada cliente en mantenimiento con abono aceptado espera un cobro "abono" este mes
     const mesActual = mesISO(new Date())
@@ -135,17 +135,17 @@ export function useDashboard(periodo: Periodo) {
         tono: 'aviso',
         titulo: `${p.empresa || p.nombre}: abono de ${nombreMesActual} sin cobrar`,
         detalle: `${moneda} ${monto}/mes · tocá para registrarlo`,
-        ir: `/finanzas?${q}`,
+        ir: `/inicio?${q}#finanzas`,
       })
     }
 
     const sinPrecio = servicios.filas.filter((s) => s.activo && !Number(s.precio_implementacion) && !Number(s.precio_mensual)).length
     if (sinPrecio) pendientes.push({ tono: 'info', titulo: 'Cargá tus precios', detalle: `${sinPrecio} ${sinPrecio === 1 ? 'servicio sin precio' : 'servicios sin precio'}`, ir: '/propuestas?vista=servicios' })
     const hayArs = [...cobros.filas, ...costos.filas].some((x) => x.moneda === 'ARS')
-    if (hayArs && !tc) pendientes.push({ tono: 'aviso', titulo: 'Falta el tipo de cambio', detalle: 'Los montos en pesos no se suman en dólares', ir: '/finanzas' })
-    if (!costos.filas.length) pendientes.push({ tono: 'info', titulo: 'Cargá los costos del estudio', detalle: 'Apps, hosting, IA: con eso se calcula el margen', ir: '/finanzas?vista=costos' })
+    if (hayArs && !tc) pendientes.push({ tono: 'aviso', titulo: 'Falta el tipo de cambio', detalle: 'Los montos en pesos no se suman en dólares', ir: '/inicio#finanzas' })
+    if (!costos.filas.length) pendientes.push({ tono: 'info', titulo: 'Cargá los costos del estudio', detalle: 'Apps, hosting, IA: con eso se calcula el margen', ir: '/inicio?vista=costos#finanzas' })
     else if (!costos.filas.some((c) => c.categoria === 'adquisicion'))
-      pendientes.push({ tono: 'info', titulo: 'Cargá tus costos de adquisición', detalle: 'Publicidad, prospección: con eso se calcula el ROAS', ir: '/finanzas?vista=costos' })
+      pendientes.push({ tono: 'info', titulo: 'Cargá tus costos de adquisición', detalle: 'Publicidad, prospección: con eso se calcula el ROAS', ir: '/inicio?vista=costos#finanzas' })
 
     // Próximas reuniones
     const ahora = Date.now()
@@ -189,5 +189,19 @@ export function useDashboard(periodo: Periodo) {
     }
   }, [periodo, cobros.filas, costos.filas, tipoCambio, cot.filas, servicios.filas, prospectos, reuniones.filas, metas.filas, tasasIniciales.reunionPropuesta, tasasIniciales.propuestaCierre])
 
-  return { ...datos, prospectos, cargando, metas, tasasIniciales, guardarTasas }
+  // las tablas van también enteras: la agenda y las finanzas de Inicio las usan, así lo que se carga ahí mueve los números
+  return {
+    ...datos,
+    prospectos,
+    cargando,
+    metas,
+    tasasIniciales,
+    guardarTasas,
+    cobros,
+    costos,
+    reuniones,
+    tipoCambio,
+    guardarTipoCambio,
+    cotizaciones: cot.filas,
+  }
 }

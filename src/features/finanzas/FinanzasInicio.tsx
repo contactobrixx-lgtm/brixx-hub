@@ -1,20 +1,16 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { Plus } from 'lucide-react'
-import type { CategoriaCosto, Cobro, CobroInput, Costo, Moneda } from '../types/db'
-import { useAjustes, useCobros, useCostos } from '../features/finanzas/useFinanzas'
-import { CobroForm } from '../features/finanzas/CobroForm'
-import { CostoForm } from '../features/finanzas/CostoForm'
-import { TipoCambio } from '../features/finanzas/TipoCambio'
-import { costoDelMes, costoMensualEquivalente, costoVigente, sumarUSD } from '../features/finanzas/calculos'
-import { useCotizaciones } from '../features/cotizador/useCotizador'
-import { useProspectos } from '../features/pipeline/useProspectos'
-import { PageHeader } from '../components/layout/PageHeader'
-import { Button } from '../components/ui/Button'
-import { Badge, Segmentado } from '../components/ui/Badge'
-import { EmptyState } from '../components/ui/EmptyState'
-import { ErrorBox } from '../components/ui/ErrorBox'
-import { PantallaCarga } from '../components/ui/Spinner'
+import type { CategoriaCosto, Cobro, CobroInput, Costo, Cotizacion, Moneda, Prospecto } from '../../types/db'
+import type { useCobros, useCostos } from './useFinanzas'
+import { CobroForm } from './CobroForm'
+import { CostoForm } from './CostoForm'
+import { TipoCambio } from './TipoCambio'
+import { costoMensualEquivalente, costoVigente, sumarUSD } from './calculos'
+import { Button } from '../../components/ui/Button'
+import { Badge, Segmentado } from '../../components/ui/Badge'
+import { EmptyState } from '../../components/ui/EmptyState'
+import { ErrorBox } from '../../components/ui/ErrorBox'
 import {
   CATEGORIA_COSTO_LABEL,
   CONCEPTO_LABEL,
@@ -25,7 +21,7 @@ import {
   formatMonto,
   formatUSD,
   mesISO,
-} from '../lib/format'
+} from '../../lib/format'
 
 type Vista = 'cobros' | 'costos'
 
@@ -37,16 +33,34 @@ function nombreMes(mes: string) {
   return `${n.charAt(0).toUpperCase()}${n.slice(1)} ${y}`
 }
 
-export function FinanzasPage() {
+/**
+ * Cobros, costos y tipo de cambio, al final de Inicio (antes la página Finanzas). Usa las mismas tablas que los números
+ * de arriba (`useDashboard`): lo que se carga acá los mueve. Los totales del período están arriba, no se repiten acá.
+ * `?vista=costos` abre los costos y `?registrar=abono&prospecto=…&monto=…&moneda=…` el cobro prellenado.
+ */
+export function FinanzasInicio({
+  cobros,
+  costos,
+  tipoCambio,
+  guardarTipoCambio,
+  prospectos,
+  cotizaciones,
+}: {
+  cobros: ReturnType<typeof useCobros>
+  costos: ReturnType<typeof useCostos>
+  tipoCambio: number | null
+  guardarTipoCambio: (valor: number | null) => Promise<void>
+  prospectos: Prospecto[]
+  cotizaciones: Cotizacion[]
+}) {
   const [params, setParams] = useSearchParams()
   const vista: Vista = params.get('vista') === 'costos' ? 'costos' : 'cobros'
-  const setVista = (v: Vista) => setParams(v === 'costos' ? { vista: v } : {}, { replace: true })
-
-  const cobros = useCobros()
-  const costos = useCostos()
-  const { tipoCambio, guardarTipoCambio } = useAjustes()
-  const { prospectos } = useProspectos()
-  const { filas: cotizaciones, cargando: cargandoCot } = useCotizaciones()
+  const setVista = (v: Vista) => {
+    const q = new URLSearchParams(params)
+    if (v === 'costos') q.set('vista', v)
+    else q.delete('vista')
+    setParams(q, { replace: true })
+  }
 
   const [cobroAbierto, setCobroAbierto] = useState(false)
   const [cobroEditando, setCobroEditando] = useState<Cobro | null>(null)
@@ -54,7 +68,7 @@ export function FinanzasPage() {
 
   // ?registrar=abono&prospecto=…&monto=…&moneda=…: abrir el formulario prellenado (desde Pendientes)
   useEffect(() => {
-    if (params.get('registrar') !== 'abono' || cargandoCot) return
+    if (params.get('registrar') !== 'abono') return
     setCobroEditando(null)
     setCobroInicial({
       concepto: 'abono',
@@ -63,8 +77,10 @@ export function FinanzasPage() {
       moneda: (params.get('moneda') as Moneda) || 'USD',
     })
     setCobroAbierto(true)
-    setParams({}, { replace: true })
-  }, [params, setParams, cargandoCot])
+    const resto = new URLSearchParams(params)
+    for (const k of ['registrar', 'prospecto', 'monto', 'moneda']) resto.delete(k)
+    setParams(resto, { replace: true })
+  }, [params, setParams])
   const [costoAbierto, setCostoAbierto] = useState(false)
   const [costoEditando, setCostoEditando] = useState<Costo | null>(null)
 
@@ -83,50 +99,22 @@ export function FinanzasPage() {
     return (Object.keys(CATEGORIA_COSTO_LABEL) as CategoriaCosto[]).filter((k) => m.has(k)).map((k) => [k, m.get(k)!] as const)
   }, [costos.filas])
 
-  const costoEsteMes = (cat?: (c: Costo) => boolean) =>
-    costos.filas.filter((c) => !cat || cat(c)).reduce((s, c) => s + (costoDelMes(c, mesActual, tipoCambio) ?? 0), 0)
-
-  const hayArsSinTc = !tipoCambio && [...cobros.filas, ...costos.filas].some((x) => x.moneda === 'ARS')
   const error = cobros.error || costos.error
 
+  const agregar = () => {
+    if (vista === 'cobros') {
+      setCobroEditando(null)
+      setCobroAbierto(true)
+    } else {
+      setCostoEditando(null)
+      setCostoAbierto(true)
+    }
+  }
+
   return (
-    <div className="mx-auto w-full max-w-[1240px] px-4 pt-6 pb-16 md:px-10 md:pt-8">
-      <PageHeader
-        titulo="Finanzas"
-        subtitulo="Lo que entra (cobros) y lo que cuesta sostener el estudio (costos). Todo se resume en dólares en Inicio."
-        acciones={
-          vista === 'cobros' ? (
-            <Button
-              onClick={() => {
-                setCobroEditando(null)
-                setCobroAbierto(true)
-              }}
-            >
-              <Plus className="size-[18px]" /> Registrar cobro
-            </Button>
-          ) : (
-            <Button
-              onClick={() => {
-                setCostoEditando(null)
-                setCostoAbierto(true)
-              }}
-            >
-              <Plus className="size-[18px]" /> Agregar costo
-            </Button>
-          )
-        }
-      />
-
-      <div className="mb-4">
-        <TipoCambio valor={tipoCambio} onGuardar={guardarTipoCambio} />
-      </div>
-      {hayArsSinTc && (
-        <p className="mb-4 rounded-[10px] bg-aviso-tenue px-3.5 py-3 text-sm text-aviso">
-          Hay montos en pesos y no hay tipo de cambio cargado: no se suman en los totales en dólares.
-        </p>
-      )}
-
-      <div className="mb-6">
+    <section id="finanzas" className="min-w-0 scroll-mt-6">
+      <div className="mb-3 flex flex-wrap items-center gap-3">
+        <h2 className="mr-auto text-[22px] font-bold">Finanzas</h2>
         <Segmentado
           valor={vista}
           onChange={setVista}
@@ -135,6 +123,12 @@ export function FinanzasPage() {
             { valor: 'costos', label: 'Costos' },
           ]}
         />
+        <Button onClick={agregar}>
+          <Plus className="size-[18px]" /> {vista === 'cobros' ? 'Registrar cobro' : 'Agregar costo'}
+        </Button>
+      </div>
+      <div className="mb-5">
+        <TipoCambio valor={tipoCambio} onGuardar={guardarTipoCambio} />
       </div>
 
       {error && (
@@ -144,9 +138,7 @@ export function FinanzasPage() {
       )}
 
       {vista === 'cobros' ? (
-        cobros.cargando ? (
-          <PantallaCarga />
-        ) : cobros.filas.length === 0 ? (
+        cobros.filas.length === 0 ? (
           <EmptyState
             titulo="Todavía no hay cobros"
             texto="Registrá cada pago que entra: anticipos, saldos y abonos. Con eso se arma el dashboard."
@@ -189,9 +181,9 @@ export function FinanzasPage() {
                             <span className="block truncate font-semibold">{p ? p.empresa || p.nombre : 'Sin cliente'}</span>
                             {c.notas && <span className="block truncate text-[13px] text-tenue">{c.notas}</span>}
                           </span>
-                          <Badge tono={TONO_CONCEPTO[c.concepto]} className="hidden sm:inline-flex">
-                            {CONCEPTO_LABEL[c.concepto]}
-                          </Badge>
+                          <span className="hidden sm:block">
+                            <Badge tono={TONO_CONCEPTO[c.concepto]}>{CONCEPTO_LABEL[c.concepto]}</Badge>
+                          </span>
                           <span className="tabular min-w-28 text-right">
                             <span className="block font-semibold">{formatMonto(c.monto, c.moneda)}</span>
                             {c.moneda === 'ARS' && (
@@ -207,32 +199,8 @@ export function FinanzasPage() {
             })}
           </div>
         )
-      ) : costos.cargando ? (
-        <PantallaCarga />
       ) : (
         <>
-          <div className="mb-6 grid gap-3 sm:grid-cols-3">
-            {[
-              { titulo: 'Costo de este mes', valor: costoEsteMes(), texto: 'Todo lo que se paga este mes' },
-              {
-                titulo: 'Operación',
-                valor: costoEsteMes((c) => c.categoria !== 'adquisicion'),
-                texto: 'Apps, API keys, hosting, dominios y fees que mantienen el sistema andando',
-              },
-              {
-                titulo: 'Adquisición',
-                valor: costoEsteMes((c) => c.categoria === 'adquisicion'),
-                texto: 'Lo que invertís para conseguir clientes nuevos: anuncios, prospección, referidos',
-              },
-            ].map((k) => (
-              <div key={k.titulo} className="rounded-2xl border border-borde bg-superficie p-4">
-                <small className="text-[13px] font-medium text-tenue">{k.titulo}</small>
-                <strong className="tabular block font-display text-[28px] leading-tight font-bold">{formatUSD(k.valor)}</strong>
-                <span className="text-[13px] text-tenue">{k.texto}</span>
-              </div>
-            ))}
-          </div>
-
           {costos.filas.length === 0 ? (
             <EmptyState
               titulo="Sin costos cargados"
@@ -312,6 +280,6 @@ export function FinanzasPage() {
         onGuardar={costos.guardar}
         onEliminar={costos.eliminar}
       />
-    </div>
+    </section>
   )
 }

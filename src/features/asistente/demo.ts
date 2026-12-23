@@ -161,7 +161,7 @@ function pasosTutorial(ahora: Date): PasoDemo[] {
     },
     {
       titulo: 'Calendario',
-      pantalla: { ruta: '/calendario', titulo: 'Calendario' },
+      pantalla: { ruta: '/inicio#agenda', titulo: 'Agenda' },
       decir:
         'En el calendario están las reuniones y las próximas acciones de cada cliente. No hace falta cargarlas a mano: decime "Jarvis, agendame una reunión con Nova el jueves a las tres" y te la dejo lista para confirmar con un toque.',
     },
@@ -197,7 +197,7 @@ function pasosTutorial(ahora: Date): PasoDemo[] {
     },
     {
       titulo: 'Finanzas',
-      pantalla: { ruta: '/finanzas', titulo: 'Finanzas' },
+      pantalla: { ruta: '/inicio#finanzas', titulo: 'Finanzas' },
       decir:
         'En finanzas se cargan los cobros, los costos del estudio y el tipo de cambio. Si un cliente en mantenimiento no pagó el abono del mes, te lo marco como pendiente y lo cargás con un toque.',
     },
