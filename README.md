@@ -308,6 +308,7 @@ El enlace es la llave: no lo compartas. Si se filtra, cargá o cambiá el secret
 Este repo también es un **marketplace de plugins** de Claude Code (`.claude-plugin/marketplace.json`). El plugin `brixx` (en `plugins/brixx/`) trae los skills internos del estudio:
 
 - **`/cliente-nuevo-brixx`**: "nuevo cliente de brixx @marca + datos + links" lo carga (o actualiza) en el hub con el conector de Claude y arma su carpeta.
+- **`/carta-digital`**: arma la carta digital a medida de un café, restaurante o bar (menú QR) con platos en 3D y "Ver en tu mesa", el panel del local y el PDF de propuesta, y la publica en el hub.
 - **`/meta-ads`**: investiga una marca, cliente o infoproducto (página de ventas, Instagram, competencia, anuncios validados) y genera la propuesta de campaña de Meta Ads en PDF editable de 3 páginas con la marca brixx; después arma el panel de seguimiento de la campaña y vuelca los resultados reales (solo lectura). Nunca crea ni modifica campañas en Meta.
 
 Instalarlo en Claude Code (VS Code o terminal):
