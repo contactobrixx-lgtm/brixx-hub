@@ -191,7 +191,7 @@ export async function subirMedio(panelId: string, archivo: File, portada = false
   if (video && archivo.size > TOPE_VIDEO) throw new Error(`"${archivo.name}" pesa más de 50 MB. Exportalo más liviano.`)
   return subirBlob(panelId, video ? archivo : await prepararFotoInstagram(archivo), video ? 'mp4' : 'jpg')
 }
-async function subirBlob(panelId: string, blob: Blob, ext: 'mp4' | 'jpg'): Promise<{ path: string }> {
+export async function subirBlob(panelId: string, blob: Blob, ext: 'mp4' | 'jpg'): Promise<{ path: string }> {
   const path = `${panelId}/${crypto.randomUUID()}.${ext}`
   const { error } = await supabase.storage.from(BUCKET).upload(path, blob, { contentType: ext === 'mp4' ? 'video/mp4' : 'image/jpeg' })
   if (error) throw new Error(error.message)
