@@ -17,6 +17,8 @@
 //   { accion: "redes_estado" | "redes_publicar", id | "redes_texto", idea, imagen? } → Instagram de brixx: conexión, publicar ya, texto con Claude (el tic publica lo programado)
 //   { accion: "contenido_panel", prospecto_id | "contenido_conectar", panel_id | "contenido_publicar", id | "contenido_texto", panel_id, idea, imagen? }
 //                                              → contenido de clientes (0106): panel, conexión de su Instagram, publicar lo aprobado y escribir
+//   { accion: "reel_voz", audio } → { id } · "reel_palabras", id → { estado, palabras } · "reel_plan", panel_id, clips, palabras, cuadros, indicacion?, anterior? }
+//                                              → reels editados solos (0107): transcribe y decide los cortes; el video lo arma el navegador
 //   { accion: "panel_redes", prospecto_id | propio | token, rehacer? } → panel de redes de la marca (skill panel-redes):
 //                                              lee su Instagram, Claude escribe potencial y hooks → paneles_redes { estado, token }
 //   { accion: "redes_propuesta", id, rehacer? } → hoja "Tus redes hoy frente a tu rubro": copia el último informe de
@@ -76,6 +78,7 @@ import {
   publicarVencidas,
   textoPublicacion,
 } from './publicar.ts'
+import { estadoVozReel, type PedidoPlan, planReel, vozReel } from './reel.ts'
 import { createClient, type SupabaseClient } from 'npm:@supabase/supabase-js@2'
 import { ahoraAR, nuevoContexto, type Contexto } from './comun.ts'
 import { correrMonitor } from './monitor.ts'
@@ -527,6 +530,20 @@ Deno.serve(async (req) => {
       const imagen = typeof b.imagen === 'string' && /^[0-9a-f-]{36}\/[0-9a-f-]{36}\.jpg$/.test(b.imagen) ? b.imagen : null
       const cliente = { nombre: String(p.marca || c?.empresa || c?.nombre || 'la marca'), sobre: [c?.rubro, c?.industria, c?.descripcion].filter(Boolean).join('\n') }
       return json({ caption: await textoPublicacion(ctx, idea, imagen, cliente) })
+    }
+
+    if (body.accion === 'reel_voz' || body.accion === 'reel_palabras' || body.accion === 'reel_plan') {
+      const b = body as PedidoPlan & { audio?: unknown; id?: unknown; panel_id?: string }
+      if (!llamador.socio) return json({ error: 'Pedido inválido.' }, 400)
+      if (body.accion === 'reel_voz') return json(await vozReel(b.audio))
+      if (body.accion === 'reel_palabras') return json(await estadoVozReel(String(b.id ?? '')))
+      if (!hayClaude()) return json({ error: 'Falta cargar la clave de Anthropic.' }, 503)
+      if (!b.panel_id) return json({ error: 'Pedido inválido.' }, 400)
+      const { data: p } = await ctx.db.from('paneles_redes').select('marca, prospectos(nombre, empresa, rubro, industria, descripcion)').eq('id', b.panel_id).maybeSingle()
+      if (!p) return json({ error: 'No encontré ese panel.' }, 404)
+      const c = p.prospectos as unknown as { nombre?: string; empresa?: string; rubro?: string; industria?: string; descripcion?: string } | null
+      const marca = { nombre: String(p.marca || c?.empresa || c?.nombre || 'la marca'), sobre: [c?.rubro, c?.industria, c?.descripcion].filter(Boolean).join('\n') }
+      return json(await planReel(ctx, marca, b))
     }
 
     // Panel de redes (Estudio de contenido con IA): el de un cliente, el de brixx o el de un link; lo arma en segundo plano

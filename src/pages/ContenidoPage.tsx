@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { ArrowLeft, CalendarClock, Check, Copy, ExternalLink, FolderUp, ImagePlus, Link2, Loader2, Pencil, Play, Plus, Send, Trash2, Wand2, X } from 'lucide-react'
+import { ArrowLeft, CalendarClock, Check, Copy, ExternalLink, FolderUp, ImagePlus, Link2, Loader2, Pencil, Play, Plus, Send, Sparkles, Trash2, Wand2, X } from 'lucide-react'
 import type { EstadoContenido, PanelContenido, PiezaContenido } from '../types/db'
 import { PageHeader } from '../components/layout/PageHeader'
 import { Badge } from '../components/ui/Badge'
@@ -34,6 +34,9 @@ import {
   usePiezas,
   type PiezaFeed,
 } from '../features/redes/useContenido'
+
+// El motor de video pesa: se baja recién al abrir la hoja
+const FormReel = lazy(() => import('../features/redes/reel/FormReel'))
 
 type Tono = 'neutro' | 'acento' | 'ok' | 'aviso' | 'peligro' | 'violeta'
 /** En el orden en que piden atención */
@@ -179,6 +182,7 @@ export function ContenidoPage() {
 function Cliente({ panel, volver, recargarPanel }: { panel: PanelContenido; volver: () => void; recargarPanel: () => Promise<void> }) {
   const { filas, cargando, error, recargar, guardar, eliminar } = usePiezas(panel.id)
   const [form, setForm] = useState<{ pieza: PiezaContenido | null } | null>(null)
+  const [reel, setReel] = useState(false)
   const [feed, setFeed] = useState<{ piezas: PiezaFeed[]; faltan: string[] } | null>(null)
   const [marcar, setMarcar] = useState<PiezaContenido | null>(null)
   const [fallo, setFallo] = useState<string | null>(null)
@@ -229,6 +233,9 @@ function Cliente({ panel, volver, recargarPanel }: { panel: PanelContenido; volv
           <>
             <Button variant="secundario" onClick={() => carpeta.current?.click()} disabled={!!ocupado} title="La carpeta que deja Claude: config.json con sus imágenes y videos">
               <FolderUp className="size-4" /> Importar feed
+            </Button>
+            <Button variant="secundario" onClick={() => setReel(true)} title="Subís los videos como salieron del celular y sale el reel editado">
+              <Sparkles className="size-4" /> Reel automático
             </Button>
             <Button onClick={() => setForm({ pieza: null })}>
               <Plus className="size-4" /> Nueva publicación
@@ -375,6 +382,11 @@ function Cliente({ panel, volver, recargarPanel }: { panel: PanelContenido; volv
       )}
 
       {form && <FormPieza panel={panel} pieza={form.pieza} guardar={guardar} onCerrar={() => setForm(null)} />}
+      {reel && (
+        <Suspense fallback={null}>
+          <FormReel panel={panel} fecha={proximaFecha()} guardar={guardar} onCerrar={() => setReel(false)} />
+        </Suspense>
+      )}
       {feed && <ImportarFeed panelId={panel.id} feed={feed} guardar={guardar} onCerrar={() => setFeed(null)} />}
       {marcar && (
         <MarcarPublicada

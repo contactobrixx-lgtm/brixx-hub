@@ -23,8 +23,11 @@ function headers() {
 
 interface Envio {
   audioUrl: string
-  webhookUrl: string
-  webhookHeader: { nombre: string; valor: string }
+  /** Sin webhook, quien lo pidió consulta hasta que termina */
+  webhookUrl?: string
+  webhookHeader?: { nombre: string; valor: string }
+  /** Separar quién habla (por defecto, sí) */
+  hablantes?: boolean
 }
 
 /** Idiomas que esperamos en los audios de clientes (el primero es el de reserva). */
@@ -35,15 +38,15 @@ const IDIOMAS = ['es', 'it', 'en', 'pt']
  * El idioma se detecta solo (hay clientes que hablan italiano, inglés o portugués): forzar 'es'
  * transcribía un audio en italiano como un español sin sentido.
  */
-export async function enviarATranscribir({ audioUrl, webhookUrl, webhookHeader }: Envio): Promise<string> {
+export async function enviarATranscribir({ audioUrl, webhookUrl, webhookHeader, hablantes = true }: Envio): Promise<string> {
   const base = {
     audio_url: audioUrl,
-    speaker_labels: true,
+    speaker_labels: hablantes,
     punctuate: true,
     format_text: true,
-    webhook_url: webhookUrl,
-    webhook_auth_header_name: webhookHeader.nombre,
-    webhook_auth_header_value: webhookHeader.valor,
+    ...(webhookUrl && webhookHeader
+      ? { webhook_url: webhookUrl, webhook_auth_header_name: webhookHeader.nombre, webhook_auth_header_value: webhookHeader.valor }
+      : {}),
   }
   const deteccion = { language_detection: true }
   const opciones = { language_detection_options: { expected_languages: IDIOMAS, fallback_language: IDIOMAS[0] } }
@@ -94,4 +97,41 @@ export function aSegmentos(json: { utterances?: Utterance[] | null; text?: strin
   }
   // Sin separación de hablantes: un solo bloque
   return json.text?.trim() ? [{ hablante: 'A', inicio_ms: 0, fin_ms: 0, texto: json.text.trim() }] : []
+}
+
+// ---- Reels (agentes/reel.ts): audio directo, sin guardarlo en Storage, y el tiempo de cada palabra ----
+
+/** Una palabra con su inicio y su fin en segundos */
+export interface Palabra {
+  t: string
+  i: number
+  f: number
+}
+
+/** Sube el audio a AssemblyAI y devuelve su dirección (solo sirve para transcribirlo) */
+export async function subirAudio(bytes: Uint8Array<ArrayBuffer>): Promise<string> {
+  const res = await fetch(`${API}/upload`, {
+    method: 'POST',
+    headers: { ...headers(), 'content-type': 'application/octet-stream' },
+    body: bytes,
+  })
+  const json = await res.json().catch(() => ({}))
+  if (!res.ok || !json.upload_url) throw new Error(`AssemblyAI no recibió el audio (${res.status}): ${json.error ?? 'sin detalle'}`)
+  return json.upload_url as string
+}
+
+export async function consultarPalabras(id: string): Promise<{ estado: 'procesando' | 'lista'; palabras?: Palabra[] }> {
+  const res = await fetch(`${API}/transcript/${encodeURIComponent(id)}`, { headers: headers() })
+  const json = await res.json().catch(() => ({}))
+  if (!res.ok) throw new Error(`AssemblyAI respondió ${res.status}: ${json.error ?? 'sin detalle'}`)
+  if (json.status === 'error') {
+    // Un video sin nadie hablando no es un error: se edita por la imagen
+    if (/no spoken audio|no speech|does not (appear to )?contain/i.test(String(json.error))) return { estado: 'lista', palabras: [] }
+    throw new Error(`AssemblyAI no pudo transcribir: ${json.error ?? 'sin detalle'}`)
+  }
+  if (json.status !== 'completed') return { estado: 'procesando' }
+  const palabras = ((json.words ?? []) as { text?: string; start?: number; end?: number }[])
+    .filter((w) => w.text?.trim())
+    .map((w) => ({ t: w.text!.trim(), i: (w.start ?? 0) / 1000, f: (w.end ?? 0) / 1000 }))
+  return { estado: 'lista', palabras }
 }
