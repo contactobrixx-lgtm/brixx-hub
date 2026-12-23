@@ -26,25 +26,20 @@ Tomar de lo que dé el usuario ("@marca" identifica al cliente):
 
 Preguntar **una sola vez y en un solo mensaje** solo lo imprescindible que no se pueda investigar (costos, presupuesto). Si el usuario no responde, avanzar con supuestos razonables y marcarlos como "supuesto" en la nota del PDF.
 
-## 2. Datos de la marca e identidad visual
+## 2. Investigación de mercado e identidad de la marca
 
-1. **Carpeta del cliente:** si hay acceso a la computadora del usuario, buscar su carpeta (por ejemplo `brixx/@marca/`) y leer logo, paleta, tipografías, fotos de producto, portadas o mockups y documentos de marca.
-2. **Adjuntos** del chat, si los hay.
-3. **Web e Instagram** (con el navegador) si no hay archivos: colores, estilo de fotos, tono de voz, promesa, productos destacados, temas que más funcionan. Si no se pueden bajar imágenes, usar la paleta de la marca y el recuadro con nombre del producto. Nunca usar fotos de personas públicas.
+Correr la skill **`investigacion-mercado`** (o usar la que ya exista del mismo producto, de los últimos 60 días). De
+`investigacion-<marca>/investigacion.json` salen:
 
-Usar la paleta de la marca en los fondos de las maquetas (`bg` de cada ángulo) y su tono de voz en los copies.
+- la **identidad visual** (`identidad`): paleta en los fondos de las maquetas (`bg` de cada ángulo) y tono de voz en los copies;
+- la **competencia**, los **precios** y las **ofertas del mercado** para elegir productos, precios y promos;
+- los **anuncios validados** y los **ángulos** para los creativos;
+- el **calendario** para la temporada de la campaña.
 
-## 3. Investigación de mercado
+Para esta skill, asegurarse de que la investigación tenga la Biblioteca de anuncios del país del cliente (sección 5
+de `investigacion-mercado`); si no la tiene, completarla.
 
-Usar el navegador (Claude in Chrome o el navegador integrado; cargar su skill antes del primer paso) para lo que WebFetch no lee bien.
-
-- **Competencia:** 3 a 5 competidores directos (tiendas, Mercado Libre, Hotmart, Instagram). Precios, ofertas, bonus, garantías, envío, cuotas, posicionamiento.
-- **Anuncios validados:** Biblioteca de anuncios de Meta (facebook.com/ads/library), país del cliente, por marca, competidores y palabra clave. Validado = activo hace 30+ días, varias versiones del mismo creativo o el mismo ángulo repetido por varios competidores. Anotar ángulo, formato, gancho y oferta.
-- **Ofertas del mercado:** packs, 2x, % por transferencia, bonus, regalos, envío gratis, garantías.
-- **Calendario:** fechas comerciales cercanas (Hot Sale, CyberMonday, Black Friday, Día del Padre/Madre, Navidad, vuelta a clases, verano, Año Nuevo para infoproductos de hábitos) y estacionalidad.
-- No inventar precios ni métricas de mercado: lo que no se pudo verificar se dice. Citar las fuentes abiertas.
-
-## 4. Auditoría de la página de ventas (físico o digital)
+## 3. Auditoría de la página de ventas (físico o digital)
 
 Revisar la página a la que va a llegar el anuncio, en celular y en computadora:
 
@@ -57,10 +52,10 @@ Revisar la página a la que va a llegar el anuncio, en celular y en computadora:
 
 Según el resultado:
 
-- **Si hay inconsistencias:** proponer el embudo de mayor conversión para ese caso. Por ejemplo: infoproducto de ticket bajo = anuncio → página de ventas larga (promesa, problema, mecanismo, contenido, bonus, prueba, garantía, FAQ, botón) → checkout con order bump → upsell; ticket alto = anuncio → clase o lead magnet → WhatsApp o email → venta; físico = anuncio → página de producto con la oferta del anuncio arriba → carrito → checkout. Los 4 a 6 ajustes más importantes van al PDF (`auditoria`); si el embudo necesita más detalle, explicarlo después de enviar el PDF.
+- **Si hay inconsistencias:** proponer el embudo de mayor conversión para ese caso (la página de ventas nueva se arma con la skill **`landings`**, que tiene la estructura de alta conversión bloque por bloque). Por ejemplo: infoproducto de ticket bajo = anuncio → página de ventas larga (promesa, problema, mecanismo, contenido, bonus, prueba, garantía, FAQ, botón) → checkout con order bump → upsell; ticket alto = anuncio → clase o lead magnet → WhatsApp o email → venta; físico = anuncio → página de producto con la oferta del anuncio arriba → carrito → checkout. Los 4 a 6 ajustes más importantes van al PDF (`auditoria`); si el embudo necesita más detalle, explicarlo después de enviar el PDF.
 - **Si la página está bien hecha:** los anuncios se alinean con ella (coincidencia anuncio–página): el texto superpuesto o el título repiten el titular de la página, misma oferta, mismo precio, mismos bonus, mismas fotos y colores, mismo nombre del producto. Los ángulos salen de los argumentos de la propia página. En `auditoria` poner "Coincidencia anuncio–página" con lo que se debe mantener igual.
 
-## 5. Selección (3 a 5 productos u ofertas)
+## 4. Selección (3 a 5 productos u ofertas)
 
 Criterios: alto poder visual (demostrable en 3 s), margen que soporte el costo de adquisición, demanda o estacionalidad favorable, problema claro o impulso de compra, poca saturación. En infoproductos, las "filas" pueden ser ofertas del mismo producto (producto solo, pack con bonus, versión premium) o productos distintos de la marca. Elegir y seguir sin esperar aprobación: el PDF es editable.
 
@@ -73,14 +68,14 @@ Economía por fila (la fórmula va en la nota del PDF):
 
 Son techos para que los números cierren, no promedios del mercado.
 
-## 6. Estructura de campaña
+## 5. Estructura de campaña
 
 - Campaña de **Ventas, ABO**, 1 conjunto por fila con el mismo presupuesto, público **Advantage+** del país, ubicaciones Advantage+.
 - Presupuesto por conjunto bajo (menos de ~USD 10/día o equivalente): optimizar por **Agregar al carrito** (infoproducto: Iniciar pago) y **1 anuncio con formato flexible** por conjunto con los 3 ángulos. Con más presupuesto: optimizar por **Compra** y 3 anuncios separados.
 - Cortes a las 48–72 h: gancho ≥ 25% (cortar < 15%), CPM ≤ máx. (> 2×), CTR enlace ≥ 1% (< 0,6% con gasto suficiente), CPC ≤ máx. (> 2×), visitas/clics ≥ 70% (< 50%), tasa de carrito o pago ≥ 5% (0 con 40 visitas), costo por evento ≤ máx. (> 2×).
 - Plan: día 1 no tocar; día 2 apagar lo que falla claro; día 3 elegir 1–2 ganadores; día 4+ campaña nueva optimizada por Compra.
 
-## 7. Creativos: 3 ángulos por fila
+## 6. Creativos: 3 ángulos por fila
 
 1. **Dolor / solución** (infoproducto: dolor / transformación) — video.
 2. **Oferta / pack / urgencia** (infoproducto: oferta, bonus, garantía) — imagen fija.
@@ -90,7 +85,7 @@ Basarse en los ángulos validados del mercado y, si la página está bien, en su
 
 Reglas: sin precios tachados si nunca se vendió a ese precio; "envío gratis" solo donde aplica; sin promesas médicas, de ingresos ni de resultados garantizados; no afirmar specs ni resultados no verificados (van a "Antes de lanzar").
 
-## 8. Generar y entregar el PDF (automático)
+## 7. Generar y entregar el PDF (automático)
 
 1. Carpeta de trabajo `campana-<marca>-AAAAMM/` con `datos.json` (misma estructura que `ejemplo-datos.json`) e `img/`.
 2. **Imágenes** en `img/<key>.jpg` (~700 px, sin textos encima): de la carpeta del cliente, adjuntos, recortes del catálogo PDF (renderizar con pypdfium2 y recortar con PIL) o portada/mockup del infoproducto. Si no hay, el PDF muestra un recuadro con el nombre.
