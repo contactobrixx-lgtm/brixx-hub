@@ -530,7 +530,7 @@ export interface InformeAgente {
   created_at: string
 }
 
-/** Propuesta de campaña de Meta Ads (misma estructura que ejemplo-datos.json del skill campanas-meta-ads). */
+/** Propuesta de campaña de Meta Ads (misma estructura que ejemplo-datos.json del skill meta-ads). */
 export interface AnguloMeta {
   tipo: 'video' | 'imagen'
   pack?: boolean

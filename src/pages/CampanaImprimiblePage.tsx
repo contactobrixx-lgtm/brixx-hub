@@ -9,7 +9,7 @@ import '../features/agentes/campana.css'
 
 /**
  * Propuesta de campaña de Meta Ads (la arma el agente meta_ads), con el diseño del PDF del skill
- * campanas-meta-ads: A4 horizontal, 3 páginas. Los precios, las promos y los valores del header son
+ * meta-ads: A4 horizontal, 3 páginas. Los precios, las promos y los valores del header son
  * editables; un mismo campo cambia en todo el documento. Se imprime o se guarda como PDF desde el navegador.
  */
 
@@ -287,7 +287,7 @@ function PaginaCreativos({ c, productos, n, total, cierre }: { c: CampanaMeta; p
       <div className="ph">
         <div>
           <div className="eyebrow">Creativos por ángulo de venta</div>
-          <h2 className="D">1 anuncio por producto con sus 3 ángulos (formato flexible)</h2>
+          <h2 className="D">3 anuncios por producto, uno por ángulo</h2>
           <div className="sub">
             Descripción en todos los anuncios: <b>{c.descripcion}</b>
           </div>

@@ -88,7 +88,7 @@ La estructura, bloque por bloque, con qué responde cada uno y cómo cambia por 
    - Si el cliente la va a usar con su dominio o en Shopify, Tiendanube o Hotmart: el HTML es uno solo y se pega
      tal cual (con sus imágenes subidas ahí y las rutas cambiadas).
 8. **Entregar**: el link, qué es supuesto o ejemplo y qué hay que reemplazar, y cómo medirla (píxel, UTM). Si va
-   con anuncios, la skill `campanas-meta-ads` usa la misma investigación y repite la promesa y la oferta de la página.
+   con anuncios, la skill `meta-ads` usa la misma investigación y repite la promesa y la oferta de la página.
 
 ## 5. Landing interactiva del hub (arquitectura e inmobiliarias)
 

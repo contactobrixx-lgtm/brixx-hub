@@ -164,7 +164,7 @@ def row(p):
       <small>CPA equilibrio {esc(p['cpa'])}</small></div>{angs}</div>"""
 
 def creative_page(n, prods, extra=""):
-    return f"""<section class="page"><div class="ph"><div><div class="eyebrow">Creativos por ángulo de venta</div><h2 class="D">1 anuncio por producto con sus 3 ángulos (formato flexible)</h2>
+    return f"""<section class="page"><div class="ph"><div><div class="eyebrow">Creativos por ángulo de venta</div><h2 class="D">3 anuncios por producto, uno por ángulo</h2>
       <div class="sub">Descripción en todos los anuncios: <b>{esc(D['descripcion'])}</b></div></div>
       <div class="legend"><span><span class="chip v">VIDEO</span> {esc(D.get('leyenda_video', 'video editado'))}</span><span><span class="chip i">IMAGEN</span> {esc(D.get('leyenda_imagen', 'pieza fija'))}</span></div></div>
       {''.join(row(p) for p in prods)}{extra}{foot(n)}</section>"""

@@ -1,15 +1,19 @@
 ---
-name: campanas-meta-ads
-description: Investiga una marca, cliente o idea de infoproducto (página de ventas, Instagram, competencia, anuncios validados, ofertas) y genera automáticamente la propuesta de campaña Meta Ads en PDF editable brixx de 3 páginas.
+name: meta-ads
+description: Campañas de Meta Ads de punta a punta para clientes e infoproductos de brixx. (1) Investiga la marca (página de ventas, Instagram, competencia, anuncios validados, ofertas) y genera la propuesta de campaña en PDF editable brixx de 3 páginas. (2) Arma y mantiene el panel web de seguimiento de esa campaña (precios editables, techos, cortes, creativos y master prompts) y vuelca los resultados reales de Meta con la lectura de cada conjunto. Usar para "campaña de Meta Ads para @marca", "propuesta de campaña", "panel de Meta Ads", "actualizá el panel de @marca", "cargá los resultados", "master prompt del anuncio" o para revisar una imagen de un anuncio.
 ---
 
-# /campanas-meta-ads — investigación + propuesta de campaña + PDF brixx
+# /meta-ads — propuesta de campaña (PDF) + panel de seguimiento
 
-Para cada cliente nuevo (productos físicos) o infoproducto. Termina siempre con el **PDF editable de 3 páginas generado y enviado**, sin pasos manuales.
+Una sola skill para todo lo de Meta Ads (fusiona `campanas-meta-ads` y `panel-meta-ads-por-cliente`, ver `CHANGELOG.md`):
 
-Archivos junto a este SKILL.md: `generar_pdf.py` (genera el PDF) y `ejemplo-datos.json` (ejemplo completo, campaña Nova Navidad 2026).
+1. **Propuesta** (este archivo): investigación + estructura + creativos → **PDF editable de 3 páginas generado y enviado**, sin pasos manuales.
+2. **Panel de seguimiento** (`references/panel.md`): la misma campaña en una página web con precios compartidos y editables, techos recalculados en vivo, creativos con su master prompt y los resultados reales por conjunto y anuncio (Validado / Seguir / Observar / Cortar).
+3. **Creativos y master prompts** (`references/creativos.md`): las reglas aprendidas probando, que valen para los dos.
 
-El análisis de campañas ya lanzadas NO es parte de este skill: se hace en VS Code con Claude Code y el plugin 3qs, usando los techos y cortes de este PDF.
+Qué hacer según el pedido: cliente o infoproducto nuevo → 1 y, cuando el socio lo aprueba, 2 con los mismos datos; "actualizá el panel", "cargá los resultados", "cómo va la campaña" → 2; escribir o revisar un anuncio o su imagen → 3. Las fórmulas, la estructura y los cortes son los mismos en el PDF y en el panel: si se cambian, se cambian en los dos.
+
+Archivos: `generar_pdf.py` (genera el PDF), `ejemplo-datos.json` (ejemplo completo, campaña Nova Navidad 2026), `references/panel.md` y `references/creativos.md`.
 
 ## Regla de oro (no negociable)
 
@@ -71,7 +75,8 @@ Son techos para que los números cierren, no promedios del mercado.
 ## 5. Estructura de campaña
 
 - Campaña de **Ventas, ABO**, 1 conjunto por fila con el mismo presupuesto, público **Advantage+** del país, ubicaciones Advantage+.
-- Presupuesto por conjunto bajo (menos de ~USD 10/día o equivalente): optimizar por **Agregar al carrito** (infoproducto: Iniciar pago) y **1 anuncio con formato flexible** por conjunto con los 3 ángulos. Con más presupuesto: optimizar por **Compra** y 3 anuncios separados.
+- **3 anuncios por conjunto, uno por ángulo** (Dolor, Oferta, Curiosidad), así se ven los resultados de cada ángulo; sin el nivel intermedio de "formato flexible". Nombres para cargar en Meta: conjuntos "N. <mensaje>" (el número de la fila) y anuncios con la palabra del ángulo, que es como el panel los reconoce.
+- Evento: presupuesto por conjunto bajo (menos de ~USD 10/día o equivalente, ≈ $4.000/día en productos físicos) → **Agregar al carrito** (infoproducto: **Iniciar pago**); con más presupuesto, o con los ganadores, **Compra**.
 - Cortes a las 48–72 h: gancho ≥ 25% (cortar < 15%), CPM ≤ máx. (> 2×), CTR enlace ≥ 1% (< 0,6% con gasto suficiente), CPC ≤ máx. (> 2×), visitas/clics ≥ 70% (< 50%), tasa de carrito o pago ≥ 5% (0 con 40 visitas), costo por evento ≤ máx. (> 2×).
 - Plan: día 1 no tocar; día 2 apagar lo que falla claro; día 3 elegir 1–2 ganadores; día 4+ campaña nueva optimizada por Compra.
 
@@ -81,7 +86,7 @@ Son techos para que los números cierren, no promedios del mercado.
 2. **Oferta / pack / urgencia** (infoproducto: oferta, bonus, garantía) — imagen fija.
 3. **Curiosidad / demostración** (infoproducto: vista previa del contenido, resultado o testimonio) — video.
 
-Basarse en los ángulos validados del mercado y, si la página está bien, en sus propios argumentos y titulares. Por ángulo: brief visual de 1 línea; texto superpuesto de **máx. 7 palabras**; texto principal con gancho en las 2 primeras líneas, beneficios con ✔ y CTA (**máx. ~330 caracteres**); título de **máx. 40 caracteres**; una descripción común (envíos o acceso inmediato + cuotas). En la oferta, escribir `{promo}` y `{venta}` para que el precio sea editable.
+Basarse en los ángulos validados del mercado y, si la página está bien, en sus propios argumentos y titulares. Seguir las reglas de `references/creativos.md` (oferta igual en todos los conjuntos, titular por conjunto, composición distinta por ángulo, psicología de venta, nada inventado). Por ángulo: brief visual de 1 línea; texto superpuesto de **máx. 7 palabras**; texto principal con gancho en las 2 primeras líneas, beneficios con ✔ y CTA (**máx. ~330 caracteres**); título de **máx. 40 caracteres**; una descripción común (envíos o acceso inmediato + cuotas). En la oferta, escribir `{promo}` y `{venta}` para que el precio sea editable.
 
 Reglas: sin precios tachados si nunca se vendió a ese precio; "envío gratis" solo donde aplica; sin promesas médicas, de ingresos ni de resultados garantizados; no afirmar specs ni resultados no verificados (van a "Antes de lanzar").
 
@@ -93,6 +98,7 @@ Reglas: sin precios tachados si nunca se vendió a ese precio; "envío gratis" s
 4. Correr `python <carpeta de este skill>/generar_pdf.py <carpeta de trabajo>`. Si avisa de texto desbordado, acortar copies y regenerar.
 5. **Revisar**: renderizar cada página a PNG (pypdfium2, `init_forms()` + `may_draw_forms=True`) y mirarlas. Corregir solapamientos o textos cortados antes de entregar.
 6. Entregar el PDF con 2 o 3 líneas: qué se eligió, qué se puede editar, qué es supuesto o falta verificar y, si corresponde, el embudo recomendado.
+7. Ofrecer en una línea armar el **panel de seguimiento** con los mismos datos (`references/panel.md`): los productos, precios, techos y ángulos del `datos.json` pasan al `D` del panel.
 
 Estructura de `datos.json` (ver `ejemplo-datos.json`): `archivo`, `cliente`, `fecha`, `contacto` (+54 9 381 582-3919), `titulo`, `subtitulo`, `descripcion`, `cta`, `leyenda_video`, `leyenda_imagen`, `campos` (valores editables del header), `kpis` (6), `productos_titulo`, `columna_promo`, `columna_evento`, `nota_productos`, `cortes`, `nota_cortes`, `pasos` (4), `antes_de_lanzar`, `reglas`, `auditoria` (opcional: `titulo` + `items`), `productos` (3 a 6; cada uno con `key`, `nombre`, `codigo`, `costo`, `venta`, `promo_label`, `promo`, `cpa`, `max_evento`, `cpc`, `cpm` y exactamente 3 `angulos` con `tipo` video|imagen, `pack` opcional, `bg`, `nombre`, `overlay`, `brief`, `texto`, `titulo`). Con 6 filas no entran los recuadros finales.
 

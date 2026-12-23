@@ -1,4 +1,4 @@
-/* Propuesta de campaña de Meta Ads: el diseño del PDF del skill campanas-meta-ads (generar_pdf.py),
+/* Propuesta de campaña de Meta Ads: el diseño del PDF del skill meta-ads (generar_pdf.py),
    en el hub. A4 horizontal, una hoja por .page. Solo aplica dentro de .campana. */
 @page campana {
   size: A4 landscape;
