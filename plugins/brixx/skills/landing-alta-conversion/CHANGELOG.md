@@ -1,4 +1,7 @@
-# Changelog landings
+# Changelog landing-alta-conversion
+
+## v1.0.1 — 2026-12-23
+- La skill pasa a llamarse `landing-alta-conversion` (antes `landings`). Mismo contenido.
 
 ## v1.0 — 2026-12-23
 - Skill nueva que junta todas las landings de brixx: identifica cliente, rubro, producto o servicio y objetivo
