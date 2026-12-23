@@ -74,9 +74,9 @@ export function useEstadoRedes() {
 
 /**
  * Deja la foto lista para Instagram: JPEG (no acepta PNG), proporción entre 4:5 y 1,91:1 (si es más alta o más ancha
- * se recorta al centro) y hasta 1440 px de ancho. Devuelve la ruta en el bucket público "redes".
+ * se recorta al centro) y hasta 1440 px de ancho.
  */
-export async function subirImagenRedes(archivo: File): Promise<string> {
+export async function prepararFotoInstagram(archivo: File): Promise<Blob> {
   const bmp = await createImageBitmap(archivo)
   let { width: w, height: h } = bmp
   let sx = 0
@@ -100,7 +100,12 @@ export async function subirImagenRedes(archivo: File): Promise<string> {
   c.fillRect(0, 0, lienzo.width, lienzo.height)
   c.drawImage(bmp, sx, sy, w, h, 0, 0, lienzo.width, lienzo.height)
   bmp.close()
-  const blob = await new Promise<Blob>((ok, mal) => lienzo.toBlob((b) => (b ? ok(b) : mal(new Error('No se pudo preparar la imagen.'))), 'image/jpeg', 0.9))
+  return new Promise<Blob>((ok, mal) => lienzo.toBlob((b) => (b ? ok(b) : mal(new Error('No se pudo preparar la imagen.'))), 'image/jpeg', 0.9))
+}
+
+/** Sube una foto al bucket público "redes" y devuelve su ruta */
+export async function subirImagenRedes(archivo: File): Promise<string> {
+  const blob = await prepararFotoInstagram(archivo)
   const path = `pub/${crypto.randomUUID()}.jpg`
   const { error } = await supabase.storage.from('redes').upload(path, blob, { contentType: 'image/jpeg' })
   if (error) throw new Error(error.message)

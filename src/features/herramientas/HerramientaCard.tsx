@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { ExternalLink, Pencil, Users } from 'lucide-react'
+import { Link } from 'react-router-dom'
+import { ExternalLink, Images, Pencil, Users } from 'lucide-react'
 import type { Herramienta, Servicio } from '../../types/db'
 import { Badge } from '../../components/ui/Badge'
 import { Button } from '../../components/ui/Button'
@@ -36,6 +37,16 @@ export function HerramientaCard({ h, servicio, onEditar }: { h: Herramienta; ser
           >
             <ExternalLink className="size-4" /> Demo
           </a>
+        )}
+        {h.cuentas_prueba && (
+          <Link
+            to="/contenido"
+            aria-label="Contenido de clientes"
+            title="Contenido de clientes: cargar, aprobar y publicar"
+            className="inline-flex size-10 shrink-0 items-center justify-center rounded-[11px] text-suave hover:bg-elevada hover:text-texto"
+          >
+            <Images className="size-4" />
+          </Link>
         )}
         {h.cuentas_prueba && (
           <Button variant="fantasma" size="icono" onClick={() => setCuentas(true)} aria-label="Cuentas de prueba" title="Cuentas de prueba">

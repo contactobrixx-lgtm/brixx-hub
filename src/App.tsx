@@ -4,6 +4,7 @@ import { AppLayout } from './components/layout/AppLayout'
 import { LoginPage } from './pages/LoginPage'
 import { NuevaClavePage } from './pages/NuevaClavePage'
 import { FichasPage } from './pages/FichasPage'
+import { ContenidoPage } from './pages/ContenidoPage'
 import { HerramientasPage } from './pages/HerramientasPage'
 import { VisorPage } from './pages/VisorPage'
 import { ClientesPage } from './pages/ClientesPage'
@@ -112,6 +113,7 @@ export default function App() {
         <Route path="/sistemas" element={<FichasPage seccion="sistema" />} />
         <Route path="/demos" element={<FichasPage seccion="demo" />} />
         <Route path="/herramientas" element={<HerramientasPage />} />
+        <Route path="/contenido" element={<ContenidoPage />} />
         <Route path="/cartas" element={<CartasPage />} />
         <Route path="/cartas/:id" element={<CartaPage />} />
         <Route path="/pipeline" element={<PipelinePage />} />

@@ -58,6 +58,12 @@ async function filaPanel(ctx: Contexto, d: Destino): Promise<Fila> {
   return nueva as Fila
 }
 
+/** El panel de un cliente para cargarle contenido: si no tiene, lo crea sin armarlo (no lee Instagram ni usa a Claude) */
+export async function panelContenido(ctx: Contexto, prospectoId: string) {
+  const f = await filaPanel(ctx, { prospectoId } as Destino)
+  return { id: f.id, token: f.token }
+}
+
 /** Pide el panel: si ya está armado, avisa; si no (o con rehacer), lo arma en segundo plano */
 export async function pedirPanel(ctx: Contexto, d: Destino, rehacer: boolean, enSegundoPlano: (p: Promise<unknown>) => void) {
   const fila = await filaPanel(ctx, d)

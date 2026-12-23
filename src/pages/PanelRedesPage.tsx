@@ -1,8 +1,9 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { Loader2, RefreshCw } from 'lucide-react'
 import { useAuth } from '../auth/AuthProvider'
 import { armarHtmlPanel, usePanelPublico } from '../features/redes/panelRedes'
+import { comoDemo, diaHora, estadoEnPanel, leerContenidoPublico, pedirIdea, responderPieza, sumarContenido, type ContenidoPublico } from '../features/redes/useContenido'
 import { TOKEN_PANEL_BRIXX, usePanelBrixx } from '../features/redes/useRedes'
 import { PantallaCarga } from '../components/ui/Spinner'
 import { ConEnlaces } from '../components/ui/ConEnlaces'
@@ -27,6 +28,39 @@ export function PanelRedesPage() {
   const rehacer = publico.rehacer
   const [doc, setDoc] = useState<string | null>(null)
   const [rehaciendo, setRehaciendo] = useState(false)
+  const marco = useRef<HTMLIFrameElement>(null)
+  // Lo que brixx le armó al cliente (0105): undefined mientras se lee, null si no hay
+  const [contenido, setContenido] = useState<ContenidoPublico | null | undefined>(propio ? null : undefined)
+  useEffect(() => {
+    if (propio || !token) return
+    let vivo = true
+    leerContenidoPublico(token).then((c) => vivo && setContenido(c?.piezas.length ? c : null))
+    return () => {
+      vivo = false
+    }
+  }, [propio, token])
+
+  // Lo que toca el cliente en su panel: aprobar, pedir un cambio o proponer una idea (en la demo, nada se guarda)
+  useEffect(() => {
+    const oir = async (e: MessageEvent) => {
+      const ventana = marco.current?.contentWindow
+      const m = e.data as { brixxCliente?: number; tipo?: string; pieza?: string; respuesta?: string; texto?: string }
+      if (!ventana || e.source !== ventana || !m?.brixxCliente || !token) return
+      const texto = String(m.texto ?? '')
+      const decir = (d: Record<string, unknown>) => ventana.postMessage({ brixxCliente: 1, ...d }, '*')
+      if (m.tipo === 'responder' && m.pieza) {
+        const r = propio
+          ? { estado: m.respuesta === 'aprobar' ? ('aprobada' as const) : ('cambios' as const), pedido: texto, fecha: undefined, error: undefined }
+          : await responderPieza(token, m.pieza, String(m.respuesta), texto, contenido?.piezas.find((p) => p.id === m.pieza)?.version ?? null)
+        decir({ tipo: 'respondida', pieza: m.pieza, ...r, ...(r.fecha ? diaHora(r.fecha) : {}), ...(r.estado ? { panel: estadoEnPanel(r.estado) } : {}) })
+      } else if (m.tipo === 'idea') {
+        const r = propio ? {} : await pedirIdea(token, texto)
+        decir({ tipo: 'idea_enviada', ...r })
+      }
+    }
+    window.addEventListener('message', oir)
+    return () => window.removeEventListener('message', oir)
+  }, [propio, token, contenido])
 
   useEffect(() => {
     const meta = document.createElement('meta')
@@ -36,18 +70,21 @@ export function PanelRedesPage() {
     return () => meta.remove()
   }, [])
 
-  const config = datos?.estado === 'listo' ? datos.config : null
+  // Con contenido para revisar, el panel se muestra aunque se esté rearmando o todavía no se haya leído su Instagram
+  const armado = datos?.estado === 'listo' || contenido ? (datos?.config ?? null) : null
   useEffect(() => {
-    if (!config) return
+    if (contenido === undefined || (!armado && !contenido)) return
+    const config = propio ? comoDemo(armado!) : contenido ? sumarContenido(armado, contenido) : armado!
     document.title = `${config.brand} · Panel de redes`
     let vivo = true
-    armarHtmlPanel(config).then((h) => vivo && setDoc(h))
+    const ideas = (contenido?.piezas ?? []).filter((p) => p.estado === 'idea').map((p) => p.titulo)
+    armarHtmlPanel(config, propio || contenido ? { cliente: { demo: propio, ideas } } : {}).then((h) => vivo && setDoc(h))
     return () => {
       vivo = false
     }
-  }, [config])
+  }, [armado, contenido, propio])
 
-  if (cargando) return <PantallaCarga />
+  if (cargando || contenido === undefined) return <PantallaCarga />
   if (!datos) return <Aviso titulo="Este panel no está disponible." texto="Puede que el link haya cambiado. Pedile uno nuevo a quien te lo mandó." />
   if (!doc) {
     const fallo = error ?? (datos.estado === 'error' ? 'No se pudo armar el panel.' : null)
@@ -68,7 +105,7 @@ export function PanelRedesPage() {
 
   return (
     <div className="fixed inset-0 bg-white">
-      <iframe title="Panel de redes" srcDoc={doc} className="size-full border-0" />
+      <iframe ref={marco} title="Panel de redes" srcDoc={doc} className="size-full border-0" />
       {socio && !propio && (
         <button
           type="button"

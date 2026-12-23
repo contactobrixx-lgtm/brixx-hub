@@ -15,6 +15,8 @@
 //   { accion: "corregir_propuesta", id, hoja, pedido, visibles? } → corrige los textos de la propuesta (botón "Corregir con IA",
 //                                              en la hoja donde está el socio) → { respuesta, cambios, antes }
 //   { accion: "redes_estado" | "redes_publicar", id | "redes_texto", idea, imagen? } → Instagram de brixx: conexión, publicar ya, texto con Claude (el tic publica lo programado)
+//   { accion: "contenido_panel", prospecto_id | "contenido_conectar", panel_id | "contenido_publicar", id | "contenido_texto", panel_id, idea, imagen? }
+//                                              → contenido de clientes (0105): panel, conexión de su Instagram, publicar lo aprobado y escribir
 //   { accion: "panel_redes", prospecto_id | propio | token, rehacer? } → panel de redes de la marca (skill panel-redes):
 //                                              lee su Instagram, Claude escribe potencial y hooks → paneles_redes { estado, token }
 //   { accion: "redes_propuesta", id, rehacer? } → hoja "Tus redes hoy frente a tu rubro": copia el último informe de
@@ -63,7 +65,17 @@
 // mensaje), auditor (redes y web) y meta_ads (propuesta de campaña). Solo LEEN el hub y escriben su
 // informe (la propuesta, además, deja la cotización en BORRADOR): nunca le mandan nada a un cliente ni
 // tocan Meta. Usa ANTHROPIC_API_KEY (el monitor no la necesita).
-import { estadoRedes, publicacionesVencidas, publicarUna, publicarVencidas, textoPublicacion } from './publicar.ts'
+import {
+  conectarPanel,
+  contenidoVencido,
+  estadoRedes,
+  publicacionesVencidas,
+  publicarContenido,
+  publicarContenidos,
+  publicarUna,
+  publicarVencidas,
+  textoPublicacion,
+} from './publicar.ts'
 import { createClient, type SupabaseClient } from 'npm:@supabase/supabase-js@2'
 import { ahoraAR, nuevoContexto, type Contexto } from './comun.ts'
 import { correrMonitor } from './monitor.ts'
@@ -80,7 +92,7 @@ import { sincronizarPropuestas } from './sincronizar.ts'
 import { empezarSolucion, verFlujo } from './soluciones.ts'
 import { armarContenido, empezarContenido, leerParametrosContenido } from './contenido.ts'
 import { redesPropuesta } from './redes.ts'
-import { pedirPanel } from './panel.ts'
+import { panelContenido, pedirPanel } from './panel.ts'
 import { diagnosticoMeta, ErrorMeta, metaConfigurado, usuarioInstagram } from '../asistente/meta.ts'
 import { auditar } from './auditor.ts'
 import { armarMeta, empezarMeta, leerParametros } from './meta.ts'
@@ -221,6 +233,12 @@ async function tic(ctx: Contexto): Promise<string[]> {
   if (vencidas.length) {
     corridos.push(`redes:${vencidas.length}`)
     enSegundoPlano(publicarVencidas(ctx, vencidas))
+  }
+  // Contenido de clientes: lo que aprobaron, de las cuentas conectadas con "Publicar solo" prendido
+  const deClientes = await contenidoVencido(ctx).catch(() => [])
+  if (deClientes.length) {
+    corridos.push(`contenido:${deClientes.length}`)
+    enSegundoPlano(publicarContenidos(ctx, deClientes))
   }
   if (!hayClaude()) return corridos
 
@@ -478,6 +496,36 @@ Deno.serve(async (req) => {
       if (!hayClaude()) return json({ error: 'Falta cargar la clave de Anthropic.' }, 503)
       const imagen = typeof b.imagen === 'string' && /^pub\/[0-9a-z-]+\.(jpg|jpeg|png)$/.test(b.imagen) ? b.imagen : null
       return json({ caption: await textoPublicacion(ctx, idea, imagen) })
+    }
+
+    // Contenido de clientes: crear su panel, conectar su Instagram, publicar ya lo aprobado y escribir un texto
+    if (body.accion === 'contenido_panel') {
+      const b = body as { prospecto_id?: string }
+      if (!llamador.socio || !b.prospecto_id) return json({ error: 'Falta el cliente.' }, 400)
+      return json(await panelContenido(ctx, b.prospecto_id))
+    }
+    if (body.accion === 'contenido_conectar') {
+      const b = body as { panel_id?: string }
+      if (!llamador.socio || !b.panel_id) return json({ error: 'Pedido inválido.' }, 400)
+      return json(await conectarPanel(ctx, b.panel_id))
+    }
+    if (body.accion === 'contenido_publicar') {
+      const b = body as { id?: string }
+      if (!llamador.socio || !b.id) return json({ error: 'Pedido inválido.' }, 400)
+      return json(await publicarContenido(ctx, b.id, true))
+    }
+    if (body.accion === 'contenido_texto') {
+      const b = body as { panel_id?: string; idea?: string; imagen?: string }
+      const idea = String(b.idea ?? '').trim()
+      if (!llamador.socio || !b.panel_id) return json({ error: 'Pedido inválido.' }, 400)
+      if (!idea) return json({ error: 'Contame de qué es la publicación.' }, 400)
+      if (!hayClaude()) return json({ error: 'Falta cargar la clave de Anthropic.' }, 503)
+      const { data: p } = await ctx.db.from('paneles_redes').select('marca, prospectos(nombre, empresa, rubro, industria, descripcion)').eq('id', b.panel_id).maybeSingle()
+      if (!p) return json({ error: 'No encontré ese panel.' }, 404)
+      const c = p.prospectos as unknown as { nombre?: string; empresa?: string; rubro?: string; industria?: string; descripcion?: string } | null
+      const imagen = typeof b.imagen === 'string' && /^[0-9a-f-]{36}\/[0-9a-f-]{36}\.jpg$/.test(b.imagen) ? b.imagen : null
+      const cliente = { nombre: String(p.marca || c?.empresa || c?.nombre || 'la marca'), sobre: [c?.rubro, c?.industria, c?.descripcion].filter(Boolean).join('\n') }
+      return json({ caption: await textoPublicacion(ctx, idea, imagen, cliente) })
     }
 
     // Panel de redes (Estudio de contenido con IA): el de un cliente, el de brixx o el de un link; lo arma en segundo plano
