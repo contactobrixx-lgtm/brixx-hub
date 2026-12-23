@@ -200,7 +200,7 @@ export async function estadoRedes(): Promise<{ meta: boolean; usuario: string | 
   }
 }
 
-// ---- Contenido de clientes (0105, contenido_publicaciones) ----
+// ---- Contenido de clientes (0106, contenido_publicaciones) ----
 
 /** Busca el Instagram del cliente entre las cuentas que compartió con brixx y lo deja conectado */
 export async function conectarPanel(ctx: Contexto, panelId: string): Promise<{ usuario: string }> {

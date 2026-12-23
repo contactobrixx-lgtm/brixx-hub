@@ -1438,7 +1438,7 @@ export interface PublicacionRedes {
   updated_at: string
 }
 
-/** Contenido de un cliente (0105): borrador (solo socios) → propuesta → aprobada → publicada; cambios = pidió algo; idea = la propuso él */
+/** Contenido de un cliente (0106): borrador (solo socios) → propuesta → aprobada → publicada; cambios = pidió algo; idea = la propuso él */
 export type EstadoContenido = 'idea' | 'borrador' | 'propuesta' | 'cambios' | 'aprobada' | 'publicando' | 'publicada' | 'error'
 export interface PiezaContenido {
   id: string

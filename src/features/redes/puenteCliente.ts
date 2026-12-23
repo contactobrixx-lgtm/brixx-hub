@@ -1,5 +1,5 @@
 /**
- * Puente del panel de un cliente cuando brixx le arma el contenido (0105): se inyecta después del script de la plantilla
+ * Puente del panel de un cliente cuando brixx le arma el contenido (0106): se inyecta después del script de la plantilla
  * y convierte el panel en el lugar donde aprueba. Le habla a la página que lo muestra (PanelRedesPage) con postMessage:
  * - cada pieza propuesta (post con `pieza`) suma "Aprobar" y "Pedir un cambio"; al responder pasa sola a la siguiente;
  * - arriba, un aviso con cuántas le quedan por revisar;

@@ -16,7 +16,7 @@
 //                                              en la hoja donde está el socio) → { respuesta, cambios, antes }
 //   { accion: "redes_estado" | "redes_publicar", id | "redes_texto", idea, imagen? } → Instagram de brixx: conexión, publicar ya, texto con Claude (el tic publica lo programado)
 //   { accion: "contenido_panel", prospecto_id | "contenido_conectar", panel_id | "contenido_publicar", id | "contenido_texto", panel_id, idea, imagen? }
-//                                              → contenido de clientes (0105): panel, conexión de su Instagram, publicar lo aprobado y escribir
+//                                              → contenido de clientes (0106): panel, conexión de su Instagram, publicar lo aprobado y escribir
 //   { accion: "panel_redes", prospecto_id | propio | token, rehacer? } → panel de redes de la marca (skill panel-redes):
 //                                              lee su Instagram, Claude escribe potencial y hooks → paneles_redes { estado, token }
 //   { accion: "redes_propuesta", id, rehacer? } → hoja "Tus redes hoy frente a tu rubro": copia el último informe de

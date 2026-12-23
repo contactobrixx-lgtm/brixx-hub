@@ -1,5 +1,5 @@
 -- =====================================================================
--- Brixx Hub — 0105: contenido de clientes (herramienta "Estudio de contenido con IA" como servicio)
+-- Brixx Hub — 0106: contenido de clientes (herramienta "Estudio de contenido con IA" como servicio)
 --
 -- brixx arma las publicaciones de un cliente, él las ve en su panel (/redes/<token>) y desde ese link, sin usuario,
 -- aprueba, pide un cambio o propone una idea. Lo aprobado sale en su Instagram (si su cuenta está conectada) o se

@@ -29,7 +29,7 @@ export function PanelRedesPage() {
   const [doc, setDoc] = useState<string | null>(null)
   const [rehaciendo, setRehaciendo] = useState(false)
   const marco = useRef<HTMLIFrameElement>(null)
-  // Lo que brixx le armó al cliente (0105): undefined mientras se lee, null si no hay
+  // Lo que brixx le armó al cliente (0106): undefined mientras se lee, null si no hay
   const [contenido, setContenido] = useState<ContenidoPublico | null | undefined>(propio ? null : undefined)
   useEffect(() => {
     if (propio || !token) return

@@ -7,7 +7,7 @@ import { prepararArchivo } from '../demos/archivos'
 import { prepararFotoInstagram } from './useRedes'
 
 /**
- * Contenido de clientes (0105, herramienta "Estudio de contenido con IA"): brixx carga las piezas de cada cliente y él
+ * Contenido de clientes (0106, herramienta "Estudio de contenido con IA"): brixx carga las piezas de cada cliente y él
  * las aprueba, pide un cambio o propone una idea desde su link (/redes/:token), sin iniciar sesión.
  */
 const BUCKET = 'contenido'
