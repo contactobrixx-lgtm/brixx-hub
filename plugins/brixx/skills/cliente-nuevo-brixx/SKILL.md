@@ -11,7 +11,7 @@ brixx es la agencia de soluciones digitales e IA de dos socios (Argentina). El *
 - "infoproducto nuevo @aniyogui + página de ventas"
 - "actualizá @nova: ya tiene el píxel, quiere arrancar en diciembre"
 
-Flujo corto y barato: no generar PDFs ni campañas acá (eso es `/campanas-meta-ads`).
+Flujo corto y barato: no generar PDFs ni campañas acá (eso es `/meta-ads`).
 
 ## 1. Entender el pedido
 
@@ -56,4 +56,4 @@ Breve:
 - Si la carpeta en el hub es **nueva** o **actualizada**, con su link.
 - Las 2 o 3 soluciones principales y qué falta saber.
 - El mensaje sugerido para el cliente (el del hub), listo para copiar.
-- Una línea con el siguiente paso natural (demo, propuesta o `/campanas-meta-ads @slug`).
+- Una línea con el siguiente paso natural (demo, propuesta o `/meta-ads @slug`).

@@ -1,7 +1,7 @@
-// Agente "meta_ads": el skill campanas-meta-ads llevado al hub. Investiga la marca, la competencia, las
+// Agente "meta_ads": la skill meta-ads (propuesta de campaña) llevada al hub. Investiga la marca, la competencia, las
 // ofertas y la página de ventas, y arma la propuesta de campaña de validación (3 a 5 productos u ofertas,
 // 3 ángulos cada uno, cortes y plan por día) con la misma estructura que el PDF del skill
-// (plugins/brixx/skills/campanas-meta-ads/ejemplo-datos.json). El hub la muestra lista para imprimir.
+// (plugins/brixx/skills/meta-ads/ejemplo-datos.json). El hub la muestra lista para imprimir.
 // REGLA DE ORO: nunca crea, activa ni toca campañas en Meta. La carga la hace un socio a mano.
 //
 // Va en dos pasos (cada uno en su propia llamada a la función, por el tope de tiempo):
@@ -239,14 +239,14 @@ lo no verificado va a antes_de_lanzar.
         presupuesto_dia: plata(m.presupuesto_dia, mon),
         dias: String(m.dias),
         total: plata(total, mon),
-        anuncios: String(presupuestoBajo ? n : n * 3),
+        anuncios: String(n * 3),
         por_anuncio_dia: plata(porConjunto, mon),
       },
       kpis: [
         { label: 'Tipo de campaña', valor: 'Ventas · ABO', nota: 'Presupuesto por conjunto' },
         { label: 'Objetivo', valor: evento, nota: 'Evento de optimización' },
         { label: 'Presupuesto disponible', valor: '{presupuesto_dia} / día', nota: '× {dias} días = {total}' },
-        { label: 'Anuncios por campaña', valor: '{anuncios} anuncios', nota: presupuestoBajo ? '1 por producto · 3 ángulos c/u' : '3 por producto (uno por ángulo)' },
+        { label: 'Anuncios por campaña', valor: '{anuncios} anuncios', nota: '3 por producto (uno por ángulo)' },
         { label: 'Budget por conjunto', valor: '{por_anuncio_dia} / día', nota: `Igual para los ${n} productos` },
         { label: 'Público', valor: 'Advantage+', nota: 'Argentina · 18–65+ · ubicaciones auto.' },
       ],
