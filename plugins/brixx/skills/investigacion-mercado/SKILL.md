@@ -1,11 +1,11 @@
 ---
 name: investigacion-mercado
-description: Investiga el mercado de un producto, servicio o infoproducto (nicho, cliente ideal y sus palabras, tendencias, competencia, precios, ofertas, anuncios validados, calendario e identidad de la marca) y deja la investigación lista para la landing, la campaña de Meta Ads o la propuesta. Usar para "investigá el mercado de…", "analizá la competencia de @marca", o como primer paso de las skills landings y meta-ads.
+description: Investiga el mercado de un producto, servicio o infoproducto (nicho, cliente ideal y sus palabras, tendencias, competencia, precios, ofertas, anuncios validados, calendario e identidad de la marca) y deja la investigación lista para la landing, la campaña de Meta Ads o la propuesta. Usar para "investigá el mercado de…", "analizá la competencia de @marca", o como primer paso de las skills landing-alta-conversion y meta-ads.
 ---
 
 # Investigación de mercado
 
-La usan otras skills como primer paso (`landings` antes de escribir la página, `meta-ads` antes de elegir
+La usan otras skills como primer paso (`landing-alta-conversion` antes de escribir la página, `meta-ads` antes de elegir
 productos y ángulos) o el usuario sola. Termina siempre con dos archivos en `investigacion-<marca>/`:
 `investigacion.md` (para leer) y `investigacion.json` (para las otras skills), con las fuentes.
 

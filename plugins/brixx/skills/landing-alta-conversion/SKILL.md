@@ -1,5 +1,5 @@
 ---
-name: landings
+name: landing-alta-conversion
 description: Diseña y publica landings para clientes de brixx o para brixx. Identifica cliente, rubro, producto o servicio y objetivo (venta, suscripción, recurso gratis, portfolio) y arma una landing de alta conversión, o la interactiva del hub para arquitectos, estudios e inmobiliarias. Usar para "landing", "página de ventas", "embudo", "landing de alta conversión", "landing premium", "landing para @marca" o para mejorar una que ya existe.
 ---
 

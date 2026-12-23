@@ -1,4 +1,7 @@
-# Changelog landings
+# Changelog landing-alta-conversion
+
+## 1.10.0 · 2026-12-23
+- La skill pasa a llamarse `landing-alta-conversion` (antes `landings`): se cita con `/landing-alta-conversion`. Hace lo mismo: landings de alta conversión y la interactiva del hub para arquitectos, estudios e inmobiliarias. Referencias actualizadas en `investigacion-mercado`, `meta-ads`, la plantilla, el script y CLAUDE.md.
 
 ## v1.0 — 2026-12-23
 - Skill nueva que junta todas las landings de brixx: identifica cliente, rubro, producto o servicio y objetivo
