@@ -20,7 +20,7 @@ import { createClient } from 'npm:@supabase/supabase-js@2'
 import { assemblyConfigurado, consultarTranscripcion, enviarATranscribir, type ResultadoTranscripcion } from './transcripcion.ts'
 import { analizar, claudeConfigurado, MODELO } from './analisis.ts'
 import { analizarIntervencion, carpetaDelCliente, linksDeUrls } from './intervencion.ts'
-import { sintetizarYGuardar } from './sintesis.ts'
+import { MARCA_RESPUESTAS, sintetizarYGuardar } from './sintesis.ts'
 import { pedirPreciosAutomaticos, pedirVideosAutomaticos } from '../videos/auto.ts'
 import { textoError } from '../asistente/errores.ts'
 
@@ -246,7 +246,8 @@ async function analizarComoIntervencion(g: any) {
       error: null,
     })
     await actualizarSintesis(carpeta.id)
-    await pedirVideosAutomaticos(id)
+    // Las respuestas a "Falta saber" solo actualizan la carpeta: no son una charla nueva para hacer videos
+    if (!String(g.texto_original ?? '').startsWith(MARCA_RESPUESTAS)) await pedirVideosAutomaticos(id)
   } catch (e) {
     const mensaje = textoError(e)
     await actualizarFila(id, { estado: 'error', error: `No se pudo analizar con Claude: ${mensaje}` })
