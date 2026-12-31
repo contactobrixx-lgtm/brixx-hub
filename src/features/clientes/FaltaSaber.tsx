@@ -191,8 +191,8 @@ export function FaltaSaber({
         <p className="mb-2 text-sm text-tenue">No queda nada por preguntarle.</p>
       )}
       {/* Una sola columna: arriba las pendientes (se responden en el lugar) y abajo las respondidas (con tilde), que abren
-          su respuesta en una ventanita a la derecha (debajo, si el bloque es angosto) */}
-      <ul className="flex flex-col gap-2 text-suave @3xl:w-1/2">
+          su respuesta en una ventanita a la derecha, desde arriba de la lista (debajo de la pregunta, si el bloque es angosto) */}
+      <ul className="relative flex flex-col gap-2 text-suave @3xl:w-1/2">
         {preguntas.map((q) => {
           const r = respuestas[q] ?? ''
           const lista = !!r.trim()
@@ -236,14 +236,14 @@ export function FaltaSaber({
 
         {verRespondidas &&
           respondidas.map((r, i) => (
-            <li key={`${r.pregunta}-${i}`} className="relative">
+            <li key={`${r.pregunta}-${i}`} className="relative @3xl:static">
               <button
                 type="button"
                 onClick={() => {
                   setVista(vista === i ? null : i)
                   setEditando(null)
                 }}
-                className={`flex w-full cursor-pointer gap-2.5 rounded-lg text-left leading-snug hover:text-texto ${vista === i ? 'text-texto' : 'text-tenue'}`}
+                className={`flex w-full cursor-pointer gap-2.5 rounded-lg text-left leading-snug hover:text-texto ${vista === i ? 'font-semibold text-texto' : 'text-tenue'}`}
               >
                 <Marca lista />
                 <span className="min-w-0">{r.pregunta}</span>
@@ -253,7 +253,7 @@ export function FaltaSaber({
                   ref={ventana}
                   role="dialog"
                   aria-label="Respuesta"
-                  className="absolute top-full left-0 z-30 mt-2 w-full rounded-xl border border-borde-fuerte bg-elevada p-4 shadow-2xl @3xl:top-[-0.75rem] @3xl:left-full @3xl:mt-0 @3xl:ml-6 @3xl:w-[calc(100%-1.5rem)]"
+                  className="absolute top-full left-0 z-30 mt-2 w-full rounded-xl border border-borde-fuerte bg-elevada p-4 shadow-2xl @3xl:top-0 @3xl:left-full @3xl:mt-0 @3xl:ml-6 @3xl:w-[calc(100%-1.5rem)]"
                 >
                   <div className="mb-1.5 flex items-center gap-2">
                     <p className="min-w-0 flex-1 text-xs text-tenue">Tu respuesta</p>
