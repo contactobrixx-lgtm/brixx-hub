@@ -96,7 +96,8 @@ Cómo fusionar (la carpeta se rearma con cada intervención nueva; lo nuevo se S
 - Sacá solo lo que ya no aplica: lo que se resolvió, se hizo, se descartó o se contestó (por ejemplo, una pregunta de \
 falta_saber que la intervención nueva responde).
 - Juntá lo repetido en un solo ítem, con lo mejor de cada versión.
-- "Respuestas del socio a Falta saber" son datos ciertos que cargó un socio: sacá de falta_saber cada pregunta respondida, \
+- "Respuestas del socio a Falta saber" son datos ciertos que cargó un socio: sacá de falta_saber cada pregunta respondida (aunque la respuesta sea provisoria, como "por ahora usamos X": \
+nunca la repitas con el mismo texto; si de verdad queda algo por saber, preguntá solo eso con otras palabras), \
 si una es una "Corrección", reemplaza a la respuesta anterior a esa pregunta (vale la corrección); usá las respuestas para actualizar situación, objetivos, soluciones, etapas y tareas, y sumá a falta_saber una pregunta \
 nueva solo si una respuesta abre una duda real (por ejemplo, "vendemos en todo el norte" → "¿Quién instala fuera de Tucumán?").
 

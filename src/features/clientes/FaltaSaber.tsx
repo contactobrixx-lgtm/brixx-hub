@@ -58,6 +58,13 @@ export function respondidasDe(items: { texto_original?: string | null; created_a
 
 const clave = (prospectoId: string) => `brixx-falta-saber-${prospectoId}`
 
+/** Para comparar preguntas sin mayúsculas, tildes, signos ni espacios. */
+const comparable = (q: string) =>
+  q
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[^a-z0-9]/g, '')
+
 /**
  * "Falta saber" que se responde: tocar una pregunta abre su campo; con alguna respondida, "Interpretar respuestas" las
  * carga como intervención de texto (marcada con MARCA_RESPUESTAS) y el hub rearma la carpeta: completa datos, actualiza
@@ -67,7 +74,7 @@ const clave = (prospectoId: string) => `brixx-falta-saber-${prospectoId}`
 export function FaltaSaber({
   prospectoId,
   para,
-  preguntas,
+  preguntas: todas,
   respondidas,
   enviar,
   className = '',
@@ -79,6 +86,9 @@ export function FaltaSaber({
   enviar: (texto: string) => Promise<void>
   className?: string
 }) {
+  // Una pregunta que ya tiene respuesta no vuelve a aparecer como pendiente (aunque la carpeta todavía la liste)
+  const yaRespondidas = new Set(respondidas.map((r) => comparable(r.pregunta)))
+  const preguntas = todas.filter((q) => !yaRespondidas.has(comparable(q)))
   const [verRespondidas, setVerRespondidas] = useState(true)
   const [editando, setEditando] = useState<number | null>(null)
   const [nueva, setNueva] = useState('')
