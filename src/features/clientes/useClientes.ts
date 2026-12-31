@@ -5,7 +5,7 @@ import { errorLegible } from '../../lib/format'
 import type { Grabacion, MediaCliente, Prospecto, Sintesis } from '../../types/db'
 
 /** Lo mínimo de cada grabación o intervención para armar las carpetas. */
-export type ItemHistoria = Pick<Grabacion, 'id' | 'titulo' | 'origen' | 'estado' | 'created_at' | 'prospecto_id' | 'analisis' | 'urls'>
+export type ItemHistoria = Pick<Grabacion, 'id' | 'titulo' | 'origen' | 'estado' | 'created_at' | 'prospecto_id' | 'analisis' | 'urls' | 'texto_original'>
 
 /** Grabaciones e intervenciones agrupadas por cliente (de la más nueva a la más vieja). */
 export function useHistoriaClientes() {

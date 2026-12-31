@@ -66,7 +66,8 @@ Si el texto empieza con "[Respuestas a Falta saber]", no habla el cliente: son l
 preguntas pendientes de la carpeta (y quizá otro dato). Tomalas como datos ciertos del cliente: pasá a "cliente" los datos \
 que den (nombre de la marca, web, Instagram…), reflejá en dolores, soluciones y en_una_linea lo que cambien o precisen, y en \
 falta_saber poné solo preguntas NUEVAS que esas respuestas abran (lista vacía si no abren ninguna; nunca repitas las ya \
-respondidas). En "propuesta" escribí igual el mensaje para el cliente con lo que ahora sabemos.
+respondidas). Una "Corrección" reemplaza la respuesta anterior a esa pregunta: lo que diga la corrección es lo que vale. \
+En "propuesta" escribí igual el mensaje para el cliente con lo que ahora sabemos.
 
 Reglas: basate solo en el material. Si hay muy poca información, decilo en en_una_linea y llená falta_saber.`
 
