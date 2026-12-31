@@ -34,7 +34,7 @@ import { MediaCliente } from '../features/clientes/MediaCliente'
 import { Entregables } from '../features/clientes/Entregables'
 import { SolucionesEtapas, sinEtapa } from '../features/clientes/SolucionesEtapas'
 import { HacerAhora } from '../features/clientes/HacerAhora'
-import { FaltaSaber } from '../features/clientes/FaltaSaber'
+import { FaltaSaber, respondidasDe } from '../features/clientes/FaltaSaber'
 import { AccionesSolucion } from '../features/clientes/AccionesSolucion'
 import { useSoluciones } from '../features/clientes/useSoluciones'
 import { InstagramCliente } from '../features/clientes/InstagramCliente'
@@ -206,6 +206,7 @@ export function ClientePage() {
   if (!p) return <p className="p-10 text-center text-tenue">No se encontró el cliente.</p>
 
   const historia = porCliente.get(p.id) ?? []
+  const respondidas = respondidasDe(historia)
   const s = sintesisNueva ?? p.sintesis
   const porId = new Map(servicios.map((x) => [x.id, x]))
   const estilo = ESTILO_ETAPA[p.etapa]
@@ -362,10 +363,10 @@ export function ClientePage() {
           </div>
         )}
         {s ? (
-          // En la compu: Objetivos, Hacé ahora y Falta saber apilados a la izquierda (así ocupan el lugar que dejaba el
-          // bloque de objetivos, que es corto) y las soluciones a la derecha, a todo el alto. La última fila (1fr) se
-          // lleva el alto que sobra, así los de la izquierda quedan pegados. En el celular, uno abajo del otro.
-          <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2 lg:grid-rows-[auto_auto_1fr]">
+          // En la compu: Objetivos y Hacé ahora apilados a la izquierda y las soluciones a la derecha, a la misma altura
+          // (Hacé ahora se estira hasta el fondo de las soluciones); debajo, Falta saber a todo el ancho, así no deja
+          // espacio en blanco al costado. En el celular, uno abajo del otro.
+          <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2 lg:grid-rows-[auto_1fr_auto]">
             <Bloque
               className="lg:col-start-1"
               titulo="Objetivos del cliente"
@@ -384,7 +385,7 @@ export function ClientePage() {
                 ))}
               </ul>
             </Bloque>
-            <Bloque titulo="Soluciones que le proponemos" className="lg:col-start-2 lg:row-span-3 lg:row-start-1">
+            <Bloque titulo="Soluciones que le proponemos" className="lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:self-stretch">
               <SolucionesEtapas
                 soluciones={s.soluciones}
                 onReordenar={async (soluciones) => {
@@ -481,7 +482,7 @@ export function ClientePage() {
                 }}
               />
             </Bloque>
-            <Bloque titulo="Hacé ahora" className="lg:col-start-1">
+            <Bloque titulo="Hacé ahora" className="lg:col-start-1 lg:self-stretch">
               <HacerAhora
                 tareas={s.hacer_ahora}
                 guardar={async (hacer_ahora) => {
@@ -494,11 +495,12 @@ export function ClientePage() {
               />
             </Bloque>
 
-            {s.falta_saber.length > 0 && (
-              <Bloque titulo="Falta saber" className="lg:col-start-1">
-                {/* Solo preguntas para el cliente (las tareas nuestras van en "Hacé ahora"); se responden acá y el hub
-                    rearma la carpeta con las respuestas */}
-                <FaltaSaber
+            {(s.falta_saber.length > 0 || respondidas.length > 0) && (
+              // Solo preguntas para el cliente (las tareas nuestras van en "Hacé ahora"); se responden acá y el hub
+              // rearma la carpeta con las respuestas. Las ya respondidas se ven y se corrigen desde su ícono.
+              <FaltaSaber
+                  className="lg:col-span-2"
+                  respondidas={respondidas}
                   prospectoId={p.id}
                   para={p.empresa || p.nombre}
                   preguntas={s.falta_saber}
@@ -520,7 +522,6 @@ export function ClientePage() {
                     setMensaje({ tipo: 'ok', texto: 'Listo: la carpeta se actualizó con tus respuestas.' })
                   }}
                 />
-              </Bloque>
             )}
           </div>
         ) : (

@@ -97,7 +97,7 @@ Cómo fusionar (la carpeta se rearma con cada intervención nueva; lo nuevo se S
 falta_saber que la intervención nueva responde).
 - Juntá lo repetido en un solo ítem, con lo mejor de cada versión.
 - "Respuestas del socio a Falta saber" son datos ciertos que cargó un socio: sacá de falta_saber cada pregunta respondida, \
-usá las respuestas para actualizar situación, objetivos, soluciones, etapas y tareas, y sumá a falta_saber una pregunta \
+si una es una "Corrección", reemplaza a la respuesta anterior a esa pregunta (vale la corrección); usá las respuestas para actualizar situación, objetivos, soluciones, etapas y tareas, y sumá a falta_saber una pregunta \
 nueva solo si una respuesta abre una duda real (por ejemplo, "vendemos en todo el norte" → "¿Quién instala fuera de Tucumán?").
 
 Reglas: basate solo en el material. Si hay muy poca información, decilo en situacion y poné en hacer_ahora cómo conseguirla.`
