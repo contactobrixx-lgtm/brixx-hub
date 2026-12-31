@@ -9,6 +9,8 @@ import { formatFecha } from '../../lib/format'
  */
 export function HacerAhora({ tareas, guardar }: { tareas: TareaCarpeta[]; guardar: (tareas: TareaCarpeta[]) => Promise<void> }) {
   const [nueva, setNueva] = useState('')
+  // Las hechas desaparecen de la lista; se pueden volver a ver (y destildar) desde el contador
+  const [verHechas, setVerHechas] = useState(false)
   const [notaAbierta, setNotaAbierta] = useState<number | null>(null)
   const [borrador, setBorrador] = useState('')
   const [error, setError] = useState<string | null>(null)
@@ -26,6 +28,7 @@ export function HacerAhora({ tareas, guardar }: { tareas: TareaCarpeta[]; guarda
   // Las hechas van al final, en el orden en que estaban
   const orden = tareas.map((t, i) => ({ t, i })).sort((a, b) => Number(!!a.t.hecho) - Number(!!b.t.hecho))
   const hechas = tareas.filter((t) => t.hecho).length
+  const visibles = verHechas ? orden : orden.filter(({ t }) => !t.hecho)
 
   const agregar = () => {
     const accion = nueva.trim()
@@ -47,10 +50,18 @@ export function HacerAhora({ tareas, guardar }: { tareas: TareaCarpeta[]; guarda
       {tareas.length > 0 && (
         <p className="mb-2 text-xs text-tenue">
           {hechas} de {tareas.length} hechas
+          {hechas > 0 && (
+            <>
+              {' · '}
+              <button type="button" onClick={() => setVerHechas(!verHechas)} className="cursor-pointer hover:text-texto hover:underline">
+                {verHechas ? 'ocultarlas' : 'ver'}
+              </button>
+            </>
+          )}
         </p>
       )}
       <ul className="flex flex-col gap-2">
-        {orden.map(({ t, i }) => (
+        {visibles.map(({ t, i }) => (
           <li key={`${i}-${t.accion}`} className={`rounded-xl bg-elevada p-3 ${t.hecho ? 'opacity-60' : ''}`}>
             <div className="flex items-start gap-3">
               <button
