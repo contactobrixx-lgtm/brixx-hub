@@ -78,14 +78,12 @@ const comparable = (q: string) =>
  */
 export function FaltaSaber({
   prospectoId,
-  para,
   preguntas: todas,
   respondidas,
   enviar,
   className = '',
 }: {
   prospectoId: string
-  para: string
   preguntas: string[]
   respondidas: Respondida[]
   enviar: (texto: string) => Promise<void>
@@ -348,11 +346,7 @@ export function FaltaSaber({
         )}
       </div>
 
-      {preguntas.length > 0 ? (
-        <p className="mb-2 text-xs text-tenue">Preguntas para {para} · tocá una para responderla</p>
-      ) : (
-        <p className="mb-2 text-sm text-tenue">No queda nada por preguntarle.</p>
-      )}
+      {preguntas.length === 0 && <p className="mb-2 text-sm text-tenue">No queda nada por preguntarle.</p>}
       {/* Una sola columna: arriba las pendientes (se responden en el lugar) y abajo las respondidas (con tilde), que abren
           su respuesta en una ventanita a la derecha, desde arriba de la lista (debajo de la pregunta, si el bloque es angosto) */}
       <ul className="relative flex flex-col gap-2 text-suave @3xl:w-1/2">

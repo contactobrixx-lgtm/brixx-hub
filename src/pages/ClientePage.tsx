@@ -4,7 +4,7 @@ import { ArrowLeft, IdCard, PackageCheck, Pencil, RefreshCw, Sparkles, X } from 
 import { FichasCliente } from '../features/fichas/FichasCliente'
 import { ETAPAS_GANADAS, TIPOS_CLIENTE, type MediaCliente as Media, type PrecioSolucion as Precio, type Sintesis } from '../types/db'
 import { useAuth } from '../auth/AuthProvider'
-import { actualizarProspecto, useMiembros, useProspectos } from '../features/pipeline/useProspectos'
+import { useMiembros, useProspectos } from '../features/pipeline/useProspectos'
 import { ProspectoForm } from '../features/pipeline/ProspectoForm'
 import { ESTILO_ETAPA } from '../features/pipeline/etapas'
 import { useDemosParaSelector } from '../features/fichas/useFichas'
@@ -49,7 +49,7 @@ import { Button } from '../components/ui/Button'
 import { ErrorBox } from '../components/ui/ErrorBox'
 import { PantallaCarga, Spinner } from '../components/ui/Spinner'
 import { crearVideo, useVideosAutomaticos } from '../features/videos/useVideos'
-import { ETAPA_LABEL, hoyISO, normalizarUrl, numeroCotizacion, precioServicio } from '../lib/format'
+import { ETAPA_LABEL, normalizarUrl, numeroCotizacion, precioServicio } from '../lib/format'
 
 function Bloque({ titulo, children, acciones, className = '' }: { titulo: string; children: React.ReactNode; acciones?: React.ReactNode; className?: string }) {
   return (
@@ -221,16 +221,6 @@ export function ClientePage() {
       setMensaje({ tipo: 'error', texto: e instanceof Error ? e.message : 'No se pudo actualizar.' })
     } finally {
       setActualizando(false)
-    }
-  }
-
-  const aPipeline = async (accion: string, fecha: string | null) => {
-    setMensaje(null)
-    try {
-      await actualizarProspecto(p.id, { proxima_accion: accion, fecha_proxima_accion: fecha })
-      setMensaje({ tipo: 'ok', texto: `Listo: "${accion}" quedó como próxima acción en el pipeline.` })
-    } catch (e) {
-      setMensaje({ tipo: 'error', texto: e instanceof Error ? e.message : 'No se pudo guardar.' })
     }
   }
 
@@ -490,8 +480,6 @@ export function ClientePage() {
                   setSintesisNueva(nueva)
                   await guardarSoluciones(p.id, nueva)
                 }}
-                alPipeline={(h) => aPipeline(h.accion, h.fecha)}
-                agendar={(h) => navigate(`/inicio?${new URLSearchParams({ agendar: '1', titulo: h.accion, fecha: h.fecha ?? hoyISO(), prospecto: p.id })}`)}
               />
             </Bloque>
 
@@ -502,7 +490,6 @@ export function ClientePage() {
                   className="lg:col-span-2"
                   respondidas={respondidas}
                   prospectoId={p.id}
-                  para={p.empresa || p.nombre}
                   preguntas={s.falta_saber}
                   enviar={async (texto) => {
                     const gid = await crearIntervencion({

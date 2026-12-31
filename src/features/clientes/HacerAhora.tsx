@@ -1,24 +1,13 @@
 import { useState } from 'react'
-import { CalendarPlus, Check, ListChecks, Plus, StickyNote, X } from 'lucide-react'
+import { Check, Plus, StickyNote, X } from 'lucide-react'
 import type { TareaCarpeta } from '../../types/db'
 import { formatFecha } from '../../lib/format'
 
 /**
- * "Hacé ahora" como checklist: cada tarea se tilda (queda tachada y baja al final), se le anota algo en su box y se
- * manda al pipeline o se agenda. Abajo, un campo para sumar una tarea propia. Todo se guarda en la carpeta
+ * "Hacé ahora" como checklist: cada tarea se tilda (queda tachada y baja al final), y se le anota algo en su box. Abajo, un campo para sumar una tarea propia. Todo se guarda en la carpeta
  * (`prospectos.sintesis.hacer_ahora`) y, al rearmarla, Claude respeta lo tildado, las notas y las tareas propias.
  */
-export function HacerAhora({
-  tareas,
-  guardar,
-  alPipeline,
-  agendar,
-}: {
-  tareas: TareaCarpeta[]
-  guardar: (tareas: TareaCarpeta[]) => Promise<void>
-  alPipeline: (t: TareaCarpeta) => void
-  agendar: (t: TareaCarpeta) => void
-}) {
+export function HacerAhora({ tareas, guardar }: { tareas: TareaCarpeta[]; guardar: (tareas: TareaCarpeta[]) => Promise<void> }) {
   const [nueva, setNueva] = useState('')
   const [notaAbierta, setNotaAbierta] = useState<number | null>(null)
   const [borrador, setBorrador] = useState('')
@@ -81,7 +70,11 @@ export function HacerAhora({
                   {t.fecha && <span className="text-tenue"> · {formatFecha(t.fecha)}</span>}
                 </p>
                 {t.nota && notaAbierta !== i && (
-                  <button type="button" onClick={() => abrirNota(i)} className="mt-1 block cursor-pointer text-left text-sm text-suave hover:text-texto">
+                  <button
+                    type="button"
+                    onClick={() => abrirNota(i)}
+                    className="mt-1 block cursor-pointer text-left text-sm text-suave hover:text-texto"
+                  >
                     {t.nota}
                   </button>
                 )}
@@ -90,16 +83,6 @@ export function HacerAhora({
                 <IconoBoton titulo={t.nota ? 'Editar la nota' : 'Anotar algo'} activo={!!t.nota || notaAbierta === i} onClick={() => abrirNota(i)}>
                   <StickyNote className="size-4" />
                 </IconoBoton>
-                {!t.hecho && (
-                  <>
-                    <IconoBoton titulo="Llevarla al pipeline como próxima acción" onClick={() => alPipeline(t)}>
-                      <ListChecks className="size-4" />
-                    </IconoBoton>
-                    <IconoBoton titulo="Agendarla" onClick={() => agendar(t)}>
-                      <CalendarPlus className="size-4" />
-                    </IconoBoton>
-                  </>
-                )}
                 {t.propia && (
                   <IconoBoton titulo="Sacar esta tarea" onClick={() => void cambiar(tareas.filter((_, k) => k !== i))}>
                     <X className="size-4" />
