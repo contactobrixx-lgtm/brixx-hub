@@ -251,7 +251,7 @@ export function FaltaSaber({
       </BotonIcono>
     )
 
-  const cuerpoRespuesta = (r: Respondida, i: number) =>
+  const cuerpoRespuesta = (r: Respondida, i: number, tono = 'text-texto') =>
     editando === i ? (
       <div>
         <textarea
@@ -279,7 +279,7 @@ export function FaltaSaber({
         </div>
       </div>
     ) : (
-      <p className="leading-snug whitespace-pre-line text-texto">{r.respuesta}</p>
+      <p className={`leading-snug whitespace-pre-line ${tono}`}>{r.respuesta}</p>
     )
 
   const filaMarca = marca && (
@@ -310,7 +310,7 @@ export function FaltaSaber({
               <X className="size-4" />
             </BotonIcono>
           </div>
-          <ul className="flex max-h-[28rem] flex-col gap-3 overflow-y-auto">
+          <ul className="flex max-h-[28rem] flex-col gap-3 overflow-x-hidden overflow-y-auto">
             {marcaPend.map((q) => (
               <li key={q}>{pendiente(q, true)}</li>
             ))}
@@ -318,10 +318,10 @@ export function FaltaSaber({
               <li key={`${r.pregunta}-${i}`}>
                 <div className="flex items-start gap-2.5">
                   <Marca lista />
-                  <p className="min-w-0 flex-1 text-sm leading-snug font-semibold text-texto">{r.pregunta}</p>
+                  <p className="min-w-0 flex-1 leading-snug text-texto">{r.pregunta}</p>
                   {botonesRespuesta(i)}
                 </div>
-                <div className="mt-1 ml-7.5 text-[15px]">{cuerpoRespuesta(r, i)}</div>
+                <div className="mt-1 ml-7.5 text-[15px]">{cuerpoRespuesta(r, i, 'text-tenue')}</div>
               </li>
             ))}
           </ul>
