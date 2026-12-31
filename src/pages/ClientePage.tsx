@@ -502,7 +502,6 @@ export function ClientePage() {
                   className="lg:col-span-2"
                   respondidas={respondidas}
                   prospectoId={p.id}
-                  para={p.empresa || p.nombre}
                   preguntas={s.falta_saber}
                   enviar={async (texto) => {
                     const gid = await crearIntervencion({
