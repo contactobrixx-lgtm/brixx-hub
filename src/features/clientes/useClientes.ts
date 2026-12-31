@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { FunctionsHttpError } from '@supabase/supabase-js'
 import { supabase } from '../../lib/supabase'
+import { errorLegible } from '../../lib/format'
 import type { Grabacion, MediaCliente, Prospecto, Sintesis } from '../../types/db'
 
 /** Lo mínimo de cada grabación o intervención para armar las carpetas. */
@@ -88,6 +89,24 @@ export async function leerSintesis(prospectoId: string): Promise<Sintesis | null
   const { data, error } = await supabase.from('prospectos').select('sintesis').eq('id', prospectoId).maybeSingle()
   if (error) throw new Error(error.message)
   return (data?.sintesis ?? null) as Sintesis | null
+}
+
+/**
+ * Espera a que una intervención termine de analizarse (el análisis rearma la carpeta). Consulta cada 4 s, tope 5 min.
+ * Si quedó con error, lo devuelve como error legible.
+ */
+export async function esperarIntervencion(id: string): Promise<void> {
+  const desde = Date.now()
+  while (Date.now() - desde < 5 * 60_000) {
+    await new Promise((r) => setTimeout(r, 4000))
+    const { data } = await supabase.from('grabaciones').select('estado, error').eq('id', id).maybeSingle()
+    if (data?.estado === 'lista') return
+    if (data?.estado === 'error') throw new Error(errorLegible(data.error as string | null) || 'No se pudo analizar.')
+    if (data?.estado === 'pendiente' && Date.now() - desde > 60_000) {
+      throw new Error('Las respuestas quedaron guardadas pero todavía no se analizaron: mirá la intervención en la lista de abajo.')
+    }
+  }
+  throw new Error('Está tardando más de lo normal: cuando termine, la carpeta se actualiza sola.')
 }
 
 /** Pide a Claude que re-arme el resumen de la carpeta del cliente (objetivos, soluciones, qué hacer). */

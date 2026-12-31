@@ -17,6 +17,9 @@ const objeto = (properties: Record<string, unknown>) => ({
 })
 
 /** Tipo de cliente (0096), según de dónde sale su plata. Mantener en sincronía con TIPOS_CLIENTE en src/types/db.ts. */
+/** Marca del texto de una intervención con las respuestas de un socio a "Falta saber" (= MARCA_RESPUESTAS del hub). */
+export const MARCA_RESPUESTAS = '[Respuestas a Falta saber]'
+
 export const TIPOS_CLIENTE = ['comercio', 'creador', 'infoproductor', 'profesional'] as const
 export type TipoCliente = (typeof TIPOS_CLIENTE)[number]
 export const tipoValido = (t: unknown): TipoCliente | null => ((TIPOS_CLIENTE as readonly string[]).includes(String(t)) ? (t as TipoCliente) : null)
@@ -93,6 +96,9 @@ Cómo fusionar (la carpeta se rearma con cada intervención nueva; lo nuevo se S
 - Sacá solo lo que ya no aplica: lo que se resolvió, se hizo, se descartó o se contestó (por ejemplo, una pregunta de \
 falta_saber que la intervención nueva responde).
 - Juntá lo repetido en un solo ítem, con lo mejor de cada versión.
+- "Respuestas del socio a Falta saber" son datos ciertos que cargó un socio: sacá de falta_saber cada pregunta respondida, \
+usá las respuestas para actualizar situación, objetivos, soluciones, etapas y tareas, y sumá a falta_saber una pregunta \
+nueva solo si una respuesta abre una duda real (por ejemplo, "vendemos en todo el norte" → "¿Quién instala fuera de Tucumán?").
 
 Reglas: basate solo en el material. Si hay muy poca información, decilo en situacion y poné en hacer_ahora cómo conseguirla.`
 
@@ -163,7 +169,7 @@ export async function armarMaterial(db: SupabaseClient, prospectoId: string): Pr
     db.from('servicios').select('id, nombre, descripcion, precio_implementacion, precio_mensual').eq('activo', true).order('orden'),
   ])
   const idsReuniones = (reuniones ?? []).map((r) => r.id as string)
-  let q = db.from('grabaciones').select('titulo, origen, created_at, analisis, estado').eq('estado', 'lista')
+  let q = db.from('grabaciones').select('titulo, origen, created_at, analisis, estado, texto_original').eq('estado', 'lista')
   q = idsReuniones.length ? q.or(`prospecto_id.eq.${prospectoId},reunion_id.in.(${idsReuniones.join(',')})`) : q.eq('prospecto_id', prospectoId)
   const { data: grabaciones } = await q.order('created_at')
 
@@ -200,6 +206,10 @@ export async function armarMaterial(db: SupabaseClient, prospectoId: string): Pr
         a.decisiones?.length ? `Decisiones: ${a.decisiones.join('; ')}` : '',
         a.proximos_pasos?.length ? `Pasos: ${a.proximos_pasos.map((x) => x.accion + (x.fecha ? ` (${x.fecha})` : '')).join('; ')}` : '',
         a.preguntas_pendientes?.length ? `Preguntas: ${a.preguntas_pendientes.join('; ')}` : '',
+        // Las respuestas de un socio a "Falta saber" van textuales: son datos ciertos y sacan esas preguntas
+        String(g.texto_original ?? '').startsWith(MARCA_RESPUESTAS)
+          ? `Respuestas del socio a Falta saber (datos ciertos):\n${String(g.texto_original).slice(MARCA_RESPUESTAS.length).trim().slice(0, 4000)}`
+          : '',
       ]
         .filter(Boolean)
         .join('\n')

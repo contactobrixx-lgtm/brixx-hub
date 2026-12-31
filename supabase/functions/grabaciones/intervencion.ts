@@ -62,6 +62,12 @@ servicio_id su "id" exacto; si no hay uno en el catálogo, servicio_id = null y 
 y un próximo paso concreto (por ejemplo una llamada de 15 minutos). Sin emojis. No pongas precios ni plazos que no estén \
 en el material: los precios los mandamos en la cotización.
 
+Si el texto empieza con "[Respuestas a Falta saber]", no habla el cliente: son las respuestas de un socio de brixx a las \
+preguntas pendientes de la carpeta (y quizá otro dato). Tomalas como datos ciertos del cliente: pasá a "cliente" los datos \
+que den (nombre de la marca, web, Instagram…), reflejá en dolores, soluciones y en_una_linea lo que cambien o precisen, y en \
+falta_saber poné solo preguntas NUEVAS que esas respuestas abran (lista vacía si no abren ninguna; nunca repitas las ya \
+respondidas). En "propuesta" escribí igual el mensaje para el cliente con lo que ahora sabemos.
+
 Reglas: basate solo en el material. Si hay muy poca información, decilo en en_una_linea y llená falta_saber.`
 
 // ---------------------------------------------------------------------------
@@ -209,6 +215,9 @@ export function buscarCliente(prospectos: ProspectoMin[], c: DatosCliente): Pros
   )
 }
 
+/** Nombre de la carpeta creada sola cuando el material no dice quién es (se reemplaza apenas aparece). */
+const NOMBRE_PROVISORIO = 'Contacto sin nombre'
+
 const COLUMNAS = 'id, nombre, empresa, email, telefono, instagram, web, rubro, industria, etapa, orden'
 
 /**
@@ -235,7 +244,7 @@ export async function carpetaDelCliente(
     const enContacto = await db.from('prospectos').select('orden').eq('etapa', 'contacto').order('orden', { ascending: false }).limit(1)
     const orden = Number(enContacto.data?.[0]?.orden ?? 0) + 1
     const ig = usuarioInstagram(datos.instagram)
-    const nombre = datos.nombre?.trim() || datos.empresa?.trim() || (ig ? `@${ig}` : '') || 'Contacto sin nombre'
+    const nombre = datos.nombre?.trim() || datos.empresa?.trim() || (ig ? `@${ig}` : '') || NOMBRE_PROVISORIO
     const { data, error } = await db
       .from('prospectos')
       .insert({
@@ -260,6 +269,9 @@ export async function carpetaDelCliente(
     if (v && !p![campo]) faltantes[campo] = v
   }
   completar('empresa', datos.empresa)
+  // La carpeta creada sin nombre toma el de la marca o la persona apenas aparece
+  const nombreReal = datos.nombre?.trim() || datos.empresa?.trim()
+  if (p.nombre === NOMBRE_PROVISORIO && nombreReal) faltantes.nombre = nombreReal
   completar('email', datos.email)
   completar('telefono', datos.telefono)
   completar('instagram', ig ? `https://www.instagram.com/${ig}/` : null)

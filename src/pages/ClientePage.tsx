@@ -16,6 +16,7 @@ import {
   actualizarSintesis,
   buscarMediaCliente,
   dominio,
+  esperarIntervencion,
   estimarPrecios,
   guardarSoluciones,
   leerMedia,
@@ -33,6 +34,7 @@ import { MediaCliente } from '../features/clientes/MediaCliente'
 import { Entregables } from '../features/clientes/Entregables'
 import { SolucionesEtapas, sinEtapa } from '../features/clientes/SolucionesEtapas'
 import { HacerAhora } from '../features/clientes/HacerAhora'
+import { FaltaSaber } from '../features/clientes/FaltaSaber'
 import { AccionesSolucion } from '../features/clientes/AccionesSolucion'
 import { useSoluciones } from '../features/clientes/useSoluciones'
 import { InstagramCliente } from '../features/clientes/InstagramCliente'
@@ -74,8 +76,8 @@ export function ClientePage() {
   const { id } = useParams()
   const navigate = useNavigate()
   const { miembro } = useAuth()
-  const { prospectos, cargando, guardar, eliminar, ordenAlFinal } = useProspectos()
-  const { porCliente, cargando: cargandoHistoria } = useHistoriaClientes()
+  const { prospectos, cargando, guardar, eliminar, ordenAlFinal, recargar: recargarProspectos } = useProspectos()
+  const { porCliente, cargando: cargandoHistoria, recargar: recargarHistoria } = useHistoriaClientes()
   const { filas: servicios } = useServicios()
   const { crearIntervencion } = useGrabaciones()
   const miembros = useMiembros()
@@ -494,18 +496,30 @@ export function ClientePage() {
 
             {s.falta_saber.length > 0 && (
               <Bloque titulo="Falta saber" className="lg:col-start-1">
-                {/* Solo preguntas para el cliente: las tareas nuestras van en "Hacé ahora" */}
-                <p className="mb-2 text-xs text-tenue">Preguntas para {p.empresa || p.nombre}</p>
-                <ul className="flex flex-col gap-2 text-suave">
-                  {s.falta_saber.map((f, i) => (
-                    <li key={i} className="flex gap-2.5 leading-snug">
-                      <span className="mt-0.5 grid size-5 shrink-0 place-items-center rounded-full bg-acento-tenue text-[11px] font-bold text-acento-texto">
-                        ?
-                      </span>
-                      <span className="min-w-0">{f}</span>
-                    </li>
-                  ))}
-                </ul>
+                {/* Solo preguntas para el cliente (las tareas nuestras van en "Hacé ahora"); se responden acá y el hub
+                    rearma la carpeta con las respuestas */}
+                <FaltaSaber
+                  prospectoId={p.id}
+                  para={p.empresa || p.nombre}
+                  preguntas={s.falta_saber}
+                  enviar={async (texto) => {
+                    const gid = await crearIntervencion({
+                      archivo: null,
+                      mime: null,
+                      segundos: null,
+                      texto,
+                      urls: [],
+                      titulo: 'Respuestas a Falta saber',
+                      prospecto_id: p.id,
+                      grabado_por: miembro?.email ?? null,
+                    })
+                    await esperarIntervencion(gid)
+                    const fresca = await leerSintesis(p.id)
+                    if (fresca) setSintesisNueva(fresca)
+                    await Promise.all([recargarProspectos(), recargarHistoria()])
+                    setMensaje({ tipo: 'ok', texto: 'Listo: la carpeta se actualizó con tus respuestas.' })
+                  }}
+                />
               </Bloque>
             )}
           </div>
