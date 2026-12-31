@@ -190,8 +190,9 @@ export function FaltaSaber({
       ) : (
         <p className="mb-2 text-sm text-tenue">No queda nada por preguntarle.</p>
       )}
-      {/* Las pendientes se responden en el lugar; las respondidas (con tilde) abren su respuesta en una ventanita */}
-      <ul className="grid grid-cols-1 gap-x-8 gap-y-2 text-suave @2xl:grid-cols-2">
+      {/* Una sola columna: arriba las pendientes (se responden en el lugar) y abajo las respondidas (con tilde), que abren
+          su respuesta en una ventanita a la derecha (debajo, si el bloque es angosto) */}
+      <ul className="flex flex-col gap-2 text-suave @3xl:w-1/2">
         {preguntas.map((q) => {
           const r = respuestas[q] ?? ''
           const lista = !!r.trim()
@@ -252,7 +253,7 @@ export function FaltaSaber({
                   ref={ventana}
                   role="dialog"
                   aria-label="Respuesta"
-                  className="absolute top-full left-0 z-30 mt-2 w-full max-w-md rounded-xl border border-borde-fuerte bg-elevada p-4 shadow-2xl @2xl:left-7.5 @2xl:w-[calc(100%-1.875rem)]"
+                  className="absolute top-full left-0 z-30 mt-2 w-full rounded-xl border border-borde-fuerte bg-elevada p-4 shadow-2xl @3xl:top-[-0.75rem] @3xl:left-full @3xl:mt-0 @3xl:ml-6 @3xl:w-[calc(100%-1.5rem)]"
                 >
                   <div className="mb-1.5 flex items-center gap-2">
                     <p className="min-w-0 flex-1 text-xs text-tenue">Tu respuesta</p>
