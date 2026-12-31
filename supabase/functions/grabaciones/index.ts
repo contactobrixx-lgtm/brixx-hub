@@ -207,7 +207,11 @@ async function analizarComoIntervencion(g: any) {
     // Carpeta del cliente: la elegida, una que coincida o una nueva. Los links cargados completan Instagram y web.
     const c = (analisis.cliente ?? {}) as Record<string, string | null>
     const links = linksDeUrls(urls)
-    const carpeta = await carpetaDelCliente(admin, g.prospecto_id ?? null, {
+    // Releer la carpeta justo antes: si el mismo audio se analizó dos veces a la vez (aviso del proveedor
+    // + consulta del hub), la otra corrida ya pudo haberla creado.
+    const { data: actual } = await admin.from('grabaciones').select('prospecto_id').eq('id', id).maybeSingle()
+    const vinculada = (actual?.prospecto_id as string | null) ?? g.prospecto_id ?? null
+    let carpeta = await carpetaDelCliente(admin, vinculada, {
       nombre: c.nombre ?? null,
       empresa: c.empresa ?? null,
       email: c.email ?? null,
@@ -217,6 +221,23 @@ async function analizarComoIntervencion(g: any) {
       rubro: c.rubro ?? null,
       industria: c.industria ?? null,
     })
+    if (carpeta.creado) {
+      // La nueva carpeta queda solo si esta grabación todavía no tenía una (update condicional):
+      // si otra corrida ganó, se borra la recién creada (vacía) y se usa la suya. Nunca dos carpetas.
+      const { data: tomada } = await admin
+        .from('grabaciones')
+        .update({ prospecto_id: carpeta.id })
+        .eq('id', id)
+        .is('prospecto_id', null)
+        .select('id')
+      if (!tomada?.length) {
+        const { data: otra } = await admin.from('grabaciones').select('prospecto_id').eq('id', id).maybeSingle()
+        if (otra?.prospecto_id && otra.prospecto_id !== carpeta.id) {
+          await admin.from('prospectos').delete().eq('id', carpeta.id)
+          carpeta = { id: otra.prospecto_id as string, creado: false }
+        }
+      }
+    }
     await actualizarFila(id, {
       analisis: { ...analisis, carpeta_creada: carpeta.creado },
       modelo,
