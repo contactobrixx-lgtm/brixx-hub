@@ -1,4 +1,4 @@
-# Platos en 3D: la herramienta 3D de brixx
+# Platos y productos en 3D: la herramienta 3D de brixx
 
 Lo mismo sirve para las cartas a medida (`public/material/carta-<local>.html`), las cartas y tiendas del hub (`/cartas`, `/c/:token`) y los productos de la Tienda 3D.
 
@@ -14,6 +14,8 @@ Lo mismo sirve para las cartas a medida (`public/material/carta-<local>.html`), 
 Ejemplo completo de carta a medida con 3D: `public/material/carta-moritz.html` (`abrirEstudio`, `cargarMV`, platos con `model` en los datos) y `carta-eddies.html` (riel "Miralas en 3D", fondos Negro / Rojo / Crema).
 
 ## Modelos a mano (lo que prefieren los socios)
+
+Medidas de referencia de ropa y objetos: una prenda, su largo (remera 70 cm, campera 75, pantalón 100); un bolso, su lado más largo (30–45 cm); un objeto de deco, su alto.
 
 1. El socio hace el modelo en la web de **Meshy** (image-to-3D) desde la mejor foto del plato real, con **Textura** prendida, y pasa el `.glb` y el `.usdz`.
 2. **Medida real primero** (el lado más largo): hamburguesa 13–15 cm, plato o tabla 24–32 cm (en Moritz: hamburguesa 15, pancakes 24, avocado toast 26, lomo y croissants 32). Escalar **antes** de cuantizar (después se apaga el brillo).

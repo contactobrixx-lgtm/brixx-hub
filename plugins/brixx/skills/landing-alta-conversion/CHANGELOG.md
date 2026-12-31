@@ -1,5 +1,8 @@
 # Changelog landing-alta-conversion
 
+## 1.11.0 · 2026-12-31
+- Productos físicos y servicios: el cobro sigue las reglas de `tienda-ecommerce` (`references/checkout.md`); los infoproductos siguen con Hotmart o Mercado Pago como antes. El 3D premium se pide a `tienda-3d`.
+
 ## 1.10.0 · 2026-12-23
 - La skill pasa a llamarse `landing-alta-conversion` (antes `landings`): se cita con `/landing-alta-conversion`. Hace lo mismo: landings de alta conversión y la interactiva del hub para arquitectos, estudios e inmobiliarias. Referencias actualizadas en `investigacion-mercado`, `meta-ads`, la plantilla, el script y CLAUDE.md.
 
