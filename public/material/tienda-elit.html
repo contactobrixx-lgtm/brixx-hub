@@ -1,0 +1,501 @@
+<!doctype html>
+<html lang="es-AR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Elit · Energía con litio</title>
+<meta name="description" content="Baterías de litio para hogares y empresas de Tucumán, con instalación y mantenimiento.">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#08080b">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,400..800&display=swap" rel="stylesheet">
+<style>
+:root{--fondo:#08080b;--panel:#101015;--panel2:#17171e;--linea:#292932;--texto:#f3efe6;--gris:#aaa7b3;--oro:#f2b544;--oro2:#ffd98a;--red:#8a5cff;--red2:#b9a0ff;--r:14px;--m:clamp(18px,5vw,72px)}
+*{box-sizing:border-box;margin:0}
+html{scroll-behavior:smooth;scroll-padding-top:84px;background:var(--fondo)}
+body{font:400 16px/1.55 Archivo,system-ui,sans-serif;color:var(--texto);background:var(--fondo);-webkit-font-smoothing:antialiased;overflow-x:clip}
+h1,h2,h3{font-stretch:125%;font-weight:750;line-height:1.04;letter-spacing:-.01em;text-wrap:balance}
+h1,h2{text-transform:uppercase}
+h2{font-size:clamp(28px,4vw,54px)}
+h3{font-size:19px;line-height:1.2}
+p{text-wrap:pretty}
+em{font-style:normal;color:var(--oro)}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;background:none;border:0}
+a{color:inherit;text-decoration:none}
+img,svg,canvas{display:block}
+:focus-visible{outline:2px solid var(--oro2);outline-offset:3px;border-radius:6px}
+.gris{color:var(--gris)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:50px;padding:0 24px;border-radius:99px;font-weight:650;white-space:nowrap;transition:background .2s,border-color .2s,transform .2s}
+.btn:active{transform:scale(.98)}
+.btn.oro{background:var(--oro);color:#1a1204}.btn.oro:hover{background:var(--oro2)}
+.btn.borde{border:1px solid #4a4a57;background:#08080b99}.btn.borde:hover{border-color:var(--texto)}
+.demo{position:relative;z-index:31;background:#1a1428;color:#d9cdfd;font-size:13px;text-align:center;padding:7px 14px}
+
+header{position:sticky;top:0;z-index:30;display:flex;align-items:center;gap:32px;height:68px;padding:0 var(--m);background:var(--fondo);border-bottom:1px solid #ffffff12}
+.logo{height:22px;width:auto}
+.marca{display:flex;align-items:center;gap:16px}.marca span{color:var(--gris);font-size:15px;border-left:1px solid #3c3c48;padding-left:16px}
+nav{display:flex;gap:28px;margin-left:auto;font-size:15px}
+nav a{color:var(--gris);padding:10px 0}nav a:hover{color:var(--texto)}
+.bolsa{display:flex;align-items:center;gap:10px;height:44px;padding:0 18px;border:1px solid #4a4a57;border-radius:99px;font-weight:600;font-size:15px}
+.bolsa:hover{border-color:var(--oro)}
+.bolsa b{min-width:22px;height:22px;border-radius:99px;background:var(--oro);color:#1a1204;font-size:13px;line-height:22px;text-align:center;padding:0 6px}
+.bolsa b:empty{display:none}
+
+.hero{position:relative;height:calc(100svh - 101px);min-height:620px;max-height:980px;overflow:hidden;border-bottom:1px solid var(--linea)}
+.lienzo{position:absolute;inset:0;width:100%;height:100%}
+.grilla::after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(#ffffff08 1px,transparent 1px) 0 0/56px 56px,linear-gradient(90deg,#ffffff08 1px,transparent 1px) 0 0/56px 56px}
+.hero .velo{position:absolute;inset:0;z-index:1;pointer-events:none;background:linear-gradient(90deg,#08080be6 20%,#08080b99 42%,transparent 60%)}
+.hero .txt{position:relative;z-index:2;height:100%;display:flex;flex-direction:column;justify-content:center;align-items:flex-start;padding:0 var(--m) 4vh;max-width:900px;pointer-events:none}
+.hero .txt>*{pointer-events:auto}
+h1{font-size:clamp(38px,5.7vw,88px)}
+h1 span{display:block}
+.hero p{font-size:clamp(17px,1.35vw,20px);max-width:31em;margin:22px 0 30px;color:#d3d0d9}
+.fila{display:flex;flex-wrap:wrap;gap:12px}
+.llave{position:absolute;z-index:3;right:var(--m);bottom:30px;display:flex;align-items:center;gap:14px;padding:12px 20px 12px 14px;border-radius:99px;border:1px solid #4a4a57;background:#0c0c11e6;text-align:left;font-weight:600;line-height:1.25}
+.llave small{display:block;font-weight:400;font-size:13px;color:var(--gris)}
+.llave i{position:relative;width:54px;height:30px;border-radius:99px;background:var(--red);transition:background .25s;flex:none}
+.llave i::after{content:"";position:absolute;top:3px;left:27px;width:24px;height:24px;border-radius:50%;background:#fff;transition:left .25s}
+.llave[aria-checked=false] i{background:#33333f}.llave[aria-checked=false] i::after{left:3px}
+
+section{padding:clamp(72px,9vw,132px) var(--m);position:relative}
+.cab{display:grid;grid-template-columns:1.5fr 1fr;gap:20px 60px;align-items:end;margin-bottom:44px}
+.cab p{color:var(--gris);max-width:38em}
+section+section{border-top:1px solid var(--linea)}
+
+.prods{display:grid;grid-template-columns:repeat(4,1fr);gap:16px}
+.prod{position:relative;display:flex;flex-direction:column;border:1px solid var(--linea);border-radius:var(--r);background:var(--panel);overflow:hidden;transition:border-color .25s}
+.prod:hover{border-color:#8b6b2c}
+.prod .foto{position:relative;aspect-ratio:1/1.06;overflow:hidden;background:#0a0a0e;width:100%}
+.prod .foto svg{position:absolute;inset:0;width:100%;height:100%}
+.prod .foto img{position:absolute;inset:3%;width:94%;height:94%;object-fit:contain;transition:transform .5s cubic-bezier(.2,.7,.2,1)}
+.prod:hover .foto img{transform:scale(1.045)}
+.prod .cuerpo{padding:20px;display:flex;flex-direction:column;gap:6px;flex:1}
+.prod p{color:var(--gris);font-size:15px;line-height:1.45}
+.dato{display:flex;gap:18px;margin:8px 0 14px;font-size:14px;color:var(--gris)}
+.dato b{display:block;color:var(--texto);font-size:22px;font-stretch:115%;line-height:1.15;font-variant-numeric:tabular-nums}
+.pie{margin-top:auto;display:flex;align-items:center;justify-content:space-between;gap:10px}
+.precio{font-weight:650;color:var(--oro)}
+.mas{width:46px;height:46px;border-radius:50%;background:var(--panel2);border:1px solid #3c3c48;font-size:24px;line-height:1;transition:.2s;flex:none}
+.mas:hover{background:var(--oro);border-color:var(--oro);color:#1a1204}
+.estira::before{content:"";position:absolute;inset:0;z-index:1}
+.prod .mas{position:relative;z-index:2}
+.servs{display:grid;grid-template-columns:repeat(3,1fr);margin-top:16px;border:1px solid var(--linea);border-radius:var(--r)}
+.serv{display:flex;align-items:center;gap:16px;justify-content:space-between;padding:20px}
+.serv+.serv{border-left:1px solid var(--linea)}
+.serv p{font-size:15px;color:var(--gris);line-height:1.4;margin-top:4px}
+
+.calc{display:grid;grid-template-columns:minmax(0,1.12fr) minmax(0,1fr);gap:28px 56px;align-items:start}
+.plano{position:sticky;top:92px;border:1px solid var(--linea);border-radius:var(--r);background:#0a0a0e;overflow:hidden}
+.plano>svg{width:100%;height:auto}
+.cable{fill:none;stroke:#34343f;stroke-width:2;transition:stroke .3s}
+.nodo rect{fill:#101016;stroke:#3a3a46;transition:.3s}.nodo g{stroke:#7d7a88;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;transition:.3s}
+.on .cable{stroke:var(--oro);stroke-dasharray:7 7;animation:corre .7s linear infinite}
+.on .nodo rect{stroke:var(--oro);fill:#2b2008}.on .nodo g{stroke:var(--oro2)}
+@keyframes corre{to{stroke-dashoffset:-14}}
+.seg{display:inline-flex;border:1px solid #3c3c48;border-radius:99px;padding:4px;margin-bottom:20px}
+.seg button{min-height:40px;padding:0 20px;border-radius:99px;font-weight:600;color:var(--gris)}
+.seg [aria-pressed=true]{background:var(--texto);color:#0b0b0e}
+.equipos{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.eq{display:flex;align-items:center;gap:12px;min-height:54px;padding:8px 14px;border:1px solid var(--linea);border-radius:11px;background:var(--panel);text-align:left;font-weight:550;line-height:1.2}
+.eq svg{width:24px;height:24px;flex:none;stroke:var(--gris);fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.eq:hover{border-color:#54545f}
+.eq[aria-pressed=true]{border-color:var(--oro);background:#221a09}.eq[aria-pressed=true] svg{stroke:var(--oro)}
+.horas{display:flex;justify-content:space-between;align-items:baseline;margin:26px 0 8px;font-weight:600}
+.horas output{font-size:24px;font-stretch:115%;color:var(--oro);font-variant-numeric:tabular-nums}
+input[type=range]{width:100%;height:34px;accent-color:var(--oro);cursor:pointer}
+.res{margin-top:20px;border:1px solid #6d5423;border-radius:var(--r);background:linear-gradient(120deg,#231a08,#100f12 65%);display:grid;grid-template-columns:104px 1fr;gap:6px 18px;align-items:center;padding:18px 20px}
+.res img{width:104px;height:120px;object-fit:contain;grid-row:span 2}
+.res b{font-size:22px;font-stretch:118%;line-height:1.15;display:block;margin-bottom:4px}
+.res p{color:#cbc7d0;font-size:15px;line-height:1.45}
+.nota{font-size:14px;color:var(--gris);margin-top:14px}
+
+table{width:100%;border-collapse:collapse;text-align:left}
+th,td{padding:20px 24px 20px 0;border-top:1px solid var(--linea);vertical-align:top}
+thead th{border:0;font-stretch:118%;font-size:18px;padding-bottom:18px}
+tbody th{width:20%;font-weight:500;color:var(--gris)}
+td{width:40%}
+td:last-child,thead th:last-child{background:#1a1408;padding-left:24px;border-color:#4a3a18}
+thead th:last-child{color:var(--oro);border-radius:var(--r) var(--r) 0 0;padding-top:18px}
+tr:last-child td:last-child{border-radius:0 0 var(--r) var(--r)}
+
+.adentro .escena{position:relative;max-width:1180px;margin:0 auto}
+.adentro img{width:100%;height:auto}
+.partes{display:grid;grid-template-columns:repeat(4,1fr);gap:28px;margin-top:20px;list-style:none;padding:0}
+.partes li{border-top:2px solid var(--oro);padding-top:16px}
+.partes p{color:var(--gris);font-size:15px;margin-top:6px}
+
+.pasos{list-style:none;padding:0;display:grid;grid-template-columns:repeat(4,1fr);counter-reset:p}
+.pasos li{counter-increment:p;position:relative;padding:44px 28px 0 0}
+.pasos li::before{content:counter(p);position:absolute;top:-17px;left:0;width:36px;height:36px;border-radius:50%;background:var(--fondo);border:2px solid var(--oro);color:var(--oro);font-weight:700;line-height:32px;text-align:center}
+.pasos{border-top:2px solid var(--oro);margin-top:60px}
+.pasos p{color:var(--gris);margin-top:8px;font-size:15px}
+
+.preg{display:grid;grid-template-columns:1fr 1.6fr;gap:30px 70px}
+details{border-top:1px solid var(--linea)}details:last-child{border-bottom:1px solid var(--linea)}
+summary{list-style:none;cursor:pointer;padding:20px 0;font-weight:600;font-size:18px;display:flex;justify-content:space-between;gap:20px}
+summary::-webkit-details-marker{display:none}
+summary::after{content:"+";color:var(--oro);font-size:26px;line-height:1;font-weight:400}
+details[open] summary::after{content:"–"}
+details p{color:var(--gris);padding:0 40px 24px 0;max-width:44em}
+
+.cierre{min-height:560px;display:grid;place-content:center;justify-items:center;text-align:center;overflow:hidden;gap:26px}
+.cierre>*:not(.lienzo){position:relative;z-index:2}
+.cierre h2{font-size:clamp(34px,6vw,88px);text-shadow:0 0 40px #08080b,0 0 12px #08080b}
+footer{display:flex;flex-wrap:wrap;gap:12px 30px;justify-content:space-between;align-items:center;padding:30px var(--m) 100px;border-top:1px solid var(--linea);font-size:14px;color:var(--gris)}
+
+dialog{border:0;padding:0;color:inherit;background:var(--panel);max-width:none;max-height:none;overscroll-behavior:contain}
+dialog::backdrop{background:#000000b8}
+.x{position:absolute;z-index:6;top:14px;right:14px;width:44px;height:44px;border-radius:50%;background:#1c1c24;border:1px solid #3c3c48;font-size:22px;line-height:1}
+#ficha{width:min(1160px,94vw);height:min(720px,92dvh);margin:auto;border-radius:20px;border:1px solid var(--linea);overflow:hidden}
+#ficha[open]{display:grid;grid-template-columns:1.15fr 1fr}
+.visor{position:relative;background:#0a0a0e;overflow:hidden;min-height:0}
+.visor>svg,.visor>img,.est{position:absolute;inset:0;width:100%;height:100%}
+.visor>img{object-fit:contain;padding:9% 9% 13%}
+.est{opacity:0;pointer-events:none;transition:opacity .4s;touch-action:none}
+.en3d .est{opacity:1;pointer-events:auto}.en3d>img,.en3d>svg{opacity:0}
+.carga::after{content:"Cargando 3D…";position:absolute;inset:auto 0 50%;text-align:center;color:var(--gris)}
+.mvar{position:absolute;width:2px;height:2px;opacity:0;pointer-events:none}
+.ctrl{position:absolute;z-index:4;left:16px;right:16px;bottom:16px;display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+.ctrl button{min-height:44px;padding:0 18px;border-radius:99px;background:#1b1b23ee;border:1px solid #3c3c48;font-weight:600;font-size:15px}
+.ctrl [aria-pressed=true]{background:var(--texto);color:#0b0b0e}
+.info{padding:34px 34px 0;overflow:auto;display:flex;flex-direction:column;min-height:0}
+.info h2{font-size:32px;padding-right:44px}
+.info>p{color:var(--gris);margin:10px 0 4px}
+.info ul{padding:0;list-style:none;margin:14px 0}
+.info li{display:flex;justify-content:space-between;gap:20px;padding:11px 0;border-top:1px solid var(--linea);font-size:15px}
+.info li span{color:var(--gris)}.info li b{font-weight:600;text-align:right}
+.tilde{display:flex;gap:12px;align-items:center;padding:14px;border:1px solid var(--linea);border-radius:11px;cursor:pointer;font-weight:550;line-height:1.3}
+.tilde input{width:22px;height:22px;accent-color:var(--oro);flex:none}
+.tilde small{display:block;font-weight:400;color:var(--gris);font-size:14px}
+.compra{position:sticky;bottom:0;margin:auto -34px 0;padding:16px 34px 22px;background:var(--panel);border-top:1px solid var(--linea);display:flex;gap:16px;align-items:center;justify-content:space-between}
+.compra .precio{font-size:20px;line-height:1.2}
+
+#pedido{width:min(480px,100vw);height:100dvh;margin:0 0 0 auto;border-left:1px solid var(--linea);padding:26px 24px 0;overflow:auto}
+#pedido h2{font-size:26px;margin-bottom:18px}
+.it{display:grid;grid-template-columns:64px 1fr auto;gap:14px;align-items:center;padding:14px 0;border-top:1px solid var(--linea)}
+.it img,.it .ic{width:64px;height:64px;object-fit:contain;background:#0a0a0e;border-radius:10px}
+.it .ic{display:grid;place-items:center;color:var(--oro);font-size:26px}
+.it b{display:block;line-height:1.25}.it small{color:var(--gris);font-size:14px}
+.cant{display:flex;align-items:center;border:1px solid #3c3c48;border-radius:99px}
+.cant button{width:40px;height:44px;font-size:20px}.cant span{min-width:18px;text-align:center;font-variant-numeric:tabular-nums}
+.campo{display:block;margin-top:14px;font-size:15px;font-weight:550}
+.campo input,.campo select,.campo textarea{display:block;width:100%;min-height:48px;margin-top:6px;padding:11px 14px;border-radius:10px;border:1px solid #3c3c48;background:#0b0b10;font-weight:400;font-size:16px}
+.campo [aria-invalid=true]{border-color:#ff7a66}
+.err{color:#ff9b8a;font-size:14px;font-weight:400}
+.enviar{position:sticky;bottom:0;background:var(--panel);margin:20px -24px 0;padding:16px 24px 22px;border-top:1px solid var(--linea)}
+.enviar .btn{width:100%}.total{display:flex;justify-content:space-between;margin-bottom:12px;font-weight:650}
+.globo{white-space:pre-wrap;background:#0f3d2c;border-radius:14px 14px 4px 14px;padding:14px 16px;margin:16px 0;font-size:15px;line-height:1.45;overflow-wrap:anywhere}
+.vacio{padding:40px 0;color:var(--gris)}
+.aviso{position:fixed;z-index:60;left:50%;bottom:26px;transform:translate(-50%,30px);opacity:0;pointer-events:none;background:var(--texto);color:#0b0b0e;font-weight:600;border-radius:99px;padding:12px 22px;transition:.25s;text-align:center;max-width:92vw}
+.aviso.ver{opacity:1;transform:translate(-50%,0)}
+
+@media(max-width:1100px){.prods{grid-template-columns:1fr 1fr}.partes,.pasos{grid-template-columns:1fr 1fr;row-gap:36px}.pasos{border:0;margin-top:30px}.pasos li{border-top:2px solid var(--oro)}}
+@media(max-width:860px){
+ nav,.velo,.marca span{display:none}.bolsa{margin-left:auto}
+ .hero{height:auto;max-height:none;min-height:0}
+ .hero .txt{height:auto;padding-top:38px;padding-bottom:0;justify-content:flex-start}
+ .hero p{margin:16px 0 22px}
+ .hero .lienzo{position:relative;height:400px;margin-top:-24px}
+ .llave{left:var(--m);right:var(--m);bottom:18px;justify-content:flex-start}
+ .cab,.calc,.preg{grid-template-columns:minmax(0,1fr)}.cab{margin-bottom:28px}
+ .plano{position:static}
+ .servs{grid-template-columns:1fr}.serv+.serv{border-left:0;border-top:1px solid var(--linea)}
+ .adentro .escena{margin:0 calc(var(--m)*-1);overflow:hidden}.adentro img{width:128%;max-width:none;margin-left:-14%}
+ table,tbody,tr,td{display:block;width:100%!important}thead{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+ tbody th{display:block;width:100%;border:0;padding:0 0 10px;color:var(--texto);font-weight:650;font-size:18px}
+ tr+tr{margin-top:28px}td,td:last-child{border:1px solid var(--linea);padding:12px 16px;border-radius:0}
+ td:nth-of-type(1){border-radius:11px 11px 0 0;border-bottom:0;color:var(--gris)}td:last-child{border-color:#6d5423;border-radius:0 0 11px 11px!important}
+ td::before{display:block;font-size:14px;font-weight:600;margin-bottom:2px}td:nth-of-type(1)::before{content:"Grupo electrógeno"}td:last-child::before{content:"Elit";color:var(--oro)}
+ #ficha{width:100vw;height:100dvh;border-radius:0;border:0}#ficha[open]{grid-template-columns:minmax(0,1fr);grid-template-rows:46dvh minmax(0,1fr)}
+ .info{padding:22px 20px 0}.info h2{font-size:26px;padding:0}.compra{margin:auto -20px 0;padding:14px 20px 18px}
+}
+@media(max-width:560px){
+ .prods{grid-template-columns:minmax(0,1fr)}.prod .foto{aspect-ratio:1/.86}
+ .partes,.pasos{grid-template-columns:1fr}
+ .eq{padding:8px 10px;gap:9px;font-size:15px}.res{grid-template-columns:78px 1fr;padding:16px}.res img{width:78px}
+ .fila .btn{flex:1;padding:0 16px}details p{padding-right:0}
+}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}html{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="logo" viewBox="0 0 330 72"><g fill="#f3efe6"><path d="M0 0h78v16H0zM0 56h78v16H0zM104 0h18v72h-18zM104 56h70v16h-70zM198 0h18v72h-18zM240 0h90v16h-90zM276 0h18v72h-18z"/></g><path fill="#f2b544" d="M0 28h78v16H0z"/></symbol></svg>
+
+<div class="demo">Demo: el nombre, los modelos y sus datos son de ejemplo.</div>
+<header>
+  <a class="marca" href="#inicio" aria-label="Elit, energía con litio. Inicio"><svg class="logo" viewBox="0 0 330 72"><use href="#logo"/></svg><span>Energía con litio</span></a>
+  <nav><a href="#baterias">Baterías</a><a href="#calculadora">Calculadora</a><a href="#comparar">Por qué litio</a><a href="#preguntas">Preguntas</a></nav>
+  <button class="bolsa" data-pedido>Mi pedido <b id="cuenta"></b></button>
+</header>
+
+<main id="inicio">
+<div class="hero grilla">
+  <div class="txt">
+    <h1><span>Se corta la luz.</span><span><em>Tu casa sigue.</em></span></h1>
+    <p>Baterías de litio para hogares y empresas de Tucumán. Las instalamos y les hacemos el mantenimiento.</p>
+    <div class="fila"><a class="btn oro" href="#baterias">Ver baterías</a><a class="btn borde" href="#calculadora">Calcular la mía</a></div>
+  </div>
+  <canvas class="lienzo" id="escena" role="img" aria-label="Una cuadra dibujada con líneas de luz: cuando se corta la red, solo la casa con batería sigue iluminada"></canvas>
+  <div class="velo"></div>
+  <button class="llave" id="llave" role="switch" aria-checked="true"><i></i><span><span id="llaveT">Hay luz en la cuadra</span><small id="llaveS">Tocá para cortarla</small></span></button>
+</div>
+
+<section id="baterias">
+  <div class="cab"><h2>Elegí tu batería</h2><p>Cuatro tamaños, de una casa a una planta. Sumá la que te interese al pedido y te pasamos la cotización con instalación.</p></div>
+  <div class="prods" id="prods"></div>
+  <div class="servs" id="servs"></div>
+</section>
+
+<section id="calculadora">
+  <div class="cab"><h2>¿Qué querés que <em>siga prendido?</em></h2><p>Marcá lo que no puede apagarse y cuánto duran los cortes en tu zona. Te decimos qué batería te alcanza.</p></div>
+  <div class="calc">
+    <div class="plano" id="plano"></div>
+    <div>
+      <div class="seg" id="tipo"><button data-t="casa" aria-pressed="true">Casa</button><button data-t="negocio" aria-pressed="false">Negocio</button></div>
+      <div class="equipos" id="equipos"></div>
+      <div class="horas"><label for="horas">Duración del corte</label><output id="horasV" for="horas"></output></div>
+      <input type="range" id="horas" min="1" max="24" value="6">
+      <div class="res" id="res" aria-live="polite"></div>
+      <p class="nota">Estimación con consumos típicos y 15% de margen. El tamaño final sale del relevamiento.</p>
+    </div>
+  </div>
+</section>
+
+<section id="comparar">
+  <div class="cab"><h2>El reemplazo del grupo electrógeno</h2><p>Hace el mismo trabajo cuando se corta la luz, sin motor, sin bidones y sin salir a prenderlo.</p></div>
+  <table>
+    <thead><tr><th></th><th>Grupo electrógeno</th><th>Batería Elit</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">Cuando se corta</th><td>Hay que salir a prenderlo, salvo que tenga arranque automático.</td><td>Entra sola.</td></tr>
+      <tr><th scope="row">Ruido</th><td>Un motor en marcha todo el corte.</td><td>No tiene motor.</td></tr>
+      <tr><th scope="row">Energía</th><td>Nafta, gasoil o gas: hay que comprarlo y guardarlo.</td><td>Se recarga con la red cuando vuelve la luz. Más adelante, también con paneles solares.</td></tr>
+      <tr><th scope="row">Dónde va</th><td>Afuera, por los gases del escape.</td><td>En una pared o en un gabinete, sin gases de escape.</td></tr>
+      <tr><th scope="row">Mantenimiento</th><td>Aceite, filtros y bujías.</td><td>Revisión programada, la hacemos nosotros.</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<section class="adentro">
+  <div class="cab"><h2>Mirala por dentro</h2><p>El miedo al litio viene de los celulares y las motos. Una batería para tu casa se arma con otra química y con una placa que la vigila todo el tiempo.</p></div>
+  <div class="escena"><img src="tienda-elit/despiece.webp" width="1600" height="971" loading="lazy" alt="Batería desarmada en cuatro partes: frente, placa de control, celdas y gabinete"></div>
+  <ol class="partes">
+    <li><h3>Frente</h3><p>La luz te muestra de un vistazo si está cargada, trabajando o si necesita revisión.</p></li>
+    <li><h3>Placa de control</h3><p>Mide temperatura, tensión y corriente. Si algo se sale de lo normal, desconecta la batería.</p></li>
+    <li><h3>Celdas de litio-ferrofosfato</h3><p>Es una de las químicas de litio más estables, por eso se usa en equipos fijos.</p></li>
+    <li><h3>Gabinete metálico</h3><p>Protege las celdas de golpes y del polvo, y se fija a la pared o al piso.</p></li>
+  </ol>
+</section>
+
+<section>
+  <h2>De la consulta a la batería andando</h2>
+  <ol class="pasos">
+    <li><h3>Nos contás</h3><p>Mandás el pedido por WhatsApp con lo que querés mantener prendido.</p></li>
+    <li><h3>Relevamos</h3><p>Vemos tu tablero, tu consumo y el lugar donde va la batería.</p></li>
+    <li><h3>Instalamos</h3><p>La conectamos y simulamos un corte con vos, para que veas cómo entra.</p></li>
+    <li><h3>La cuidamos</h3><p>Coordinamos las revisiones y quedás con un número directo.</p></li>
+  </ol>
+</section>
+
+<section id="preguntas" class="preg">
+  <h2>Lo que todos preguntan</h2>
+  <div>
+    <details><summary>¿Es seguro tener una batería de litio en casa?</summary><p>Las celdas de litio-ferrofosfato son mucho más estables que las de un celular, y la placa de control corta sola ante un exceso de temperatura, tensión o corriente. Como todo equipo eléctrico, tiene que estar bien instalada: por eso la colocamos nosotros.</p></details>
+    <details><summary>¿Qué pasa si el corte dura más que la batería?</summary><p>Se apaga y vuelve a cargarse cuando vuelve la luz. Si en tu zona hay cortes de varios días, conviene sumar módulos, paneles solares o combinarla con un grupo electrógeno.</p></details>
+    <details><summary>¿Puede con el aire acondicionado?</summary><p>Sí, si se dimensiona para eso. El aire es lo que más gasta: marcalo en la calculadora y vas a ver cuánto cambia el tamaño.</p></details>
+    <details><summary>¿Necesito paneles solares?</summary><p>No. La batería se carga con la red. Los paneles se pueden sumar después.</p></details>
+    <details><summary>¿Cuánto cuesta?</summary><p>Depende del tamaño y de la instalación. Armá el pedido y te pasamos la cotización.</p></details>
+  </div>
+</section>
+
+<section class="cierre grilla">
+  <canvas class="lienzo" id="cierre" aria-hidden="true"></canvas>
+  <h2>El próximo corte,<br><em>ni lo vas a notar.</em></h2>
+  <a class="btn oro" href="#baterias">Armar mi pedido</a>
+</section>
+</main>
+<footer><svg class="logo" viewBox="0 0 330 72" role="img" aria-label="Elit"><use href="#logo"/></svg><span>Energía con litio · Tucumán</span><a href="https://brixx-hub.vercel.app">Demo hecha por brixx</a></footer>
+
+<dialog id="ficha" aria-labelledby="fN"></dialog>
+<dialog id="pedido" aria-label="Mi pedido"></dialog>
+<div class="aviso" id="aviso" role="status"></div>
+
+<script>
+/* ======================== DATOS (lo único que hay que tocar para pasarla a real) ======================== */
+const CONFIG = {
+  whatsapp: '',          // "549381…". Vacío = demo: muestra el mensaje sin mandarlo
+  moneda: 'ARS',
+  pixel: '', ga4: '',    // ids del píxel de Meta y de GA4
+};
+// precio: null = "A cotizar". link: link de pago de Mercado Pago del producto (lo crea el cliente en su cuenta)
+const PRODUCTOS = [
+  { id: 'casa5', n: 'Elit Casa 5', para: 'Heladera, luces, wifi y tele durante un corte.', kwh: 5, kw: 3, cm: '46 × 65 × 20 cm', va: 'En la pared', precio: null, link: '' },
+  { id: 'casa10', n: 'Elit Casa 10', para: 'La casa completa, con un aire acondicionado.', kwh: 10, kw: 5, cm: '60 × 95 × 21 cm', va: 'En el piso, contra la pared', precio: null, link: '' },
+  { id: 'comercio', n: 'Elit Comercio 30', para: 'Heladeras, caja y cámaras sin cerrar el local.', kwh: 30, kw: 10, cm: '60 × 124 × 53 cm', va: 'Gabinete en el piso', precio: null, link: '' },
+  { id: 'empresa', n: 'Elit Empresa 100', para: 'Oficinas, talleres y plantas que no pueden parar.', kwh: 100, kw: 50, cm: '120 × 198 × 74 cm', va: 'Sala técnica', precio: null, link: '' },
+];
+const SERVICIOS = [
+  { id: 'relevamiento', n: 'Relevamiento', para: 'Vamos, medimos tu consumo y te decimos qué necesitás.', precio: null },
+  { id: 'instalacion', n: 'Instalación', para: 'Conexión al tablero y prueba de corte.', precio: null },
+  { id: 'mantenimiento', n: 'Mantenimiento', para: 'Revisión programada de la batería y las conexiones.', precio: null },
+];
+// w = consumo medio, pico = potencia que puede pedir de golpe (watts)
+const EQUIPOS = {
+  casa: [['luces','Luces',70,70,1],['heladera','Heladera',60,250,1],['wifi','Wifi',15,15,1],['tele','Tele',100,120,1],['compu','Compu',80,120,0],['aire','Aire acondicionado',900,1500,0],['freezer','Freezer',60,250,0],['bomba','Bomba de agua',120,900,0]],
+  negocio: [['luces','Iluminación',250,250,1],['heladera','Heladera exhibidora',350,900,1],['wifi','Internet',25,25,1],['tele','Cartelería',150,180,0],['compu','Caja y compu',200,250,1],['aire','Aire acondicionado',1800,3000,0],['freezer','Freezer',200,600,0],['camara','Cámaras',50,60,1]],
+};
+/* ======================================================================================================= */
+const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
+const todo = [...PRODUCTOS, ...SERVICIOS], por = id => todo.find(x => x.id === id);
+const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const num = (n, d = 0) => n.toLocaleString('es-AR', { maximumFractionDigits: d });
+const plata = n => n == null ? 'A cotizar' : '$ ' + num(n);
+const quieto = matchMedia('(prefers-reduced-motion: reduce)').matches, tactil = matchMedia('(pointer: coarse)').matches;
+const guardado = (k, v) => { try { if (v === undefined) return JSON.parse(localStorage.getItem(k)); localStorage.setItem(k, JSON.stringify(v)); } catch { return null; } };
+
+/* ---- medición ---- */
+if (CONFIG.pixel) { !function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?n.callMethod.apply(n,arguments):n.queue.push(arguments)};f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,document,'script','https://connect.facebook.net/en_US/fbevents.js'); fbq('init', CONFIG.pixel); fbq('track', 'PageView'); }
+if (CONFIG.ga4) { const s = document.createElement('script'); s.async = true; s.src = 'https://www.googletagmanager.com/gtag/js?id=' + CONFIG.ga4; document.head.append(s); window.dataLayer = []; window.gtag = function () { dataLayer.push(arguments); }; gtag('js', new Date()); gtag('config', CONFIG.ga4); }
+const GA = { ViewContent: 'view_item', AddToCart: 'add_to_cart', InitiateCheckout: 'begin_checkout', Contact: 'generate_lead' };
+function medir(ev, items) {
+  const value = items.reduce((s, [x, q]) => s + (x.precio || 0) * q, 0), currency = CONFIG.moneda;
+  window.fbq?.('track', ev, { content_ids: items.map(([x]) => x.id), content_type: 'product', value, currency });
+  window.gtag?.('event', GA[ev], { value, currency, items: items.map(([x, q]) => ({ item_id: x.id, item_name: x.n, price: x.precio || 0, quantity: q })) });
+}
+// Las UTM y el fbclid con que llegó la persona van al link de pago
+function conUtm(url) { const u = new URL(url); new URLSearchParams(location.search).forEach((v, k) => { if (/^utm_|^fbclid$/.test(k)) u.searchParams.set(k, v); }); return u.href; }
+
+let tAviso; function aviso(t) { const a = $('#aviso'); a.textContent = t; a.classList.add('ver'); clearTimeout(tAviso); tAviso = setTimeout(() => a.classList.remove('ver'), 2400); }
+
+/* ======================== líneas de energía de cada tarjeta ======================== */
+function hebras(semilla) {
+  let o = '', v = ''; const f = semilla * 1.7;
+  for (let i = 0; i < 26; i++) {
+    const k = i / 25, d = (inv) => { let p = ''; for (let j = 0; j <= 22; j++) { const t = j / 22, ab = .18 + Math.abs(t - .5) * 1.5, y = 210 + (inv ? -1 : 1) * Math.sin(t * 4.4 + f) * 66 + (k - .5) * 190 * ab + Math.sin(t * 9 + k * 5 + f) * 9; p += (j ? 'L' : 'M') + (t * 420 - 10).toFixed(1) + ' ' + y.toFixed(1); } return p; };
+    o += d(0); v += d(1);
+  }
+  const g = 'g' + semilla + Math.random().toString(36).slice(2, 6);
+  return `<svg viewBox="0 0 400 420" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><defs><radialGradient id="${g}"><stop stop-color="#f2b544" stop-opacity=".22"/><stop offset="1" stop-color="#f2b544" stop-opacity="0"/></radialGradient></defs><rect width="400" height="420" fill="url(#${g})"/><path d="${v}" fill="none" stroke="#8a5cff" stroke-opacity=".34" stroke-width=".8"/><path d="${o}" fill="none" stroke="#f2b544" stroke-opacity=".42" stroke-width=".8"/></svg>`;
+}
+
+/* ======================== tienda ======================== */
+$('#prods').innerHTML = PRODUCTOS.map((x, i) => `<article class="prod"><div class="foto">${hebras(i + 1)}<img src="tienda-elit/${x.id}.webp" width="1000" height="1000" ${i > 1 ? 'loading="lazy"' : ''} alt="${x.n}"></div>
+  <div class="cuerpo"><h3><button class="estira" data-ver="${x.id}" style="font:inherit;font-stretch:inherit;text-align:left;padding:0">${x.n}</button></h3><p>${x.para}</p>
+  <div class="dato"><span><b>${x.kwh} kWh</b>energía</span><span><b>${x.kw} kW</b>potencia</span></div>
+  <div class="pie"><span class="precio">${plata(x.precio)}</span><button class="mas" data-sumar="${x.id}" aria-label="Sumar ${x.n} al pedido">+</button></div></div></article>`).join('');
+$('#servs').innerHTML = SERVICIOS.map(x => `<div class="serv"><div><h3>${x.n}</h3><p>${x.para}</p></div><button class="mas" data-sumar="${x.id}" aria-label="Sumar ${x.n} al pedido">+</button></div>`).join('');
+
+let pedido = (guardado('elit-pedido') || []).filter(i => por(i.id) && i.q > 0);
+function guardar() { guardado('elit-pedido', pedido); $('#cuenta').textContent = pedido.reduce((s, i) => s + i.q, 0) || ''; }
+function sumar(id, q = 1, callado) { const i = pedido.find(x => x.id === id); i ? i.q += q : pedido.push({ id, q }); guardar(); medir('AddToCart', [[por(id), q]]); if (!callado) aviso(por(id).n + ' está en tu pedido'); }
+const lineas = () => pedido.map(i => [por(i.id), i.q]);
+
+/* ---- ficha ---- */
+let estudio = null;
+function cerrar3D() { estudio?.destruir(); estudio = null; }
+let mvCarga; const cargarMV = () => mvCarga ||= new Promise((ok, mal) => { const s = document.createElement('script'); s.type = 'module'; s.src = 'comun/model-viewer.min.js'; s.onload = ok; s.onerror = mal; document.head.append(s); }).then(() => customElements.whenDefined('model-viewer'));
+function verFicha(id) {
+  const x = PRODUCTOS.find(p => p.id === id); if (!x) return; cerrar3D();
+  const F = $('#ficha');
+  F.innerHTML = `<button class="x" data-cerrar aria-label="Cerrar">×</button>
+  <div class="visor" id="visor">${hebras(PRODUCTOS.indexOf(x) + 1)}<img src="tienda-elit/${id}.webp" alt="${x.n}"><div class="est" id="est"></div>
+    <div class="ctrl"><button data-m="foto" aria-pressed="true">Foto</button><button data-m="3d" aria-pressed="false">Girarla en 3D</button>${tactil ? '<button data-m="ar">Ver en tu casa</button>' : ''}</div></div>
+  <div class="info"><h2 id="fN">${x.n}</h2><p>${x.para}</p>
+    <ul><li><span>Energía</span><b>${x.kwh} kWh</b></li><li><span>Potencia</span><b>${x.kw} kW</b></li><li><span>Con luces, heladera, wifi y tele</span><b>unas ${num(Math.floor(x.kwh / 1.15 / .245))} horas</b></li><li><span>Medidas</span><b>${x.cm}</b></li><li><span>Dónde va</span><b>${x.va}</b></li></ul>
+    <label class="tilde"><input type="checkbox" id="conInst" checked><span>Con instalación<small>La conectamos a tu tablero y la probamos</small></span></label>
+    ${tactil ? '' : '<p style="font-size:14px;margin:14px 0">Desde el celular podés verla en tu pared, a tamaño real.</p>'}
+    <div class="compra"><span class="precio">${plata(x.precio)}</span><button class="btn oro" id="fSumar">Sumar al pedido</button></div></div>`;
+  $('#fSumar').onclick = () => { sumar(id, 1, true); if ($('#conInst').checked && !pedido.some(i => i.id === 'instalacion')) sumar('instalacion', 1, true); F.close(); verPedido(); };
+  F.querySelector('.ctrl').onclick = async e => {
+    const m = e.target.dataset.m; if (!m) return;
+    if (m === 'ar') { try { await cargarMV(); } catch {} const mv = $('#mvar'); mv?.canActivateAR ? mv.activateAR() : aviso('Para verla en tu casa, abrí la página en Safari o Chrome'); return; }
+    F.querySelectorAll('[aria-pressed]').forEach(b => b.setAttribute('aria-pressed', b.dataset.m === m));
+    const v = $('#visor'); v.classList.toggle('en3d', m === '3d');
+    if (m === '3d' && !estudio && !v.classList.contains('carga')) {
+      v.classList.add('carga');
+      const falla = () => { if (!v.isConnected) return; v.classList.remove('carga'); F.querySelector('[data-m=foto]').click(); aviso('No se pudo cargar el 3D'); };
+      import('./comun/estudio.js').then(k => { if (!F.open || $('#visor') !== v) return; estudio = k.crearEstudio($('#est'), { src: `tienda-elit/${id}.glb`, medida: Math.max(...x.cm.match(/\d+/g)), ambiente: { fondo: '#3a3942', oscuro: true }, onListo: () => v.classList.remove('carga'), onError: falla }); }).catch(falla);
+    }
+  };
+  if (tactil) cargarMV().then(() => { const v = $('#visor'); if (!v || $('#mvar')) return; const mv = document.createElement('model-viewer'); mv.id = 'mvar'; mv.className = 'mvar';
+    for (const [k, w] of Object.entries({ src: `tienda-elit/${id}.glb`, 'ios-src': `tienda-elit/${id}.usdz`, ar: '', 'ar-modes': 'webxr scene-viewer quick-look', 'ar-scale': 'fixed', loading: 'eager', alt: x.n + ' en 3D' })) mv.setAttribute(k, w); v.append(mv); }).catch(() => {});
+  F.showModal(); medir('ViewContent', [[x, 1]]);
+}
+$('#ficha').addEventListener('close', cerrar3D);
+
+/* ---- pedido ---- */
+let datos = guardado('elit-datos') || {}, calculo = '';
+function verPedido() {
+  const P = $('#pedido'), sin = lineas().some(([x]) => x.precio == null), total = lineas().reduce((s, [x, q]) => s + (x.precio || 0) * q, 0);
+  const unico = pedido.length === 1 && pedido[0].q === 1 && por(pedido[0].id).link;
+  P.innerHTML = `<button class="x" data-cerrar aria-label="Cerrar">×</button><h2>Mi pedido</h2>` + (!pedido.length ? `<p class="vacio">Todavía no sumaste nada. Elegí una batería o usá la calculadora.</p><button class="btn oro" data-cerrar>Ver baterías</button>` : `
+  ${pedido.map(i => { const x = por(i.id), foto = x.kwh; return `<div class="it">${foto ? `<img src="tienda-elit/${x.id}.webp" alt="">` : '<span class="ic" aria-hidden="true">✓</span>'}<div><b>${x.n}</b><small>${plata(x.precio)}</small></div><div class="cant"><button data-c="${x.id}" data-d="-1" aria-label="Uno menos">−</button><span>${i.q}</span><button data-c="${x.id}" data-d="1" aria-label="Uno más">+</button></div></div>`; }).join('')}
+  <form id="form" novalidate>
+    <label class="campo">Nombre<input name="nombre" autocomplete="name" value="${esc(datos.nombre || '')}"><span class="err" hidden>Decinos tu nombre</span></label>
+    <label class="campo">Es para<select name="para">${['Mi casa', 'Mi negocio', 'Una empresa'].map(o => `<option${datos.para === o ? ' selected' : ''}>${o}</option>`).join('')}</select></label>
+    <label class="campo">Barrio o localidad<input name="zona" autocomplete="address-level2" value="${esc(datos.zona || '')}"><span class="err" hidden>La necesitamos para la visita</span></label>
+    <label class="campo">Algo que tengamos que saber<textarea name="nota" rows="2">${esc(datos.nota || '')}</textarea></label>
+    <div class="enviar"><div class="total"><span>Total</span><span class="precio">${sin ? 'A cotizar' : plata(total)}</span></div>${unico ? `<a class="btn oro" id="mp" target="_blank" rel="noopener" href="${esc(conUtm(unico))}" style="margin-bottom:10px">Pagar con Mercado Pago</a>` : ''}<button class="btn ${unico ? 'borde' : 'oro'}">${sin ? 'Pedir cotización' : 'Enviar pedido'} por WhatsApp</button></div>
+  </form>`);
+  const f = $('#form');
+  if (f) {
+    f.oninput = () => { datos = Object.fromEntries(new FormData(f)); guardado('elit-datos', datos); };
+    f.onsubmit = e => {
+      e.preventDefault(); datos = Object.fromEntries(new FormData(f)); let mal;
+      for (const k of ['nombre', 'zona']) { const c = f.elements[k], v = !c.value.trim(); c.setAttribute('aria-invalid', v); c.nextElementSibling.hidden = !v; if (v) mal ||= c; }
+      if (mal) return mal.focus();
+      const msj = `Hola Elit, soy ${datos.nombre.trim()}. Quiero ${sin ? 'una cotización' : 'hacer este pedido'}:\n\n${lineas().map(([x, q]) => `• ${q} × ${x.n}${x.precio != null ? ' (' + plata(x.precio * q) + ')' : ''}`).join('\n')}${sin ? '' : '\nTotal: ' + plata(total)}\n\nPara: ${datos.para.toLowerCase()}\nZona: ${datos.zona.trim()}${calculo ? '\nQuiero mantener: ' + calculo : ''}${datos.nota.trim() ? '\nNota: ' + datos.nota.trim() : ''}`;
+      medir('InitiateCheckout', lineas()); medir('Contact', lineas());
+      if (CONFIG.whatsapp) return void window.open(`https://wa.me/${CONFIG.whatsapp}?text=${encodeURIComponent(msj)}`, '_blank', 'noopener');
+      P.innerHTML = `<button class="x" data-cerrar aria-label="Cerrar">×</button><h2>Así llega el pedido</h2><p class="gris">Es una demo: no se mandó nada. Este es el WhatsApp que recibiría Elit.</p><div class="globo">${esc(msj)}</div><button class="btn borde" data-pedido>Volver al pedido</button>`; P.scrollTop = 0;
+    };
+    $('#mp')?.addEventListener('click', () => medir('InitiateCheckout', lineas()));
+  }
+  if (!P.open) P.showModal();
+}
+document.addEventListener('click', e => {
+  const t = e.target, d = t.closest('[data-ver],[data-sumar],[data-pedido],[data-cerrar],[data-c]');
+  if (t.matches('dialog')) { const r = t.getBoundingClientRect(); if (e.clientX && (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom)) t.close(); return; }
+  if (!d) return; const s = d.dataset;
+  if (s.ver) verFicha(s.ver); else if (s.sumar) sumar(s.sumar); else if ('pedido' in s) verPedido(); else if ('cerrar' in s) d.closest('dialog').close();
+  else if (s.c) { const i = pedido.find(x => x.id === s.c); i.q += +s.d; pedido = pedido.filter(x => x.q > 0); guardar(); verPedido(); }
+});
+
+/* ======================== calculadora ======================== */
+const IC = {
+  luces: '<path d="M9 18h6M10 21h4M8.5 15C7 14 6 12 6 10a6 6 0 0 1 12 0c0 2-1 4-2.5 5v0z"/>', heladera: '<path d="M6 3h12v18H6zM6 10h12M9 6v2M9 13v3"/>', wifi: '<path d="M3 10a13 13 0 0 1 18 0M6 13.500a8.5 8.5 0 0 1 12 0M9 17a4 4 0 0 1 6 0M12 20h.01"/>', tele: '<path d="M3 5h18v12H3zM8 21h8"/>', compu: '<path d="M5 5h14v10H5zM2 19h20"/>', aire: '<path d="M3 5h18v7H3zM6 9h12M8 15c0 2-2 2-2 4M12 15v4M16 15c0 2 2 2 2 4"/>', freezer: '<path d="M3 8h18v11H3zM3 12h18M10 10h4M5 5h14l2 3H3z"/>', bomba: '<path d="M12 3c4 5 6 7.5 6 11a6 6 0 0 1-12 0c0-3.5 2-6 6-11zM9 15a3 3 0 0 0 3 3"/>', camara: '<path d="M3 7l13-3 2 6-13 3zM8 12l1 5H4M4 14v6M18 7l3-1"/>',
+};
+const LUG = [[318,150],[214,372],[468,150],[318,262],[468,262],[566,150],[318,372],[468,372]]; // un lugar del plano por equipo
+let tipo = 'casa'; const sel = { casa: new Set(), negocio: new Set() };
+for (const t in EQUIPOS) EQUIPOS[t].forEach((e, i) => e[4] && sel[t].add(i));
+function pintarPlano() {
+  $('#plano').innerHTML = `<svg viewBox="0 0 660 480" role="img" aria-label="Plano de la casa con los equipos conectados a la batería">
+  <defs><pattern id="gr" width="30" height="30" patternUnits="userSpaceOnUse"><path d="M30 0H0V30" fill="none" stroke="#fff" stroke-opacity=".045"/></pattern></defs><rect width="660" height="480" fill="url(#gr)"/>
+  <g fill="none" stroke="#6a6776" stroke-width="1.5"><path d="M160 430V210h100V96h360v334M240 82h400v14H240zM140 196h120v14H140zM260 210h360M260 320h360M30 430h600M392 96v114M520 96v114M392 320v110"/><path stroke-opacity=".5" d="M640 82l-26-22H266l-26 22M140 196l24-18h96"/></g>
+  <g id="cables">${EQUIPOS[tipo].map((e, i) => { const [x, y] = LUG[i], b = 78 + i * 5; return `<g data-i="${i}"><path class="cable" d="M${b} 326V${y > 300 && y < 400 ? 412 + 0 : y + 40 - (i % 3) * 4}H${x}V${y + 26}"/><g class="nodo" transform="translate(${x - 26} ${y - 26})"><rect width="52" height="52" rx="12"/><g transform="translate(14 14)">${IC[e[0]]}</g></g></g>`; }).join('')}</g>
+  <rect x="62" y="322" width="70" height="104" rx="9" fill="#17171e" stroke="#f2b544" stroke-width="2"/><g id="carga"></g>
+  </svg>`.replace(/M(\d+) 326V412/g, 'M$1 420V446');
+  $('#equipos').innerHTML = EQUIPOS[tipo].map((e, i) => `<button class="eq" data-i="${i}"><svg viewBox="0 0 24 24" aria-hidden="true">${IC[e[0]]}</svg>${e[1]}</button>`).join('');
+  calcular();
+}
+function calcular() {
+  const h = +$('#horas').value, L = EQUIPOS[tipo], on = [...sel[tipo]].sort().map(i => L[i]);
+  $('#horasV').textContent = h + (h === 1 ? ' hora' : ' horas');
+  $$('#cables>g').forEach(g => g.classList.toggle('on', sel[tipo].has(+g.dataset.i)));
+  $$('#equipos .eq').forEach(b => b.setAttribute('aria-pressed', sel[tipo].has(+b.dataset.i)));
+  const w = on.reduce((s, e) => s + e[2], 0), pico = on.reduce((s, e) => s + e[3], 0) / 1000, kwh = w * h * 1.15 / 1000;
+  const x = PRODUCTOS.find(p => p.kwh >= kwh && p.kw >= pico), uso = x ? kwh / x.kwh : 1;
+  $('#carga').innerHTML = [0, 1, 2, 3, 4].map(i => `<rect x="72" y="${334 + i * 17}" width="50" height="11" rx="3" fill="${on.length && (4 - i) / 5 < Math.max(uso, .01) ? '#f2b544' : '#33333f'}"/>`).join('');
+  calculo = on.length ? `${on.map(e => e[1].toLowerCase()).join(', ')} durante ${h} h` : '';
+  $('#res').innerHTML = !on.length ? '<p style="grid-column:1/-1">Marcá al menos un equipo.</p>' : x ? `<img src="tienda-elit/${x.id}.webp" alt=""><div><b>${x.n}</b><p>Necesitás ${num(kwh, 1)} kWh. Con todo eso prendido, esta dura unas ${num(Math.floor(x.kwh / (w * 1.15 / 1000)))} horas.</p></div><div class="fila"><button class="btn oro" data-sumar="${x.id}">Sumar al pedido</button></div>`
+    : `<div style="grid-column:1/-1"><b>Proyecto a medida</b><p>Necesitás ${num(kwh, 1)} kWh y ${num(pico, 1)} kW: es más que nuestro equipo más grande. Pedí un relevamiento y lo diseñamos.</p></div><div class="fila"><button class="btn oro" data-sumar="relevamiento">Pedir relevamiento</button></div>`;
+}
+$('#equipos').onclick = e => { const b = e.target.closest('.eq'); if (!b) return; const i = +b.dataset.i, s = sel[tipo]; s.has(i) ? s.delete(i) : s.add(i); calcular(); };
+$('#tipo').onclick = e => { const t = e.target.dataset.t; if (!t) return; tipo = t; $$('#tipo button').forEach(b => b.setAttribute('aria-pressed', b.dataset.t === t)); pintarPlano(); };
+$('#horas').oninput = calcular;
+pintarPlano(); guardar();
+{ const p = new URLSearchParams(location.search).get('p'); if (p) verFicha(p); }
+</script>
+<script src="tienda-elit/escena.js"></script>
+</body>
+</html>
