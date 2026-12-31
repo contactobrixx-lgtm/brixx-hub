@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Check, MessageSquareText, Minus, Pencil, Plus, Sparkles } from 'lucide-react'
+import { Check, MessageSquareText, Pencil, Plus, Sparkles, X } from 'lucide-react'
 import { BotonIcono } from '../../components/ui/BotonIcono'
 import { Button } from '../../components/ui/Button'
 import { Spinner } from '../../components/ui/Spinner'
@@ -82,11 +82,31 @@ export function FaltaSaber({
   const [verRespondidas, setVerRespondidas] = useState(true)
   const [editando, setEditando] = useState<number | null>(null)
   const [nueva, setNueva] = useState('')
+  const [enviando, setEnviando] = useState(false)
+  const [vista, setVista] = useState<number | null>(null)
+  const ventana = useRef<HTMLDivElement>(null)
+  // La ventanita de una respuesta se cierra con Esc o tocando afuera (salvo mientras se guarda un cambio)
+  useEffect(() => {
+    if (vista === null) return
+    const fuera = (e: PointerEvent) => {
+      const el = e.target as Node
+      if (ventana.current?.contains(el) || ventana.current?.parentElement?.contains(el) || enviando) return
+      setVista(null)
+    }
+    const esc = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !enviando) setVista(null)
+    }
+    document.addEventListener('pointerdown', fuera)
+    document.addEventListener('keydown', esc)
+    return () => {
+      document.removeEventListener('pointerdown', fuera)
+      document.removeEventListener('keydown', esc)
+    }
+  }, [vista, enviando])
   const [respuestas, setRespuestas] = useState<Record<string, string>>({})
   const [extra, setExtra] = useState('')
   const [abierta, setAbierta] = useState<string | null>(null)
   const [conExtra, setConExtra] = useState(false)
-  const [enviando, setEnviando] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
   // Borradores por carpeta (se recuperan al volver)
@@ -139,6 +159,7 @@ export function FaltaSaber({
           : textoCorreccion(r.pregunta, nueva),
       )
       setEditando(null)
+      setVista(null)
     } catch (e) {
       setError(e instanceof Error ? e.message : 'No se pudo guardar el cambio.')
     } finally {
@@ -164,21 +185,32 @@ export function FaltaSaber({
         )}
       </div>
 
-      {/* Preguntas a la izquierda y, justo al lado, su respuesta (con una línea en el medio); en un bloque angosto, la
-          respuesta va debajo de su pregunta */}
-      <div className="mb-2 grid grid-cols-1 gap-x-8 @3xl:grid-cols-2">
-        <p className="text-xs text-tenue">
-          {preguntas.length > 0 ? `Preguntas para ${para} · tocá una para responderla` : 'No queda nada por preguntarle.'}
-        </p>
-        <p className="hidden border-l border-borde pl-8 text-xs text-tenue @3xl:block">Respuestas</p>
-      </div>
-      <ul className="flex flex-col text-suave">
+      {preguntas.length > 0 ? (
+        <p className="mb-2 text-xs text-tenue">Preguntas para {para} · tocá una para responderla</p>
+      ) : (
+        <p className="mb-2 text-sm text-tenue">No queda nada por preguntarle.</p>
+      )}
+      {/* Una sola columna: arriba las pendientes (se responden en el lugar) y abajo las respondidas (con tilde), que abren
+          su respuesta en una ventanita a la derecha, desde arriba de la lista (debajo de la pregunta, si el bloque es angosto) */}
+      <ul className="relative flex flex-col gap-2 text-suave @3xl:w-1/2">
         {preguntas.map((q) => {
           const r = respuestas[q] ?? ''
           const lista = !!r.trim()
           return (
-            <Fila key={q} lista={lista} pregunta={q} onPregunta={() => setAbierta(abierta === q ? null : q)} deshabilitado={enviando}>
-              {abierta === q ? (
+            <li key={q}>
+              <button
+                type="button"
+                onClick={() => setAbierta(abierta === q ? null : q)}
+                disabled={enviando}
+                className="flex w-full cursor-pointer gap-2.5 rounded-lg text-left leading-snug hover:text-texto"
+              >
+                <Marca lista={lista} />
+                <span className="min-w-0">
+                  {q}
+                  {lista && abierta !== q && <span className="mt-0.5 line-clamp-2 block text-sm text-acento-texto">{r}</span>}
+                </span>
+              </button>
+              {abierta === q && (
                 <textarea
                   autoFocus
                   value={r}
@@ -189,71 +221,91 @@ export function FaltaSaber({
                     setRespuestas(nuevas)
                     guardarBorrador(nuevas, extra)
                   }}
-                  onBlur={() => setAbierta(null)}
                   onKeyDown={(e) => {
                     if (e.key === 'Escape' || (e.key === 'Enter' && !e.shiftKey)) {
                       e.preventDefault()
                       setAbierta(null)
                     }
                   }}
-                  className={CAMPO}
+                  className={`mt-1.5 ml-7.5 w-[calc(100%-1.875rem)] ${CAMPO}`}
                 />
-              ) : lista ? (
-                <Respuesta texto={r} borrador onEditar={() => setAbierta(q)} deshabilitado={enviando} />
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => setAbierta(q)}
-                  disabled={enviando}
-                  className="hidden cursor-pointer text-sm text-tenue/70 hover:text-texto @3xl:block"
-                >
-                  Responder…
-                </button>
               )}
-            </Fila>
+            </li>
           )
         })}
 
         {verRespondidas &&
           respondidas.map((r, i) => (
-            <Fila key={`${r.pregunta}-${i}`} lista pregunta={r.pregunta} tenue>
-              {editando === i ? (
-                <div>
-                  <textarea
-                    autoFocus
-                    rows={2}
-                    value={nueva}
-                    disabled={enviando}
-                    onChange={(e) => setNueva(e.target.value)}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Escape') setEditando(null)
-                      if (e.key === 'Enter' && !e.shiftKey) {
-                        e.preventDefault()
-                        void corregir(r)
-                      }
-                    }}
-                    className={CAMPO}
-                  />
-                  <div className="mt-1.5 flex items-center gap-2">
-                    <Button size="sm" onClick={() => void corregir(r)} disabled={enviando}>
-                      {enviando ? <Spinner /> : <Sparkles className="size-4" />} {enviando ? 'Actualizando…' : 'Guardar el cambio'}
-                    </Button>
-                    <Button size="sm" variant="fantasma" onClick={() => setEditando(null)} disabled={enviando}>
-                      Cancelar
-                    </Button>
+            <li key={`${r.pregunta}-${i}`} className="relative @3xl:static">
+              <button
+                type="button"
+                onClick={() => {
+                  setVista(vista === i ? null : i)
+                  setEditando(null)
+                }}
+                className={`flex w-full cursor-pointer gap-2.5 rounded-lg text-left leading-snug hover:text-texto ${vista === i ? 'font-semibold text-texto' : 'text-tenue'}`}
+              >
+                <Marca lista />
+                <span className="min-w-0">{r.pregunta}</span>
+              </button>
+              {vista === i && (
+                <div
+                  ref={ventana}
+                  role="dialog"
+                  aria-label="Respuesta"
+                  className="absolute top-full left-0 z-30 mt-2 w-full rounded-xl border border-borde-fuerte bg-elevada p-4 shadow-2xl @3xl:top-0 @3xl:left-full @3xl:mt-0 @3xl:ml-6 @3xl:w-[calc(100%-1.5rem)]"
+                >
+                  <div className="mb-1.5 flex items-center gap-2">
+                    <p className="min-w-0 flex-1 text-xs text-tenue">Tu respuesta</p>
+                    {editando !== i && (
+                      <BotonIcono
+                        nombre="Cambiar la respuesta"
+                        tono="tenue"
+                        deshabilitado={enviando}
+                        onClick={() => {
+                          setEditando(i)
+                          setNueva(r.respuesta)
+                        }}
+                      >
+                        <Pencil className="size-3.5" />
+                      </BotonIcono>
+                    )}
+                    <BotonIcono nombre="Cerrar" tono="tenue" onClick={() => setVista(null)}>
+                      <X className="size-4" />
+                    </BotonIcono>
                   </div>
+                  {editando === i ? (
+                    <div>
+                      <textarea
+                        autoFocus
+                        rows={3}
+                        value={nueva}
+                        disabled={enviando}
+                        onChange={(e) => setNueva(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Escape') setEditando(null)
+                          if (e.key === 'Enter' && !e.shiftKey) {
+                            e.preventDefault()
+                            void corregir(r)
+                          }
+                        }}
+                        className={CAMPO}
+                      />
+                      <div className="mt-2 flex items-center gap-2">
+                        <Button size="sm" onClick={() => void corregir(r)} disabled={enviando}>
+                          {enviando ? <Spinner /> : <Sparkles className="size-4" />} {enviando ? 'Actualizando…' : 'Guardar el cambio'}
+                        </Button>
+                        <Button size="sm" variant="fantasma" onClick={() => setEditando(null)} disabled={enviando}>
+                          Cancelar
+                        </Button>
+                      </div>
+                    </div>
+                  ) : (
+                    <p className="leading-snug whitespace-pre-line text-texto">{r.respuesta}</p>
+                  )}
                 </div>
-              ) : (
-                <Respuesta
-                  texto={r.respuesta}
-                  deshabilitado={enviando}
-                  onEditar={() => {
-                    setEditando(i)
-                    setNueva(r.respuesta)
-                  }}
-                />
               )}
-            </Fila>
+            </li>
           ))}
       </ul>
 
@@ -300,89 +352,14 @@ export function FaltaSaber({
 const CAMPO =
   'block w-full rounded-[10px] border border-borde-fuerte bg-superficie px-3 py-2 text-[15px] text-texto placeholder:text-tenue/70 focus:border-acento focus:ring-2 focus:ring-acento/30 focus:outline-none'
 
-/** Una fila: la pregunta a la izquierda y su respuesta al lado (debajo, si el bloque es angosto), con la línea en el medio. */
-function Fila({
-  pregunta,
-  lista,
-  tenue = false,
-  onPregunta,
-  deshabilitado,
-  children,
-}: {
-  pregunta: string
-  lista: boolean
-  tenue?: boolean
-  onPregunta?: () => void
-  deshabilitado?: boolean
-  children: React.ReactNode
-}) {
+function Marca({ lista }: { lista: boolean }) {
   return (
-    <li className="grid grid-cols-1 gap-x-8 @3xl:grid-cols-2">
-      <button
-        type="button"
-        onClick={onPregunta}
-        disabled={deshabilitado || !onPregunta}
-        className={`flex gap-2.5 py-1.5 text-left leading-snug ${onPregunta ? 'cursor-pointer hover:text-texto' : 'cursor-default'} ${tenue ? 'text-tenue' : ''}`}
-      >
-        <span
-          className={`mt-0.5 grid size-5 shrink-0 place-items-center rounded-full text-[11px] font-bold ${
-            lista ? 'bg-ok text-fondo' : 'bg-acento-tenue text-acento-texto'
-          }`}
-        >
-          {lista ? <Check className="size-3" strokeWidth={3} /> : '?'}
-        </span>
-        <span className="min-w-0">{pregunta}</span>
-      </button>
-      <div className="min-w-0 pb-1.5 pl-7.5 @3xl:border-l @3xl:border-borde @3xl:py-1.5 @3xl:pl-8">{children}</div>
-    </li>
-  )
-}
-
-/** La respuesta en 2 líneas, con "+" para verla entera y el lápiz para cambiarla. */
-function Respuesta({
-  texto,
-  borrador = false,
-  onEditar,
-  deshabilitado,
-}: {
-  texto: string
-  borrador?: boolean
-  onEditar: () => void
-  deshabilitado?: boolean
-}) {
-  const [entera, setEntera] = useState(false)
-  const [larga, setLarga] = useState(false)
-  const ref = useRef<HTMLParagraphElement>(null)
-  useEffect(() => {
-    const el = ref.current
-    if (!el) return
-    const medir = () => setLarga(el.scrollHeight > el.clientHeight + 1)
-    medir()
-    const ro = new ResizeObserver(medir)
-    ro.observe(el)
-    return () => ro.disconnect()
-  }, [texto])
-  return (
-    <div className="flex items-start gap-1.5">
-      <p
-        ref={ref}
-        className={`min-w-0 flex-1 leading-snug whitespace-pre-line ${borrador ? 'text-acento-texto' : 'text-texto'} ${entera ? '' : 'line-clamp-2'}`}
-      >
-        {texto}
-      </p>
-      {(larga || entera) && (
-        <BotonIcono nombre={entera ? 'Ver menos' : 'Ver la respuesta entera'} tono="tenue" onClick={() => setEntera(!entera)}>
-          {entera ? <Minus className="size-3.5" /> : <Plus className="size-3.5" />}
-        </BotonIcono>
-      )}
-      <BotonIcono
-        nombre={borrador ? 'Cambiar (todavía no se interpretó)' : 'Cambiar la respuesta'}
-        tono="tenue"
-        deshabilitado={deshabilitado}
-        onClick={onEditar}
-      >
-        <Pencil className="size-3.5" />
-      </BotonIcono>
-    </div>
+    <span
+      className={`mt-0.5 grid size-5 shrink-0 place-items-center rounded-full text-[11px] font-bold ${
+        lista ? 'bg-ok text-fondo' : 'bg-acento-tenue text-acento-texto'
+      }`}
+    >
+      {lista ? <Check className="size-3" strokeWidth={3} /> : '?'}
+    </span>
   )
 }
