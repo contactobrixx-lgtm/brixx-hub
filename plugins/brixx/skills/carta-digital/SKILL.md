@@ -15,7 +15,7 @@ Sos diseñador de producto y desarrollador full-stack senior, especializado en e
 
 1. Una **carta digital mobile-first** para los clientes.
 2. Un **panel del local** para el dueño o encargado, con dos secciones: **Carta** (edición) y **Métricas**. Opcionalmente, el módulo **Pedidos**.
-3. Los **platos en 3D** con "Ver en tu mesa" (realidad aumentada) para los productos que el local quiere lucir (Paso 7 bis y `references/3d.md`).
+3. Los **platos en 3D** con "Ver en tu mesa" (realidad aumentada) para los productos que el local quiere lucir (Paso 7 bis y la skill `tienda-3d`).
 4. La **publicación en el hub de brixx** y un **PDF de propuesta de una página** para presentarle la demo al dueño.
 
 **Dos caminos con la misma herramienta 3D** (elegí según el pedido):
@@ -239,11 +239,11 @@ Pedido desde Mi selección con mesa y medio de pago; pedidos entrantes en tiempo
 
 ## PASO 7 bis — PLATOS EN 3D (herramienta 3D de brixx)
 
-El 3D es lo que más vende la carta: el cliente gira el plato y lo pone en su mesa a tamaño real. Detalle técnico completo en `references/3d.md`.
+El 3D es lo que más vende la carta: el cliente gira el plato y lo pone en su mesa a tamaño real. Detalle técnico completo en la skill **`tienda-3d`** (`references/modelos.md`), que es la dueña de todo el 3D de brixx.
 
 - **Qué platos**: 1 a 4 (Carta digital 3D) o todos (Carta 3D completa), empezando por el más fotogénico o el emblema del local. Van primeros en Favoritos con la pastilla "Ver en 3D".
 - **De dónde sale el modelo**: lo hacen los socios en la web de **Meshy** (image-to-3D, con **Textura** prendida; si no, sale gris) desde una foto buena del plato real, y pasan el `.glb` y el `.usdz`. Los de la API salen más simples: a mano manda la calidad. Sin foto real todavía, un modelo parecido sirve para la demo, avisando cuál es.
-- **Preparar**: llevar el modelo a su **medida real** (el lado más largo: 13–15 cm una hamburguesa, 24–32 cm un plato) y comprimir con el recorte mínimo, sin tocar las texturas; el `.usdz` se rearma desde el `.glb` (receta exacta en `references/3d.md`). Tope 50 MB cada archivo. Compararlo con el original (frente, costado y de cerca) antes de usarlo.
+- **Preparar**: llevar el modelo a su **medida real** (el lado más largo: 13–15 cm una hamburguesa, 24–32 cm un plato) y comprimir con el recorte mínimo, sin tocar las texturas; el `.usdz` se rearma desde el `.glb` (receta exacta en `tienda-3d/references/modelos.md`). Tope 50 MB cada archivo. Compararlo con el original (frente, costado y de cerca) antes de usarlo.
 - **En la carta**: el plato lleva `model:'<nombre>'` en los datos; los archivos van en `public/material/carta-<local>/<nombre>.glb|.usdz` y, mientras no haya foto, su `.jpg` es una captura del modelo sobre el fondo de la carta. "Ver en 3D" carga `comun/estudio.js` (escena de estudio, encuadre automático) recién al tocarlo y "Ver en tu mesa" usa `comun/model-viewer.min.js` (`minimumRenderScale = 1`). Copiar la forma de hacerlo de `carta-moritz.html` (`abrirEstudio`, `cargarMV`).
 - **Celular**: si el navegador no puede abrir la realidad aumentada (dentro de Instagram o WhatsApp), avisar "abrí la carta en Safari o Chrome".
 
@@ -265,7 +265,7 @@ El 3D es lo que más vende la carta: el cliente gira el plato y lo pone en su me
 - Base de datos en tiempo real (Supabase o Firebase): productos, categorías, cambios de precio, eventos, preguntas y pedidos. Imágenes y videos en storage aparte.
 - Carta pública que lee de la base y se actualiza al instante; panel con autenticación y roles (dueño / encargado).
 - Asistente IA conectado a la carta como única fuente de verdad.
-- Mercado Pago solo si el local activa pedidos.
+- Cobro en línea solo si el local lo pide, con las reglas de la skill `tienda-ecommerce` (`references/checkout.md`): pedido por WhatsApp, links de Mercado Pago o su plataforma.
 - Un QR por mesa que abre la carta con el número de mesa cargado.
 
 ### Requisitos comunes

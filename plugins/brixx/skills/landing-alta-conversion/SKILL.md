@@ -18,6 +18,9 @@ Con lo que dé el usuario ("@marca" identifica al cliente), y sin preguntar lo q
 2. **Rubro y tipo** de cliente: comercio, creador, infoproductor o profesional (la regla del hub: de dónde sale su plata).
 3. **Qué se ofrece**: infoproducto, producto físico, servicio o suscripción; precio, qué incluye, cómo se accede o se
    entrega, garantía, medios de pago y dónde se cobra (Hotmart, Mercado Pago, Tiendanube, Shopify, WhatsApp).
+   Para productos físicos y servicios, el cobro (links de pago, carrito, envíos, cuotas, eventos del píxel) sigue
+   `tienda-ecommerce/references/checkout.md`; si es una tienda con varios productos, va por la skill `tienda-ecommerce`
+   y esta arma solo la landing de venta. Si el producto se luce en 3D ("Ver en tu casa"), lo suma la skill `tienda-3d`.
 4. **Objetivo de la página**:
    - `venta`: que compre ahora.
    - `suscripcion`: que se suscriba (membresía, comunidad, software, abono mensual).
